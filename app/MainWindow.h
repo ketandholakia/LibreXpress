@@ -4,6 +4,8 @@
 #include <QMainWindow>
 #include <QPoint>
 #include <QRectF>
+#include <QPointF>
+#include <QTimer>
 #include <QString>
 
 #include <atomic>
@@ -15,6 +17,7 @@
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
+#include "TextOutline.h"
 
 class PageView;
 class QCheckBox;
@@ -43,11 +46,18 @@ protected:
 
 private slots:
     void chooseFile();
-    void onHoverPixel(int x, int y);
+    void onHoverPoint(const QPointF& imagePos);
     void onChannelItemChanged(QTreeWidgetItem* item, int column);
     void onRenderFinished();
     void recomposite(bool resetView = false);
-    void onClickedPixel(int x, int y, Qt::KeyboardModifiers modifiers);
+    void onClickedPoint(const QPointF& imagePos, Qt::KeyboardModifiers modifiers);
+
+    void scheduleDetail();
+    void startDetailRender();
+    void onDetailFinished();
+    void clearDetail();
+    void updateZoomLabel();
+    double basePxPerPt() const;
     void selectSame(pdffix::ColorRole role);
     void clearSelection();
     void onColorActivated(QTreeWidgetItem* item, int column);
@@ -58,8 +68,19 @@ private slots:
     void clearRules();
     void saveWithReplacements();
     void onReplaceFinished();
+    void convertTextToOutlines();
+    void onOutlineFinished();
 
 private:
+    // Sharper re-render of the visible region while zoomed in.
+    struct DetailResult {
+        bool ok = false;
+        std::string error;
+        int pageIndex = -1;
+        QRectF regionPt;  // region rendered, page points from the crop box's top-left
+        pdffix::PageSeparation page;
+    };
+
     struct RenderResult {
         bool ok = false;
         std::string error;
@@ -93,7 +114,7 @@ private:
     void addConvertRuleFor(const pdffix::ObjColor& source);
     bool askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4]);
     void updateSelectionUi();
-    void updateHoverObject(int x, int y);
+    void updateHoverObject(const QPointF& imagePos);
     QRectF objectImageRect(const pdffix::PageObject& object) const;
     float toleranceFraction() const;
 
@@ -131,6 +152,21 @@ private:
 
     QFutureWatcher<RenderResult> watcher_;
     QFutureWatcher<ReplaceResult> replaceWatcher_;
+    struct OutlineResult {
+        bool ok = false;
+        std::string error;
+        pdffix::TextOutlineStats stats;
+        QString outPath;
+    };
+    QFutureWatcher<OutlineResult> outlineWatcher_;
+    QFutureWatcher<DetailResult> detailWatcher_;
+    QTimer detailTimer_;
+    bool detailBusy_ = false;      // a detail render is running (busy_ is also set)
+    bool detailActive_ = false;    // detailPage_ holds a valid raster for detailPageIndex_
+    int detailPageIndex_ = -1;
+    QRectF detailRegionPt_;
+    pdffix::PageSeparation detailPage_;
+    double zoomPercent_ = 100.0;
     QFutureWatcher<std::vector<pdffix::PageReport>> docWatcher_;
     std::atomic<bool> docCancel_{false};
     bool docBusy_ = false;

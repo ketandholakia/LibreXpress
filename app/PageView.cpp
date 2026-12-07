@@ -3,6 +3,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
+#include <QResizeEvent>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -29,8 +30,33 @@ void PageView::setImage(const QImage& image, bool resetView) {
     }
 }
 
+void PageView::setDetail(const QImage& image, const QRectF& rect) {
+    detail_ = image;
+    detailRect_ = rect;
+    update();
+}
+
+void PageView::clearDetail() {
+    if (detail_.isNull()) return;
+    detail_ = QImage();
+    detailRect_ = QRectF();
+    update();
+}
+
+QRectF PageView::visibleImageRect() const {
+    if (image_.isNull() || scale_ <= 0.0) return QRectF();
+    const QRectF visible(-offset_.x() / scale_, -offset_.y() / scale_, width() / scale_, height() / scale_);
+    return visible.intersected(QRectF(0, 0, image_.width(), image_.height()));
+}
+
+void PageView::resizeEvent(QResizeEvent*) {
+    emit viewChanged();
+}
+
 void PageView::clear() {
     image_ = QImage();
+    detail_ = QImage();
+    detailRect_ = QRectF();
     selectionRects_.clear();
     hoverRect_ = QRectF();
     update();
@@ -58,6 +84,7 @@ void PageView::fitToWindow() {
     offset_ = QPointF((width() - image_.width() * scale_) / 2.0,
                       (height() - image_.height() * scale_) / 2.0);
     emit zoomChanged(scale_);
+    emit viewChanged();
     update();
 }
 
@@ -72,16 +99,17 @@ void PageView::setScaleAround(double newScale, const QPointF& anchor) {
     scale_ = newScale;
     offset_ = anchor - imagePoint * scale_;
     emit zoomChanged(scale_);
+    emit viewChanged();
     update();
 }
 
-QPoint PageView::imagePixelAt(const QPointF& widgetPos) const {
-    if (image_.isNull()) return QPoint(-1, -1);
+QPointF PageView::imagePosAt(const QPointF& widgetPos) const {
+    if (image_.isNull()) return QPointF(-1, -1);
     const QPointF p = (widgetPos - offset_) / scale_;
-    const int x = static_cast<int>(std::floor(p.x()));
-    const int y = static_cast<int>(std::floor(p.y()));
-    if (x < 0 || y < 0 || x >= image_.width() || y >= image_.height()) return QPoint(-1, -1);
-    return QPoint(x, y);
+    if (p.x() < 0 || p.y() < 0 || p.x() >= image_.width() || p.y() >= image_.height()) {
+        return QPointF(-1, -1);
+    }
+    return p;
 }
 
 void PageView::paintEvent(QPaintEvent*) {
@@ -102,6 +130,11 @@ void PageView::paintEvent(QPaintEvent*) {
     painter.translate(offset_);
     painter.scale(scale_, scale_);
     painter.drawImage(0, 0, image_);
+    if (!detail_.isNull() && !detailRect_.isEmpty()) {
+        const double detailScale = scale_ * detailRect_.width() / detail_.width();
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, detailScale < 1.0);
+        painter.drawImage(detailRect_, detail_);
+    }
 
     // Overlays: cosmetic pens stay 1-2 screen pixels wide at any zoom.
     if (!hoverRect_.isNull()) {
@@ -142,9 +175,9 @@ void PageView::mouseMoveEvent(QMouseEvent* event) {
         offset_ += QPointF(event->pos() - lastMouse_);
         lastMouse_ = event->pos();
         update();
+        emit viewChanged();
     }
-    const QPoint px = imagePixelAt(event->position());
-    emit hoverPixel(px.x(), px.y());
+    emit hoverPoint(imagePosAt(event->position()));
 }
 
 void PageView::mouseReleaseEvent(QMouseEvent* event) {
@@ -154,12 +187,11 @@ void PageView::mouseReleaseEvent(QMouseEvent* event) {
         // A press/release that barely moved is a click, not a pan.
         if (event->button() == Qt::LeftButton &&
             (event->pos() - pressPos_).manhattanLength() < 4) {
-            const QPoint px = imagePixelAt(event->position());
-            emit clickedPixel(px.x(), px.y(), event->modifiers());
+            emit clickedPoint(imagePosAt(event->position()), event->modifiers());
         }
     }
 }
 
 void PageView::leaveEvent(QEvent*) {
-    emit hoverPixel(-1, -1);
+    emit hoverPoint(QPointF(-1, -1));
 }

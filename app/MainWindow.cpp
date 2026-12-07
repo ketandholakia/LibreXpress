@@ -64,12 +64,16 @@ MainWindow::MainWindow() {
             &MainWindow::onRenderFinished);
     connect(&replaceWatcher_, &QFutureWatcher<ReplaceResult>::finished, this,
             &MainWindow::onReplaceFinished);
+    connect(&outlineWatcher_, &QFutureWatcher<OutlineResult>::finished, this,
+            &MainWindow::onOutlineFinished);
 }
 
 MainWindow::~MainWindow() {
     // A render in flight uses engine_; wait for it before the members go away.
     watcher_.waitForFinished();
     replaceWatcher_.waitForFinished();
+    outlineWatcher_.waitForFinished();
+    detailWatcher_.waitForFinished();
 }
 
 void MainWindow::buildUi() {
@@ -131,6 +135,9 @@ void MainWindow::buildUi() {
     QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
     editMenu->addAction(replaceAction);
     editMenu->addAction(convertSpotsAction);
+    QAction* outlineAction = new QAction(tr("Convert &text to outlines..."), this);
+    connect(outlineAction, &QAction::triggered, this, &MainWindow::convertTextToOutlines);
+    editMenu->addAction(outlineAction);
     editMenu->addSeparator();
     editMenu->addAction(saveAction);
 
@@ -392,11 +399,19 @@ void MainWindow::buildUi() {
     statusBar()->addPermanentWidget(zoomLabel_);
     setReadout(tr("No document"));
 
-    connect(view_, &PageView::hoverPixel, this, &MainWindow::onHoverPixel);
-    connect(view_, &PageView::clickedPixel, this, &MainWindow::onClickedPixel);
+    connect(view_, &PageView::hoverPoint, this, &MainWindow::onHoverPoint);
+    connect(view_, &PageView::clickedPoint, this, &MainWindow::onClickedPoint);
     connect(view_, &PageView::zoomChanged, this, [this](double s) {
-        zoomLabel_->setText(QString::number(std::lround(s * 100.0)) + "%");
+        zoomPercent_ = s * 100.0;
+        updateZoomLabel();
     });
+
+    // Detail re-render: wait until zooming / panning has paused.
+    detailTimer_.setSingleShot(true);
+    detailTimer_.setInterval(300);
+    connect(&detailTimer_, &QTimer::timeout, this, [this]() { startDetailRender(); });
+    connect(view_, &PageView::viewChanged, this, [this]() { scheduleDetail(); });
+    connect(&detailWatcher_, &QFutureWatcher<DetailResult>::finished, this, [this]() { onDetailFinished(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -434,6 +449,8 @@ void MainWindow::openPath(const QString& path) {
     }
 
     currentPath_ = path;
+    detailTimer_.stop();
+    clearDetail();
     docReports_.clear();
     if (docTree_) docTree_->clear();
     if (docDialog_) docDialog_->hide();
@@ -564,7 +581,14 @@ void MainWindow::onRenderFinished() {
 
     const bool reset = pendingResetView_;
     pendingResetView_ = false;
+    // A new base raster invalidates the engine's cached region raster.
+    detailActive_ = false;
+    detailPageIndex_ = -1;
+    detailPage_ = pdffix::PageSeparation{};
+    view_->clearDetail();
+    updateZoomLabel();
     recomposite(reset);
+    scheduleDetail();
     setReadout(tr("Move the mouse over the page to read ink values."));
 }
 
@@ -639,6 +663,135 @@ void MainWindow::recomposite(bool resetView) {
         return;
     }
     view_->setImage(image, resetView);
+
+    if (detailActive_ && detailPageIndex_ == objects_.pageIndex && detailPage_.planes.size() == states_.size() &&
+        detailPage_.widthPx > 0 && detailPage_.heightPx > 0) {
+        const std::vector<pdffix::PlateStyle> detailStyles = pdffix::makePlateStyles(detailPage_, states_);
+        QImage detail(detailPage_.widthPx, detailPage_.heightPx, QImage::Format_RGBA8888);
+        if (!detail.isNull() &&
+            pdffix::compositeRgba(detailPage_, detailStyles, options, detail.bits(),
+                                  static_cast<size_t>(detail.bytesPerLine()))) {
+            const double k = basePxPerPt();
+            view_->setDetail(detail, QRectF(detailRegionPt_.x() * k, detailRegionPt_.y() * k,
+                                            detailRegionPt_.width() * k, detailRegionPt_.height() * k));
+        }
+    } else {
+        view_->clearDetail();
+    }
+}
+
+double MainWindow::basePxPerPt() const {
+    return page_.pageWidthPt > 0.f ? static_cast<double>(page_.widthPx) / page_.pageWidthPt : 1.0;
+}
+
+void MainWindow::updateZoomLabel() {
+    QString text = QString::number(std::lround(zoomPercent_)) + "%";
+    if (detailActive_ && detailRegionPt_.width() > 0.0 && detailPage_.widthPx > 0) {
+        const double ppi = detailPage_.widthPx / detailRegionPt_.width() * 72.0;
+        text += tr("  detail %1 ppi").arg(std::lround(ppi));
+    }
+    zoomLabel_->setText(text);
+}
+
+void MainWindow::clearDetail() {
+    detailActive_ = false;
+    detailPageIndex_ = -1;
+    detailPage_ = pdffix::PageSeparation{};
+    view_->clearDetail();
+    updateZoomLabel();
+}
+
+void MainWindow::scheduleDetail() {
+    if (!havePage_) return;
+    detailTimer_.start();
+}
+
+void MainWindow::startDetailRender() {
+    if (!havePage_ || pageCount_ <= 0 || page_.pageWidthPt <= 0.f) return;
+    if (busy_) {  // a render or another operation holds the engine; try again shortly
+        detailTimer_.start();
+        return;
+    }
+
+    const QRectF visible = view_->visibleImageRect();
+    if (visible.isEmpty()) return;
+    const double k = basePxPerPt();
+    const double need = view_->zoom() * k * view_->devicePixelRatioF();  // screen pixels per point
+    if (need < k * 1.25) {  // the base raster is already about as sharp as the screen
+        if (detailActive_) {
+            clearDetail();
+            recomposite();
+        }
+        return;
+    }
+
+    // Visible region in points, padded so small pans stay inside the detail.
+    QRectF region(visible.x() / k, visible.y() / k, visible.width() / k, visible.height() / k);
+    const double padX = region.width() * 0.25, padY = region.height() * 0.25;
+    region.adjust(-padX, -padY, padX, padY);
+    region = region.intersected(QRectF(0, 0, page_.pageWidthPt, page_.pageHeightPt));
+    if (region.width() < 0.5 || region.height() < 0.5) return;
+
+    // Keep the raster within a sane size (about 3600 px per side).
+    constexpr double kMaxSide = 3600.0;
+    const double scale = std::min({need, kMaxSide / region.width(), kMaxSide / region.height()});
+    if (scale < k * 1.25) return;
+
+    // Already have a detail raster that covers the view at a similar resolution?
+    if (detailActive_ && detailPageIndex_ == pageIndex_) {
+        const QRectF needed(visible.x() / k, visible.y() / k, visible.width() / k, visible.height() / k);
+        const double haveScale = detailPage_.widthPx / detailRegionPt_.width();
+        if (detailRegionPt_.contains(needed) && haveScale >= scale * 0.8) return;
+    }
+
+    busy_ = true;
+    detailBusy_ = true;
+    setCursor(Qt::BusyCursor);
+    statusBar()->showMessage(tr("Rendering detail..."));
+
+    const int pageIndex = pageIndex_;
+    pdffix::PdfSeparationEngine* engine = &engine_;
+    const float x0 = static_cast<float>(region.left()), y0 = static_cast<float>(region.top());
+    const float x1 = static_cast<float>(region.right()), y1 = static_cast<float>(region.bottom());
+    const float sc = static_cast<float>(scale);
+
+    detailWatcher_.setFuture(QtConcurrent::run([engine, pageIndex, x0, y0, x1, y1, sc]() {
+        DetailResult result;
+        result.pageIndex = pageIndex;
+        result.regionPt = QRectF(QPointF(x0, y0), QPointF(x1, y1));
+        result.ok = engine->extractRegion(pageIndex, x0, y0, x1, y1, sc, &result.page, &result.error);
+        return result;
+    }));
+}
+
+void MainWindow::onDetailFinished() {
+    busy_ = false;
+    detailBusy_ = false;
+    unsetCursor();
+    statusBar()->clearMessage();
+    DetailResult result = detailWatcher_.future().takeResult();
+
+    if (pendingRender_) {  // the user changed page or width meanwhile
+        renderCurrentPage();
+        return;
+    }
+    if (!result.ok) {  // no automatic retry: it would fail again the same way
+        statusBar()->showMessage(tr("Detail render failed: %1").arg(QString::fromStdString(result.error)), 6000);
+        return;
+    }
+    if (result.pageIndex != pageIndex_) {
+        scheduleDetail();
+        return;
+    }
+
+    detailPage_ = std::move(result.page);
+    detailRegionPt_ = result.regionPt;
+    detailPageIndex_ = result.pageIndex;
+    detailActive_ = true;
+    updateZoomLabel();
+    recomposite();
+    // The view may have moved while rendering; the check at the next timeout is cheap if it still fits.
+    scheduleDetail();
 }
 
 // ---------------------------------------------------------------------------
@@ -649,22 +802,36 @@ void MainWindow::setReadout(const QString& text) {
     readout_->setText(text);
 }
 
-void MainWindow::onHoverPixel(int x, int y) {
+void MainWindow::onHoverPoint(const QPointF& pos) {
     // A render holds the engine lock for its whole duration; never wait on it from the UI.
     if (!havePage_ || busy_) return;
-    updateHoverObject(x, y);
-    if (x < 0 || y < 0) {
+    updateHoverObject(pos);
+    if (pos.x() < 0 || pos.y() < 0 || page_.widthPx <= 0) {
         setReadout(tr("Move the mouse over the page to read ink values."));
         return;
     }
 
-    pdffix::InkSample sample;
-    if (!engine_.sampleInk(pageIndex_, x, y, false, &sample)) return;
+    // Position in page points from the top-left; the sharp detail raster is used when it covers the cursor.
+    const double ptPerPx = page_.pageWidthPt / page_.widthPx;
+    const double xPt = pos.x() * ptPerPx;
+    const double yPt = pos.y() * ptPerPx;
 
-    // Position in millimetres from the page's top-left corner.
-    const double ptPerPx = page_.widthPx > 0 ? page_.pageWidthPt / page_.widthPx : 0.0;
-    const double xmm = x * ptPerPx * 25.4 / 72.0;
-    const double ymm = y * ptPerPx * 25.4 / 72.0;
+    pdffix::InkSample sample;
+    bool sampled = false;
+    if (detailActive_ && detailPageIndex_ == pageIndex_ && detailRegionPt_.contains(QPointF(xPt, yPt)) &&
+        detailRegionPt_.width() > 0.0 && detailRegionPt_.height() > 0.0) {
+        const int rx = static_cast<int>(std::floor((xPt - detailRegionPt_.x()) * detailPage_.widthPx / detailRegionPt_.width()));
+        const int ry = static_cast<int>(std::floor((yPt - detailRegionPt_.y()) * detailPage_.heightPx / detailRegionPt_.height()));
+        sampled = engine_.sampleInk(pageIndex_, rx, ry, true, &sample);
+    }
+    if (!sampled) {
+        sampled = engine_.sampleInk(pageIndex_, static_cast<int>(std::floor(pos.x())),
+                                    static_cast<int>(std::floor(pos.y())), false, &sample);
+    }
+    if (!sampled) return;
+
+    const double xmm = xPt * 25.4 / 72.0;
+    const double ymm = yPt * 25.4 / 72.0;
 
     QStringList process;
     QStringList spots;
@@ -712,15 +879,15 @@ QRectF MainWindow::objectImageRect(const pdffix::PageObject& o) const {
     return QRectF(o.x0 * sx, o.y0 * sy, (o.x1 - o.x0) * sx, (o.y1 - o.y0) * sy);
 }
 
-void MainWindow::updateHoverObject(int x, int y) {
-    if (x < 0 || y < 0 || objects_.objects.empty() || page_.widthPx <= 0) {
+void MainWindow::updateHoverObject(const QPointF& pos) {
+    if (pos.x() < 0 || pos.y() < 0 || objects_.objects.empty() || page_.widthPx <= 0) {
         view_->setHoverRect(QRectF());
         hoverInfo_->clear();
         return;
     }
     const double ptPerPx = page_.pageWidthPt / page_.widthPx;
-    const float xPt = static_cast<float>((x + 0.5) * ptPerPx);
-    const float yPt = static_cast<float>((y + 0.5) * ptPerPx);
+    const float xPt = static_cast<float>(pos.x() * ptPerPx);
+    const float yPt = static_cast<float>(pos.y() * ptPerPx);
     // About 3 screen pixels of slack so thin lines and hairlines are easy to hit.
     const double zoom = std::max(0.01, view_->zoom());
     const float tolPt = static_cast<float>(3.0 / zoom * ptPerPx);
@@ -736,16 +903,16 @@ void MainWindow::updateHoverObject(int x, int y) {
     hoverInfo_->setText(QString::fromStdString(pdffix::describeObject(o)));
 }
 
-void MainWindow::onClickedPixel(int x, int y, Qt::KeyboardModifiers modifiers) {
+void MainWindow::onClickedPoint(const QPointF& pos, Qt::KeyboardModifiers modifiers) {
     if (!havePage_ || busy_) return;
     const bool additive = modifiers.testFlag(Qt::ControlModifier);
 
     int hit = -1;
-    if (x >= 0 && y >= 0 && !objects_.objects.empty() && page_.widthPx > 0) {
+    if (pos.x() >= 0 && pos.y() >= 0 && !objects_.objects.empty() && page_.widthPx > 0) {
         const double ptPerPx = page_.pageWidthPt / page_.widthPx;
         const double zoom = std::max(0.01, view_->zoom());
-        hit = pdffix::hitTest(objects_, static_cast<float>((x + 0.5) * ptPerPx),
-                              static_cast<float>((y + 0.5) * ptPerPx),
+        hit = pdffix::hitTest(objects_, static_cast<float>(pos.x() * ptPerPx),
+                              static_cast<float>(pos.y() * ptPerPx),
                               static_cast<float>(3.0 / zoom * ptPerPx));
     }
 
@@ -1300,6 +1467,113 @@ void MainWindow::saveWithReplacements() {
         result.ok = pdffix::replaceColorsInFile(in, out, rules, pageIndex, &result.stats, &result.error);
         return result;
     }));
+}
+
+void MainWindow::convertTextToOutlines() {
+    if (replaceBusy_ || busy_) {
+        statusBar()->showMessage(tr("Please wait for the current operation to finish."), 3000);
+        return;
+    }
+    if (currentPath_.isEmpty()) {
+        statusBar()->showMessage(tr("Open a PDF first."), 3000);
+        return;
+    }
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Convert text to outlines"));
+    auto* layout = new QVBoxLayout(&dialog);
+    layout->addWidget(new QLabel(
+        tr("Text becomes filled shapes: it looks the same but can no longer be searched, copied or edited, "
+           "and no fonts are needed. A NEW file is written; the original is never changed."),
+        &dialog));
+    static_cast<QLabel*>(layout->itemAt(0)->widget())->setWordWrap(true);
+    auto* allPages = new QCheckBox(tr("All pages (otherwise only the current page)"), &dialog);
+    allPages->setChecked(true);
+    auto* nonEmbedded = new QCheckBox(
+        tr("Also convert fonts that are not embedded (uses a substitute font's shapes)"), &dialog);
+    auto* verify = new QCheckBox(tr("Compare every ink plate with the original afterwards"), &dialog);
+    verify->setChecked(true);
+    layout->addWidget(allPages);
+    layout->addWidget(nonEmbedded);
+    layout->addWidget(verify);
+    layout->addWidget(new QLabel(
+        tr("Pages with invisible text, stroked or clipping text, or vertical writing are left unchanged."),
+        &dialog));
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    const QFileInfo source(currentPath_);
+    const QString suggested = source.absolutePath() + QStringLiteral("/") + source.completeBaseName() +
+                              QStringLiteral("_outlined.pdf");
+    const QString outPath =
+        QFileDialog::getSaveFileName(this, tr("Save PDF with outlined text"), suggested, tr("PDF files (*.pdf)"));
+    if (outPath.isEmpty()) return;
+    if (QFileInfo(outPath).absoluteFilePath() == source.absoluteFilePath()) {
+        QMessageBox::warning(this, tr("Choose another file"),
+                             tr("The original file is never overwritten. Pick a different name."));
+        return;
+    }
+
+    replaceBusy_ = true;
+    setCursor(Qt::BusyCursor);
+    statusBar()->showMessage(tr("Converting text to outlines..."));
+
+    const std::string in = currentPath_.toUtf8().toStdString();
+    const std::string out = outPath.toUtf8().toStdString();
+    pdffix::TextOutlineOptions options;
+    options.pageIndex = allPages->isChecked() ? -1 : pageIndex_;
+    options.includeNonEmbedded = nonEmbedded->isChecked();
+    options.verify = verify->isChecked();
+
+    outlineWatcher_.setFuture(QtConcurrent::run([in, out, options, outPath]() {
+        OutlineResult result;
+        result.outPath = outPath;
+        result.ok = pdffix::outlineTextInFile(in, out, options, &result.stats, &result.error);
+        return result;
+    }));
+}
+
+void MainWindow::onOutlineFinished() {
+    replaceBusy_ = false;
+    unsetCursor();
+    statusBar()->clearMessage();
+
+    const OutlineResult result = outlineWatcher_.future().result();
+    if (!result.ok) {
+        QMessageBox::warning(this, tr("Convert text to outlines failed"), QString::fromStdString(result.error));
+        return;
+    }
+
+    QString details;
+    for (const pdffix::OutlinePageResult& page : result.stats.pages) {
+        using S = pdffix::OutlinePageStatus;
+        const QString label = tr("Page %1: ").arg(page.pageIndex + 1);
+        if (page.status == S::Skipped || page.status == S::Failed) {
+            details += label + tr("left unchanged - %1\n").arg(QString::fromStdString(page.reason));
+        } else if (page.status == S::Converted) {
+            if (page.verified && !page.verifyPassed) {
+                details += label + tr("DIFFERS from the original (%1 % of '%2' pixels) - check it\n")
+                                       .arg(page.worstDiffPercent, 0, 'f', 2)
+                                       .arg(QString::fromStdString(page.worstPlane));
+            } else if (!page.reason.empty()) {
+                details += label + QString::fromStdString(page.reason) + QStringLiteral("\n");
+            } else if (page.fontsRemaining > 0) {
+                details += label + tr("converted, but %1 font(s) are still referenced\n").arg(page.fontsRemaining);
+            }
+        }
+    }
+
+    QString summary = tr("Saved %1\n\n%2").arg(QDir::toNativeSeparators(result.outPath),
+                                               QString::fromStdString(pdffix::describeOutlineResult(result.stats)));
+    if (!details.isEmpty()) summary += QStringLiteral("\n\n") + details.left(1500);
+    summary += tr("\n\nOpen the new file now?");
+
+    if (QMessageBox::question(this, tr("Text to outlines finished"), summary) == QMessageBox::Yes) {
+        openPath(result.outPath);
+    }
 }
 
 void MainWindow::onReplaceFinished() {

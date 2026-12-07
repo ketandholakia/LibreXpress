@@ -77,6 +77,19 @@ Boxes and fonts (version 0.6): the same report also checks
 - Page-level findings (fonts, boxes) have no objects to select. Not checked: ArtBox, safety margins, font
   licensing/subsetting rules, fonts used only inside annotations.
 
+Sharp zoom (version 0.7): when you zoom in past what the base raster can show, the visible region (plus a
+margin) is re-rendered at screen resolution about 0.3 s after you stop zooming or panning, and drawn over the
+base image. The status bar shows the zoom and the detail resolution ("250%  detail 1100 ppi"). Hover ink values
+and object hit tests use the sharp raster and sub-pixel positions. Separations, solo, and TAC highlight apply to
+the detail too. The detail raster is capped at about 3600 px per side, so at extreme zoom the resolution is limited
+by that; it is dropped when you change page or raster width and is re-rendered automatically.
+
+Text to outlines (version 0.8): Edit > Convert text to outlines... writes a NEW PDF in which text is filled
+shapes (MuPDF's vectoriser), so no fonts are needed. Per page, text MuPDF cannot reproduce faithfully is left as it
+was and reported: invisible text (Tr 3), stroked or clipping text modes (Tr 1, 2, 4-7), vertical writing, and fonts
+that are not embedded (unless you tick the option). After conversion every ink plate of each converted page (first
+40 pages) is compared with the original; a page that differs is flagged. Not processed: annotations. Content streams of converted pages are deflated to keep files small.
+
 Not in this version: replacing with a spot color, per-object replace, the high-resolution region
 re-render.
 

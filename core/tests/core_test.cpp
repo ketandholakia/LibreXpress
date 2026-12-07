@@ -10,6 +10,7 @@
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
+#include "TextOutline.h"
 
 using namespace pdffix;
 
@@ -493,6 +494,58 @@ static void testGeometryChecks() {
     CHECK(!findCode(runPreflight(page, PreflightLimits(), nullptr), "no-trim-box"));
 }
 
+static PageSeparation makeSep(int w, int h, uint8_t fill) {
+    PageSeparation p;
+    p.widthPx = w; p.heightPx = h;
+    for (int i = 0; i < 2; ++i) {
+        InkPlane plane;
+        plane.name = i == 0 ? "Black" : "PANTONE 485 C";
+        plane.pixels.assign(static_cast<size_t>(w) * h, fill);
+        p.planes.push_back(plane);
+    }
+    return p;
+}
+
+static void testTextOutline() {
+    PageSeparation a = makeSep(10, 10, 0), b = makeSep(10, 10, 0);
+    PlaneComparison c = comparePlates(a, b, 96);
+    CHECK(c.comparable && c.worstDiffPercent == 0.f);
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 5; ++x) b.planes[1].pixels[static_cast<size_t>(y) * 10 + x] = 200;  // strong 5x5 block
+    b.planes[0].pixels[77] = 50;  // weak difference, below the level
+    c = comparePlates(a, b, 96);
+    // The other image has no ink that matches the block, so all 25 pixels count.
+    CHECK(c.comparable && std::fabs(c.worstDiffPercent - 25.f) < 1e-4f && c.worstPlane == "PANTONE 485 C");
+    CHECK(!comparePlates(a, makeSep(11, 10, 0), 96).comparable);
+
+    // Even a one-pixel-wide stroke is tolerated only when its shift is within the neighbourhood.
+    PageSeparation bar = makeSep(40, 10, 0), moved1 = makeSep(40, 10, 0), moved5 = makeSep(40, 10, 0);
+    for (int y = 0; y < 10; ++y) {
+        const size_t row = static_cast<size_t>(y) * 40;
+        bar.planes[0].pixels[row + 10] = 255;
+        moved1.planes[0].pixels[row + 11] = 255;
+        moved5.planes[0].pixels[row + 15] = 255;
+    }
+    CHECK(comparePlates(bar, moved1, 96).worstDiffPercent == 0.f);
+    CHECK(comparePlates(bar, moved5, 96).worstDiffPercent == 5.f);
+    PageSeparation d = makeSep(10, 10, 0);
+    d.planes.pop_back();
+    CHECK(!comparePlates(a, d, 96).comparable);
+    d = makeSep(10, 10, 0);
+    d.planes[1].name = "Other";
+    CHECK(!comparePlates(a, d, 96).comparable);
+
+    TextOutlineStats stats;
+    std::string err;
+    CHECK(!outlineTextInFile("", "x.pdf", TextOutlineOptions(), &stats, &err));
+    CHECK(!outlineTextInFile("a.pdf", "a.pdf", TextOutlineOptions(), &stats, &err));
+    CHECK(!outlineTextInFile("does-not-exist.pdf", "out.pdf", TextOutlineOptions(), &stats, &err));
+    CHECK(!err.empty());
+    stats.pagesConverted = 2; stats.pagesSkipped = 1; stats.verifyFailures = 1;
+    const std::string text = describeOutlineResult(stats);
+    CHECK(text.find("2 page(s) converted") != std::string::npos && text.find("differ") != std::string::npos);
+}
+
 int main() {
     testCompositeBasic();
     testHideAndSolo();
@@ -510,6 +563,7 @@ int main() {
     testPreflight();
     testPreflightDocument();
     testGeometryChecks();
+    testTextOutline();
     if (g_failures == 0) std::puts("core_test: all passed");
     return g_failures == 0 ? 0 : 1;
 }

@@ -29,16 +29,29 @@ public:
     void setSelectionRects(const QList<QRectF>& rects);
     void setHoverRect(const QRectF& rect);  // null rect = none
 
+    /**
+     * Sharper pixels for part of the page. `rect` is where the detail image sits, in the same
+     * (base image pixel) coordinates as everything else. It is drawn over the base image.
+     */
+    void setDetail(const QImage& image, const QRectF& rect);
+    void clearDetail();
+    bool hasDetail() const { return !detail_.isNull(); }
+
+    /** The part of the base image currently visible in the widget (image pixels, clipped to the image). */
+    QRectF visibleImageRect() const;
+
 public slots:
     void fitToWindow();
     void actualSize();
 
 signals:
-    /** Image pixel under the cursor, or (-1, -1) when the cursor is off the page. */
-    void hoverPixel(int x, int y);
+    /** Position under the cursor in image pixels (fractional), or (-1, -1) when off the page. */
+    void hoverPoint(const QPointF& imagePos);
+    /** The view was zoomed, panned or resized (use it to refresh detail after a pause). */
+    void viewChanged();
     void zoomChanged(double scale);
-    /** A click (press and release without dragging) on the page, in image pixels. */
-    void clickedPixel(int x, int y, Qt::KeyboardModifiers modifiers);
+    /** A click (press and release without dragging) on the page, in image pixels (fractional). */
+    void clickedPoint(const QPointF& imagePos, Qt::KeyboardModifiers modifiers);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -47,12 +60,16 @@ protected:
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     void setScaleAround(double newScale, const QPointF& anchor);
-    QPoint imagePixelAt(const QPointF& widgetPos) const;
+    /** Image-pixel position under a widget position, or (-1, -1) when outside the image. */
+    QPointF imagePosAt(const QPointF& widgetPos) const;
 
     QImage image_;
+    QImage detail_;
+    QRectF detailRect_;
     double scale_ = 1.0;
     QPointF offset_;  // widget position of the image's top-left corner
     bool panning_ = false;

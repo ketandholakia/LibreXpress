@@ -636,8 +636,9 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         fz_clear_pixmap(ctx, pix);
 
         dev = fz_new_draw_device(ctx, fz_identity, pix);
+        // fz_concat(a, b) applies a first: move the region's corner to the origin (in points), then scale.
         const fz_matrix ctm =
-            fz_concat(fz_scale(sx, sy), fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)));
+            fz_concat(fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)), fz_scale(sx, sy));
         fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
         fz_close_device(ctx, dev);
 
