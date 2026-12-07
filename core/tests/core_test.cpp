@@ -1056,6 +1056,10 @@ static void testFixups() {
         FixupSelection choice;
         choice.blackText = true;
         const std::string out = uniqueFixupPath("black_modes.pdf");
+        CHECK(previewFixups(data + "/phase3_black_modes.pdf", profile, choice, &report, &error));
+        const FixupCount* preview = fixupOf(report, "black-text-overprint");
+        CHECK(preview && preview->willChange == 1 && preview->skipped == 1 &&
+              !preview->reasons.empty());
         CHECK(applyFixups(data + "/phase3_black_modes.pdf", out, profile, choice, &report, &error));
         const FixupCount* fix = fixupOf(report, "black-text-overprint");
         CHECK(fix && fix->willChange == 1 && fix->changed == 1 &&

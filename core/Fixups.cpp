@@ -59,6 +59,8 @@ bool unsupportedStreams(const std::string& path, bool* tiling, bool* type3,
     if (!ok && error) *error = message[0] ? message : "Could not inspect document streams.";
     return ok;
 }
+bool previewSkippedTextShows(const std::string& input, const PreflightProfile& profile,
+                             const FixupSelection& selection, int* skipped, std::string* error);
 #endif
 std::string normalized(const std::string& text) {
     std::string result;
@@ -291,6 +293,25 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
             }
         }
     }
+    // The rendered-object scanner cannot see non-painting Tj/TJ operators (Tr 3/7).
+    // Run the same operator filter in MuPDF's no-update mode, without writing a PDF,
+    // to include those shows and their skip reasons in the read-only preview.
+#if PDFFIX_HAVE_MUPDF
+    for (const char* name : {"black-text-overprint", "dieline-overprint"}) {
+        auto* count = find(report, name);
+        if (!count) continue;
+        FixupSelection one;
+        one.blackText = std::strcmp(name, "black-text-overprint") == 0;
+        one.dielines = !one.blackText;
+        int skipped = 0;
+        if (!previewSkippedTextShows(input, profile, one, &skipped, error)) return false;
+        if (skipped > count->skipped) {
+            count->skipped = skipped;
+            count->reasons.push_back(std::to_string(skipped) +
+                " unsupported text show(s): Type 3 font or a render mode that paints no fill.");
+        }
+    }
+#endif
     if (const auto* lines = find(report, "hairline"))
         report->appearanceExpectedToChange = lines->willChange > 0;
     if (error) error->clear();
@@ -656,7 +677,8 @@ void recolor(fz_context* ctx, void* data, pdf_obj** cs, int*, float[FZ_MAX_COLOR
             break;
         }
 }
-bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_t cap) {
+bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_t cap,
+             bool dryRun = false) {
     fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
     if (!ctx) { std::snprintf(error, cap, "Cannot create MuPDF context."); return false; }
     pdf_document* doc = nullptr;
@@ -677,6 +699,7 @@ bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_
         }
         pdf_filter_options options = {};
         options.recurse = 1;
+        options.no_update = dryRun ? 1 : 0;
         options.filters = filters;
         const int pages = pdf_count_pages(ctx, doc);
         for (int i = 0; i < pages; ++i) {
@@ -684,9 +707,11 @@ bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_
             pdf_filter_page_contents(ctx, doc, page, &options);
             fz_drop_page(ctx, &page->super); page = nullptr;
         }
-        pdf_write_options save = pdf_default_write_options;
-        save.do_garbage = 1;
-        pdf_save_document(ctx, doc, output, &save);
+        if (!dryRun) {
+            pdf_write_options save = pdf_default_write_options;
+            save.do_garbage = 1;
+            pdf_save_document(ctx, doc, output, &save);
+        }
         ok = true;
     }
     fz_always(ctx) {
@@ -698,6 +723,17 @@ bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_
     }
     fz_drop_context(ctx);
     return ok;
+}
+bool previewSkippedTextShows(const std::string& input, const PreflightProfile& profile,
+                             const FixupSelection& selection, int* skipped, std::string* error) {
+    Raw raw = {&profile, &selection, 0, 0, 0, 0, 0};
+    char message[512] = {};
+    if (!rewrite(input.c_str(), nullptr, &raw, message, sizeof(message), true)) {
+        if (error) *error = message[0] ? message : "Could not inspect text operators.";
+        return false;
+    }
+    *skipped = raw.skippedText;
+    return true;
 }
 }
 #endif
