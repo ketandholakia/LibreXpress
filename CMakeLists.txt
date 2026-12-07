@@ -67,6 +67,7 @@ add_library(pdffix_core STATIC
     core/ColorReplace.cpp
     core/PageGeometry.cpp
     core/Preflight.cpp
+    core/PreflightProfile.cpp
     core/TextOutline.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)

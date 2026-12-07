@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 
 #include "ColorManagement.h"
 #include "ColorReplace.h"
@@ -10,6 +11,7 @@
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
+#include "PreflightProfile.h"
 #include "TextOutline.h"
 
 using namespace pdffix;
@@ -494,6 +496,49 @@ static void testGeometryChecks() {
     CHECK(!findCode(runPreflight(page, PreflightLimits(), nullptr), "no-trim-box"));
 }
 
+static void testPreflightProfiles() {
+    const std::vector<PreflightProfile> builtins = builtInProfiles();
+    CHECK(builtins.size() == 3);
+    CHECK(builtins[0].name == "Label flexo");
+    CHECK(std::fabs(builtins[0].limits.maxTacPercent - 300.f) < 0.001f);
+    CHECK(std::fabs(builtins[0].limits.minLineWidthPt - 0.25f) < 0.001f);
+    CHECK(std::fabs(builtins[0].limits.minPositiveTextPt - 5.f) < 0.001f);
+    CHECK(std::fabs(builtins[0].limits.minReverseTextPt - 6.f) < 0.001f);
+    CHECK(std::fabs(builtins[0].limits.minColorImagePpi - 300.f) < 0.001f);
+    CHECK(std::fabs(builtins[0].limits.minBitmapImagePpi - 600.f) < 0.001f);
+    CHECK(std::fabs(builtins[1].limits.minLineWidthPt - 0.15f) < 0.001f);
+    CHECK(std::fabs(builtins[2].limits.maxTacPercent - 320.f) < 0.001f);
+    CHECK(std::fabs(builtins[2].limits.minColorImagePpi - 200.f) < 0.001f);
+
+    const char* path = "profile_roundtrip_test.json";
+    PreflightProfile profile = labelFlexoProfile();
+    profile.name = "Round trip";
+    profile.limits.maxTacPercent = 287.5f;
+    profile.limits.minPositiveTextPt = 4.75f;
+    profile.rules["text-too-small"].enabled = false;
+    profile.rules["text-too-small"].severity = Severity::Error;
+    std::string error;
+    CHECK(savePreflightProfile(profile, path, &error));
+    PreflightProfile loaded;
+    CHECK(loadPreflightProfile(path, &loaded, &error));
+    CHECK(loaded.name == profile.name);
+    CHECK(std::fabs(loaded.limits.maxTacPercent - 287.5f) < 0.001f);
+    CHECK(std::fabs(loaded.limits.minPositiveTextPt - 4.75f) < 0.001f);
+    CHECK(!loaded.rules["text-too-small"].enabled);
+    CHECK(loaded.rules["text-too-small"].severity == Severity::Error);
+
+    {
+        std::ofstream hand(path, std::ios::binary | std::ios::trunc);
+        hand << R"({"name":"Hand edited","unknown":{"ignored":true},"parameters":{"maxTacPercent":275},"rules":{"tac":{"enabled":false,"severity":"Info"},"not-a-rule":{"enabled":false}}})";
+    }
+    CHECK(loadPreflightProfile(path, &loaded, &error));
+    CHECK(loaded.name == "Hand edited");
+    CHECK(std::fabs(loaded.limits.maxTacPercent - 275.f) < 0.001f);
+    CHECK(std::fabs(loaded.limits.minLineWidthPt - 0.25f) < 0.001f);
+    CHECK(!loaded.rules["tac"].enabled && loaded.rules["tac"].severity == Severity::Info);
+    std::remove(path);
+}
+
 static PageSeparation makeSep(int w, int h, uint8_t fill) {
     PageSeparation p;
     p.widthPx = w; p.heightPx = h;
@@ -563,6 +608,7 @@ int main() {
     testPreflight();
     testPreflightDocument();
     testGeometryChecks();
+    testPreflightProfiles();
     testTextOutline();
     if (g_failures == 0) std::puts("core_test: all passed");
     return g_failures == 0 ? 0 : 1;

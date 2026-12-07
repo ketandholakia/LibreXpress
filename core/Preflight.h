@@ -20,8 +20,14 @@ struct PreflightLimits {
     float minLineWidthPt = 0.25f;
     /** Images below this effective resolution are flagged. */
     float minImagePpi = 150.f;
+    float minColorImagePpi = 300.f;
+    float minGrayImagePpi = 300.f;
+    float minBitmapImagePpi = 600.f;
     /** Text whose bounds are shorter than this (points) counts as "small" for rich black. */
     float smallTextHeightPt = 12.f;
+    float minPositiveTextPt = 5.f;
+    float minReverseTextPt = 6.f;
+    float minSafeMarginPt = 8.504f;
     bool flagRgb = true;
     /** Minimum bleed beyond the TrimBox (points; default 3 mm). 0 turns the bleed checks off. */
     float minBleedPt = 8.504f;
