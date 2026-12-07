@@ -44,6 +44,7 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QToolBar>
 #include <QTreeWidget>
 #include <QUrl>
@@ -53,6 +54,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cctype>
 #include <utility>
 
 namespace {
@@ -71,7 +73,7 @@ MainWindow::MainWindow() {
     buildUi();
     QSettings settings("pdffix", "pdffix_desktop");
     restoreGeometry(settings.value("window/geometry").toByteArray());
-    restoreState(settings.value("window/state").toByteArray());
+    restoreState(settings.value("window/stateV2").toByteArray());
     const QString profilePath = settings.value("preflight/profilePath").toString();
     if (!profilePath.isEmpty() && QFileInfo::exists(profilePath)) {
         std::string error;
@@ -105,7 +107,7 @@ MainWindow::~MainWindow() {
     detailWatcher_.waitForFinished();
     QSettings settings("pdffix", "pdffix_desktop");
     settings.setValue("window/geometry", saveGeometry());
-    settings.setValue("window/state", saveState());
+    settings.setValue("window/stateV2", saveState());
     settings.setValue("preflight/profileName", QString::fromStdString(activeProfile_.name));
     settings.setValue("preflight/profilePath", activeProfilePath_);
 }
@@ -219,9 +221,25 @@ void MainWindow::buildUi() {
         pendingResetView_ = false;
         renderCurrentPage();
     });
+    bar->addSeparator();
+    bar->addWidget(new QLabel(tr(" Profile "), this));
+    profileCombo_ = new QComboBox(this);
+    for (const auto& profile : pdffix::builtInProfiles())
+        profileCombo_->addItem(QString::fromStdString(profile.name), QString::fromStdString(profile.name));
+    profileCombo_->insertSeparator(profileCombo_->count());
+    profileCombo_->addItem(tr("Load profile..."), QStringLiteral("@load"));
+    profileCombo_->addItem(tr("Save profile as..."), QStringLiteral("@save"));
+    bar->addWidget(profileCombo_);
+    editProfileButton_ = new QPushButton(tr("Edit profile..."), this);
+    bar->addWidget(editProfileButton_);
+    connect(profileCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::selectProfile);
+    connect(editProfileButton_, &QPushButton::clicked, this, &MainWindow::editProfile);
 
-    // --- channel dock --------------------------------------------------
-    channels_ = new QTreeWidget(this);
+    // --- tabbed left panel -----------------------------------------------
+    leftTabs_ = new QTabWidget(this);
+    QWidget* separationsPanel = new QWidget(leftTabs_);
+    auto* separationsLayout = new QVBoxLayout(separationsPanel);
+    channels_ = new QTreeWidget(separationsPanel);
     channels_->setColumnCount(3);
     channels_->setHeaderLabels({tr("Ink"), tr("Solo"), tr("Coverage")});
     channels_->setRootIsDecorated(false);
@@ -231,28 +249,38 @@ void MainWindow::buildUi() {
     channels_->header()->setSectionResizeMode(kColSolo, QHeaderView::ResizeToContents);
     channels_->header()->setSectionResizeMode(kColCoverage, QHeaderView::ResizeToContents);
     connect(channels_, &QTreeWidget::itemChanged, this, &MainWindow::onChannelItemChanged);
-
-    QDockWidget* channelDock = new QDockWidget(tr("Separations"), this);
-    channelDock->setWidget(channels_);
-    channelDock->setMinimumWidth(260);
-    addDockWidget(Qt::LeftDockWidgetArea, channelDock);
+    separationsLayout->addWidget(channels_, 1);
+    auto* overlayGroup = new QWidget(separationsPanel);
+    auto* overlayLayout = new QVBoxLayout(overlayGroup);
+    overlayLayout->setContentsMargins(0, 0, 0, 0);
+    overlayLayout->addWidget(new QLabel(tr("Page overlays"), overlayGroup));
+    const QStringList boxNames = {tr("MediaBox"), tr("CropBox"), tr("BleedBox"),
+                                  tr("TrimBox"), tr("ArtBox")};
+    auto* boxRows = new QHBoxLayout();
+    for (int i = 0; i < 5; ++i) {
+        boxChecks_[i] = new QCheckBox(boxNames[i].left(1), overlayGroup);
+        boxChecks_[i]->setToolTip(boxNames[i] + tr(" (use Fit to window to see boxes outside CropBox)"));
+        boxChecks_[i]->setChecked(i == 3);
+        boxRows->addWidget(boxChecks_[i]);
+        connect(boxChecks_[i], &QCheckBox::toggled, this, &MainWindow::refreshOverlays);
+    }
+    overlayLayout->addLayout(boxRows);
+    safeCheck_ = new QCheckBox(tr("Safe margin"), overlayGroup);
+    dielineCheck_ = new QCheckBox(tr("Highlight die-line spot"), overlayGroup);
+    wireframeCheck_ = new QCheckBox(tr("Wireframe (no fills or images)"), overlayGroup);
+    for (QCheckBox* check : {safeCheck_, dielineCheck_, wireframeCheck_}) {
+        overlayLayout->addWidget(check);
+        connect(check, &QCheckBox::toggled, this, &MainWindow::refreshOverlays);
+    }
+    auto* editBoxes = new QPushButton(tr("Edit page boxes..."), overlayGroup);
+    overlayLayout->addWidget(editBoxes);
+    connect(editBoxes, &QPushButton::clicked, this, &MainWindow::editPageBoxes);
+    separationsLayout->addWidget(overlayGroup);
+    leftTabs_->addTab(separationsPanel, tr("Separations"));
 
     // --- preflight dock (TAC) -------------------------------------------
     QWidget* tacPanel = new QWidget(this);
     QVBoxLayout* tacLayout = new QVBoxLayout(tacPanel);
-    QHBoxLayout* profileRow = new QHBoxLayout();
-    profileCombo_ = new QComboBox(tacPanel);
-    for (const auto& profile : pdffix::builtInProfiles())
-        profileCombo_->addItem(QString::fromStdString(profile.name), QString::fromStdString(profile.name));
-    profileCombo_->insertSeparator(profileCombo_->count());
-    profileCombo_->addItem(tr("Load profile..."), QStringLiteral("@load"));
-    profileCombo_->addItem(tr("Save profile as..."), QStringLiteral("@save"));
-    editProfileButton_ = new QPushButton(tr("Edit profile..."), tacPanel);
-    profileRow->addWidget(profileCombo_, 1);
-    profileRow->addWidget(editProfileButton_);
-    tacLayout->addLayout(profileRow);
-    connect(profileCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::selectProfile);
-    connect(editProfileButton_, &QPushButton::clicked, this, &MainWindow::editProfile);
     tacCheck_ = new QCheckBox(tr("Highlight total ink above limit"), tacPanel);
     tacSpin_ = new QDoubleSpinBox(tacPanel);
     tacSpin_->setRange(100.0, 400.0);
@@ -360,10 +388,7 @@ void MainWindow::buildUi() {
     connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, relint);
     connect(bleedSpin_, &QDoubleSpinBox::valueChanged, this, relint);
 
-    QDockWidget* tacDock = new QDockWidget(tr("Preflight"), this);
-    tacDock->setWidget(tacPanel);
-    tacDock->setMinimumWidth(360);
-    addDockWidget(Qt::LeftDockWidgetArea, tacDock);
+    leftTabs_->addTab(tacPanel, tr("Preflight"));
 
     connect(tacCheck_, &QCheckBox::toggled, this, [this](bool) { recomposite(); });
     connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, [this](double) {
@@ -385,13 +410,8 @@ void MainWindow::buildUi() {
     objectLayout->addWidget(new QLabel(tr("Selection"), objectPanel));
     objectLayout->addWidget(selectionInfo_, 1);
 
-    QDockWidget* objectDock = new QDockWidget(tr("Object"), this);
-    objectDock->setWidget(objectPanel);
-    objectDock->setMinimumWidth(320);
-    addDockWidget(Qt::RightDockWidgetArea, objectDock);
-
-    // --- colors-on-page dock ----------------------------------------------
-    colorsTree_ = new QTreeWidget(this);
+    // --- colors on the Objects tab ----------------------------------------
+    colorsTree_ = new QTreeWidget(objectPanel);
     colorsTree_->setColumnCount(3);
     colorsTree_->setHeaderLabels({tr("Color"), tr("Fill"), tr("Stroke")});
     colorsTree_->setRootIsDecorated(false);
@@ -406,11 +426,10 @@ void MainWindow::buildUi() {
     connect(colorsTree_, &QWidget::customContextMenuRequested, this,
             &MainWindow::showColorsContextMenu);
 
-    QDockWidget* colorsDock = new QDockWidget(tr("Colors on page"), this);
-    colorsDock->setWidget(colorsTree_);
-    colorsDock->setMinimumWidth(320);
-    addDockWidget(Qt::RightDockWidgetArea, colorsDock);
-    // --- pending replacements dock ------------------------------------------
+    objectLayout->addWidget(new QLabel(tr("Colors on page"), objectPanel));
+    objectLayout->addWidget(colorsTree_, 1);
+    leftTabs_->insertTab(1, objectPanel, tr("Objects"));
+    // --- pending replacements in Fix-ups tab (existing actions only) -------
     QWidget* rulesPanel = new QWidget(this);
     QVBoxLayout* rulesLayout = new QVBoxLayout(rulesPanel);
     rulesList_ = new QListWidget(rulesPanel);
@@ -439,15 +458,12 @@ void MainWindow::buildUi() {
     connect(clearRulesButton, &QPushButton::clicked, this, &MainWindow::clearRules);
     connect(saveButton, &QPushButton::clicked, this, &MainWindow::saveWithReplacements);
 
-    QDockWidget* rulesDock = new QDockWidget(tr("Replacements"), this);
-    rulesDock->setWidget(rulesPanel);
-    rulesDock->setMinimumWidth(320);
-    addDockWidget(Qt::RightDockWidgetArea, rulesDock);
-    tabifyDockWidget(colorsDock, rulesDock);
-    colorsDock->raise();
-
-    resizeDocks({objectDock, colorsDock}, {300, 300}, Qt::Vertical);
-    resizeDocks({channelDock, objectDock}, {280, 340}, Qt::Horizontal);
+    leftTabs_->addTab(rulesPanel, tr("Fix-ups"));
+    QDockWidget* leftDock = new QDockWidget(tr("Tools"), this);
+    leftDock->setObjectName(QStringLiteral("toolsDockV2"));
+    leftDock->setWidget(leftTabs_);
+    leftDock->setMinimumWidth(330);
+    addDockWidget(Qt::LeftDockWidgetArea, leftDock);
 
     // --- status bar ----------------------------------------------------
     readout_ = new QLabel(this);
@@ -650,6 +666,7 @@ void MainWindow::onRenderFinished() {
     view_->clearDetail();
     updateZoomLabel();
     recomposite(reset);
+    refreshOverlays();
     scheduleDetail();
     setReadout(tr("Move the mouse over the page to read ink values."));
 }
@@ -1088,6 +1105,190 @@ void MainWindow::applyProfileToControls() {
     syncingProfileControls_ = false;
     docReports_.clear();
     runPreflightChecks();
+    refreshOverlays();
+}
+
+void MainWindow::refreshOverlays() {
+    if (!view_ || !havePage_ || !page_.pageWidthPt || !page_.pageHeightPt) return;
+    const double sx = static_cast<double>(page_.widthPx) / page_.pageWidthPt;
+    const double sy = static_cast<double>(page_.heightPx) / page_.pageHeightPt;
+    auto imageRect = [&](const float* box) {
+        return QRectF(box[0] * sx, box[1] * sy,
+                      (box[2] - box[0]) * sx, (box[3] - box[1]) * sy);
+    };
+    QList<PageView::OverlayRect> overlays;
+    if (haveGeometry_ && geometry_.available) {
+        const float* boxes[5] = {geometry_.media, geometry_.crop, geometry_.bleed,
+                                 geometry_.trim, geometry_.art};
+        const bool present[5] = {true, true, geometry_.hasBleed, geometry_.hasTrim, geometry_.hasArt};
+        const QColor colors[5] = {QColor("#ed6a5a"), QColor("#ffa62b"), QColor("#199ae0"),
+                                  QColor("#1aa864"), QColor("#9b58bf")};
+        const QString labels[5] = {tr("Media"), tr("Crop"), tr("Bleed"), tr("Trim"), tr("Art")};
+        for (int i = 0; i < 5; ++i) {
+            if (present[i] && boxChecks_[i]->isChecked())
+                overlays.append({imageRect(boxes[i]), colors[i], labels[i], Qt::SolidLine});
+        }
+        if (safeCheck_->isChecked() && geometry_.hasTrim) {
+            const float d = activeProfile_.limits.minSafeMarginPt;
+            float safe[4] = {};
+            if (pdffix::insetPageBox(geometry_.trim, d, safe))
+                overlays.append({imageRect(safe), QColor("#e0608e"), tr("Safe margin"), Qt::DashLine});
+        }
+    }
+    if (dielineCheck_->isChecked()) {
+        auto normalize = [](const std::string& text) {
+            std::string key;
+            for (unsigned char c : text)
+                if (std::isalnum(c)) key.push_back(static_cast<char>(std::toupper(c)));
+            return key;
+        };
+        for (const auto& object : objects_.objects) {
+            bool match = false;
+            for (const auto* ink : {&object.fill, &object.stroke}) {
+                if (!ink->present || (ink->kind != pdffix::ColorSpaceKind::Separation &&
+                                      ink->kind != pdffix::ColorSpaceKind::DeviceN)) continue;
+                for (const auto& colorant : ink->colorants)
+                    for (const auto& name : activeProfile_.dielineSpotNames)
+                        if (normalize(colorant) == normalize(name)) match = true;
+            }
+            if (match) {
+                const float rect[4] = {object.x0, object.y0, object.x1, object.y1};
+                overlays.append({imageRect(rect), QColor("#ec2990"),
+                                 tr("Technical spot"), Qt::DashLine});
+            }
+        }
+    }
+    view_->setOverlays(overlays);
+    QList<PageView::Outline> outlines;
+    if (wireframeCheck_->isChecked()) {
+        for (const auto& object : objects_.objects) {
+            if (object.kind == pdffix::ObjKind::Image || object.kind == pdffix::ObjKind::ImageMask)
+                continue;
+            QPainterPath path;
+            if (object.kind == pdffix::ObjKind::Path && !object.polys.empty()) {
+                for (const auto& line : object.polys) {
+                    if (line.pts.empty()) continue;
+                    path.moveTo(line.pts[0].x * sx, line.pts[0].y * sy);
+                    for (size_t i = 1; i < line.pts.size(); ++i)
+                        path.lineTo(line.pts[i].x * sx, line.pts[i].y * sy);
+                    if (line.closed) path.closeSubpath();
+                }
+            } else {
+                const float bounds[4] = {object.x0, object.y0, object.x1, object.y1};
+                path.addRect(imageRect(bounds));
+            }
+            const QColor color = object.kind == pdffix::ObjKind::Text ? QColor("#2c70cf")
+                                 : object.kind == pdffix::ObjKind::Shading ? QColor("#993399")
+                                 : QColor("#188b54");
+            outlines.append({path, color});
+        }
+    }
+    view_->setWireframe(wireframeCheck_->isChecked(), outlines);
+}
+
+void MainWindow::editPageBoxes() {
+    if (busy_ || !havePage_ || !haveGeometry_ || !geometry_.available) {
+        statusBar()->showMessage(tr("Wait for the PDF page and its boxes to load."), 4000);
+        return;
+    }
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Edit page boxes - page %1").arg(pageIndex_ + 1));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* instructions = new QLabel(
+        tr("Millimetres from the rotated CropBox's top-left (X right, Y down). "
+           "Only checked boxes are written. The original PDF is not changed."), &dialog);
+    instructions->setWordWrap(true);
+    layout->addWidget(instructions);
+    struct Editor {
+        QCheckBox* enabled;
+        QDoubleSpinBox* values[4];
+    };
+    Editor editors[3] = {};
+    const float* source[3] = {geometry_.trim, geometry_.bleed, geometry_.art};
+    const bool present[3] = {geometry_.hasTrim, geometry_.hasBleed, geometry_.hasArt};
+    const QString labels[3] = {tr("TrimBox"), tr("BleedBox"), tr("ArtBox")};
+    const QString coords[4] = {tr("Left"), tr("Top"), tr("Right"), tr("Bottom")};
+    for (int box = 0; box < 3; ++box) {
+        auto* row = new QHBoxLayout();
+        editors[box].enabled = new QCheckBox(labels[box], &dialog);
+        editors[box].enabled->setChecked(present[box]);
+        row->addWidget(editors[box].enabled);
+        for (int coordinate = 0; coordinate < 4; ++coordinate) {
+            auto* spin = new QDoubleSpinBox(&dialog);
+            spin->setRange(-10000, 10000);
+            spin->setDecimals(3);
+            spin->setSuffix(tr(" mm"));
+            spin->setToolTip(coords[coordinate]);
+            const float fallback = coordinate == 0 || coordinate == 1 ? 0.f
+                                   : coordinate == 2 ? geometry_.cropWidthPt : geometry_.cropHeightPt;
+            const float value = present[box] ? source[box][coordinate] :
+                                geometry_.hasTrim ? geometry_.trim[coordinate] : fallback;
+            spin->setValue(value * 25.4 / 72.0);
+            editors[box].values[coordinate] = spin;
+            row->addWidget(new QLabel(coords[coordinate], &dialog));
+            row->addWidget(spin, 1);
+        }
+        layout->addLayout(row);
+    }
+    auto* helper = new QHBoxLayout();
+    auto* distance = new QDoubleSpinBox(&dialog);
+    distance->setRange(0, 100);
+    distance->setDecimals(2);
+    distance->setValue(3);
+    distance->setSuffix(tr(" mm"));
+    auto* calculate = new QPushButton(tr("BleedBox = TrimBox + N mm"), &dialog);
+    helper->addWidget(calculate);
+    helper->addWidget(distance);
+    layout->addLayout(helper);
+    connect(calculate, &QPushButton::clicked, &dialog, [&]() {
+        editors[1].enabled->setChecked(true);
+        for (int c = 0; c < 4; ++c)
+            editors[1].values[c]->setValue(editors[0].values[c]->value() +
+                                           ((c < 2) ? -distance->value() : distance->value()));
+    });
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    if (dialog.exec() != QDialog::Accepted) return;
+    pdffix::BoxChange change;
+    change.pageIndex = pageIndex_;
+    change.setTrim = editors[0].enabled->isChecked();
+    change.setBleed = editors[1].enabled->isChecked();
+    change.setArt = editors[2].enabled->isChecked();
+    if (!change.setTrim && !change.setBleed && !change.setArt) {
+        QMessageBox::warning(this, tr("No changes"), tr("Select at least one box to save."));
+        return;
+    }
+    float* target[3] = {change.trim, change.bleed, change.art};
+    for (int box = 0; box < 3; ++box)
+        for (int c = 0; c < 4; ++c)
+            target[box][c] = static_cast<float>(editors[box].values[c]->value() * 72.0 / 25.4);
+    if ((change.setTrim && !pdffix::validPageBox(change.trim)) ||
+        (change.setBleed && !pdffix::validPageBox(change.bleed)) ||
+        (change.setArt && !pdffix::validPageBox(change.art))) {
+        QMessageBox::warning(this, tr("Invalid box"), tr("Right must exceed Left and Bottom must exceed Top."));
+        return;
+    }
+    const QString output = QFileDialog::getSaveFileName(
+        this, tr("Save edited page boxes as a new PDF"),
+        QDir(QFileInfo(currentPath_).absolutePath()).filePath(
+            QFileInfo(currentPath_).completeBaseName() + QStringLiteral("_boxes.pdf")),
+        tr("PDF files (*.pdf)"));
+    if (output.isEmpty()) return;
+    if (QFileInfo::exists(output)) {
+        QMessageBox::warning(this, tr("Output exists"), tr("Choose a new filename; existing files cannot be replaced."));
+        return;
+    }
+    std::string error;
+    if (!pdffix::writePageBoxes(currentPath_.toUtf8().toStdString(), output.toUtf8().toStdString(),
+                               {change}, &error)) {
+        QMessageBox::warning(this, tr("Page boxes not saved"), QString::fromStdString(error));
+        return;
+    }
+    statusBar()->showMessage(tr("Verified edited boxes in %1").arg(QDir::toNativeSeparators(output)), 8000);
+    if (QMessageBox::question(this, tr("Boxes saved"), tr("Open the new PDF now?")) == QMessageBox::Yes)
+        openPath(output);
 }
 
 void MainWindow::selectProfile(int index) {

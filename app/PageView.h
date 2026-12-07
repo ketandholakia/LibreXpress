@@ -5,6 +5,8 @@
 #include <QPoint>
 #include <QPointF>
 #include <QRectF>
+#include <QColor>
+#include <QPainterPath>
 #include <QWidget>
 
 /**
@@ -17,6 +19,16 @@
 class PageView : public QWidget {
     Q_OBJECT
 public:
+    struct OverlayRect {
+        QRectF rect;
+        QColor color;
+        QString label;
+        Qt::PenStyle style = Qt::SolidLine;
+    };
+    struct Outline {
+        QPainterPath path;
+        QColor color;
+    };
     explicit PageView(QWidget* parent = nullptr);
 
     /** Replaces the image. When `resetView` is true the page is fitted to the window. */
@@ -28,6 +40,8 @@ public:
     /** Outlines drawn over the page, in image-pixel coordinates. */
     void setSelectionRects(const QList<QRectF>& rects);
     void setHoverRect(const QRectF& rect);  // null rect = none
+    void setOverlays(const QList<OverlayRect>& overlays);
+    void setWireframe(bool enabled, const QList<Outline>& outlines);
 
     /**
      * Sharper pixels for part of the page. `rect` is where the detail image sits, in the same
@@ -77,4 +91,7 @@ private:
     QPoint pressPos_;
     QList<QRectF> selectionRects_;
     QRectF hoverRect_;
+    QList<OverlayRect> overlays_;
+    QList<Outline> outlines_;
+    bool wireframe_ = false;
 };

@@ -59,6 +59,19 @@ void PageView::clear() {
     detailRect_ = QRectF();
     selectionRects_.clear();
     hoverRect_ = QRectF();
+    overlays_.clear();
+    outlines_.clear();
+    update();
+}
+
+void PageView::setOverlays(const QList<OverlayRect>& overlays) {
+    overlays_ = overlays;
+    update();
+}
+
+void PageView::setWireframe(bool enabled, const QList<Outline>& outlines) {
+    wireframe_ = enabled;
+    outlines_ = outlines;
     update();
 }
 
@@ -78,11 +91,13 @@ void PageView::fitToWindow() {
         update();
         return;
     }
-    const double sx = static_cast<double>(width()) / image_.width();
-    const double sy = static_cast<double>(height()) / image_.height();
+    QRectF bounds(0, 0, image_.width(), image_.height());
+    for (const OverlayRect& overlay : overlays_) bounds = bounds.united(overlay.rect);
+    const double sx = static_cast<double>(width()) / bounds.width();
+    const double sy = static_cast<double>(height()) / bounds.height();
     scale_ = std::clamp(std::min(sx, sy) * 0.97, kMinScale, kMaxScale);
-    offset_ = QPointF((width() - image_.width() * scale_) / 2.0,
-                      (height() - image_.height() * scale_) / 2.0);
+    offset_ = QPointF((width() - bounds.width() * scale_) / 2.0 - bounds.left() * scale_,
+                      (height() - bounds.height() * scale_) / 2.0 - bounds.top() * scale_);
     emit zoomChanged(scale_);
     emit viewChanged();
     update();
@@ -129,11 +144,39 @@ void PageView::paintEvent(QPaintEvent*) {
     painter.setRenderHint(QPainter::SmoothPixmapTransform, scale_ < 1.0);
     painter.translate(offset_);
     painter.scale(scale_, scale_);
-    painter.drawImage(0, 0, image_);
-    if (!detail_.isNull() && !detailRect_.isEmpty()) {
+    if (wireframe_) painter.fillRect(QRectF(0, 0, image_.width(), image_.height()), Qt::white);
+    else painter.drawImage(0, 0, image_);
+    if (!wireframe_ && !detail_.isNull() && !detailRect_.isEmpty()) {
         const double detailScale = scale_ * detailRect_.width() / detail_.width();
         painter.setRenderHint(QPainter::SmoothPixmapTransform, detailScale < 1.0);
         painter.drawImage(detailRect_, detail_);
+    }
+    if (wireframe_) {
+        painter.setBrush(Qt::NoBrush);
+        for (const Outline& outline : outlines_) {
+            QPen pen(outline.color, 1.0);
+            pen.setCosmetic(true);
+            painter.setPen(pen);
+            painter.drawPath(outline.path);
+        }
+    }
+    painter.setBrush(Qt::NoBrush);
+    for (const OverlayRect& overlay : overlays_) {
+        QPen pen(overlay.color, 1.5, overlay.style);
+        pen.setCosmetic(true);
+        painter.setPen(pen);
+        painter.drawRect(overlay.rect);
+        if (!overlay.label.isEmpty()) {
+            QFont font = painter.font();
+            font.setPixelSize(12);
+            painter.save();
+            painter.resetTransform();
+            painter.setFont(font);
+            painter.setPen(overlay.color);
+            const QPointF screen = offset_ + overlay.rect.topLeft() * scale_;
+            painter.drawText(screen + QPointF(4, 13), overlay.label);
+            painter.restore();
+        }
     }
 
     // Overlays: cosmetic pens stay 1-2 screen pixels wide at any zoom.

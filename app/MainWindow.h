@@ -18,6 +18,7 @@
 #include "PlateCompositor.h"
 #include "Preflight.h"
 #include "PreflightProfile.h"
+#include "PageBoxes.h"
 #include "TextOutline.h"
 
 class PageView;
@@ -32,6 +33,7 @@ class QPushButton;
 class QSpinBox;
 class QTreeWidget;
 class QTreeWidgetItem;
+class QTabWidget;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -116,6 +118,8 @@ private:
     void saveProfileAs();
     void editProfile();
     void applyProfileToControls();
+    void refreshOverlays();
+    void editPageBoxes();
     void refreshRuleList();
     void addRule(const pdffix::ReplaceRule& rule);
     void addReplaceRuleFor(const pdffix::ObjColor& source);
@@ -215,4 +219,9 @@ private:
     QListWidget* rulesList_ = nullptr;
     QCheckBox* allPagesCheck_ = nullptr;
     QPushButton* editProfileButton_ = nullptr;
+    QTabWidget* leftTabs_ = nullptr;
+    QCheckBox* boxChecks_[5] = {};
+    QCheckBox* safeCheck_ = nullptr;
+    QCheckBox* dielineCheck_ = nullptr;
+    QCheckBox* wireframeCheck_ = nullptr;
 };

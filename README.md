@@ -98,6 +98,15 @@ flattening is not available yet. **Export report...** writes self-contained HTML
 all-pages report is available, choose between that report and the current page. The last profile and window layout
 are remembered.
 
+Page boxes and outlines (version 0.10): the left dock now has **Separations**, **Objects**,
+**Preflight**, and **Fix-ups** tabs; the preflight profile picker is in the toolbar. In Separations,
+toggle each of the five page-box outlines, the profile's safe margin inside TrimBox, optional
+technical-spot bounds, or a wireframe preview of paths/text/shadings (no image or fill pixels).
+**Edit page boxes...** edits TrimBox, BleedBox, and ArtBox in millimetres from the rotated
+CropBox's top-left; the BleedBox helper expands TrimBox on every side. Checked boxes are written
+to a **new PDF only**. Existing files cannot be overwritten; the saved PDF is re-opened and its
+boxes verified before it becomes available. Content streams are not edited.
+
 Not in this version: replacing with a spot color, per-object replace, the high-resolution region
 re-render.
 
