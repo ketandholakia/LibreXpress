@@ -1,0 +1,23 @@
+build/
+CMakeUserPresets.json
+*.user
+.vs/
+aqtinstall.log
+
+# MuPDF / Qt install trees, in case they are unpacked inside the repo
+/mupdf/
+/mupdf-*/
+/Qt/
+/qt-*/
+/thirdparty/
+
+# Generated app output (Save with replacements uses *_recolored.pdf)
+*_recolored.pdf
+*.out.pdf
+testdata/*.out.pdf
+
+# Large generated timing fixture (regenerate with the test script)
+testdata/preflight_big.pdf
+
+# Overlay/release archives
+pdffix_desktop_v*.zip

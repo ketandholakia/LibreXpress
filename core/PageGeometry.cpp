@@ -1,0 +1,232 @@
+// Page boxes (TrimBox / BleedBox) and the font list of a page.
+//
+// Same longjmp rule as the other MuPDF files: no fz_try in a frame that owns C++ objects. All
+// MuPDF work happens in readGeometry() with POD locals; the C++ result is built afterwards.
+//
+// NOTE: written against MuPDF 1.28 names (fz_bound_page_box, fz_box_type, pdf_specifics,
+// pdf_load_page, pdf_dict_get / pdf_dict_get_inheritable, PDF_NAME(...)). If a name differs in
+// your headers, fix it here only.
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+
+#include "PageGeometry.h"
+#include "PdfSeparationEngine.h"
+
+#if PDFFIX_HAVE_MUPDF
+#include <mupdf/pdf.h>
+#endif
+
+namespace pdffix {
+
+#if !PDFFIX_HAVE_MUPDF
+
+bool PdfSeparationEngine::pageGeometry(int, PageGeometry* out, std::string* error) {
+    if (out) *out = PageGeometry();
+    if (error) *error = "The pdffix native engine was built without libmupdf.";
+    return false;
+}
+
+#else  // PDFFIX_HAVE_MUPDF
+
+namespace {
+
+constexpr int kMaxFonts = 96;
+constexpr int kMaxForms = 64;
+
+struct FontRaw {
+    char name[96];
+    int embedded;
+    int type3;
+};
+
+struct GeomRaw {
+    int ok;
+    int isPdf;
+    float cropW, cropH;
+    int hasTrim, hasBleed;
+    float trim[4], bleed[4];
+    int fontCount;
+    FontRaw fonts[kMaxFonts];
+    int formCount;
+    int formNums[kMaxForms];
+    char err[256];
+};
+
+bool hasKey(fz_context* ctx, pdf_obj* dict, pdf_obj* key) {
+    return dict && pdf_dict_get(ctx, dict, key) != nullptr;
+}
+
+void addFont(fz_context* ctx, pdf_obj* font, GeomRaw* g) {
+    if (!font || !pdf_is_dict(ctx, font) || g->fontCount >= kMaxFonts) return;
+
+    FontRaw raw;
+    std::memset(&raw, 0, sizeof(raw));
+
+    pdf_obj* subtype = pdf_dict_get(ctx, font, PDF_NAME(Subtype));
+    pdf_obj* descriptorHolder = font;
+    if (subtype && pdf_name_eq(ctx, subtype, PDF_NAME(Type3))) {
+        raw.type3 = 1;
+        raw.embedded = 1;
+    } else if (subtype && pdf_name_eq(ctx, subtype, PDF_NAME(Type0))) {
+        pdf_obj* desc = pdf_dict_get(ctx, font, PDF_NAME(DescendantFonts));
+        descriptorHolder = desc ? pdf_array_get(ctx, desc, 0) : nullptr;
+    }
+
+    if (!raw.type3) {
+        pdf_obj* fd = descriptorHolder ? pdf_dict_get(ctx, descriptorHolder, PDF_NAME(FontDescriptor)) : nullptr;
+        raw.embedded = fd && (hasKey(ctx, fd, PDF_NAME(FontFile)) || hasKey(ctx, fd, PDF_NAME(FontFile2)) ||
+                              hasKey(ctx, fd, PDF_NAME(FontFile3)));
+    }
+
+    pdf_obj* base = pdf_dict_get(ctx, font, PDF_NAME(BaseFont));
+    const char* name = base ? pdf_to_name(ctx, base) : "";
+    std::snprintf(raw.name, sizeof(raw.name), "%s", (name && *name) ? name : "(unnamed)");
+
+    for (int i = 0; i < g->fontCount; ++i) {
+        if (std::strcmp(g->fonts[i].name, raw.name) == 0) {
+            g->fonts[i].embedded = g->fonts[i].embedded && raw.embedded;  // any unembedded use counts
+            return;
+        }
+    }
+    g->fonts[g->fontCount++] = raw;
+}
+
+void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
+    if (!resources || !pdf_is_dict(ctx, resources)) return;
+
+    pdf_obj* fonts = pdf_dict_get(ctx, resources, PDF_NAME(Font));
+    if (fonts && pdf_is_dict(ctx, fonts)) {
+        const int n = pdf_dict_len(ctx, fonts);
+        for (int i = 0; i < n; ++i) addFont(ctx, pdf_dict_get_val(ctx, fonts, i), g);
+    }
+
+    if (depth >= 3) return;
+    pdf_obj* xobjects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
+    if (!xobjects || !pdf_is_dict(ctx, xobjects)) return;
+    const int n = pdf_dict_len(ctx, xobjects);
+    for (int i = 0; i < n; ++i) {
+        pdf_obj* xo = pdf_dict_get_val(ctx, xobjects, i);
+        if (!xo) continue;
+        pdf_obj* sub = pdf_dict_get(ctx, xo, PDF_NAME(Subtype));
+        if (!sub || !pdf_name_eq(ctx, sub, PDF_NAME(Form))) continue;
+        const int num = pdf_to_num(ctx, xo);
+        bool seen = false;
+        for (int k = 0; k < g->formCount; ++k) seen = seen || g->formNums[k] == num;
+        if (seen || g->formCount >= kMaxForms) continue;
+        g->formNums[g->formCount++] = num;
+        collectFonts(ctx, pdf_dict_get(ctx, xo, PDF_NAME(Resources)), g, depth + 1);
+    }
+}
+
+bool readGeometry(fz_context* ctx, fz_document* doc, int pageIndex, GeomRaw* g) {
+    pdf_page* page = nullptr;
+    fz_var(page);
+
+    fz_try(ctx) {
+        pdf_document* pdoc = pdf_specifics(ctx, doc);
+        if (!pdoc) {
+            g->isPdf = 0;
+            g->ok = 1;
+        } else {
+            g->isPdf = 1;
+            page = pdf_load_page(ctx, pdoc, pageIndex);
+            fz_page* fpage = &page->super;
+
+            const fz_rect crop = fz_bound_page_box(ctx, fpage, FZ_CROP_BOX);
+            g->cropW = crop.x1 - crop.x0;
+            g->cropH = crop.y1 - crop.y0;
+
+            // Boxes are optional and not inheritable, so presence is read from the page dict;
+            // the rectangle (rotation aware) comes from fz_bound_page_box.
+            if (hasKey(ctx, page->obj, PDF_NAME(TrimBox))) {
+                const fz_rect r = fz_bound_page_box(ctx, fpage, FZ_TRIM_BOX);
+                g->hasTrim = 1;
+                g->trim[0] = r.x0 - crop.x0;
+                g->trim[1] = r.y0 - crop.y0;
+                g->trim[2] = r.x1 - crop.x0;
+                g->trim[3] = r.y1 - crop.y0;
+            }
+            if (hasKey(ctx, page->obj, PDF_NAME(BleedBox))) {
+                const fz_rect r = fz_bound_page_box(ctx, fpage, FZ_BLEED_BOX);
+                g->hasBleed = 1;
+                g->bleed[0] = r.x0 - crop.x0;
+                g->bleed[1] = r.y0 - crop.y0;
+                g->bleed[2] = r.x1 - crop.x0;
+                g->bleed[3] = r.y1 - crop.y0;
+            }
+
+            collectFonts(ctx, pdf_dict_get_inheritable(ctx, page->obj, PDF_NAME(Resources)), g, 0);
+            g->ok = 1;
+        }
+    }
+    fz_always(ctx) {
+        if (page) fz_drop_page(ctx, &page->super);
+    }
+    fz_catch(ctx) {
+        const char* message = fz_caught_message(ctx);
+        std::snprintf(g->err, sizeof(g->err), "%s", message ? message : "Failed to read the page boxes.");
+        g->ok = 0;
+    }
+    return g->ok != 0;
+}
+
+}  // namespace
+
+bool PdfSeparationEngine::pageGeometry(int pageIndex, PageGeometry* out, std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!out) {
+        if (error) *error = "Null output.";
+        return false;
+    }
+    *out = PageGeometry();
+    if (!ctx_ || !doc_) {
+        if (error) *error = "No document is loaded.";
+        return false;
+    }
+
+    GeomRaw* raw = new GeomRaw();  // large POD; the heap keeps the stack small
+    std::memset(raw, 0, sizeof(*raw));
+    const bool ok = readGeometry(static_cast<fz_context*>(ctx_), static_cast<fz_document*>(doc_), pageIndex, raw);
+    if (!ok) {
+        if (error) *error = raw->err[0] ? raw->err : "Failed to read the page boxes.";
+        delete raw;
+        return false;
+    }
+
+    try {
+        auto order = [](const float* in, float* o) {
+            o[0] = std::min(in[0], in[2]);
+            o[1] = std::min(in[1], in[3]);
+            o[2] = std::max(in[0], in[2]);
+            o[3] = std::max(in[1], in[3]);
+        };
+        out->available = raw->isPdf != 0;
+        out->cropWidthPt = raw->cropW;
+        out->cropHeightPt = raw->cropH;
+        out->hasTrim = raw->hasTrim != 0;
+        out->hasBleed = raw->hasBleed != 0;
+        order(raw->trim, out->trim);
+        order(raw->bleed, out->bleed);
+        for (int i = 0; i < raw->fontCount; ++i) {
+            FontInfo f;
+            f.name = raw->fonts[i].name;
+            f.embedded = raw->fonts[i].embedded != 0;
+            f.type3 = raw->fonts[i].type3 != 0;
+            out->fonts.push_back(std::move(f));
+        }
+    } catch (...) {
+        delete raw;
+        if (error) *error = "Out of memory.";
+        return false;
+    }
+    delete raw;
+    if (error) error->clear();
+    return true;
+}
+
+#endif  // PDFFIX_HAVE_MUPDF
+
+}  // namespace pdffix

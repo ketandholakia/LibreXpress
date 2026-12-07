@@ -1,0 +1,515 @@
+// Qt-free tests for the desktop core. Builds with or without MuPDF.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "ColorManagement.h"
+#include "ColorReplace.h"
+#include "ObjectModel.h"
+#include "PdfSeparationEngine.h"
+#include "PlateCompositor.h"
+#include "Preflight.h"
+
+using namespace pdffix;
+
+static int g_failures = 0;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+            ++g_failures;                                                        \
+        }                                                                        \
+    } while (0)
+
+static InkPlane makePlane(InkKind kind, const char* name, RgbF solid, std::vector<uint8_t> px) {
+    InkPlane p;
+    p.kind = kind;
+    p.name = name;
+    p.rgb = solid;
+    p.pixels = std::move(px);
+    return p;
+}
+
+// 3 x 1 page. Pixel 0: nothing. Pixel 1: 100% C. Pixel 2: 100% C + 100% M.
+static PageSeparation makePage() {
+    PageSeparation page;
+    page.widthPx = 3;
+    page.heightPx = 1;
+    page.pageWidthPt = 3.f;
+    page.pageHeightPt = 1.f;
+    page.planes.push_back(makePlane(kInkCyan, "Cyan", {0.f, 1.f, 1.f}, {0, 255, 255}));
+    page.planes.push_back(makePlane(kInkMagenta, "Magenta", {1.f, 0.f, 1.f}, {0, 0, 255}));
+    page.planes.push_back(makePlane(kInkYellow, "Yellow", {1.f, 1.f, 0.f}, {0, 0, 0}));
+    page.planes.push_back(makePlane(kInkBlack, "Black", {0.05f, 0.05f, 0.05f}, {0, 0, 0}));
+    page.planes.push_back(
+        makePlane(kInkSpot, "PANTONE 485 C", {0.86f, 0.16f, 0.1f}, {0, 0, 0}));
+    return page;
+}
+
+static void testCompositeBasic() {
+    PageSeparation page = makePage();
+    std::vector<PlateState> states(page.planes.size());
+    auto styles = makePlateStyles(page, states);
+
+    uint8_t out[3 * 4] = {};
+    CHECK(compositeRgba(page, styles, CompositeOptions{}, out, sizeof(out)));
+    CHECK(out[0] == 255 && out[1] == 255 && out[2] == 255 && out[3] == 255);  // paper
+    CHECK(out[4] == 0 && out[5] == 255 && out[6] == 255);                      // cyan
+    CHECK(out[8] == 0 && out[9] == 0 && out[10] == 255);                       // blue overprint
+}
+
+static void testHideAndSolo() {
+    PageSeparation page = makePage();
+    std::vector<PlateState> states(page.planes.size());
+    states[1].visible = false;  // hide magenta
+    auto styles = makePlateStyles(page, states);
+    CHECK(!styles[1].enabled);
+
+    uint8_t out[12] = {};
+    CHECK(compositeRgba(page, styles, CompositeOptions{}, out, sizeof(out)));
+    CHECK(out[8] == 0 && out[9] == 255 && out[10] == 255);  // only cyan remains
+
+    // Solo magenta: cyan must vanish even though it is "visible".
+    states[1].visible = true;
+    states[1].solo = true;
+    styles = makePlateStyles(page, states);
+    CHECK(!styles[0].enabled && styles[1].enabled);
+    CHECK(compositeRgba(page, styles, CompositeOptions{}, out, sizeof(out)));
+    CHECK(out[4] == 255 && out[5] == 255 && out[6] == 255);  // cyan-only pixel is blank
+    CHECK(out[8] == 255 && out[9] == 0 && out[10] == 255);   // magenta only
+}
+
+static void testTacHighlight() {
+    PageSeparation page = makePage();
+    // Make pixel 2 a 400% rich black build.
+    page.planes[2].pixels[2] = 255;
+    page.planes[3].pixels[2] = 255;
+    std::vector<PlateState> states(page.planes.size());
+    states[0].visible = false;  // TAC must ignore visibility
+    auto styles = makePlateStyles(page, states);
+
+    CompositeOptions opt;
+    opt.tacThresholdPercent = 300.f;
+    opt.highlightStrength = 1.f;
+    uint8_t out[12] = {};
+    CHECK(compositeRgba(page, styles, opt, out, sizeof(out)));
+    CHECK(out[8] == 255 && out[9] == 46 && out[10] == 115);  // highlight colour
+    CHECK(!(out[4] == 255 && out[5] == 46));                 // pixel 1 is only 100%
+}
+
+static void testBadInput() {
+    PageSeparation page = makePage();
+    std::vector<PlateState> states(page.planes.size());
+    auto styles = makePlateStyles(page, states);
+    uint8_t out[12] = {};
+    CHECK(!compositeRgba(page, styles, CompositeOptions{}, nullptr, 12));
+    CHECK(!compositeRgba(page, styles, CompositeOptions{}, out, 8));  // stride too small
+    styles.pop_back();
+    CHECK(!compositeRgba(page, styles, CompositeOptions{}, out, 12));
+}
+
+static void testWireFormat() {
+    PageSeparation page = makePage();
+    std::vector<uint8_t> wire = page.toWireFormat();
+    CHECK(wire.size() > 24);
+    CHECK(wire[0] == 'P' && wire[1] == 'D' && wire[2] == 'F' && wire[3] == 'X');
+    CHECK(wire[7] == 1);  // version 1, big-endian
+}
+
+static void testLabAnalytic() {
+    RgbF white = labToSrgbAnalytic({100.f, 0.f, 0.f});
+    RgbF black = labToSrgbAnalytic({0.f, 0.f, 0.f});
+    CHECK(white.r > 0.99f && white.g > 0.99f && white.b > 0.99f);
+    CHECK(black.r < 0.01f && black.g < 0.01f && black.b < 0.01f);
+}
+
+static void testEngineWithoutDocument() {
+    PdfSeparationEngine engine;
+    CHECK(engine.pageCount() == 0);
+    PageSeparation page;
+    std::string err;
+    CHECK(!engine.extractPage(0, 800, &page, &err));
+    CHECK(!err.empty());
+    InkSample sample;
+    CHECK(!engine.sampleInk(0, 0, 0, false, &sample));
+
+    std::string openErr;
+    CHECK(!engine.loadDocument("this-file-does-not-exist.pdf", &openErr));
+    CHECK(!openErr.empty());
+}
+
+
+// ---------------------------------------------------------------------------
+// Object model
+// ---------------------------------------------------------------------------
+
+static ObjColor cmyk(float c, float m, float y, float k) {
+    ObjColor col;
+    col.present = true;
+    col.kind = ColorSpaceKind::Cmyk;
+    col.csName = "DeviceCMYK";
+    col.comps = {c, m, y, k};
+    return col;
+}
+
+static ObjColor spot(const char* name, float tint) {
+    ObjColor col;
+    col.present = true;
+    col.kind = ColorSpaceKind::Separation;
+    col.csName = "Separation";
+    col.colorants = {name};
+    col.comps = {tint};
+    col.hasCmyk = true;
+    col.cmyk[0] = 0.f;
+    col.cmyk[1] = 0.91f;
+    col.cmyk[2] = 0.76f;
+    col.cmyk[3] = 0.f;
+    return col;
+}
+
+static PolyLine rect(float x0, float y0, float x1, float y1, bool clockwise = true) {
+    PolyLine p;
+    p.closed = true;
+    if (clockwise) {
+        p.pts = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    } else {
+        p.pts = {{x0, y0}, {x0, y1}, {x1, y1}, {x1, y0}};
+    }
+    return p;
+}
+
+static PageObject pathObject(float x0, float y0, float x1, float y1) {
+    PageObject o;
+    o.kind = ObjKind::Path;
+    o.x0 = x0;
+    o.y0 = y0;
+    o.x1 = x1;
+    o.y1 = y1;
+    return o;
+}
+
+static void testHitTest() {
+    PageObjects page;
+    // 0: filled square 10..50, cyan
+    PageObject a = pathObject(10, 10, 50, 50);
+    a.fill = cmyk(1, 0, 0, 0);
+    a.polys.push_back(rect(10, 10, 50, 50));
+    // 1: overlapping filled square 30..70, spot (on top)
+    PageObject b = pathObject(30, 30, 70, 70);
+    b.fill = spot("PANTONE 485 C", 1.f);
+    b.polys.push_back(rect(30, 30, 70, 70));
+    // 2: horizontal stroke at y = 90, 2 pt wide
+    PageObject c = pathObject(10, 89, 60, 91);
+    c.stroke = cmyk(0, 0, 0, 1);
+    c.strokeWidthPt = 2.f;
+    PolyLine line;
+    line.pts = {{10, 90}, {60, 90}};
+    c.polys.push_back(line);
+    // 3: donut: outer + inner square, same orientation (nonzero fills the hole)
+    PageObject d = pathObject(100, 100, 200, 200);
+    d.fill = cmyk(0, 1, 0, 0);
+    d.polys.push_back(rect(100, 100, 200, 200));
+    d.polys.push_back(rect(130, 130, 170, 170));
+    // 4: same donut but even-odd (hole is empty)
+    PageObject e = d;
+    e.evenOdd = true;
+    e.fill = cmyk(0, 0, 1, 0);
+    e.x0 = 300; e.x1 = 400;
+    e.polys.clear();
+    e.polys.push_back(rect(300, 100, 400, 200));
+    e.polys.push_back(rect(330, 130, 370, 170));
+    page.objects = {a, b, c, d, e};
+
+    CHECK(hitTest(page, 20, 20, 0.5f) == 0);          // only the first square
+    CHECK(hitTest(page, 40, 40, 0.5f) == 1);          // overlap: topmost wins
+    CHECK(hitTest(page, 250, 250, 0.5f) == -1);       // blank page area
+    CHECK(hitTest(page, 30, 90.8f, 0.5f) == 2);       // on the stroke (within half width)
+    CHECK(hitTest(page, 30, 93.5f, 0.5f) == -1);      // beside the stroke
+    CHECK(hitTest(page, 150, 150, 0.5f) == 3);        // nonzero: hole is filled
+    CHECK(hitTest(page, 350, 150, 0.5f) == -1);       // even-odd: hole is empty
+    CHECK(hitTest(page, 310, 110, 0.5f) == 4);        // even-odd: ring is hit
+    CHECK(hitTest(page, 52.0f, 20, 3.0f) == 0);       // tolerance reaches just outside the edge
+
+    std::vector<int> all = hitTestAll(page, 40, 40, 0.5f);
+    CHECK(all.size() == 2 && all[0] == 1 && all[1] == 0);
+}
+
+static void testSameColorAndTable() {
+    PageObjects page;
+    PageObject a = pathObject(0, 0, 10, 10);
+    a.fill = cmyk(0, 0.91f, 0.76f, 0);
+    a.stroke = cmyk(0, 0, 0, 1);
+    PageObject b = pathObject(20, 0, 30, 10);
+    b.fill = cmyk(0.0004f, 0.9102f, 0.7599f, 0);  // within 0.5 %, same 0.1 % bucket
+    PageObject c = pathObject(40, 0, 50, 10);
+    c.fill = spot("PANTONE 485 C", 1.f);
+    c.stroke = cmyk(0, 0, 0, 1);
+    PageObject d = pathObject(60, 0, 70, 10);
+    d.fill = spot("PANTONE 300 C", 1.f);
+    page.objects = {a, b, c, d};
+
+    CHECK(sameColor(a.fill, b.fill, 0.005f));
+    CHECK(!sameColor(a.fill, b.fill, 0.0001f));
+    CHECK(!sameColor(c.fill, d.fill, 0.5f));  // different colorants never match
+    CHECK(!sameColor(a.fill, c.fill, 0.5f));  // different families never match
+    CHECK(!sameColor(a.fill, ObjColor{}, 0.5f));
+
+    std::vector<int> fills = selectSameColor(page, page.objects[0], ColorRole::Fill, 0.005f);
+    CHECK(fills.size() == 2 && fills[0] == 0 && fills[1] == 1);
+    std::vector<int> strokes = selectSameColor(page, page.objects[0], ColorRole::Stroke, 0.005f);
+    CHECK(strokes.size() == 2 && strokes[0] == 0 && strokes[1] == 2);
+    CHECK(selectSameColor(page, page.objects[1], ColorRole::Stroke, 0.005f).empty());
+
+    std::vector<ColorUsage> table = buildColorTable(page);
+    CHECK(table.size() == 4);
+    // Most used first: black stroke is used twice.
+    CHECK(table[0].total() == 2);
+    int totalUses = 0;
+    for (const ColorUsage& u : table) totalUses += u.total();
+    CHECK(totalUses == 6);  // 4 fills + 2 strokes
+}
+
+static void testDescribe() {
+    CHECK(describeColor(cmyk(0, 0.91f, 0.76f, 0)) == "CMYK 0/91/76/0");
+    CHECK(describeColor(cmyk(0, 0, 0, 1)) == "CMYK 0/0/0/100");
+    CHECK(describeColor(ObjColor{}) == "none");
+
+    const std::string s = describeColor(spot("PANTONE 485 C", 1.f));
+    CHECK(s == "Spot \"PANTONE 485 C\" 100%  (~CMYK 0/91/76/0)");
+
+    ObjColor gray;
+    gray.present = true;
+    gray.kind = ColorSpaceKind::Gray;
+    gray.csName = "DeviceGray";
+    gray.comps = {0.f};
+    CHECK(describeColor(gray) == "Gray K 100%");
+
+    ObjColor rgb;
+    rgb.present = true;
+    rgb.kind = ColorSpaceKind::Rgb;
+    rgb.csName = "DeviceRGB";
+    rgb.comps = {1.f, 0.f, 0.5f};
+    CHECK(describeColor(rgb) == "RGB 255/0/128");
+
+    PageObject o = pathObject(0, 0, 1, 1);
+    o.fill = cmyk(0, 0, 0, 1);
+    o.overprint = true;
+    CHECK(describeObject(o) == "Path  Fill: CMYK 0/0/0/100  [overprint]");
+}
+
+static void testScanWithoutDocument() {
+    PdfSeparationEngine engine;
+    PageObjects objects;
+    std::string err;
+    CHECK(!engine.scanObjects(0, &objects, &err));
+    CHECK(!err.empty());
+}
+
+static void testReplaceRules() {
+    ReplaceRule exact;
+    exact.source = cmyk(0, 0.91f, 0.76f, 0);
+    exact.cmyk[0] = 0.f; exact.cmyk[1] = 1.f; exact.cmyk[2] = 1.f; exact.cmyk[3] = 0.f;
+
+    ReplaceRule spotAnyTint;
+    spotAnyTint.mode = ReplaceRule::Mode::ConvertToCmyk;
+    spotAnyTint.anyTint = true;
+    spotAnyTint.source = spot("PANTONE 485 C", 1.f);
+
+    ReplaceRule allSpots;
+    allSpots.mode = ReplaceRule::Mode::ConvertToCmyk;
+    allSpots.anySpot = true;
+
+    std::vector<ReplaceRule> rules = {exact, spotAnyTint, allSpots};
+
+    // exact CMYK match (within tolerance)
+    CHECK(firstMatchingRule(rules, cmyk(0.001f, 0.912f, 0.759f, 0)) == &rules[0]);
+    CHECK(firstMatchingRule(rules, cmyk(0.2f, 0.912f, 0.759f, 0)) == nullptr);
+    // the 485 spot at any tint hits the specific rule, other spots fall through to "all spots"
+    CHECK(firstMatchingRule(rules, spot("PANTONE 485 C", 0.4f)) == &rules[1]);
+    CHECK(firstMatchingRule(rules, spot("PANTONE 300 C", 1.f)) == &rules[2]);
+    // a missing colour never matches
+    CHECK(firstMatchingRule(rules, ObjColor{}) == nullptr);
+    // process colours are not "spots"
+    CHECK(firstMatchingRule({allSpots}, cmyk(0, 0, 0, 1)) == nullptr);
+
+    CHECK(describeRule(exact) == "CMYK 0/91/76/0  ->  CMYK 0/100/100/0");
+    CHECK(describeRule(allSpots) == "All spot colors  ->  CMYK (from the spot alternate)");
+    CHECK(describeRule(spotAnyTint) ==
+          "Spot \"PANTONE 485 C\" (any tint)  ->  CMYK (from the spot alternate)");
+}
+
+static void testReplaceFileErrors() {
+    ReplaceStats stats;
+    std::string err;
+    std::vector<ReplaceRule> rules(1);
+    rules[0].source = cmyk(0, 0, 0, 1);
+    CHECK(!replaceColorsInFile("this-file-does-not-exist.pdf", "out.pdf", rules, -1, &stats, &err));
+    CHECK(!err.empty());
+    CHECK(!replaceColorsInFile("a.pdf", "a.pdf", rules, -1, &stats, &err));  // same in/out
+    CHECK(!replaceColorsInFile("a.pdf", "b.pdf", {}, -1, &stats, &err));      // no rules
+}
+
+
+static ObjColor rgbColor(float r, float g, float b) {
+    ObjColor col;
+    col.present = true;
+    col.kind = ColorSpaceKind::Rgb;
+    col.comps = {r, g, b};
+    col.hasCmyk = true;
+    col.cmyk[3] = 0.1f;
+    return col;
+}
+
+static const PreflightFinding* findCode(const std::vector<PreflightFinding>& v, const char* code) {
+    for (const PreflightFinding& f : v) if (f.code == code) return &f;
+    return nullptr;
+}
+
+static void testPreflight() {
+    CHECK(std::fabs(colorTacPercent(cmyk(1, 1, 1, 1)) - 400.f) < 0.01f);
+    CHECK(colorTacPercent(spot("PANTONE 485 C", 1.f)) < 0.f);
+    CHECK(colorTacPercent(ObjColor()) < 0.f);
+    CHECK(std::fabs(colorTacPercent(rgbColor(0, 0, 0)) - 10.f) < 0.01f);
+
+    PageObjects page;
+    PageObject a;  // heavy ink
+    a.id = 0; a.fill = cmyk(1, 1, 1, 0.8f);
+    PageObject b;  // RGB fill
+    b.id = 1; b.fill = rgbColor(1, 0, 0);
+    PageObject c;  // hairline stroke
+    c.id = 2; c.stroke = cmyk(0, 0, 0, 1); c.strokeWidthPt = 0.f;
+    PageObject d;  // low-res RGB image
+    d.id = 3; d.kind = ObjKind::Image; d.imageColorspace = "DeviceRGB"; d.imagePpiX = 72; d.imagePpiY = 72;
+    PageObject e;  // small rich-black text
+    e.id = 4; e.kind = ObjKind::Text; e.fill = cmyk(0.6f, 0.4f, 0.4f, 1); e.y0 = 0; e.y1 = 8;
+    PageObject f;  // white overprint
+    f.id = 5; f.fill = cmyk(0, 0, 0, 0); f.overprint = true;
+    PageObject g1, g2;  // spots
+    g1.id = 6; g1.fill = spot("PANTONE 485 C", 1.f);
+    g2.id = 7; g2.fill = spot("PANTONE 485 C", 0.5f);
+    page.objects = {a, b, c, d, e, f, g1, g2};
+
+    PreflightLimits lim;
+    std::vector<PreflightFinding> r = runPreflight(page, lim);
+    CHECK(!r.empty());
+    CHECK(r[0].severity == Severity::Error && r[0].code == "white-overprint");
+    CHECK(findCode(r, "tac") && findCode(r, "tac")->objectIds.size() == 1);  // only a (380%)
+    CHECK(findCode(r, "rgb-color") && findCode(r, "rgb-color")->objectIds.size() == 1);
+    CHECK(findCode(r, "rgb-image"));
+    CHECK(findCode(r, "low-res-image"));
+    CHECK(findCode(r, "hairline") && findCode(r, "hairline")->objectIds.size() == 1);
+    CHECK(findCode(r, "rich-black-text"));
+    const PreflightFinding* sp = findCode(r, "spot-color");
+    CHECK(sp && sp->objectIds.size() == 2);
+    CHECK(r.back().severity == Severity::Info);
+    for (size_t i = 1; i < r.size(); ++i) CHECK(r[i - 1].severity >= r[i].severity);
+
+    // Relaxed limits remove the findings.
+    lim.maxTacPercent = 500; lim.minLineWidthPt = 0; lim.minImagePpi = 50; lim.flagRgb = false;
+    r = runPreflight(page, lim);
+    CHECK(!findCode(r, "tac") && !findCode(r, "hairline") && !findCode(r, "low-res-image"));
+    CHECK(!findCode(r, "rgb-color") && !findCode(r, "rgb-image"));
+
+    PageObjects empty;
+    CHECK(runPreflight(empty, PreflightLimits()).empty());
+    CHECK(formatReport({}).find("No problems") != std::string::npos);
+    CHECK(formatReport(runPreflight(page, PreflightLimits())).find("[ERROR]") == 0);
+    empty.truncated = true;
+    CHECK(findCode(runPreflight(empty, PreflightLimits()), "incomplete-scan"));
+}
+
+static void testPreflightDocument() {
+    PdfSeparationEngine engine;  // no document loaded
+    PreflightLimits lim;
+    int calls = 0;
+    std::vector<PageReport> r = preflightDocument(engine, lim, nullptr, [&](int, int) { ++calls; });
+    CHECK(r.empty() && calls == 0);
+    std::atomic<bool> cancel(true);
+    CHECK(preflightDocument(engine, lim, &cancel, nullptr).empty());
+
+    std::vector<PageReport> pages(3);
+    pages[0].pageIndex = 0; pages[0].scanned = true;
+    pages[1].pageIndex = 1; pages[1].scanned = true;
+    PreflightFinding f; f.severity = Severity::Warning; f.code = "tac"; f.message = "1 object exceeds 300% total ink";
+    pages[1].findings.push_back(f);
+    pages[2].pageIndex = 2; pages[2].scanned = false; pages[2].error = "boom";
+    const std::string text = formatDocumentReport(pages);
+    CHECK(text.find("Page 2\n  [WARN] 1 object exceeds") != std::string::npos);
+    CHECK(text.find("Page 3: could not be checked (boom)") != std::string::npos);
+    CHECK(text.find("1 page(s) without findings.") != std::string::npos);
+    CHECK(text.find("Page 1") == std::string::npos);
+    CHECK(formatDocumentReport({}).find("No pages") != std::string::npos);
+}
+
+static void testGeometryChecks() {
+    PageGeometry g;
+    g.available = true;
+    g.hasTrim = true; g.hasBleed = true;
+    float trim[4] = {100, 100, 500, 400};
+    float bleed[4] = {97, 97, 503, 403};  // 3 pt: smaller than 3 mm
+    for (int i = 0; i < 4; ++i) { g.trim[i] = trim[i]; g.bleed[i] = bleed[i]; }
+    FontInfo a; a.name = "ABCDEF+Arial"; a.embedded = true;
+    FontInfo b; b.name = "Helvetica"; b.embedded = false;
+    FontInfo t3; t3.name = "T3"; t3.type3 = true; t3.embedded = true;
+    g.fonts = {a, b, t3};
+
+    PageObjects page;
+    PageObject edge;   // touches the left trim edge, no bleed
+    edge.id = 0; edge.fill = cmyk(0, 1, 1, 0); edge.x0 = 100; edge.x1 = 200; edge.y0 = 150; edge.y1 = 250;
+    PageObject full;   // extends 10 pt into the bleed
+    full.id = 1; full.fill = cmyk(1, 0, 0, 0); full.x0 = 90; full.x1 = 510; full.y0 = 90; full.y1 = 410;
+    PageObject inner;  // well inside
+    inner.id = 2; inner.fill = cmyk(0, 0, 0, 1); inner.x0 = 150; inner.x1 = 250; inner.y0 = 150; inner.y1 = 250;
+    PageObject white;  // white at the edge is ignored
+    white.id = 3; white.fill = cmyk(0, 0, 0, 0); white.x0 = 100; white.x1 = 150; white.y0 = 100; white.y1 = 150;
+    page.objects = {edge, full, inner, white};
+
+    PreflightLimits lim;
+    std::vector<PreflightFinding> r = runPreflight(page, lim, &g);
+    const PreflightFinding* font = findCode(r, "font-not-embedded");
+    CHECK(font && font->severity == Severity::Error);
+    CHECK(font && font->message.find("Helvetica") != std::string::npos);
+    CHECK(font && font->message.find("Arial") == std::string::npos && font->message.find("T3") == std::string::npos);
+    CHECK(findCode(r, "bleed-box-small"));
+    const PreflightFinding* miss = findCode(r, "bleed-missing");
+    CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    CHECK(!findCode(r, "no-trim-box") && !findCode(r, "no-bleed-box"));
+
+    lim.minBleedPt = 0;  // bleed checks off
+    r = runPreflight(page, lim, &g);
+    CHECK(!findCode(r, "bleed-box-small") && !findCode(r, "bleed-missing"));
+    CHECK(findCode(r, "font-not-embedded"));
+
+    PageGeometry none; none.available = true;
+    r = runPreflight(page, PreflightLimits(), &none);
+    CHECK(findCode(r, "no-trim-box"));
+    g.hasBleed = false;
+    r = runPreflight(page, PreflightLimits(), &g);
+    CHECK(findCode(r, "no-bleed-box") && !findCode(r, "bleed-box-small"));
+    PageGeometry unavailable;  // e.g. not a PDF
+    CHECK(!findCode(runPreflight(page, PreflightLimits(), &unavailable), "no-trim-box"));
+    CHECK(!findCode(runPreflight(page, PreflightLimits(), nullptr), "no-trim-box"));
+}
+
+int main() {
+    testCompositeBasic();
+    testHideAndSolo();
+    testTacHighlight();
+    testBadInput();
+    testWireFormat();
+    testLabAnalytic();
+    testEngineWithoutDocument();
+    testHitTest();
+    testSameColorAndTable();
+    testDescribe();
+    testScanWithoutDocument();
+    testReplaceRules();
+    testReplaceFileErrors();
+    testPreflight();
+    testPreflightDocument();
+    testGeometryChecks();
+    if (g_failures == 0) std::puts("core_test: all passed");
+    return g_failures == 0 ? 0 : 1;
+}

@@ -1,0 +1,137 @@
+# pdffix desktop (Qt 6, Windows)
+
+Desktop port of the pdffix separation viewer. The C++ engine from the Android app
+(`PdfSeparationEngine`, `ColorManagement`) is reused unchanged in `core/`, without JNI.
+
+```
+core/                         Qt-free library
+  PdfSeparationEngine.*       MuPDF rasteriser, one plane per ink (from the Android app)
+  ColorManagement.*           Lab -> sRGB for spot swatches (from the Android app)
+  PlateCompositor.*           plate visibility/solo + TAC highlight -> RGBA (multi-threaded)
+  ObjectModel.*               object list types, hit testing, select-same-color, color table (no MuPDF)
+  ObjectScanner.cpp           custom MuPDF device that records every painted object
+  ColorReplace.*              replace rules + MuPDF color-filter rewrite, saves a new PDF
+  tests/core_test.cpp         Tests that run without MuPDF or Qt
+app/                          Qt Widgets application
+  MainWindow.*                menus, channel panel, TAC panel, hover read-out
+  PageView.*                  pan / zoom canvas
+```
+
+## What it does now
+
+- Open a PDF (Ctrl+O, drag and drop, or `pdffix_desktop.exe file.pdf`), page spinner.
+- Separations panel: every process ink and every spot/Pantone plate, each with a
+  visible checkbox, a Solo checkbox, and mean coverage.
+- Hover read-out in the status bar: position in mm, C/M/Y/K %, TAC, and any spot ink
+  present under the cursor.
+- TAC highlight: paints pixels whose C+M+Y+K total reaches the limit (default 300 %).
+- Mouse wheel zooms at the cursor, drag pans, Ctrl+0 fits, Ctrl+1 is 1:1.
+
+Object inspection (version 0.2):
+
+- **Hover** any object: the "Under cursor" panel shows its kind and its colors exactly as the PDF
+  declares them, e.g. `Path  Fill: Spot "PANTONE 485 C" 100%  (~CMYK 0/91/76/0)  Stroke: CMYK 0/0/0/100 (0.50 pt)`,
+  plus image color space / pixel size / ppi and an overprint flag.
+- **Click** selects the topmost object, Ctrl+click adds/removes. Select > Same fill color
+  (Ctrl+Shift+F) and Same stroke color (Ctrl+Shift+S) select every object matching the reference
+  object's color, within the tolerance set in the Preflight panel (default 0.5 %).
+- **Colors on page** lists every distinct fill/stroke color with usage counts; double-click one to
+  select everything using it.
+- Spot swatches now use the spot's device-RGB alternate (works with ICC disabled), so Pantone
+  plates show their real tint instead of gray.
+
+Known limits of the object pass: objects painted through *tiling patterns* are not listed; soft-mask
+artwork is skipped; clipping is tracked by bounding box only; text is hit-tested by bounds.
+
+Color replace and spot to CMYK (version 0.3):
+
+- Right-click a color in **Colors on page** > *Replace with CMYK...* (dialog with C/M/Y/K), or
+  *Convert this spot to CMYK* (uses the spot's own alternate, every tint), or
+  *Convert all spot colors to CMYK*. Edit > Replace color (Ctrl+R) does the same for the clicked object.
+- Rules collect in the **Replacements** tab (first matching rule wins). *Save as...* (or
+  Edit > Save with replacements as..., Ctrl+Shift+A) writes a NEW PDF; the original is never changed.
+  You are offered to open the result.
+- Replacement is by color value across the page(s), covering fills and strokes: it is not per object.
+  Not processed: annotations, tiling patterns, shadings, images. Form XObjects are rewritten in place.
+- Spot to CMYK accuracy equals the quality of the spot's alternate in the PDF; there is no Pantone
+  library built in (the swatch data is licensed).
+
+Preflight report (version 0.4):
+
+- The Preflight panel lists problems for the current page, errors first: white objects set to
+  overprint, total ink above the limit (300 %), RGB colors and RGB images, Lab colors, images below
+  the minimum resolution (150 ppi), strokes thinner than the minimum width (0.25 pt, 0 pt hairlines
+  always fail), rich black on small text, plus notes for spot colors (one line per plate) and overprint.
+- All limits are editable and the list refreshes immediately. Double-click a finding to select
+  its objects on the page. *Copy report* puts a plain-text report on the clipboard.
+- **Check all pages...** runs the same checks on every page (progress dialog with Cancel) and opens a
+  report grouped by page. Double-click a finding to jump to its page with the objects selected; *Copy report*
+  gives a plain-text report. Limits come from the panel at the time you click; re-run after changing them.
+
+Boxes and fonts (version 0.6): the same report also checks
+- **Fonts**: fonts referenced by the page (including forms on it) that are not embedded (Error; Type 3 counts as embedded).
+  Fonts listed in the page resources but never used are reported too.
+- **Boxes**: a page without a TrimBox (Warning), a TrimBox without a BleedBox (Info), a BleedBox smaller than
+  the minimum bleed (default 3 mm, "Min bleed" in the panel, 0 = off), and artwork that reaches a trim edge but
+  does not extend the minimum bleed beyond it (selectable by double-click). White-only objects are ignored.
+- Page-level findings (fonts, boxes) have no objects to select. Not checked: ArtBox, safety margins, font
+  licensing/subsetting rules, fonts used only inside annotations.
+
+Not in this version: replacing with a spot color, per-object replace, the high-resolution region
+re-render.
+
+## Build on Windows
+
+You need: Visual Studio 2022 (C++ workload), CMake 3.21+, Qt 6.5+ for MSVC 2022 64-bit.
+
+### 1. Build MuPDF (1.25 or newer)
+
+```
+git clone --recursive https://github.com/ArtifexSoftware/mupdf.git C:\src\mupdf
+cd C:\src\mupdf
+git checkout 1.26.0        (or any tag >= 1.25)
+git submodule update --init --recursive
+```
+
+Open `platform\win32\mupdf.sln` in Visual Studio, choose **Release | x64**, and build the
+`libmupdf` and `libthirdparty` projects (building the whole solution also works). The
+libraries land in `platform\win32\x64\Release\` (`libmupdf.lib`, `libthirdparty.lib`,
+sometimes `libresources.lib`). Project layout varies between MuPDF versions, so if a name
+differs, change `PDFFIX_MUPDF_LIB_NAMES` below.
+
+MuPDF's solution defaults to the static runtime (/MT). Qt for MSVC uses the DLL runtime
+(/MD). If the link step reports `LNK2038 RuntimeLibrary mismatch`, change the MuPDF
+projects to **Multi-threaded DLL (/MD)** and rebuild them.
+
+### 2. Configure and build pdffix
+
+From a "x64 Native Tools Command Prompt for VS 2022":
+
+```
+cd pdffix_desktop
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+  -DCMAKE_PREFIX_PATH=C:\Qt\6.8.0\msvc2022_64 ^
+  -DPDFFIX_MUPDF_ROOT=C:\src\mupdf ^
+  -DPDFFIX_MUPDF_LIB_DIR=C:\src\mupdf\platform\win32\x64\Release
+cmake --build build
+build\pdffix_desktop.exe
+```
+
+(Use `-G "Visual Studio 17 2022"` instead of Ninja if you prefer; then add
+`--config Release` to the build command.) The post-build step runs `windeployqt`, so the
+exe starts by double-click.
+
+Run the core tests with `ctest --test-dir build`.
+
+### Optional: LittleCMS
+
+`-DPDFFIX_USE_LCMS2=ON` makes spot-color swatches use lcms2 instead of the built-in
+analytic Lab -> sRGB formula. It is off by default because MuPDF bundles its own
+`lcms2mt`, and linking a second copy can cause duplicate-symbol errors. The analytic
+path is accurate enough for swatches; separations and ink values do not use it.
+
+## Licenses
+
+MuPDF is AGPL-3.0: fine for internal use in your company; if you distribute the app, you must
+publish its source under AGPL or buy Artifex's commercial license. Qt is used under
+LGPLv3 (link dynamically, which this CMake does).

@@ -1,0 +1,124 @@
+cmake_minimum_required(VERSION 3.21)
+
+project(pdffix_desktop VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(PDFFIX_BUILD_APP "Build the Qt desktop application" ON)
+option(PDFFIX_BUILD_TESTS "Build the Qt-free core tests" ON)
+option(PDFFIX_USE_LCMS2 "Link LittleCMS 2 for Lab->sRGB swatches (else analytic fallback)" OFF)
+
+# ---------------------------------------------------------------------------
+# MuPDF (>= 1.25). See README.md for how to build it on Windows.
+#
+#   -DPDFFIX_MUPDF_ROOT=C:/src/mupdf            (folder that contains include/mupdf/fitz.h)
+#   -DPDFFIX_MUPDF_LIB_DIR=C:/src/mupdf/platform/win32/x64/Release
+#
+# Without MuPDF the project still builds, but the engine reports
+# "built without libmupdf" when a document is opened.
+# ---------------------------------------------------------------------------
+set(PDFFIX_MUPDF_ROOT "" CACHE PATH "MuPDF source/install root (contains include/mupdf/fitz.h)")
+set(PDFFIX_MUPDF_LIB_DIR "" CACHE PATH "Folder with libmupdf.lib / libthirdparty.lib (or mupdf.lib)")
+set(PDFFIX_MUPDF_LIB_NAMES "libmupdf;libharfbuzz;libtesseract;libmubarcode;libextract;libpkcs7;libthirdparty;libresources;libleptonica;libzxing;mupdf;mupdf-third"
+    CACHE STRING "Library base names to link when found in PDFFIX_MUPDF_LIB_DIR")
+
+set(PDFFIX_HAVE_MUPDF 0)
+set(PDFFIX_MUPDF_LINK_LIBS "")
+if(PDFFIX_MUPDF_ROOT AND EXISTS "${PDFFIX_MUPDF_ROOT}/include/mupdf/fitz.h")
+    set(_search_dirs "${PDFFIX_MUPDF_LIB_DIR}" "${PDFFIX_MUPDF_ROOT}/lib")
+    foreach(_name IN LISTS PDFFIX_MUPDF_LIB_NAMES)
+        find_library(_mupdf_${_name} NAMES ${_name} PATHS ${_search_dirs} NO_DEFAULT_PATH)
+        if(_mupdf_${_name})
+            list(APPEND PDFFIX_MUPDF_LINK_LIBS "${_mupdf_${_name}}")
+        endif()
+    endforeach()
+    if(PDFFIX_MUPDF_LINK_LIBS)
+        set(PDFFIX_HAVE_MUPDF 1)
+        message(STATUS "pdffix: MuPDF libraries: ${PDFFIX_MUPDF_LINK_LIBS}")
+    else()
+        message(WARNING "pdffix: no MuPDF libraries found in '${PDFFIX_MUPDF_LIB_DIR}'. Building the stub engine.")
+    endif()
+else()
+    message(WARNING "pdffix: PDFFIX_MUPDF_ROOT not set (or include/mupdf/fitz.h missing). Building the stub engine.")
+endif()
+
+# --- LittleCMS (optional) --------------------------------------------------
+set(PDFFIX_HAVE_LCMS2 0)
+if(PDFFIX_USE_LCMS2)
+    find_path(PDFFIX_LCMS2_INCLUDE lcms2.h)
+    find_library(PDFFIX_LCMS2_LIB NAMES lcms2 lcms)
+    if(PDFFIX_LCMS2_INCLUDE AND PDFFIX_LCMS2_LIB)
+        set(PDFFIX_HAVE_LCMS2 1)
+        message(STATUS "pdffix: LittleCMS: ${PDFFIX_LCMS2_LIB}")
+    else()
+        message(WARNING "pdffix: PDFFIX_USE_LCMS2=ON but lcms2 was not found; using the analytic fallback.")
+    endif()
+endif()
+
+# --- core library (no Qt) ---------------------------------------------------
+add_library(pdffix_core STATIC
+    core/PdfSeparationEngine.cpp
+    core/ColorManagement.cpp
+    core/PlateCompositor.cpp
+    core/ObjectModel.cpp
+    core/ObjectScanner.cpp
+    core/ColorReplace.cpp
+    core/PageGeometry.cpp
+    core/Preflight.cpp
+)
+target_include_directories(pdffix_core PUBLIC core)
+target_compile_definitions(pdffix_core PUBLIC
+    PDFFIX_HAVE_MUPDF=${PDFFIX_HAVE_MUPDF}
+    PDFFIX_HAVE_LCMS2=${PDFFIX_HAVE_LCMS2}
+)
+find_package(Threads REQUIRED)
+target_link_libraries(pdffix_core PUBLIC Threads::Threads)
+
+if(PDFFIX_HAVE_MUPDF)
+    target_include_directories(pdffix_core PUBLIC "${PDFFIX_MUPDF_ROOT}/include")
+    target_link_libraries(pdffix_core PUBLIC ${PDFFIX_MUPDF_LINK_LIBS})
+endif()
+if(PDFFIX_HAVE_LCMS2)
+    target_include_directories(pdffix_core PUBLIC "${PDFFIX_LCMS2_INCLUDE}")
+    target_link_libraries(pdffix_core PUBLIC "${PDFFIX_LCMS2_LIB}")
+endif()
+
+if(MSVC)
+    target_compile_options(pdffix_core PUBLIC /utf-8 /permissive-)
+    target_compile_definitions(pdffix_core PUBLIC _CRT_SECURE_NO_WARNINGS NOMINMAX)
+endif()
+
+# --- tests ---------------------------------------------------------------
+if(PDFFIX_BUILD_TESTS)
+    enable_testing()
+    add_executable(core_test core/tests/core_test.cpp)
+    target_link_libraries(core_test PRIVATE pdffix_core)
+    add_test(NAME core_test COMMAND core_test)
+endif()
+
+# --- Qt app ----------------------------------------------------------------
+if(PDFFIX_BUILD_APP)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent)
+    qt_standard_project_setup()
+
+    qt_add_executable(pdffix_desktop WIN32
+        app/main.cpp
+        app/MainWindow.h
+        app/MainWindow.cpp
+        app/PageView.h
+        app/PageView.cpp
+    )
+    target_link_libraries(pdffix_desktop PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent)
+
+    # Copy the Qt runtime next to the exe so it starts by double-click.
+    if(WIN32)
+        find_program(PDFFIX_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
+        if(PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET pdffix_desktop POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:pdffix_desktop>"
+                COMMENT "Running windeployqt")
+        endif()
+    endif()
+endif()

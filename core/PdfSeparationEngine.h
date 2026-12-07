@@ -1,0 +1,167 @@
+#pragma once
+
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace pdffix {
+
+struct PageObjects;
+struct PageGeometry;  // see ObjectModel.h
+
+/** The five plate families pdffix understands. Mirrors `InkKind` on the Kotlin side. */
+enum InkKind : int32_t {
+    kInkCyan = 0,
+    kInkMagenta = 1,
+    kInkYellow = 2,
+    kInkBlack = 3,
+    kInkSpot = 4,
+};
+
+struct RgbF {
+    float r = 0.f;
+    float g = 0.f;
+    float b = 0.f;
+};
+
+struct LabF {
+    float l = 0.f;
+    float a = 0.f;
+    float b = 0.f;
+};
+
+/** One rendered ink plate: an 8-bit grayscale buffer where 0 = no ink, 255 = solid. */
+struct InkPlane {
+    InkKind kind = kInkSpot;
+    /** Spot/Pantone name, e.g. "PANTONE 485 C". Empty for process inks. */
+    std::string name;
+    RgbF rgb;
+    LabF lab;
+    /** Mean ink coverage over the whole plate, 0..100. */
+    float coveragePercent = 0.f;
+    /** width * height bytes, row-major, no padding. */
+    std::vector<uint8_t> pixels;
+};
+
+/** Everything the UI needs about a single page. */
+struct PageSeparation {
+    int pageIndex = 0;
+    int widthPx = 0;
+    int heightPx = 0;
+    /** Page bounds in PostScript points (1/72 in) as MuPDF reports them. */
+    float pageWidthPt = 0.f;
+    float pageHeightPt = 0.f;
+    std::vector<InkPlane> planes;
+
+    /**
+     * Encodes this page for a single JNI crossing. Layout is documented in
+     * PdfSeparationEngine.cpp and mirrored by PdfWireFormat.kt:
+     *
+     *   u32 magic 'PDFX' | u32 version | i32 w | i32 h | f32 wPt | f32 hPt
+     *   i32 channelCount
+     *   per channel: i32 kind | i32 nameLen | name bytes | f32 r,g,b | f32 L,a,b
+     *                | f32 coverage
+     *   payload: width*height bytes per channel, in declaration order
+     */
+    std::vector<uint8_t> toWireFormat() const;
+};
+
+/** Ink percentages under a single pixel, plus Total Area Coverage. */
+struct InkSample {
+    static constexpr int kMaxChannels = 32;
+    int channelCount = 0;
+    /** Per-channel ink coverage 0..100, in page channel order. */
+    float values[kMaxChannels] = {};
+    /** Sum of all channel coverages 0..100*n (the TAC metric). */
+    float tac = 0.f;
+};
+
+/**
+ * Page separation engine.
+ *
+ * Owns the `fz_context` / `fz_document` pair and is safe to call from any thread;
+ * MuPDF itself is single threaded per context so every entry point takes `mutex_`.
+ *
+ * Rendering strategy: a page is rasterised exactly once into a
+ * device-CMYK pixmap that carries one extra plane per active spot separation.
+ * MuPDF's subtractive pixmaps store ink coverage directly (0 = paper, 255 =
+ * solid), so each plane is a straight copy-out of that buffer. Toggling plates,
+ * soloing and TAC analysis are done later by the compositor and never
+ * re-rasterise the document.
+ */
+class PdfSeparationEngine {
+public:
+    PdfSeparationEngine();
+    ~PdfSeparationEngine();
+
+    PdfSeparationEngine(const PdfSeparationEngine&) = delete;
+    PdfSeparationEngine& operator=(const PdfSeparationEngine&) = delete;
+
+    /** True when the build was linked against a real libmupdf. */
+    static bool isMupdfLinked();
+
+    /**
+     * Opens (and holds) a document. On failure returns false and fills `error`.
+     * A previously open document is closed first.
+     */
+    bool loadDocument(const std::string& path, std::string* error);
+
+    int pageCount() const;
+
+    /**
+     * Rasterises one page and extracts every ink plate.
+     *
+     * @param targetWidthPx Raster width in pixels; height follows the page aspect.
+     *                      Clamped to [64, kMaxRasterWidth].
+     * @param out           Filled on success.
+     * @param error         Filled on failure.
+     */
+    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error);
+
+    /**
+     * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
+     * origin) at [scale] pixels per point.
+     */
+    bool extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
+                       PageSeparation* out, std::string* error);
+
+    /**
+     * Reads ink percentages at a pixel of the cached base or region raster.
+     * Returns false when no matching raster is cached or coordinates are out of bounds.
+     */
+    bool sampleInk(int pageIndex, int x, int y, bool fromRegion, InkSample* out) const;
+
+    /**
+     * Object-model pass: records every painted object of a page (original colour space and
+     * values, clipped bounds, flattened path geometry). Coordinates are page points from the
+     * crop box's top-left, independent of any raster width. Implemented in ObjectScanner.cpp.
+     */
+    bool scanObjects(int pageIndex, PageObjects* out, std::string* error);
+
+    /** Page boxes (Trim / Bleed) and fonts of a PDF page. Implemented in PageGeometry.cpp. */
+    bool pageGeometry(int pageIndex, PageGeometry* out, std::string* error);
+
+    static constexpr int kMaxRasterWidth = 4096;
+
+private:
+    struct CachedRaster {
+        int pageIndex = -1;
+        int width = 0;
+        int height = 0;
+        int stride = 0;
+        int components = 0;
+        int spots = 0;
+        std::vector<uint8_t> samples;
+    };
+
+    void closeDocumentLocked();
+
+    mutable std::mutex mutex_;
+    void* ctx_ = nullptr;  // fz_context*
+    void* doc_ = nullptr;  // fz_document*
+    CachedRaster baseRaster_;
+    CachedRaster regionRaster_;
+};
+
+}  // namespace pdffix

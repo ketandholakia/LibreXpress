@@ -1,0 +1,68 @@
+@echo off
+setlocal EnableExtensions
+
+rem pdffix_desktop one-command Release build (Ninja + MSVC 2022 x64).
+rem Override these variables before running, or edit the defaults.
+if not defined PDFFIX_QT_PREFIX set "PDFFIX_QT_PREFIX=C:\Qt\6.8.3\msvc2022_64"
+if not defined PDFFIX_MUPDF_ROOT set "PDFFIX_MUPDF_ROOT=C:\src\mupdf"
+if not defined PDFFIX_MUPDF_LIB_DIR set "PDFFIX_MUPDF_LIB_DIR=%PDFFIX_MUPDF_ROOT%\platform\win32\x64\Release"
+if not defined PDFFIX_PY_SCRIPTS set "PDFFIX_PY_SCRIPTS=C:\Users\Ketan\AppData\Local\MacroVix\tools\python-3.13.16-x64\Scripts"
+
+set "ROOT=%~dp0"
+if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+
+rem vcvars64 appends to PATH. The inherited PATH on this machine is already
+rem near cmd.exe's 8191-character limit, so start from the system minimum.
+set "PATH=C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem"
+
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not exist "%VSWHERE%" (
+  echo ERROR: vswhere.exe not found. Install VS 2022 Build Tools with the C++ workload.
+  exit /b 1
+)
+for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSINSTALL=%%i"
+if not defined VSINSTALL (
+  echo ERROR: no Visual Studio install with the MSVC x64 tools was found.
+  exit /b 1
+)
+call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" >nul
+if errorlevel 1 exit /b 1
+
+if exist "%PDFFIX_PY_SCRIPTS%\cmake.exe" set "PATH=%PDFFIX_PY_SCRIPTS%;%PATH%"
+set "CMAKE=cmake"
+set "CTEST=ctest"
+set "NINJA=ninja"
+if exist "%PDFFIX_PY_SCRIPTS%\cmake.exe" set "CMAKE=%PDFFIX_PY_SCRIPTS%\cmake.exe"
+if exist "%PDFFIX_PY_SCRIPTS%\ctest.exe" set "CTEST=%PDFFIX_PY_SCRIPTS%\ctest.exe"
+if exist "%PDFFIX_PY_SCRIPTS%\ninja.exe" set "NINJA=%PDFFIX_PY_SCRIPTS%\ninja.exe"
+
+if not exist "%PDFFIX_QT_PREFIX%\bin\windeployqt.exe" (
+  echo ERROR: Qt not found at "%PDFFIX_QT_PREFIX%".
+  exit /b 1
+)
+if not exist "%PDFFIX_MUPDF_ROOT%\include\mupdf\fitz.h" (
+  echo ERROR: MuPDF headers not found under "%PDFFIX_MUPDF_ROOT%".
+  exit /b 1
+)
+if not exist "%PDFFIX_MUPDF_LIB_DIR%\libmupdf.lib" (
+  echo ERROR: libmupdf.lib not found in "%PDFFIX_MUPDF_LIB_DIR%".
+  exit /b 1
+)
+
+rem MuPDF 1.28 splits its dependencies into separate static libraries.
+set "MUPDF_LIBS=libmupdf;libharfbuzz;libtesseract;libmubarcode;libextract;libpkcs7;libthirdparty;libresources;libleptonica;libzxing"
+
+"%CMAKE%" -S "%ROOT%" -B "%ROOT%\build" -G Ninja ^
+  -DCMAKE_BUILD_TYPE=Release ^
+  -DCMAKE_MAKE_PROGRAM="%NINJA%" ^
+  -DCMAKE_PREFIX_PATH="%PDFFIX_QT_PREFIX%" ^
+  -DPDFFIX_MUPDF_ROOT="%PDFFIX_MUPDF_ROOT%" ^
+  -DPDFFIX_MUPDF_LIB_DIR="%PDFFIX_MUPDF_LIB_DIR%" ^
+  "-DPDFFIX_MUPDF_LIB_NAMES=%MUPDF_LIBS%"
+if errorlevel 1 exit /b 1
+
+"%CMAKE%" --build "%ROOT%\build"
+if errorlevel 1 exit /b 1
+
+"%CTEST%" --test-dir "%ROOT%\build" --output-on-failure
+exit /b %errorlevel%

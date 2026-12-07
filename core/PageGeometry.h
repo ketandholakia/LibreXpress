@@ -1,0 +1,31 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace pdffix {
+
+/** A font referenced by a page (or by a form on it). */
+struct FontInfo {
+    std::string name;  // BaseFont, e.g. "ABCDEF+Helvetica-Bold"
+    bool embedded = false;
+    bool type3 = false;  // Type 3 fonts live in the file by construction
+};
+
+/**
+ * Page boxes and fonts. Boxes are rectangles in the same space as the object model:
+ * points from the crop box's top-left, y down (x0 < x1, y0 < y1).
+ */
+struct PageGeometry {
+    /** False when the document is not a PDF or the read failed; geometry checks are skipped. */
+    bool available = false;
+    float cropWidthPt = 0.f;
+    float cropHeightPt = 0.f;
+    bool hasTrim = false;
+    bool hasBleed = false;
+    float trim[4] = {0.f, 0.f, 0.f, 0.f};
+    float bleed[4] = {0.f, 0.f, 0.f, 0.f};
+    std::vector<FontInfo> fonts;
+};
+
+}  // namespace pdffix

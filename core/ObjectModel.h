@@ -1,0 +1,140 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "PdfSeparationEngine.h"  // RgbF
+
+// MuPDF's own typedef names; forward-declared so this header needs no MuPDF include.
+struct fz_context;
+struct fz_colorspace;
+
+namespace pdffix {
+
+/** Colour space family of an object's fill or stroke, as the PDF declared it. */
+enum class ColorSpaceKind {
+    None,
+    Gray,
+    Rgb,
+    Cmyk,
+    Lab,
+    Indexed,
+    Separation,  // one named colorant: spot / Pantone
+    DeviceN,     // several named colorants
+    Other,
+};
+
+/**
+ * A colour exactly as the PDF specifies it (original colour space and components),
+ * plus device-space equivalents for display.
+ */
+struct ObjColor {
+    bool present = false;
+    ColorSpaceKind kind = ColorSpaceKind::None;
+    /** Colour space name reported by MuPDF, e.g. "DeviceCMYK", "Separation", or an ICC profile name. */
+    std::string csName;
+    /** Colorant names for Separation / DeviceN (e.g. "PANTONE 485 C"). */
+    std::vector<std::string> colorants;
+    /** Original components, 0..1 (Lab uses its natural ranges; Indexed holds the index). */
+    std::vector<float> comps;
+    /** DeviceCMYK equivalent (0..1), e.g. the alternate of a spot color at this tint. */
+    bool hasCmyk = false;
+    float cmyk[4] = {0.f, 0.f, 0.f, 0.f};
+    /** sRGB-ish device RGB equivalent (0..1). */
+    bool hasRgb = false;
+    RgbF rgb;
+};
+
+enum class ObjKind { Path, Text, Image, ImageMask, Shading };
+
+struct PointF {
+    float x = 0.f;
+    float y = 0.f;
+};
+
+/** One flattened subpath in page points. */
+struct PolyLine {
+    std::vector<PointF> pts;
+    bool closed = false;
+};
+
+/**
+ * One painted object. All coordinates are PDF points measured from the top-left of the
+ * page's crop box (y grows downward), i.e. page pixel = point * widthPx / pageWidthPt.
+ */
+struct PageObject {
+    int id = 0;
+    ObjKind kind = ObjKind::Path;
+
+    ObjColor fill;    // present for filled paths, text, image masks
+    ObjColor stroke;  // present for stroked paths / text
+    float strokeWidthPt = 0.f;
+    float alpha = 1.f;
+    bool overprint = false;
+
+    /** Bounds after intersecting with the active clip. */
+    float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f;
+
+    bool evenOdd = false;
+    /** Flattened geometry for paths (fill outline or stroke centre line). Empty = bounds only. */
+    std::vector<PolyLine> polys;
+
+    // Images only.
+    std::string imageColorspace;
+    int imageWidthPx = 0;
+    int imageHeightPx = 0;
+    float imagePpiX = 0.f;
+    float imagePpiY = 0.f;
+};
+
+struct PageObjects {
+    int pageIndex = -1;
+    float pageWidthPt = 0.f;
+    float pageHeightPt = 0.f;
+    /** In paint order: later objects are on top. */
+    std::vector<PageObject> objects;
+    /** True when the scan stopped early (object limit or an internal error). */
+    bool truncated = false;
+};
+
+enum class ColorRole { Fill, Stroke };
+
+/** Compares two colours: same family, same colorants, every component within `tol` (0..1). */
+bool sameColor(const ObjColor& a, const ObjColor& b, float tol);
+
+/** Index of the topmost object under the point, or -1. `tolerancePt` widens thin shapes/strokes. */
+int hitTest(const PageObjects& page, float xPt, float yPt, float tolerancePt);
+
+/** All objects under the point, topmost first. */
+std::vector<int> hitTestAll(const PageObjects& page, float xPt, float yPt, float tolerancePt);
+
+/** Ids of every object whose fill (or stroke) matches the reference object's. */
+std::vector<int> selectSameColor(const PageObjects& page, const PageObject& reference,
+                                 ColorRole role, float tol);
+
+/** One distinct colour used on the page and the objects that use it. */
+struct ColorUsage {
+    ObjColor color;
+    std::vector<int> fillIds;
+    std::vector<int> strokeIds;
+    int total() const { return static_cast<int>(fillIds.size() + strokeIds.size()); }
+};
+
+/** Distinct colours (grouped to ~0.1 % per component), most used first. */
+std::vector<ColorUsage> buildColorTable(const PageObjects& page);
+
+/**
+ * Captures a colour exactly as the scanner does (original colour space, components, colorants,
+ * CMYK/RGB equivalents). Used by the replace pass so both agree on what "the same colour" is.
+ * Returns false when MuPDF is not linked or the colour cannot be read.
+ */
+bool captureObjColor(fz_context* ctx, fz_colorspace* cs, const float* color, ObjColor* out);
+
+/** Human-readable colour, e.g. `Separation "PANTONE 485 C" 100%  (CMYK 0/91/76/0)`. */
+std::string describeColor(const ObjColor& color);
+
+/** Human-readable object summary (kind, fill, stroke, size). */
+std::string describeObject(const PageObject& object);
+
+}  // namespace pdffix
