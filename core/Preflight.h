@@ -10,6 +10,8 @@
 
 namespace pdffix {
 
+struct PreflightProfile;
+
 enum class Severity { Info, Warning, Error };
 
 /** Thresholds for the checks. Defaults are common offset-print values; adjust per job. */
@@ -49,6 +51,8 @@ float colorTacPercent(const ObjColor& color);
 /** Runs every object-level check on one page. Errors first, then warnings, then info. */
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
                                            const PageGeometry* geometry = nullptr);
+std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
+                                           const PageGeometry* geometry = nullptr);
 
 /** Plain-text report, one finding per line. */
 std::string formatReport(const std::vector<PreflightFinding>& findings);
@@ -70,6 +74,9 @@ struct PageReport {
  * Runs on the calling thread; the engine serialises its own calls.
  */
 std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightLimits& limits,
+                                           const std::atomic<bool>* cancel,
+                                           const std::function<void(int, int)>& progress);
+std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
                                           const std::atomic<bool>* cancel,
                                           const std::function<void(int, int)>& progress);
 

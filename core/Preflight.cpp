@@ -1,4 +1,5 @@
 #include "Preflight.h"
+#include "PreflightProfile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,8 +66,11 @@ float colorTacPercent(const ObjColor& c) {
     return -1.f;
 }
 
-std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
-                                           const PageGeometry* geometry) {
+namespace {
+
+std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const PreflightLimits& limits,
+                                               const PageGeometry* geometry,
+                                               const std::map<std::string, PreflightRuleConfig>* rules) {
     std::vector<PreflightFinding> out;
 
     std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, rgbImageIds,
@@ -133,6 +137,13 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
     }
 
     auto add = [&](Severity sev, const char* code, std::string message, std::vector<int> ids) {
+        if (rules) {
+            const auto configured = rules->find(code);
+            if (configured != rules->end()) {
+                if (!configured->second.enabled) return;
+                sev = configured->second.severity;
+            }
+        }
         PreflightFinding f;
         f.severity = sev;
         f.code = code;
@@ -275,6 +286,18 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
     return out;
 }
 
+}  // namespace
+
+std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
+                                           const PageGeometry* geometry) {
+    return runPreflightImpl(page, limits, geometry, nullptr);
+}
+
+std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
+                                           const PageGeometry* geometry) {
+    return runPreflightImpl(page, profile.limits, geometry, &profile.rules);
+}
+
 std::string formatReport(const std::vector<PreflightFinding>& findings) {
     if (findings.empty()) return "No problems found on this page.\n";
     std::string text;
@@ -300,6 +323,29 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             std::string ignored;
             const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
             report.findings = runPreflight(objects, limits, haveGeometry ? &geometry : nullptr);
+        }
+        reports.push_back(std::move(report));
+        if (progress) progress(i + 1, total);
+    }
+    return reports;
+}
+
+std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
+                                          const std::atomic<bool>* cancel,
+                                          const std::function<void(int, int)>& progress) {
+    std::vector<PageReport> reports;
+    const int total = engine.pageCount();
+    for (int i = 0; i < total; ++i) {
+        if (cancel && cancel->load()) break;
+        PageReport report;
+        report.pageIndex = i;
+        PageObjects objects;
+        report.scanned = engine.scanObjects(i, &objects, &report.error);
+        if (report.scanned) {
+            PageGeometry geometry;
+            std::string ignored;
+            const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
+            report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr);
         }
         reports.push_back(std::move(report));
         if (progress) progress(i + 1, total);

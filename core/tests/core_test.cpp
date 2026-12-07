@@ -419,6 +419,12 @@ static void testPreflight() {
     CHECK(runPreflight(empty, PreflightLimits()).empty());
     CHECK(formatReport({}).find("No problems") != std::string::npos);
     CHECK(formatReport(runPreflight(page, PreflightLimits())).find("[ERROR]") == 0);
+    PreflightProfile profile = labelFlexoProfile();
+    profile.rules["tac"].enabled = false;
+    profile.rules["rgb-color"].severity = Severity::Error;
+    const auto profiled = runPreflight(page, profile);
+    CHECK(!findCode(profiled, "tac"));
+    CHECK(findCode(profiled, "rgb-color") && findCode(profiled, "rgb-color")->severity == Severity::Error);
     empty.truncated = true;
     CHECK(findCode(runPreflight(empty, PreflightLimits()), "incomplete-scan"));
 }
