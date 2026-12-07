@@ -66,6 +66,7 @@ add_library(pdffix_core STATIC
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
     core/PageGeometry.cpp
+    core/PageBoxes.cpp
     core/Preflight.cpp
     core/PreflightProfile.cpp
     core/PreflightReport.cpp

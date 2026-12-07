@@ -47,8 +47,8 @@ struct GeomRaw {
     int isPdf;
     int transparencyUsed;
     float cropW, cropH;
-    int hasTrim, hasBleed;
-    float trim[4], bleed[4];
+    int hasTrim, hasBleed, hasArt;
+    float media[4], crop[4], trim[4], bleed[4], art[4];
     int fontCount;
     FontRaw fonts[kMaxFonts];
     int formCount;
@@ -189,6 +189,15 @@ bool readGeometry(fz_context* ctx, fz_document* doc, int pageIndex, GeomRaw* g) 
             const fz_rect crop = fz_bound_page_box(ctx, fpage, FZ_CROP_BOX);
             g->cropW = crop.x1 - crop.x0;
             g->cropH = crop.y1 - crop.y0;
+            const fz_rect media = fz_bound_page_box(ctx, fpage, FZ_MEDIA_BOX);
+            g->media[0] = media.x0 - crop.x0;
+            g->media[1] = media.y0 - crop.y0;
+            g->media[2] = media.x1 - crop.x0;
+            g->media[3] = media.y1 - crop.y0;
+            g->crop[0] = 0.f;
+            g->crop[1] = 0.f;
+            g->crop[2] = g->cropW;
+            g->crop[3] = g->cropH;
 
             // Boxes are optional and not inheritable, so presence is read from the page dict;
             // the rectangle (rotation aware) comes from fz_bound_page_box.
@@ -207,6 +216,14 @@ bool readGeometry(fz_context* ctx, fz_document* doc, int pageIndex, GeomRaw* g) 
                 g->bleed[1] = r.y0 - crop.y0;
                 g->bleed[2] = r.x1 - crop.x0;
                 g->bleed[3] = r.y1 - crop.y0;
+            }
+            if (hasKey(ctx, page->obj, PDF_NAME(ArtBox))) {
+                const fz_rect r = fz_bound_page_box(ctx, fpage, FZ_ART_BOX);
+                g->hasArt = 1;
+                g->art[0] = r.x0 - crop.x0;
+                g->art[1] = r.y0 - crop.y0;
+                g->art[2] = r.x1 - crop.x0;
+                g->art[3] = r.y1 - crop.y0;
             }
 
             collectFonts(ctx, pdf_dict_get_inheritable(ctx, page->obj, PDF_NAME(Resources)), g, 0);
@@ -266,9 +283,13 @@ bool PdfSeparationEngine::pageGeometry(int pageIndex, PageGeometry* out, std::st
         out->cropHeightPt = raw->cropH;
         out->hasTrim = raw->hasTrim != 0;
         out->hasBleed = raw->hasBleed != 0;
+        out->hasArt = raw->hasArt != 0;
         out->transparencyUsed = raw->transparencyUsed != 0;
+        order(raw->media, out->media);
+        order(raw->crop, out->crop);
         order(raw->trim, out->trim);
         order(raw->bleed, out->bleed);
+        order(raw->art, out->art);
         for (int i = 0; i < raw->fontCount; ++i) {
             FontInfo f;
             f.name = raw->fonts[i].name;

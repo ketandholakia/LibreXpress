@@ -15,6 +15,7 @@
 #include "Preflight.h"
 #include "PreflightProfile.h"
 #include "PreflightReport.h"
+#include "PageBoxes.h"
 #include "TextOutline.h"
 
 using namespace pdffix;
@@ -712,6 +713,115 @@ static void testLazyReverseRaster() {
     CHECK(rasterCount == 0 && disabled.size() == 1);
     CHECK(!findCode(disabled[0].findings, "reverse-text-small"));
 }
+
+static void testPageBoxes() {
+    const float trim[4] = {10.f, 20.f, 100.f, 200.f};
+    float bleed[4] = {};
+    bleedFromTrim(trim, 72.f / 25.4f * 3.f, bleed);
+    CHECK(std::fabs(bleed[0] - (trim[0] - 72.f / 25.4f * 3.f)) < 0.001f);
+    CHECK(std::fabs(bleed[3] - (trim[3] + 72.f / 25.4f * 3.f)) < 0.001f);
+    CHECK(validPageBox(trim));
+    const float bad[4] = {10.f, 20.f, 10.f, 200.f};
+    CHECK(!validPageBox(bad));
+    float safe[4] = {};
+    CHECK(insetPageBox(trim, 8.504f, safe));
+    CHECK(std::fabs(safe[0] - 18.504f) < 0.001f);
+    CHECK(std::fabs(safe[3] - 191.496f) < 0.001f);
+    CHECK(!insetPageBox(trim, 60.f, safe));
+    const std::string fixture = std::string(PDFFIX_TESTDATA_DIR) + "/page_boxes_phase2.pdf";
+    PdfSeparationEngine before;
+    std::string error;
+    CHECK(before.loadDocument(fixture, &error));
+    PageGeometry original;
+    CHECK(before.pageGeometry(0, &original, &error));
+    CHECK(original.available && original.hasTrim && original.hasBleed && original.hasArt);
+    CHECK(std::fabs(original.cropWidthPt - 270.f) < 0.01f);
+    CHECK(std::fabs(original.cropHeightPt - 380.f) < 0.01f);
+    CHECK(std::fabs(original.crop[2] - 270.f) < 0.01f);
+    CHECK(std::fabs(original.media[0] + 30.f) < 0.01f);
+    CHECK(std::fabs(original.media[1] + 20.f) < 0.01f);
+    CHECK(std::fabs(original.trim[0] - 17.f) < 0.01f);
+    CHECK(std::fabs(original.trim[1] - 15.f) < 0.01f);
+    CHECK(std::fabs(original.trim[2] - 254.f) < 0.01f);
+    CHECK(std::fabs(original.trim[3] - 355.f) < 0.01f);
+    std::printf("Rotated boxes: media %.2f %.2f %.2f %.2f, trim %.2f %.2f %.2f %.2f\n",
+                original.media[0], original.media[1], original.media[2], original.media[3],
+                original.trim[0], original.trim[1], original.trim[2], original.trim[3]);
+    BoxChange edit;
+    edit.pageIndex = 0;
+    edit.setTrim = edit.setBleed = edit.setArt = true;
+    for (int i = 0; i < 4; ++i) {
+        edit.trim[i] = original.trim[i];
+        edit.art[i] = original.art[i];
+    }
+    edit.trim[0] += 2; edit.trim[1] += 3;
+    edit.trim[2] -= 4; edit.trim[3] -= 5;
+    bleedFromTrim(edit.trim, 6.f, edit.bleed);
+    edit.art[0] += 1; edit.art[1] += 2;
+    const std::string output = "page_boxes_roundtrip_test.pdf";
+    std::remove(output.c_str());
+    CHECK(writePageBoxes(fixture, output, {edit}, &error));
+    {
+        PdfSeparationEngine after;
+        CHECK(after.loadDocument(output, &error));
+        PageGeometry result;
+        CHECK(after.pageGeometry(0, &result, &error));
+        for (int i = 0; i < 4; ++i) {
+            CHECK(std::fabs(result.trim[i] - edit.trim[i]) < 0.025f);
+            CHECK(std::fabs(result.bleed[i] - edit.bleed[i]) < 0.025f);
+            CHECK(std::fabs(result.art[i] - edit.art[i]) < 0.025f);
+            CHECK(std::fabs(result.media[i] - original.media[i]) < 0.025f);
+            CHECK(std::fabs(result.crop[i] - original.crop[i]) < 0.025f);
+        }
+        PageObjects oldObjects, newObjects;
+        CHECK(before.scanObjects(0, &oldObjects, &error));
+        CHECK(after.scanObjects(0, &newObjects, &error));
+        CHECK(oldObjects.objects.size() == newObjects.objects.size());
+    }
+    auto contentBytes = [](const std::string& path) {
+        const std::string bytes = [&]() {
+            std::ifstream file(path, std::ios::binary);
+            return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        }();
+        const auto stream = bytes.find("stream\n");
+        return stream == std::string::npos ? std::string() : bytes.substr(stream + 7, 27);
+    };
+    CHECK(!contentBytes(fixture).empty() && contentBytes(fixture) == contentBytes(output));
+    CHECK(!writePageBoxes(fixture, output, {edit}, &error));
+    CHECK(error.find("exists") != std::string::npos);
+    std::remove(output.c_str());
+
+    PdfSeparationEngine rotated;
+    CHECK(rotated.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/rotated.pdf", &error));
+    PageGeometry rotatedGeometry;
+    CHECK(rotated.pageGeometry(0, &rotatedGeometry, &error));
+    CHECK(rotatedGeometry.crop[0] == 0.f && rotatedGeometry.crop[1] == 0.f);
+    CHECK(rotatedGeometry.crop[2] == rotatedGeometry.cropWidthPt);
+
+    PdfSeparationEngine missing;
+    const std::string missingFile = std::string(PDFFIX_TESTDATA_DIR) + "/page_boxes_missing.pdf";
+    CHECK(missing.loadDocument(missingFile, &error));
+    PageGeometry empty;
+    CHECK(missing.pageGeometry(0, &empty, &error));
+    CHECK(!empty.hasTrim && !empty.hasBleed && !empty.hasArt);
+    BoxChange create;
+    create.setTrim = create.setBleed = create.setArt = true;
+    const float newTrim[4] = {20.f, 25.f, 350.f, 245.f};
+    for (int i = 0; i < 4; ++i) create.trim[i] = create.art[i] = newTrim[i];
+    bleedFromTrim(create.trim, 5.f, create.bleed);
+    const std::string createdPath = "page_boxes_created_test.pdf";
+    std::remove(createdPath.c_str());
+    CHECK(writePageBoxes(missingFile, createdPath, {create}, &error));
+    {
+        PdfSeparationEngine created;
+        CHECK(created.loadDocument(createdPath, &error));
+        PageGeometry made;
+        CHECK(created.pageGeometry(0, &made, &error));
+        CHECK(made.hasTrim && made.hasBleed && made.hasArt);
+        CHECK(std::fabs(made.bleed[0] - 15.f) < 0.025f);
+    }
+    std::remove(createdPath.c_str());
+}
 #endif
 
 static PageSeparation makeSep(int w, int h, uint8_t fill) {
@@ -782,6 +892,19 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "Cannot open: %s\n", error.c_str());
             return 1;
         }
+        if (argc > 2 && std::strcmp(argv[2], "geometry") == 0) {
+            PageGeometry g;
+            if (!engine.pageGeometry(0, &g, &error)) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 1;
+            }
+            for (const auto& box : {std::make_pair("MediaBox", g.media), std::make_pair("CropBox", g.crop),
+                                     std::make_pair("BleedBox", g.bleed), std::make_pair("TrimBox", g.trim),
+                                     std::make_pair("ArtBox", g.art)})
+                std::printf("%s: %.3f %.3f %.3f %.3f\n", box.first,
+                            box.second[0], box.second[1], box.second[2], box.second[3]);
+            return 0;
+        }
         auto profile = labelFlexoProfile();
         if (argc > 2 && std::strcmp(argv[2], "objects") == 0) {
             PageObjects objects;
@@ -833,6 +956,7 @@ int main(int argc, char** argv) {
 #if PDFFIX_HAVE_MUPDF
     testIccImageFixture();
     testLazyReverseRaster();
+    testPageBoxes();
 #endif
     testTextOutline();
     if (g_failures == 0) std::puts("core_test: all passed");

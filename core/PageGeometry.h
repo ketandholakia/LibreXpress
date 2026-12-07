@@ -23,9 +23,13 @@ struct PageGeometry {
     float cropHeightPt = 0.f;
     bool hasTrim = false;
     bool hasBleed = false;
+    bool hasArt = false;
     bool transparencyUsed = false;
+    float media[4] = {0.f, 0.f, 0.f, 0.f};
+    float crop[4] = {0.f, 0.f, 0.f, 0.f};
     float trim[4] = {0.f, 0.f, 0.f, 0.f};
     float bleed[4] = {0.f, 0.f, 0.f, 0.f};
+    float art[4] = {0.f, 0.f, 0.f, 0.f};
     std::vector<FontInfo> fonts;
 };
 
