@@ -20,6 +20,7 @@
 #include "PageBoxes.h"
 #include "TextOutline.h"
 #include "SpotPlateCompare.h"
+#include "PlateRegionCompare.h"
 
 using namespace pdffix;
 
@@ -56,6 +57,21 @@ static PageSeparation makePage() {
     page.planes.push_back(
         makePlane(kInkSpot, "PANTONE 485 C", {0.86f, 0.16f, 0.1f}, {0, 0, 0}));
     return page;
+}
+
+static void testPlateRegionComparison() {
+    auto before = makePage();
+    auto after = before;
+    after.widthPx = 5;
+    after.heightPx = 1;
+    for (auto& plane : after.planes) {
+        plane.pixels = {253, plane.pixels[0], plane.pixels[1], plane.pixels[2], 197};
+    }
+    auto same = comparePlateRegions(before, {0, 0, 3, 1}, after, {1, 0, 3, 1}, 0);
+    CHECK(same.comparable && same.worstDiffPercent == 0.f);
+    auto changed = comparePlateRegions(before, {0, 0, 3, 1}, after, {0, 0, 3, 1}, 0);
+    CHECK(changed.comparable && changed.worstDiffPercent > 0.f);
+    CHECK(!comparePlateRegions(before, {0, 0, 4, 1}, after, {1, 0, 4, 1}, 0).comparable);
 }
 
 static void testCompositeBasic() {
@@ -1316,6 +1332,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     testCompositeBasic();
+    testPlateRegionComparison();
     testHideAndSolo();
     testTacHighlight();
     testBadInput();

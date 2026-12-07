@@ -72,6 +72,7 @@ add_library(pdffix_core STATIC
     core/PreflightReport.cpp
     core/TextOutline.cpp
     core/SpotPlateCompare.cpp
+    core/PlateRegionCompare.cpp
     core/Fixups.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
@@ -106,6 +107,8 @@ if(PDFFIX_BUILD_TESTS)
     if(PDFFIX_HAVE_MUPDF)
         add_executable(phase3_spike spikes/phase3_spike.cpp)
         target_link_libraries(phase3_spike PRIVATE pdffix_core)
+        add_executable(phase4_bleed_spike spikes/phase4_bleed_spike.cpp)
+        target_link_libraries(phase4_bleed_spike PRIVATE pdffix_core)
         add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
     endif()

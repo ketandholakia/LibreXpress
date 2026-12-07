@@ -1,0 +1,18 @@
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+page=1 rotate? trim before=[0.000 0.000 200.000 200.000] after=[8.504 8.504 208.504 208.504] bleed after=[0.000 0.000 217.008 217.008] crop after=[0.000 0.000 217.008 217.008]
+page=1 preflight bleed-missing before=1 after=1 bleed-box-small before=1 after=0
+page=1 inside region pixels before=400x400 after=400x400 plateNames before: Cyan Magenta Yellow Black SpotBlue after: Cyan Magenta Yellow Black SpotBlue
+page=1 inside-trim comparable=1 worstPlate=SpotBlue worstDiffPercent=0.000000 note=
+page=2 rotate? trim before=[0.000 0.000 200.000 200.000] after=[8.504 8.504 208.504 208.504] bleed after=[0.000 0.000 217.008 217.008] crop after=[0.000 0.000 217.008 217.008]
+page=2 preflight bleed-missing before=1 after=1 bleed-box-small before=1 after=0
+page=2 inside region pixels before=400x400 after=400x400 plateNames before: Cyan Magenta Yellow Black SpotBlue after: Cyan Magenta Yellow Black SpotBlue
+page=2 inside-trim comparable=1 worstPlate=SpotBlue worstDiffPercent=0.000000 note=
+page=3 rotate? trim before=[0.000 0.000 200.000 200.000] after=[8.504 8.504 208.504 208.504] bleed after=[0.000 0.000 217.008 217.008] crop after=[0.000 0.000 217.008 217.008]
+page=3 preflight bleed-missing before=1 after=1 bleed-box-small before=1 after=0
+page=3 inside region pixels before=400x400 after=400x400 plateNames before: Cyan Magenta Yellow Black SpotBlue after: Cyan Magenta Yellow Black SpotBlue
+page=3 inside-trim comparable=1 worstPlate=SpotBlue worstDiffPercent=0.000000 note=

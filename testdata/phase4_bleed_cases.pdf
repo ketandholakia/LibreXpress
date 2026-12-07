@@ -1,0 +1,77 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 /Resources << /Font << /F1 6 0 R >> /ColorSpace << /Spot 7 0 R >> /ExtGState << /OP1 << /OP true /op true /OPM 1 >> /Half << /ca 0.5 >> >> >> >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [20 20 220 220] /CropBox [20 20 220 220] /TrimBox [20 20 220 220] /BleedBox [20 20 220 220] /Contents 9 0 R >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [20 20 220 220] /CropBox [20 20 220 220] /TrimBox [20 20 220 220] /BleedBox [20 20 220 220] /Contents 10 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [20 20 220 220] /CropBox [20 20 220 220] /TrimBox [20 20 220 220] /BleedBox [20 20 220 220] /Contents 11 0 R /Resources << /XObject << /Transparency 12 0 R >> /Font << /F1 6 0 R >> /ColorSpace << /Spot 7 0 R >> >> >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+7 0 obj
+[ /Separation /SpotBlue /DeviceCMYK 8 0 R ]
+endobj
+8 0 obj
+<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0.7 0 0] /N 1 >>
+endobj
+9 0 obj
+<<  /Length 84 >>
+stream
+/Spot cs 1 sc 20 20 200 200 re f
+0 0 0 1 k BT /F1 20 Tf 26 192 Td (EDGE TEXT) Tj ET
+
+endstream
+endobj
+10 0 obj
+<<  /Length 68 >>
+stream
+1 0 0 0 k 20 20 200 200 re f
+q /OP1 gs 0 0 0 1 k 20 35 44 58 re f Q
+
+endstream
+endobj
+11 0 obj
+<<  /Length 17 >>
+stream
+/Transparency Do
+
+endstream
+endobj
+12 0 obj
+<< /Type /XObject /Subtype /Form /FormType 1 /BBox [20 20 220 220] /Group << /S /Transparency /CS /DeviceCMYK /I true >> /Resources << /ColorSpace << /Spot 7 0 R >> /ExtGState << /Half << /ca 0.5 >> >> >> /Length 77 >>
+stream
+q /Half gs /Spot cs 1 sc 20 20 200 200 re f Q
+q 1 0 0 0 k 20 30 60 70 re f Q
+
+endstream
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000275 00000 n 
+0000000440 00000 n 
+0000000606 00000 n 
+0000000877 00000 n 
+0000000947 00000 n 
+0000001006 00000 n 
+0000001092 00000 n 
+0000001227 00000 n 
+0000001347 00000 n 
+0000001416 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R >>
+startxref
+1746
+%%EOF
