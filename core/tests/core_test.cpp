@@ -12,6 +12,7 @@
 #include "PlateCompositor.h"
 #include "Preflight.h"
 #include "PreflightProfile.h"
+#include "PreflightReport.h"
 #include "TextOutline.h"
 
 using namespace pdffix;
@@ -517,6 +518,7 @@ static void testPreflightProfiles() {
     CHECK(std::fabs(builtins[2].limits.minColorImagePpi - 200.f) < 0.001f);
 
     const char* path = "profile_roundtrip_test.json";
+    std::remove(path);
     PreflightProfile profile = labelFlexoProfile();
     profile.name = "Round trip";
     profile.limits.maxTacPercent = 287.5f;
@@ -535,14 +537,106 @@ static void testPreflightProfiles() {
 
     {
         std::ofstream hand(path, std::ios::binary | std::ios::trunc);
-        hand << R"({"name":"Hand edited","unknown":{"ignored":true},"parameters":{"maxTacPercent":275},"rules":{"tac":{"enabled":false,"severity":"Info"},"not-a-rule":{"enabled":false}}})";
+        hand << R"({"name":"Hand edited","unknown":{"ignored":true},"parameters":{"maxTacPercent":275},"rules":{"tac":{"enabled":false,"severity":"Info","parameters":{"maxPercent":260}},"not-a-rule":{"enabled":false}}})";
     }
     CHECK(loadPreflightProfile(path, &loaded, &error));
     CHECK(loaded.name == "Hand edited");
-    CHECK(std::fabs(loaded.limits.maxTacPercent - 275.f) < 0.001f);
+    CHECK(std::fabs(loaded.limits.maxTacPercent - 260.f) < 0.001f);
     CHECK(std::fabs(loaded.limits.minLineWidthPt - 0.25f) < 0.001f);
     CHECK(!loaded.rules["tac"].enabled && loaded.rules["tac"].severity == Severity::Info);
     std::remove(path);
+}
+
+static void testNewPreflightRules() {
+    PreflightProfile profile = labelFlexoProfile();
+    profile.limits.minSafeMarginPt = 5.f;
+    PageObjects page;
+    page.pageWidthPt = 100.f;
+    page.pageHeightPt = 100.f;
+
+    PageObject small;
+    small.id = 1; small.kind = ObjKind::Text; small.fill = cmyk(1, 0, 0, 0);
+    small.fontSizePt = 3.5f; small.x0 = 40; small.x1 = 50; small.y0 = 40; small.y1 = 44;
+    PageObject reverse = small;
+    reverse.id = 2; reverse.fill = cmyk(0, 0, 0, 0); reverse.fontSizePt = 5.5f;
+    reverse.x0 = 60; reverse.x1 = 70; reverse.y0 = 40; reverse.y1 = 46;
+    PageObject black = small;
+    black.id = 3; black.fill = cmyk(0, 0, 0, 1); black.fontSizePt = 8.f; black.overprint = false;
+    PageObject reg = small;
+    reg.id = 4; reg.kind = ObjKind::Path; reg.fontSizePt = 0.f; reg.fill = cmyk(1, 1, 1, 1);
+    PageObject regSpot = reg;
+    regSpot.id = 13; regSpot.fill = spot("All", 1.f);
+    PageObject spot1 = small;
+    spot1.id = 5; spot1.kind = ObjKind::Path; spot1.fill = spot("Pantone 185C", 1.f);
+    PageObject spot2 = spot1;
+    spot2.id = 6; spot2.fill = spot("PANTONE 185 C", 0.5f);
+    PageObject dieline = spot1;
+    dieline.id = 7; dieline.fill = spot("Die Cut", 1.f);
+    PageObject indexed = small;
+    indexed.id = 8; indexed.kind = ObjKind::Image; indexed.imageIndexed = true;
+    indexed.imageColorSpaceKind = ColorSpaceKind::Indexed;
+    indexed.imagePpiX = indexed.imagePpiY = 100.f;
+    PageObject icc = indexed;
+    icc.id = 9; icc.imageIndexed = false; icc.imageColorSpaceKind = ColorSpaceKind::Rgb;
+    icc.imageIccBased = true; icc.imageBitsPerComponent = 8;
+    PageObject outside = small;
+    outside.id = 10; outside.kind = ObjKind::Path; outside.x0 = 95; outside.x1 = 99; outside.y0 = 95; outside.y1 = 99;
+    PageObject safe = small;
+    safe.id = 11; safe.fontSizePt = 10.f; safe.x0 = 11; safe.x1 = 14; safe.y0 = 40; safe.y1 = 45;
+    PageObject bitmap = indexed;
+    bitmap.id = 12; bitmap.imageIndexed = false; bitmap.imageColorSpaceKind = ColorSpaceKind::Gray;
+    bitmap.imageBitsPerComponent = 1; bitmap.imagePpiX = bitmap.imagePpiY = 200.f;
+    PageObject gray = indexed;
+    gray.id = 14; gray.imageIndexed = false; gray.imageColorSpaceKind = ColorSpaceKind::Gray;
+    gray.imageBitsPerComponent = 8; gray.imagePpiX = gray.imagePpiY = 200.f;
+    page.objects = {small, reverse, black, reg, spot1, spot2, dieline, indexed, icc, outside, safe, bitmap,
+                    regSpot, gray};
+
+    PageGeometry geometry;
+    geometry.available = true; geometry.hasTrim = true; geometry.hasBleed = true;
+    geometry.trim[0] = 10; geometry.trim[1] = 10; geometry.trim[2] = 90; geometry.trim[3] = 90;
+    geometry.transparencyUsed = true;
+    PageSeparation raster;
+    raster.widthPx = 100; raster.heightPx = 100; raster.pageWidthPt = 100; raster.pageHeightPt = 100;
+    InkPlane blackPlane;
+    blackPlane.pixels.assign(10000, 255);
+    raster.planes.push_back(blackPlane);
+
+    const auto findings = runPreflight(page, profile, &geometry, &raster);
+    for (const char* code : {"text-too-small", "reverse-text-small", "black-text-no-overprint",
+                             "registration-color", "spot-duplicates", "dieline-not-overprint",
+                             "image-colorspace", "low-res-image-bitmap", "object-outside-trim",
+                             "low-res-image", "low-res-image-gray", "safe-margin", "transparency-used"})
+        CHECK(findCode(findings, code) != nullptr);
+    CHECK(findCode(findings, "text-too-small")->objectIds.size() == 1);
+    CHECK(findCode(findings, "reverse-text-small")->objectIds == std::vector<int>{2});
+    CHECK(findCode(findings, "black-text-no-overprint")->objectIds == std::vector<int>{3});
+    CHECK(findCode(findings, "spot-duplicates")->objectIds.size() == 2);
+    CHECK(findCode(findings, "dieline-not-overprint")->message.find("used as a fill") != std::string::npos);
+    CHECK(findCode(findings, "image-colorspace")->objectIds.size() == 2);
+    CHECK(findCode(findings, "registration-color")->objectIds.size() == 2);
+    CHECK(findCode(findings, "low-res-image-gray")->objectIds == std::vector<int>{14});
+    CHECK(findCode(findings, "low-res-image-bitmap")->objectIds == std::vector<int>{12});
+}
+
+static void testPreflightExportFormats() {
+    PageReport page;
+    page.pageIndex = 1;
+    page.scanned = true;
+    PreflightFinding finding;
+    finding.severity = Severity::Warning;
+    finding.code = "text-too-small";
+    finding.message = "Text < 5 pt & needs review";
+    finding.objectIds = {2, 7};
+    page.findings.push_back(finding);
+    const std::string html = formatHtmlReport("Label <Flexo>", "2026-12-07", {page});
+    CHECK(html.find("Label &lt;Flexo&gt;") != std::string::npos);
+    CHECK(html.find("Text &lt; 5 pt &amp; needs review") != std::string::npos);
+    CHECK(html.find("class=\"warning\"") != std::string::npos);
+    const std::string csv = formatCsvReport({page});
+    CHECK(csv.find("page,severity,code,message,object count") == 0);
+    CHECK(csv.find("\"Text < 5 pt & needs review\"") != std::string::npos);
+    CHECK(csv.find(",2\r\n") != std::string::npos);
 }
 
 static PageSeparation makeSep(int w, int h, uint8_t fill) {
@@ -615,6 +709,8 @@ int main() {
     testPreflightDocument();
     testGeometryChecks();
     testPreflightProfiles();
+    testNewPreflightRules();
+    testPreflightExportFormats();
     testTextOutline();
     if (g_failures == 0) std::puts("core_test: all passed");
     return g_failures == 0 ? 0 : 1;

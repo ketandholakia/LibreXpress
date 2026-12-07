@@ -2,6 +2,7 @@
 #include "PreflightProfile.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -28,6 +29,82 @@ bool isWhite(const ObjColor& c) {
         default:
             return false;
     }
+}
+
+bool isLight(const ObjColor& c) {
+    constexpr float light = 0.9f;
+    if (!c.present) return false;
+    if (c.kind == ColorSpaceKind::Gray) return !c.comps.empty() && c.comps[0] >= light;
+    if (c.kind == ColorSpaceKind::Rgb)
+        return c.comps.size() >= 3 && c.comps[0] >= light && c.comps[1] >= light && c.comps[2] >= light;
+    if (c.kind == ColorSpaceKind::Cmyk)
+        return c.comps.size() >= 4 && c.comps[0] <= 0.02f && c.comps[1] <= 0.02f &&
+               c.comps[2] <= 0.02f && c.comps[3] <= 0.02f;
+    return false;
+}
+
+bool isBlackOnly(const ObjColor& c) {
+    return c.present && c.kind == ColorSpaceKind::Cmyk && c.comps.size() >= 4 &&
+           c.comps[0] <= 0.001f && c.comps[1] <= 0.001f && c.comps[2] <= 0.001f &&
+           c.comps[3] >= 0.999f;
+}
+
+std::string normalizeSpot(const std::string& input) {
+    std::string out;
+    for (unsigned char c : input) {
+        if (std::isalnum(c)) out.push_back(static_cast<char>(std::toupper(c)));
+    }
+    if (!out.empty() && (out.back() == 'C' || out.back() == 'U' || out.back() == 'M')) out.pop_back();
+    return out;
+}
+
+bool registrationName(const ObjColor& c) {
+    if (!isSpot(c)) return false;
+    for (const std::string& name : c.colorants) {
+        std::string n;
+        for (unsigned char ch : name) if (std::isalnum(ch)) n.push_back(static_cast<char>(std::toupper(ch)));
+        if (n == "ALL" || n == "REGISTRATION" || n == "REGISTRATIONCOLOR") return true;
+    }
+    return false;
+}
+
+bool spotMatches(const ObjColor& c, const std::vector<std::string>& names) {
+    if (!isSpot(c)) return false;
+    const std::string key = normalizeSpot(c.colorants.empty() ? c.csName : c.colorants.front());
+    for (const std::string& name : names)
+        if (!key.empty() && key == normalizeSpot(name)) return true;
+    return false;
+}
+
+float textSize(const PageObject& o) {
+    return o.fontSizePt > 0.f ? o.fontSizePt : std::max(0.f, o.y1 - o.y0);
+}
+
+bool isDarkBackground(const PageObject& o, const PageObjects& objects, const PageSeparation* raster) {
+    (void)objects;
+    if (!raster || raster->widthPx <= 0 || raster->heightPx <= 0 || raster->pageWidthPt <= 0.f ||
+        raster->pageHeightPt <= 0.f || raster->planes.empty()) return false;
+    const int x0 = std::clamp(static_cast<int>(std::floor(o.x0 * raster->widthPx / raster->pageWidthPt)), 0,
+                              raster->widthPx - 1);
+    const int x1 = std::clamp(static_cast<int>(std::ceil(o.x1 * raster->widthPx / raster->pageWidthPt)), x0 + 1,
+                              raster->widthPx);
+    const int y0 = std::clamp(static_cast<int>(std::floor(o.y0 * raster->heightPx / raster->pageHeightPt)), 0,
+                              raster->heightPx - 1);
+    const int y1 = std::clamp(static_cast<int>(std::ceil(o.y1 * raster->heightPx / raster->pageHeightPt)), y0 + 1,
+                              raster->heightPx);
+    size_t sampled = 0, dark = 0;
+    const int sx = std::max(1, (x1 - x0) / 64);
+    const int sy = std::max(1, (y1 - y0) / 64);
+    for (int y = y0; y < y1; y += sy) for (int x = x0; x < x1; x += sx) {
+        int total = 0;
+        for (const InkPlane& plane : raster->planes) {
+            const size_t at = static_cast<size_t>(y) * raster->widthPx + x;
+            if (at < plane.pixels.size()) total += plane.pixels[at];
+        }
+        ++sampled;
+        if (total >= 128) ++dark;
+    }
+    return sampled > 0 && static_cast<float>(dark) / sampled >= 0.5f;
 }
 
 /** Rich black: strong K with real amounts of the other process inks. */
@@ -70,15 +147,43 @@ namespace {
 
 std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const PreflightLimits& limits,
                                                const PageGeometry* geometry,
-                                               const std::map<std::string, PreflightRuleConfig>* rules) {
+                                               const std::map<std::string, PreflightRuleConfig>* rules,
+                                               const std::vector<std::string>* dielineNames,
+                                               const PageSeparation* raster) {
+    constexpr float kPtToMm = 25.4f / 72.f;
     std::vector<PreflightFinding> out;
 
-    std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, rgbImageIds,
-        whiteOverprintIds, overprintIds;
+    std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, lowResColorIds,
+        lowResGrayIds, lowResBitmapIds, rgbImageIds, whiteOverprintIds, overprintIds, smallTextIds,
+        reverseTextIds, blackKnockoutIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds;
     float maxTac = 0.f;
     float minPpi = 1e30f;
+    float minColorPpi = 1e30f, minGrayPpi = 1e30f, minBitmapPpi = 1e30f;
     float thinnest = 1e30f;
     std::map<std::string, std::vector<int>> spotIds;  // spot name -> objects
+    std::map<std::string, std::map<std::string, std::vector<int>>> normalizedSpots;
+    std::map<std::string, std::vector<std::string>> duplicateNames;
+    std::vector<int> dielineIds;
+    bool dielineFill = false;
+
+    auto addSpot = [&](const ObjColor& c, const PageObject& o, bool isFill) {
+        if (!isSpot(c)) return;
+        std::string name = c.colorants.empty() ? c.csName : c.colorants[0];
+        if (c.kind == ColorSpaceKind::DeviceN) name = "DeviceN: " + name;
+        auto& ids = spotIds[name];
+        if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
+        const std::string normalized = normalizeSpot(name);
+        normalizedSpots[normalized][name].push_back(o.id);
+        if (dielineNames && spotMatches(c, *dielineNames)) {
+            if (!o.overprint) {
+                if (isFill) dielineFill = true;
+                if (std::find(dielineIds.begin(), dielineIds.end(), o.id) == dielineIds.end())
+                    dielineIds.push_back(o.id);
+            }
+        }
+        if (registrationName(c) && std::find(registrationIds.begin(), registrationIds.end(), o.id) == registrationIds.end())
+            registrationIds.push_back(o.id);
+    };
 
     for (const PageObject& o : page.objects) {
         const ObjColor* colors[2] = {&o.fill, &o.stroke};
@@ -95,11 +200,13 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             if (c->kind == ColorSpaceKind::Rgb) rgbHit = true;
             if (c->kind == ColorSpaceKind::Lab) labHit = true;
             if (isSpot(*c)) {
-                std::string name = c->colorants.empty() ? c->csName : c->colorants[0];
-                if (c->kind == ColorSpaceKind::DeviceN) name = "DeviceN: " + name;
-                std::vector<int>& ids = spotIds[name];
-                if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
+                addSpot(*c, o, c == &o.fill);
             }
+            if (c->kind == ColorSpaceKind::Cmyk && c->comps.size() >= 4 &&
+                c->comps[0] >= 0.99f && c->comps[1] >= 0.99f && c->comps[2] >= 0.99f &&
+                c->comps[3] >= 0.99f &&
+                std::find(registrationIds.begin(), registrationIds.end(), o.id) == registrationIds.end())
+                registrationIds.push_back(o.id);
         }
         if (tacHit) tacIds.push_back(o.id);
         if (rgbHit && limits.flagRgb) rgbIds.push_back(o.id);
@@ -110,6 +217,15 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             (o.y1 - o.y0) < limits.smallTextHeightPt) {
             richSmallTextIds.push_back(o.id);
         }
+        if (o.kind == ObjKind::Text && o.fill.present) {
+            const float size = textSize(o);
+            if (!isLight(o.fill) && size > 0.f && size < limits.minPositiveTextPt)
+                smallTextIds.push_back(o.id);
+            if (isLight(o.fill) && size > 0.f && size < limits.minReverseTextPt &&
+                isDarkBackground(o, page, raster))
+                reverseTextIds.push_back(o.id);
+            if (isBlackOnly(o.fill) && !o.overprint) blackKnockoutIds.push_back(o.id);
+        }
 
         // --- hairlines ---
         if (o.stroke.present && o.strokeWidthPt < limits.minLineWidthPt) {
@@ -118,21 +234,74 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
 
         // --- images ---
-        if (o.kind == ObjKind::Image) {
+        if (o.kind == ObjKind::Image || o.kind == ObjKind::ImageMask) {
             const float ppi = std::min(o.imagePpiX, o.imagePpiY);
-            if (ppi > 0.f && ppi < limits.minImagePpi) {
+            const bool bitmap = o.imageBitsPerComponent == 1;
+            const bool gray = !bitmap && (o.imageColorSpaceKind == ColorSpaceKind::Gray ||
+                                          o.imageColorspace.find("Gray") != std::string::npos);
+            const float threshold = bitmap ? limits.minBitmapImagePpi
+                                  : gray ? limits.minGrayImagePpi : limits.minColorImagePpi;
+            if (ppi > 0.f && ppi < (rules ? threshold : limits.minImagePpi)) {
                 lowResIds.push_back(o.id);
                 minPpi = std::min(minPpi, ppi);
+                if (bitmap) { lowResBitmapIds.push_back(o.id); minBitmapPpi = std::min(minBitmapPpi, ppi); }
+                else if (gray) { lowResGrayIds.push_back(o.id); minGrayPpi = std::min(minGrayPpi, ppi); }
+                else { lowResColorIds.push_back(o.id); minColorPpi = std::min(minColorPpi, ppi); }
             }
             if (limits.flagRgb && o.imageColorspace.find("RGB") != std::string::npos) {
                 rgbImageIds.push_back(o.id);
             }
+            if (o.imageIndexed || o.imageColorSpaceKind == ColorSpaceKind::Indexed ||
+                (o.imageIccBased && (o.imageColorSpaceKind == ColorSpaceKind::Rgb ||
+                                     o.imageColorSpaceKind == ColorSpaceKind::Lab)))
+                indexedIccIds.push_back(o.id);
         }
 
         // --- overprint ---
         if (o.overprint) {
             overprintIds.push_back(o.id);
             if (o.fill.present && isWhite(o.fill)) whiteOverprintIds.push_back(o.id);
+        }
+    }
+
+    for (const auto& normalized : normalizedSpots) {
+        if (normalized.first.empty() || normalized.second.size() < 2) continue;
+        std::vector<std::string> names;
+        std::vector<int> ids;
+        for (const auto& entry : normalized.second) {
+            names.push_back(entry.first);
+            ids.insert(ids.end(), entry.second.begin(), entry.second.end());
+        }
+        if (names.size() > 1) {
+            duplicateNames[normalized.first] = std::move(names);
+            std::sort(ids.begin(), ids.end());
+            ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+            // Attach the deduplicated object ids to the primary group below.
+            normalizedSpots[normalized.first]["\x01ids"] = std::move(ids);
+        }
+    }
+
+    if (geometry && geometry->available && geometry->hasTrim) {
+        const float* t = geometry->trim;
+        for (const PageObject& o : page.objects) {
+            if (o.x1 <= t[0] || o.x0 >= t[2] || o.y1 <= t[1] || o.y0 >= t[3])
+                outsideTrimIds.push_back(o.id);
+        }
+        const float margin = limits.minSafeMarginPt;
+        if (margin > 0.f) for (const PageObject& o : page.objects) {
+            const bool text = o.kind == ObjKind::Text;
+            const float w = o.x1 - o.x0, h = o.y1 - o.y0;
+            const bool barcode = (o.kind == ObjKind::Image || o.kind == ObjKind::ImageMask) &&
+                                 w > 0.f && h > 0.f &&
+                                 (w / h > 2.5f || h / w > 2.5f);
+            if (!text && !barcode) continue;
+            if ((o.x0 <= t[0] && o.y0 <= t[1] && o.x1 >= t[2] && o.y1 >= t[3]) ||
+                spotMatches(o.fill, dielineNames ? *dielineNames : std::vector<std::string>{}) ||
+                spotMatches(o.stroke, dielineNames ? *dielineNames : std::vector<std::string>{})) continue;
+            const float left = o.x0 - t[0], top = o.y0 - t[1];
+            const float right = t[2] - o.x1, bottom = t[3] - o.y1;
+            if (std::min(std::min(left, right), std::min(top, bottom)) < margin)
+                safeMarginIds.push_back(o.id);
         }
     }
 
@@ -176,12 +345,27 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "lab-color",
             plural(labIds.size(), "object uses", "objects use") + " Lab color", labIds);
     }
-    if (!lowResIds.empty()) {
+    if (!rules && !lowResIds.empty()) {
         add(Severity::Warning, "low-res-image",
             plural(lowResIds.size(), "image is", "images are") +
                 fmt(" below %.0f ppi", limits.minImagePpi) + fmt(" (lowest %.0f ppi)", minPpi),
             lowResIds);
     }
+    if (rules && !lowResColorIds.empty())
+        add(Severity::Warning, "low-res-image",
+            plural(lowResColorIds.size(), "color image is", "color images are") +
+                fmt(" below %.0f ppi", limits.minColorImagePpi) + fmt(" (lowest %.0f ppi)", minColorPpi),
+            lowResColorIds);
+    if (rules && !lowResGrayIds.empty())
+        add(Severity::Warning, "low-res-image-gray",
+            plural(lowResGrayIds.size(), "grayscale image is", "grayscale images are") +
+                fmt(" below %.0f ppi", limits.minGrayImagePpi) + fmt(" (lowest %.0f ppi)", minGrayPpi),
+            lowResGrayIds);
+    if (rules && !lowResBitmapIds.empty())
+        add(Severity::Warning, "low-res-image-bitmap",
+            plural(lowResBitmapIds.size(), "1-bit image is", "1-bit images are") +
+                fmt(" below %.0f ppi", limits.minBitmapImagePpi) + fmt(" (lowest %.0f ppi)", minBitmapPpi),
+            lowResBitmapIds);
     if (!hairlineIds.empty()) {
         add(Severity::Warning, "hairline",
             plural(hairlineIds.size(), "stroke is", "strokes are") +
@@ -195,6 +379,46 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 " rich black (misregistration risk)",
             richSmallTextIds);
     }
+    if (!smallTextIds.empty())
+        add(Severity::Warning, "text-too-small",
+            plural(smallTextIds.size(), "text object is", "text objects are") +
+                fmt(" smaller than %.1f pt", limits.minPositiveTextPt), smallTextIds);
+    if (!reverseTextIds.empty())
+        add(Severity::Warning, "reverse-text-small",
+            plural(reverseTextIds.size(), "reverse text object is", "reverse text objects are") +
+                fmt(" smaller than %.1f pt on a dark background", limits.minReverseTextPt), reverseTextIds);
+    if (!blackKnockoutIds.empty())
+        add(Severity::Warning, "black-text-no-overprint",
+            plural(blackKnockoutIds.size(), "black text object is", "black text objects are") +
+                " 100% K only and not set to overprint", blackKnockoutIds);
+    if (!registrationIds.empty())
+        add(Severity::Error, "registration-color",
+            plural(registrationIds.size(), "object uses", "objects use") + " registration color", registrationIds);
+    for (const auto& names : duplicateNames) {
+        const std::string& label = names.second.front();
+        add(Severity::Warning, "spot-duplicates",
+            "Spot colors appear to be duplicates: \"" + label + "\" and \"" + names.second.back() + "\"",
+            normalizedSpots[names.first]["\x01ids"]);
+    }
+    if (!dielineIds.empty())
+        add(Severity::Warning, "dieline-not-overprint",
+            plural(dielineIds.size(), "technical spot object is", "technical spot objects are") +
+                " not set to overprint" +
+                (dielineFill ? "; a matching technical color is used as a fill, not just a stroke" : ""),
+            dielineIds);
+    if (!indexedIccIds.empty())
+        add(Severity::Warning, "image-colorspace",
+            plural(indexedIccIds.size(), "image uses", "images use") +
+                " Indexed or ICCBased RGB/Lab color space", indexedIccIds);
+    if (!outsideTrimIds.empty())
+        add(Severity::Warning, "object-outside-trim",
+            plural(outsideTrimIds.size(), "object lies", "objects lie") + " entirely outside the TrimBox",
+            outsideTrimIds);
+    if (!safeMarginIds.empty())
+        add(Severity::Warning, "safe-margin",
+            plural(safeMarginIds.size(), "text/barcode object is", "text/barcode objects are") +
+                fmt(" within %.1f mm of the TrimBox edge", limits.minSafeMarginPt * kPtToMm),
+            safeMarginIds);
     for (const auto& entry : spotIds) {
         add(Severity::Info, "spot-color",
             "Spot color \"" + entry.first + "\" on " +
@@ -212,8 +436,6 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     }
 
     if (geometry && geometry->available) {
-        constexpr float kPtToMm = 25.4f / 72.f;
-
         // Fonts
         std::string names;
         size_t missing = 0;
@@ -222,6 +444,9 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             if (missing < 5) names += (missing ? ", " : "") + font.name;
             ++missing;
         }
+        if (geometry->transparencyUsed)
+            add(Severity::Warning, "transparency-used",
+                "Transparency is used on this page; flattening is not yet available", {});
         if (missing > 0) {
             if (missing > 5) names += ", ...";
             add(Severity::Error, "font-not-embedded",
@@ -289,13 +514,16 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 }  // namespace
 
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
-                                           const PageGeometry* geometry) {
-    return runPreflightImpl(page, limits, geometry, nullptr);
+                                           const PageGeometry* geometry, const PageSeparation* raster) {
+    static const std::vector<std::string> defaultDielineNames = {
+        "DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut", "Thru Cut",
+        "Crease", "Varnish", "White", "Foil", "Emboss"};
+    return runPreflightImpl(page, limits, geometry, nullptr, &defaultDielineNames, raster);
 }
 
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
-                                           const PageGeometry* geometry) {
-    return runPreflightImpl(page, profile.limits, geometry, &profile.rules);
+                                           const PageGeometry* geometry, const PageSeparation* raster) {
+    return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster);
 }
 
 std::string formatReport(const std::vector<PreflightFinding>& findings) {
@@ -345,7 +573,21 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             PageGeometry geometry;
             std::string ignored;
             const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
-            report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr);
+            bool needsRaster = false;
+            const auto reverseRule = profile.rules.find("reverse-text-small");
+            if (reverseRule == profile.rules.end() || reverseRule->second.enabled) {
+                for (const PageObject& object : objects.objects) {
+                    if (object.kind == ObjKind::Text && isLight(object.fill) &&
+                        textSize(object) > 0.f && textSize(object) < profile.limits.minReverseTextPt) {
+                        needsRaster = true;
+                        break;
+                    }
+                }
+            }
+            PageSeparation raster;
+            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
+            report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
+                                           haveRaster ? &raster : nullptr);
         }
         reports.push_back(std::move(report));
         if (progress) progress(i + 1, total);

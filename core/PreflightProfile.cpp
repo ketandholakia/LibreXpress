@@ -205,16 +205,44 @@ void writeString(std::ostream& out, const std::string& text) {
     out << '"';
 }
 
-void writeRules(std::ostream& out, const std::map<std::string, PreflightRuleConfig>& rules) {
+void writeRules(std::ostream& out, const PreflightProfile& profile) {
     out << "  \"rules\": {";
     bool first = true;
-    for (const auto& entry : rules) {
+    for (const auto& entry : profile.rules) {
         out << (first ? "\n" : ",\n") << "    ";
         first = false;
         writeString(out, entry.first);
         out << ": {\"enabled\": " << (entry.second.enabled ? "true" : "false")
             << ", \"severity\": ";
         writeString(out, severityString(entry.second.severity));
+        std::string parameter;
+        double value = 0.0;
+        const auto& l = profile.limits;
+        if (entry.first == "tac") { parameter = "maxPercent"; value = l.maxTacPercent; }
+        else if (entry.first == "hairline") { parameter = "minWidthPt"; value = l.minLineWidthPt; }
+        else if (entry.first == "text-too-small") { parameter = "minSizePt"; value = l.minPositiveTextPt; }
+        else if (entry.first == "reverse-text-small") { parameter = "minSizePt"; value = l.minReverseTextPt; }
+        else if (entry.first == "rich-black-text") { parameter = "maxSizePt"; value = l.smallTextHeightPt; }
+        else if (entry.first == "low-res-image") { parameter = "minPpi"; value = l.minColorImagePpi; }
+        else if (entry.first == "low-res-image-gray") { parameter = "minPpi"; value = l.minGrayImagePpi; }
+        else if (entry.first == "low-res-image-bitmap") { parameter = "minPpi"; value = l.minBitmapImagePpi; }
+        else if (entry.first == "bleed-box-small" || entry.first == "bleed-missing") {
+            parameter = "minBleedPt"; value = l.minBleedPt;
+        } else if (entry.first == "safe-margin") {
+            parameter = "minDistancePt"; value = l.minSafeMarginPt;
+        }
+        if (!parameter.empty()) {
+            out << ", \"parameters\": {";
+            writeString(out, parameter);
+            out << ": " << value << '}';
+        } else if (entry.first == "dieline-not-overprint") {
+            out << ", \"parameters\": {\"spotNames\": [";
+            for (size_t i = 0; i < profile.dielineSpotNames.size(); ++i) {
+                if (i) out << ", ";
+                writeString(out, profile.dielineSpotNames[i]);
+            }
+            out << "]}";
+        }
         out << '}';
     }
     if (!first) out << '\n' << "  ";
@@ -231,7 +259,7 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
     p.limits.minColorImagePpi = ppi;
     p.limits.minGrayImagePpi = ppi;
     p.limits.minBitmapImagePpi = name == std::string("Label flexo") || name == std::string("Offset") ? 600.f : ppi;
-    p.limits.smallTextHeightPt = text;
+    p.limits.smallTextHeightPt = 12.f;  // Keep the pre-v0.9 rich-black text rule unchanged.
     p.limits.minBleedPt = 3.f * 72.f / 25.4f;
     p.limits.flagRgb = rgb;
     p.limits.minPositiveTextPt = text;
@@ -260,7 +288,6 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
         {"spot-duplicates", {true, Severity::Warning}},
         {"dieline-not-overprint", {true, Severity::Warning}},
         {"image-colorspace", {true, Severity::Warning}},
-        {"low-res-image-color", {true, Severity::Warning}},
         {"low-res-image-gray", {true, Severity::Warning}},
         {"low-res-image-bitmap", {true, Severity::Warning}},
         {"object-outside-trim", {true, Severity::Warning}},
@@ -331,6 +358,30 @@ bool loadPreflightProfile(const std::string& path, PreflightProfile* out, std::s
                 it->second.enabled = enabled->boolean;
             if (const Json* severity = get(entry.second, "severity"); severity && severity->type == Json::Type::String)
                 severityFromString(severity->string, &it->second.severity);
+            if (const Json* params = get(entry.second, "parameters"); params && params->type == Json::Type::Object) {
+                auto numeric = [&](const char* key, float* target) {
+                    assignNumber(*params, key, target);
+                };
+                if (entry.first == "tac") numeric("maxPercent", &p.limits.maxTacPercent);
+                else if (entry.first == "hairline") numeric("minWidthPt", &p.limits.minLineWidthPt);
+                else if (entry.first == "text-too-small") numeric("minSizePt", &p.limits.minPositiveTextPt);
+                else if (entry.first == "reverse-text-small") numeric("minSizePt", &p.limits.minReverseTextPt);
+                else if (entry.first == "rich-black-text") numeric("maxSizePt", &p.limits.smallTextHeightPt);
+                else if (entry.first == "low-res-image") numeric("minPpi", &p.limits.minColorImagePpi);
+                else if (entry.first == "low-res-image-gray") numeric("minPpi", &p.limits.minGrayImagePpi);
+                else if (entry.first == "low-res-image-bitmap") numeric("minPpi", &p.limits.minBitmapImagePpi);
+                else if (entry.first == "bleed-box-small" || entry.first == "bleed-missing")
+                    numeric("minBleedPt", &p.limits.minBleedPt);
+                else if (entry.first == "safe-margin") numeric("minDistancePt", &p.limits.minSafeMarginPt);
+                else if (entry.first == "dieline-not-overprint") {
+                    const Json* names = get(*params, "spotNames");
+                    if (names && names->type == Json::Type::Array) {
+                        p.dielineSpotNames.clear();
+                        for (const Json& name : names->array)
+                            if (name.type == Json::Type::String) p.dielineSpotNames.push_back(name.string);
+                    }
+                }
+            }
         }
     }
     *out = std::move(p);
@@ -339,6 +390,13 @@ bool loadPreflightProfile(const std::string& path, PreflightProfile* out, std::s
 }
 
 bool savePreflightProfile(const PreflightProfile& p, const std::string& path, std::string* error) {
+    {
+        std::ifstream existing(path, std::ios::binary);
+        if (existing.good()) {
+            if (error) *error = "The selected profile already exists; choose a new filename.";
+            return false;
+        }
+    }
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
     if (!file) {
         if (error) *error = "Could not create profile file.";
@@ -365,7 +423,7 @@ bool savePreflightProfile(const PreflightProfile& p, const std::string& path, st
         writeString(file, p.dielineSpotNames[i]);
     }
     file << "]\n  },\n";
-    writeRules(file, p.rules);
+    writeRules(file, p);
     file << "  \"version\": 1\n}\n";
     if (!file) {
         if (error) *error = "Failed while writing profile file.";

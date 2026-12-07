@@ -81,6 +81,12 @@ struct RawColor {
     float rgb[3];
 };
 
+struct RawImageInfo {
+    int width, height, bpc, kind, icc, indexed;
+    float ppiX, ppiY;
+    char name[96];
+};
+
 void copyName(char* dst, size_t cap, const char* src) {
     if (!dst || cap == 0) return;
     if (!src) {
@@ -140,6 +146,45 @@ void fetchColor(fz_context* ctx, fz_colorspace* cs, const float* color, fz_color
     fz_catch(ctx) {
         fz_report_error(ctx);
         raw->hasRgb = false;
+    }
+}
+
+void fetchImageInfo(fz_context* ctx, fz_image* image, fz_matrix ctm, RawImageInfo* raw) {
+    std::memset(raw, 0, sizeof(*raw));
+    if (!image) return;
+    raw->width = image->w;
+    raw->height = image->h;
+    raw->bpc = image->bpc;
+    const float wPt = std::hypot(ctm.a, ctm.b);
+    const float hPt = std::hypot(ctm.c, ctm.d);
+    if (wPt > 0.f) raw->ppiX = static_cast<float>(image->w) / (wPt / 72.f);
+    if (hPt > 0.f) raw->ppiY = static_cast<float>(image->h) / (hPt / 72.f);
+    if (!image->colorspace) {
+        copyName(raw->name, sizeof(raw->name), "Mask");
+        raw->kind = FZ_COLORSPACE_GRAY;
+        return;
+    }
+    fz_try(ctx) {
+        raw->kind = static_cast<int>(fz_colorspace_type(ctx, image->colorspace));
+        raw->icc = fz_colorspace_is_icc(ctx, image->colorspace);
+        copyName(raw->name, sizeof(raw->name), fz_colorspace_name(ctx, image->colorspace));
+    }
+    fz_catch(ctx) {
+        fz_report_error(ctx);
+        raw->name[0] = '\0';
+    }
+    raw->indexed = raw->kind == FZ_COLORSPACE_INDEXED;
+}
+
+ColorSpaceKind imageKindFromRaw(int type) {
+    switch (type) {
+        case FZ_COLORSPACE_GRAY: return ColorSpaceKind::Gray;
+        case FZ_COLORSPACE_RGB:
+        case FZ_COLORSPACE_BGR: return ColorSpaceKind::Rgb;
+        case FZ_COLORSPACE_CMYK: return ColorSpaceKind::Cmyk;
+        case FZ_COLORSPACE_LAB: return ColorSpaceKind::Lab;
+        case FZ_COLORSPACE_INDEXED: return ColorSpaceKind::Indexed;
+        default: return ColorSpaceKind::Other;
     }
 }
 
@@ -453,6 +498,10 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
         o.fill = toObjColor(raw);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
+            const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
+            if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
+        }
         commit(st, std::move(o), bounds, false);
     } catch (...) {
         st->failed = true;
@@ -477,6 +526,10 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
         o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
+            const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
+            if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
+        }
         commit(st, std::move(o), bounds, true);
     } catch (...) {
         st->failed = true;
@@ -520,20 +573,17 @@ void cbFillShade(fz_context* ctx, fz_device* dev, fz_shade* shade, fz_matrix ctm
 }
 
 void fillImageInfo(fz_context* ctx, fz_image* img, fz_matrix ctm, PageObject* o) {
-    if (img) {
-        o->imageWidthPx = img->w;
-        o->imageHeightPx = img->h;
-        if (img->colorspace) {
-            const char* name = fz_colorspace_name(ctx, img->colorspace);
-            if (name) o->imageColorspace = name;
-        } else {
-            o->imageColorspace = "Mask";
-        }
-        const float wPt = std::hypot(ctm.a, ctm.b);
-        const float hPt = std::hypot(ctm.c, ctm.d);
-        if (wPt > 0.f) o->imagePpiX = static_cast<float>(img->w) / (wPt / 72.f);
-        if (hPt > 0.f) o->imagePpiY = static_cast<float>(img->h) / (hPt / 72.f);
-    }
+    RawImageInfo raw;
+    fetchImageInfo(ctx, img, ctm, &raw);
+    o->imageWidthPx = raw.width;
+    o->imageHeightPx = raw.height;
+    o->imageBitsPerComponent = raw.bpc;
+    o->imagePpiX = raw.ppiX;
+    o->imagePpiY = raw.ppiY;
+    o->imageColorspace = raw.name;
+    o->imageColorSpaceKind = imageKindFromRaw(raw.kind);
+    o->imageIccBased = raw.icc != 0;
+    o->imageIndexed = raw.indexed != 0;
 }
 
 void cbFillImage(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm, float alpha,

@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "PageView.h"
+#include "PreflightReport.h"
 
 #include <QAction>
 #include <QColor>
@@ -12,10 +13,13 @@
 #include <QDockWidget>
 #include <QDialogButtonBox>
 #include <QDialog>
+#include <QDateTime>
 #include <QDoubleSpinBox>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QFile>
+#include <QFileInfo>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -23,6 +27,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QListWidget>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -32,8 +37,13 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QPlainTextEdit>
+#include <QPdfWriter>
+#include <QPainter>
+#include <QSettings>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStatusBar>
+#include <QTableWidget>
 #include <QToolBar>
 #include <QTreeWidget>
 #include <QUrl>
@@ -59,6 +69,25 @@ MainWindow::MainWindow() {
     setWindowTitle("pdffix");
     setAcceptDrops(true);
     buildUi();
+    QSettings settings("pdffix", "pdffix_desktop");
+    restoreGeometry(settings.value("window/geometry").toByteArray());
+    restoreState(settings.value("window/state").toByteArray());
+    const QString profilePath = settings.value("preflight/profilePath").toString();
+    if (!profilePath.isEmpty() && QFileInfo::exists(profilePath)) {
+        std::string error;
+        pdffix::PreflightProfile loaded;
+        if (pdffix::loadPreflightProfile(profilePath.toUtf8().toStdString(), &loaded, &error)) {
+            activeProfile_ = std::move(loaded);
+            activeProfilePath_ = profilePath;
+            profileCombo_->insertItem(3, QString::fromStdString(activeProfile_.name) + tr(" (custom)"), profilePath);
+            profileCombo_->setCurrentIndex(3);
+            applyProfileToControls();
+        }
+    } else {
+        const QString lastName = settings.value("preflight/profileName", "Label flexo").toString();
+        const int index = profileCombo_->findText(lastName);
+        if (index >= 0) profileCombo_->setCurrentIndex(index);
+    }
 
     connect(&watcher_, &QFutureWatcher<RenderResult>::finished, this,
             &MainWindow::onRenderFinished);
@@ -74,6 +103,11 @@ MainWindow::~MainWindow() {
     replaceWatcher_.waitForFinished();
     outlineWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
+    QSettings settings("pdffix", "pdffix_desktop");
+    settings.setValue("window/geometry", saveGeometry());
+    settings.setValue("window/state", saveState());
+    settings.setValue("preflight/profileName", QString::fromStdString(activeProfile_.name));
+    settings.setValue("preflight/profilePath", activeProfilePath_);
 }
 
 void MainWindow::buildUi() {
@@ -206,6 +240,19 @@ void MainWindow::buildUi() {
     // --- preflight dock (TAC) -------------------------------------------
     QWidget* tacPanel = new QWidget(this);
     QVBoxLayout* tacLayout = new QVBoxLayout(tacPanel);
+    QHBoxLayout* profileRow = new QHBoxLayout();
+    profileCombo_ = new QComboBox(tacPanel);
+    for (const auto& profile : pdffix::builtInProfiles())
+        profileCombo_->addItem(QString::fromStdString(profile.name), QString::fromStdString(profile.name));
+    profileCombo_->insertSeparator(profileCombo_->count());
+    profileCombo_->addItem(tr("Load profile..."), QStringLiteral("@load"));
+    profileCombo_->addItem(tr("Save profile as..."), QStringLiteral("@save"));
+    editProfileButton_ = new QPushButton(tr("Edit profile..."), tacPanel);
+    profileRow->addWidget(profileCombo_, 1);
+    profileRow->addWidget(editProfileButton_);
+    tacLayout->addLayout(profileRow);
+    connect(profileCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::selectProfile);
+    connect(editProfileButton_, &QPushButton::clicked, this, &MainWindow::editProfile);
     tacCheck_ = new QCheckBox(tr("Highlight total ink above limit"), tacPanel);
     tacSpin_ = new QDoubleSpinBox(tacPanel);
     tacSpin_->setRange(100.0, 400.0);
@@ -245,7 +292,7 @@ void MainWindow::buildUi() {
     ppiSpin_ = new QSpinBox(tacPanel);
     ppiSpin_->setRange(10, 1200);
     ppiSpin_->setSingleStep(10);
-    ppiSpin_->setValue(150);
+    ppiSpin_->setValue(300);
     ppiSpin_->setSuffix(" ppi");
     QHBoxLayout* ppiRow = new QHBoxLayout();
     ppiRow->addWidget(new QLabel(tr("Min image resolution"), tacPanel));
@@ -263,7 +310,6 @@ void MainWindow::buildUi() {
     bleedRow->addWidget(new QLabel(tr("Min bleed"), tacPanel));
     bleedRow->addWidget(bleedSpin_);
     tacLayout->addLayout(bleedRow);
-    connect(bleedSpin_, &QDoubleSpinBox::valueChanged, this, [this](double) { runPreflightChecks(); });
 
     rgbCheck_ = new QCheckBox(tr("Flag RGB colors and images"), tacPanel);
     rgbCheck_->setChecked(true);
@@ -285,19 +331,34 @@ void MainWindow::buildUi() {
 
     QPushButton* copyButton = new QPushButton(tr("Copy report"), tacPanel);
     QPushButton* allPagesButton = new QPushButton(tr("Check all pages..."), tacPanel);
+    QPushButton* exportButton = new QPushButton(tr("Export report..."), tacPanel);
     tacLayout->addWidget(copyButton);
     tacLayout->addWidget(allPagesButton);
+    tacLayout->addWidget(exportButton);
     connect(allPagesButton, &QPushButton::clicked, this, [this]() { startDocumentCheck(); });
     connect(&docWatcher_, &QFutureWatcher<std::vector<pdffix::PageReport>>::finished, this,
             [this]() { onDocumentCheckFinished(); });
     connect(copyButton, &QPushButton::clicked, this, [this]() { copyReport(); });
+    connect(exportButton, &QPushButton::clicked, this, &MainWindow::exportReport);
     connect(findingsTree_, &QTreeWidget::itemActivated, this,
             [this](QTreeWidgetItem* item, int) { onFindingActivated(item); });
-    auto relint = [this]() { runPreflightChecks(); };
+    auto relint = [this]() {
+        if (syncingProfileControls_) return;
+        docReports_.clear();
+        activeProfile_.limits.maxTacPercent = static_cast<float>(tacSpin_->value());
+        activeProfile_.limits.minLineWidthPt = static_cast<float>(lineSpin_->value());
+        activeProfile_.limits.minColorImagePpi = static_cast<float>(ppiSpin_->value());
+        activeProfile_.limits.minGrayImagePpi = static_cast<float>(ppiSpin_->value());
+        activeProfile_.limits.minImagePpi = static_cast<float>(ppiSpin_->value());
+        activeProfile_.limits.flagRgb = rgbCheck_->isChecked();
+        activeProfile_.limits.minBleedPt = static_cast<float>(bleedSpin_->value() * 72.0 / 25.4);
+        runPreflightChecks();
+    };
     connect(lineSpin_, &QDoubleSpinBox::valueChanged, this, relint);
     connect(ppiSpin_, &QSpinBox::valueChanged, this, relint);
     connect(rgbCheck_, &QCheckBox::toggled, this, relint);
     connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, relint);
+    connect(bleedSpin_, &QDoubleSpinBox::valueChanged, this, relint);
 
     QDockWidget* tacDock = new QDockWidget(tr("Preflight"), this);
     tacDock->setWidget(tacPanel);
@@ -449,6 +510,7 @@ void MainWindow::openPath(const QString& path) {
     }
 
     currentPath_ = path;
+    docReports_.clear();
     detailTimer_.stop();
     clearDetail();
     docReports_.clear();
@@ -981,13 +1043,7 @@ void MainWindow::onColorActivated(QTreeWidgetItem* item, int) {
 }
 
 pdffix::PreflightLimits MainWindow::currentLimits() const {
-    pdffix::PreflightLimits limits;
-    limits.maxTacPercent = static_cast<float>(tacSpin_->value());
-    limits.minLineWidthPt = static_cast<float>(lineSpin_->value());
-    limits.minImagePpi = static_cast<float>(ppiSpin_->value());
-    limits.flagRgb = rgbCheck_->isChecked();
-    limits.minBleedPt = static_cast<float>(bleedSpin_->value() * 72.0 / 25.4);
-    return limits;
+    return activeProfile_.limits;
 }
 
 void MainWindow::runPreflightChecks() {
@@ -998,7 +1054,8 @@ void MainWindow::runPreflightChecks() {
                                          : tr("Open a PDF to run the checks."));
         return;
     }
-    findings_ = pdffix::runPreflight(objects_, currentLimits(), haveGeometry_ ? &geometry_ : nullptr);
+    findings_ = pdffix::runPreflight(objects_, activeProfile_, haveGeometry_ ? &geometry_ : nullptr,
+                                     havePage_ ? &page_ : nullptr);
     int errors = 0, warnings = 0, infos = 0;
     for (size_t i = 0; i < findings_.size(); ++i) {
         const pdffix::PreflightFinding& f = findings_[i];
@@ -1018,6 +1075,208 @@ void MainWindow::runPreflightChecks() {
     }
     summaryLabel_->setText(tr("Page %1: %2 error(s), %3 warning(s), %4 note(s).")
                                .arg(objects_.pageIndex + 1).arg(errors).arg(warnings).arg(infos));
+}
+
+void MainWindow::applyProfileToControls() {
+    syncingProfileControls_ = true;
+    const auto& limits = activeProfile_.limits;
+    tacSpin_->setValue(limits.maxTacPercent);
+    lineSpin_->setValue(limits.minLineWidthPt);
+    ppiSpin_->setValue(static_cast<int>(std::lround(limits.minColorImagePpi)));
+    rgbCheck_->setChecked(limits.flagRgb);
+    bleedSpin_->setValue(limits.minBleedPt * 25.4 / 72.0);
+    syncingProfileControls_ = false;
+    docReports_.clear();
+    runPreflightChecks();
+}
+
+void MainWindow::selectProfile(int index) {
+    if (index < 0) return;
+    const QString data = profileCombo_->itemData(index).toString();
+    if (data == QStringLiteral("@load")) {
+        const QSignalBlocker blocker(profileCombo_);
+        const int restore = activeProfilePath_.isEmpty() ? profileCombo_->findText(QString::fromStdString(activeProfile_.name))
+                                                         : profileCombo_->findData(activeProfilePath_);
+        if (restore >= 0) profileCombo_->setCurrentIndex(restore);
+        loadProfileFromFile();
+        return;
+    }
+    if (data == QStringLiteral("@save")) {
+        const QSignalBlocker blocker(profileCombo_);
+        const int restore = activeProfilePath_.isEmpty() ? profileCombo_->findText(QString::fromStdString(activeProfile_.name))
+                                                         : profileCombo_->findData(activeProfilePath_);
+        if (restore >= 0) profileCombo_->setCurrentIndex(restore);
+        saveProfileAs();
+        return;
+    }
+    if (index < 3) {
+        const auto profiles = pdffix::builtInProfiles();
+        activeProfile_ = profiles[static_cast<size_t>(index)];
+        activeProfilePath_.clear();
+        applyProfileToControls();
+        return;
+    }
+    if (data.isEmpty()) return;
+    std::string error;
+    pdffix::PreflightProfile loaded;
+    if (!pdffix::loadPreflightProfile(data.toUtf8().toStdString(), &loaded, &error)) {
+        QMessageBox::warning(this, tr("Load profile failed"), QString::fromStdString(error));
+        return;
+    }
+    activeProfile_ = std::move(loaded);
+    activeProfilePath_ = data;
+    applyProfileToControls();
+}
+
+void MainWindow::loadProfileFromFile() {
+    const QString path = QFileDialog::getOpenFileName(this, tr("Load preflight profile"), QString(),
+                                                       tr("JSON profiles (*.json)"));
+    if (path.isEmpty()) return;
+    std::string error;
+    pdffix::PreflightProfile loaded;
+    if (!pdffix::loadPreflightProfile(path.toUtf8().toStdString(), &loaded, &error)) {
+        QMessageBox::warning(this, tr("Load profile failed"), QString::fromStdString(error));
+        return;
+    }
+    activeProfile_ = std::move(loaded);
+    activeProfilePath_ = path;
+    int index = profileCombo_->findData(path);
+    if (index < 0) {
+        index = std::max(3, profileCombo_->count() - 3);
+        profileCombo_->insertItem(index, QString::fromStdString(activeProfile_.name) + tr(" (custom)"), path);
+    } else {
+        profileCombo_->setItemText(index, QString::fromStdString(activeProfile_.name) + tr(" (custom)"));
+    }
+    profileCombo_->setCurrentIndex(index);
+    applyProfileToControls();
+}
+
+void MainWindow::saveProfileAs() {
+    const QString suggested = activeProfile_.name.empty()
+                                  ? QStringLiteral("preflight-profile.json")
+                                  : QString::fromStdString(activeProfile_.name).toLower().replace(' ', '-') +
+                                        QStringLiteral(".json");
+    const QString path = QFileDialog::getSaveFileName(this, tr("Save profile as"),
+                                                       QDir::current().filePath(suggested),
+                                                       tr("JSON profiles (*.json)"));
+    if (path.isEmpty()) return;
+    std::string error;
+    if (!pdffix::savePreflightProfile(activeProfile_, path.toUtf8().toStdString(), &error)) {
+        QMessageBox::warning(this, tr("Save profile failed"), QString::fromStdString(error));
+        return;
+    }
+    activeProfilePath_ = path;
+    int index = profileCombo_->findData(path);
+    if (index < 0) {
+        index = std::max(3, profileCombo_->count() - 3);
+        profileCombo_->insertItem(index, QString::fromStdString(activeProfile_.name) + tr(" (custom)"), path);
+    }
+    profileCombo_->setItemText(index, QString::fromStdString(activeProfile_.name) + tr(" (custom)"));
+    profileCombo_->setCurrentIndex(index);
+}
+
+void MainWindow::editProfile() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Edit preflight profile: %1").arg(QString::fromStdString(activeProfile_.name)));
+    dialog.resize(640, 650);
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* form = new QFormLayout();
+    auto makeDecimal = [&](double value, double min, double max, int decimals, const QString& suffix) {
+        auto* spin = new QDoubleSpinBox(&dialog);
+        spin->setRange(min, max); spin->setDecimals(decimals); spin->setValue(value); spin->setSuffix(suffix);
+        return spin;
+    };
+    auto makePpi = [&](int value) {
+        auto* spin = new QSpinBox(&dialog);
+        spin->setRange(10, 2400); spin->setSingleStep(10); spin->setSuffix(" ppi"); spin->setValue(value);
+        return spin;
+    };
+    const auto& limits = activeProfile_.limits;
+    auto* tac = makeDecimal(limits.maxTacPercent, 100, 500, 0, " %");
+    auto* line = makeDecimal(limits.minLineWidthPt, 0, 5, 2, " pt");
+    auto* positive = makeDecimal(limits.minPositiveTextPt, 0, 100, 1, " pt");
+    auto* reverse = makeDecimal(limits.minReverseTextPt, 0, 100, 1, " pt");
+    auto* bleed = makeDecimal(limits.minBleedPt * 25.4 / 72.0, 0, 20, 1, " mm");
+    auto* margin = makeDecimal(limits.minSafeMarginPt * 25.4 / 72.0, 0, 20, 1, " mm");
+    auto* colorPpi = makePpi(static_cast<int>(limits.minColorImagePpi));
+    auto* grayPpi = makePpi(static_cast<int>(limits.minGrayImagePpi));
+    auto* bitmapPpi = makePpi(static_cast<int>(limits.minBitmapImagePpi));
+    auto* rgb = new QCheckBox(tr("Flag RGB colors/images"), &dialog); rgb->setChecked(limits.flagRgb);
+    auto* dielineNames = new QLineEdit(&dialog);
+    QStringList nameList;
+    for (const std::string& name : activeProfile_.dielineSpotNames)
+        nameList.push_back(QString::fromStdString(name));
+    dielineNames->setText(nameList.join(QStringLiteral(", ")));
+    form->addRow(tr("Maximum total ink"), tac);
+    form->addRow(tr("Minimum line width"), line);
+    form->addRow(tr("Minimum positive text"), positive);
+    form->addRow(tr("Minimum reverse text"), reverse);
+    form->addRow(tr("Minimum bleed"), bleed);
+    form->addRow(tr("Safe margin"), margin);
+    form->addRow(tr("Color image resolution"), colorPpi);
+    form->addRow(tr("Grayscale image resolution"), grayPpi);
+    form->addRow(tr("1-bit image resolution"), bitmapPpi);
+    form->addRow(tr("Technical spot names"), dielineNames);
+    form->addRow(QString(), rgb);
+    layout->addLayout(form);
+
+    auto* table = new QTableWidget(static_cast<int>(activeProfile_.rules.size()), 3, &dialog);
+    table->setHorizontalHeaderLabels({tr("Rule"), tr("Enabled"), tr("Severity")});
+    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
+    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    int row = 0;
+    for (const auto& entry : activeProfile_.rules) {
+        table->setItem(row, 0, new QTableWidgetItem(QString::fromStdString(entry.first)));
+        auto* enabled = new QTableWidgetItem();
+        enabled->setFlags(enabled->flags() | Qt::ItemIsUserCheckable);
+        enabled->setCheckState(entry.second.enabled ? Qt::Checked : Qt::Unchecked);
+        table->setItem(row, 1, enabled);
+        auto* severity = new QComboBox(table);
+        severity->addItems({tr("Error"), tr("Warning"), tr("Info")});
+        severity->setCurrentIndex(entry.second.severity == pdffix::Severity::Error ? 0 :
+                                  entry.second.severity == pdffix::Severity::Warning ? 1 : 2);
+        table->setCellWidget(row, 2, severity);
+        ++row;
+    }
+    layout->addWidget(new QLabel(tr("Rules"), &dialog));
+    layout->addWidget(table, 1);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    if (dialog.exec() != QDialog::Accepted) return;
+
+    activeProfile_.limits.maxTacPercent = static_cast<float>(tac->value());
+    activeProfile_.limits.minLineWidthPt = static_cast<float>(line->value());
+    activeProfile_.limits.minPositiveTextPt = static_cast<float>(positive->value());
+    activeProfile_.limits.minReverseTextPt = static_cast<float>(reverse->value());
+    activeProfile_.limits.minBleedPt = static_cast<float>(bleed->value() * 72.0 / 25.4);
+    activeProfile_.limits.minSafeMarginPt = static_cast<float>(margin->value() * 72.0 / 25.4);
+    activeProfile_.limits.minColorImagePpi = static_cast<float>(colorPpi->value());
+    activeProfile_.limits.minGrayImagePpi = static_cast<float>(grayPpi->value());
+    activeProfile_.limits.minBitmapImagePpi = static_cast<float>(bitmapPpi->value());
+    activeProfile_.limits.minImagePpi = activeProfile_.limits.minColorImagePpi;
+    activeProfile_.limits.flagRgb = rgb->isChecked();
+    activeProfile_.dielineSpotNames.clear();
+    for (const QString& name : dielineNames->text().split(',', Qt::SkipEmptyParts)) {
+        const QString trimmed = name.trimmed();
+        if (!trimmed.isEmpty()) activeProfile_.dielineSpotNames.push_back(trimmed.toStdString());
+    }
+    row = 0;
+    for (auto& entry : activeProfile_.rules) {
+        entry.second.enabled = table->item(row, 1)->checkState() == Qt::Checked;
+        const int severity = qobject_cast<QComboBox*>(table->cellWidget(row, 2))->currentIndex();
+        entry.second.severity = severity == 0 ? pdffix::Severity::Error :
+                                severity == 1 ? pdffix::Severity::Warning : pdffix::Severity::Info;
+        ++row;
+    }
+    const int activeIndex = activeProfilePath_.isEmpty()
+                                ? profileCombo_->findText(QString::fromStdString(activeProfile_.name))
+                                : profileCombo_->findData(activeProfilePath_);
+    if (activeIndex >= 0)
+        profileCombo_->setItemText(activeIndex, QString::fromStdString(activeProfile_.name) + tr(" (custom)"));
+    applyProfileToControls();
 }
 
 void MainWindow::onFindingActivated(QTreeWidgetItem* item) {
@@ -1056,12 +1315,12 @@ void MainWindow::startDocumentCheck() {
             &QObject::deleteLater);
 
     pdffix::PdfSeparationEngine* engine = &engine_;
-    const pdffix::PreflightLimits limits = currentLimits();
+    const pdffix::PreflightProfile profile = activeProfile_;
     std::atomic<bool>* cancel = &docCancel_;
     QPointer<QProgressDialog> guard(progress);
 
-    docWatcher_.setFuture(QtConcurrent::run([engine, limits, cancel, guard]() {
-        return pdffix::preflightDocument(*engine, limits, cancel, [guard](int done, int) {
+    docWatcher_.setFuture(QtConcurrent::run([engine, profile, cancel, guard]() {
+        return pdffix::preflightDocument(*engine, profile, cancel, [guard](int done, int) {
             if (!guard) return;
             QProgressDialog* dlg = guard.data();
             QMetaObject::invokeMethod(dlg, [dlg, done]() { dlg->setValue(done); }, Qt::QueuedConnection);
@@ -1185,6 +1444,137 @@ void MainWindow::copyDocumentReport() {
     text += QString::fromStdString(pdffix::formatDocumentReport(docReports_));
     QGuiApplication::clipboard()->setText(text);
     statusBar()->showMessage(tr("Report copied to the clipboard."), 3000);
+}
+
+void MainWindow::exportReport() {
+    if (!havePage_) {
+        statusBar()->showMessage(tr("Open a PDF first."), 3000);
+        return;
+    }
+    std::vector<pdffix::PageReport> pages;
+    if (!docReports_.empty()) {
+        QMessageBox scope(this);
+        scope.setWindowTitle(tr("Export report"));
+        scope.setText(tr("Export the most recent all-pages check, or only the current page?"));
+        QPushButton* all = scope.addButton(tr("All pages"), QMessageBox::AcceptRole);
+        QPushButton* current = scope.addButton(tr("Current page"), QMessageBox::ActionRole);
+        scope.addButton(QMessageBox::Cancel);
+        scope.exec();
+        if (scope.clickedButton() == all) pages = docReports_;
+        else if (scope.clickedButton() == current) {
+            pdffix::PageReport page;
+            page.pageIndex = pageIndex_; page.scanned = true; page.findings = findings_;
+            pages.push_back(std::move(page));
+        } else return;
+    } else {
+        pdffix::PageReport page;
+        page.pageIndex = pageIndex_; page.scanned = true; page.findings = findings_;
+        pages.push_back(std::move(page));
+    }
+
+    QString selectedFilter = tr("HTML report (*.html)");
+    const QString suggested = QDir::current().filePath(QFileInfo(currentPath_).completeBaseName() +
+                                                         QStringLiteral("_preflight.html"));
+    const QString path = QFileDialog::getSaveFileName(this, tr("Export preflight report"), suggested,
+                                                       tr("HTML report (*.html);;CSV report (*.csv);;PDF summary (*.pdf)"),
+                                                       &selectedFilter);
+    if (path.isEmpty()) return;
+    if (QFileInfo::exists(path)) {
+        QMessageBox::warning(this, tr("Choose another filename"),
+                             tr("Reports are written to a new file. The selected file already exists."));
+        return;
+    }
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    const bool pdf = selectedFilter.startsWith("PDF") || suffix == "pdf";
+    const bool html = !pdf && (selectedFilter.startsWith("HTML") || suffix == "html");
+    if (pdf) {
+        QPdfWriter writer(path);
+        writer.setTitle(tr("Preflight summary"));
+        writer.setCreator(QStringLiteral("pdffix"));
+        writer.setPageSize(QPageSize(QPageSize::A4));
+        QPainter painter(&writer);
+        if (!painter.isActive()) {
+            QMessageBox::warning(this, tr("Export failed"), tr("Could not create the PDF report."));
+            return;
+        }
+        const QRect pageRect = writer.pageLayout().paintRectPixels(writer.resolution());
+        const int margin = writer.resolution() / 2;
+        int y = margin;
+        QFont heading = painter.font();
+        heading.setPointSize(20);
+        heading.setBold(true);
+        painter.setFont(heading);
+        painter.drawText(QRect(margin, y, pageRect.width() - margin * 2, 50), Qt::AlignLeft,
+                         tr("Preflight summary"));
+        y += 60;
+        QFont body = painter.font();
+        body.setPointSize(10);
+        body.setBold(false);
+        painter.setFont(body);
+        painter.drawText(margin, y, tr("Profile: %1").arg(QString::fromStdString(activeProfile_.name)));
+        y += 22;
+        painter.drawText(margin, y, tr("Generated: %1").arg(QDateTime::currentDateTime().toString(Qt::ISODateWithMs)));
+        y += 36;
+        size_t errors = 0, warnings = 0, infos = 0, failed = 0;
+        for (const auto& page : pages) {
+            if (!page.scanned) { ++failed; continue; }
+            for (const auto& finding : page.findings) {
+                if (finding.severity == pdffix::Severity::Error) ++errors;
+                else if (finding.severity == pdffix::Severity::Warning) ++warnings;
+                else ++infos;
+            }
+        }
+        painter.drawText(margin, y, tr("%1 page(s): %2 error(s), %3 warning(s), %4 info item(s), %5 scan failure(s)")
+                                       .arg(pages.size()).arg(errors).arg(warnings).arg(infos).arg(failed));
+        y += 34;
+        const int bottom = pageRect.height() - margin;
+        for (const auto& page : pages) {
+            QStringList lines;
+            if (!page.scanned) {
+                lines << tr("Scan failed: %1").arg(QString::fromStdString(page.error));
+            } else {
+                for (const auto& finding : page.findings) {
+                    lines << QStringLiteral("%1  [%2] %3")
+                                 .arg(QString::fromLatin1(pdffix::severityName(finding.severity)),
+                                      QString::fromStdString(finding.code),
+                                      QString::fromStdString(finding.message));
+                }
+                if (lines.isEmpty()) lines << tr("No findings.");
+            }
+            const int needed = 26 + static_cast<int>(lines.size()) * 22;
+            if (y + needed > bottom) {
+                painter.drawText(margin, bottom, tr("Additional findings omitted; export HTML/CSV for full detail."));
+                break;
+            }
+            QFont section = painter.font();
+            section.setBold(true);
+            painter.setFont(section);
+            painter.drawText(margin, y, tr("Page %1").arg(page.pageIndex + 1));
+            y += 25;
+            painter.setFont(body);
+            for (const QString& line : lines) {
+                painter.drawText(QRect(margin, y, pageRect.width() - margin * 2, 42),
+                                 Qt::AlignLeft | Qt::TextWordWrap, line);
+                y += 22;
+            }
+            y += 8;
+        }
+        painter.end();
+        statusBar()->showMessage(tr("PDF summary exported to %1").arg(QDir::toNativeSeparators(path)), 5000);
+        return;
+    }
+    const std::string contents = html
+        ? pdffix::formatHtmlReport(activeProfile_.name,
+              QDateTime::currentDateTime().toString(Qt::ISODateWithMs).toStdString(), pages)
+        : pdffix::formatCsvReport(pages);
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly) ||
+        file.write(contents.data(), static_cast<qint64>(contents.size())) != static_cast<qint64>(contents.size())) {
+        QMessageBox::warning(this, tr("Export failed"), tr("Could not write the report file."));
+        return;
+    }
+    file.close();
+    statusBar()->showMessage(tr("Report exported to %1").arg(QDir::toNativeSeparators(path)), 5000);
 }
 
 void MainWindow::copyReport() {

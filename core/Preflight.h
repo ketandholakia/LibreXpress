@@ -50,9 +50,11 @@ float colorTacPercent(const ObjColor& color);
 
 /** Runs every object-level check on one page. Errors first, then warnings, then info. */
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
-                                           const PageGeometry* geometry = nullptr);
+                                           const PageGeometry* geometry = nullptr,
+                                           const PageSeparation* raster = nullptr);
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
-                                           const PageGeometry* geometry = nullptr);
+                                           const PageGeometry* geometry = nullptr,
+                                           const PageSeparation* raster = nullptr);
 
 /** Plain-text report, one finding per line. */
 std::string formatReport(const std::vector<PreflightFinding>& findings);

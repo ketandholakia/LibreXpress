@@ -17,6 +17,7 @@
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
+#include "PreflightProfile.h"
 #include "TextOutline.h"
 
 class PageView;
@@ -27,6 +28,7 @@ class QDoubleSpinBox;
 class QLabel;
 class QListWidget;
 class QPlainTextEdit;
+class QPushButton;
 class QSpinBox;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -108,6 +110,12 @@ private:
     void showDocumentReport();
     void onDocFindingActivated(QTreeWidgetItem* item);
     void copyDocumentReport();
+    void exportReport();
+    void selectProfile(int index);
+    void loadProfileFromFile();
+    void saveProfileAs();
+    void editProfile();
+    void applyProfileToControls();
     void refreshRuleList();
     void addRule(const pdffix::ReplaceRule& rule);
     void addReplaceRuleFor(const pdffix::ObjColor& source);
@@ -131,6 +139,9 @@ private:
     bool haveGeometry_ = false;
     std::vector<pdffix::ColorUsage> colorTable_;
     std::vector<pdffix::PreflightFinding> findings_;
+    pdffix::PreflightProfile activeProfile_ = pdffix::labelFlexoProfile();
+    QString activeProfilePath_;
+    bool syncingProfileControls_ = false;
     std::vector<int> selected_;
     int primary_ = -1;  // object whose colours "select same ..." uses
     int pageIndex_ = 0;
@@ -185,6 +196,7 @@ private:
     QSpinBox* pageSpin_ = nullptr;
     QLabel* pageCountLabel_ = nullptr;
     QComboBox* resolutionCombo_ = nullptr;
+    QComboBox* profileCombo_ = nullptr;
     QCheckBox* tacCheck_ = nullptr;
     QDoubleSpinBox* tacSpin_ = nullptr;
     QDoubleSpinBox* lineSpin_ = nullptr;
@@ -202,4 +214,5 @@ private:
     QDoubleSpinBox* toleranceSpin_ = nullptr;
     QListWidget* rulesList_ = nullptr;
     QCheckBox* allPagesCheck_ = nullptr;
+    QPushButton* editProfileButton_ = nullptr;
 };

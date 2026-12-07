@@ -90,6 +90,14 @@ was and reported: invisible text (Tr 3), stroked or clipping text modes (Tr 1, 2
 that are not embedded (unless you tick the option). After conversion every ink plate of each converted page (first
 40 pages) is compared with the original; a page that differs is flagged. Not processed: annotations. Content streams of converted pages are deflated to keep files small.
 
+Preflight profiles and reports (version 0.9): choose **Label flexo**, **Offset**, or **Digital** in the Preflight
+panel, edit thresholds and rule severities, and load/save custom JSON profiles. Text size/reverse text, black text
+overprint, registration color, duplicate/technical spots, indexed/ICCBased images, split image resolution, trim
+outside/safe-margin, and transparency checks add selectable findings. Transparency is reported with a note that
+flattening is not available yet. **Export report...** writes self-contained HTML or CSV to a new file; when an
+all-pages report is available, choose between that report and the current page. The last profile and window layout
+are remembered.
+
 Not in this version: replacing with a spot color, per-object replace, the high-resolution region
 re-render.
 

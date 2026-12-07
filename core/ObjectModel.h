@@ -72,6 +72,7 @@ struct PageObject {
     float strokeWidthPt = 0.f;
     float alpha = 1.f;
     bool overprint = false;
+    float fontSizePt = 0.f;
 
     /** Bounds after intersecting with the active clip. */
     float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f;
@@ -86,6 +87,10 @@ struct PageObject {
     int imageHeightPx = 0;
     float imagePpiX = 0.f;
     float imagePpiY = 0.f;
+    int imageBitsPerComponent = 0;
+    ColorSpaceKind imageColorSpaceKind = ColorSpaceKind::Other;
+    bool imageIccBased = false;
+    bool imageIndexed = false;
 };
 
 struct PageObjects {

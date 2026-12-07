@@ -68,6 +68,7 @@ add_library(pdffix_core STATIC
     core/PageGeometry.cpp
     core/Preflight.cpp
     core/PreflightProfile.cpp
+    core/PreflightReport.cpp
     core/TextOutline.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
@@ -102,7 +103,7 @@ endif()
 
 # --- Qt app ----------------------------------------------------------------
 if(PDFFIX_BUILD_APP)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent PrintSupport)
     qt_standard_project_setup()
 
     qt_add_executable(pdffix_desktop WIN32
@@ -112,7 +113,7 @@ if(PDFFIX_BUILD_APP)
         app/PageView.h
         app/PageView.cpp
     )
-    target_link_libraries(pdffix_desktop PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent)
+    target_link_libraries(pdffix_desktop PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport)
 
     # Copy the Qt runtime next to the exe so it starts by double-click.
     if(WIN32)

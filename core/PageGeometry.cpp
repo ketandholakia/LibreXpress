@@ -45,6 +45,7 @@ struct FontRaw {
 struct GeomRaw {
     int ok;
     int isPdf;
+    int transparencyUsed;
     float cropW, cropH;
     int hasTrim, hasBleed;
     float trim[4], bleed[4];
@@ -121,6 +122,56 @@ void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
     }
 }
 
+bool nonNormalBlend(fz_context* ctx, pdf_obj* value) {
+    if (!value) return false;
+    if (pdf_is_array(ctx, value)) {
+        const int n = pdf_array_len(ctx, value);
+        for (int i = 0; i < n; ++i)
+            if (nonNormalBlend(ctx, pdf_array_get(ctx, value, i))) return true;
+        return false;
+    }
+    const char* name = pdf_to_name(ctx, value);
+    return name && std::strcmp(name, "Normal") != 0;
+}
+
+void scanTransparency(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
+    if (!resources || !pdf_is_dict(ctx, resources) || depth > 8 || g->transparencyUsed) return;
+    pdf_obj* states = pdf_dict_get(ctx, resources, PDF_NAME(ExtGState));
+    if (states && pdf_is_dict(ctx, states)) {
+        const int n = pdf_dict_len(ctx, states);
+        for (int i = 0; i < n && !g->transparencyUsed; ++i) {
+            pdf_obj* state = pdf_dict_get_val(ctx, states, i);
+            if (!state || !pdf_is_dict(ctx, state)) continue;
+            pdf_obj* ca = pdf_dict_get(ctx, state, PDF_NAME(ca));
+            pdf_obj* bigCa = pdf_dict_get(ctx, state, PDF_NAME(CA));
+            pdf_obj* bm = pdf_dict_get(ctx, state, PDF_NAME(BM));
+            pdf_obj* smask = pdf_dict_get(ctx, state, PDF_NAME(SMask));
+            if ((ca && pdf_to_real(ctx, ca) < 0.9999f) ||
+                (bigCa && pdf_to_real(ctx, bigCa) < 0.9999f) || nonNormalBlend(ctx, bm) ||
+                (smask && !pdf_name_eq(ctx, smask, PDF_NAME(None)))) {
+                g->transparencyUsed = 1;
+            }
+        }
+    }
+    pdf_obj* xobjects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
+    if (!xobjects || !pdf_is_dict(ctx, xobjects)) return;
+    const int n = pdf_dict_len(ctx, xobjects);
+    for (int i = 0; i < n && !g->transparencyUsed; ++i) {
+        pdf_obj* xo = pdf_dict_get_val(ctx, xobjects, i);
+        pdf_obj* subtype = xo ? pdf_dict_get(ctx, xo, PDF_NAME(Subtype)) : nullptr;
+        if (subtype && pdf_name_eq(ctx, subtype, PDF_NAME(Form))) {
+            pdf_obj* group = pdf_dict_get(ctx, xo, PDF_NAME(Group));
+            pdf_obj* groupType = group ? pdf_dict_get(ctx, group, PDF_NAME(S)) : nullptr;
+            const char* groupName = groupType ? pdf_to_name(ctx, groupType) : nullptr;
+            if (groupName && std::strcmp(groupName, "Transparency") == 0) {
+                g->transparencyUsed = 1;
+                break;
+            }
+            scanTransparency(ctx, pdf_dict_get(ctx, xo, PDF_NAME(Resources)), g, depth + 1);
+        }
+    }
+}
+
 bool readGeometry(fz_context* ctx, fz_document* doc, int pageIndex, GeomRaw* g) {
     pdf_page* page = nullptr;
     fz_var(page);
@@ -159,6 +210,13 @@ bool readGeometry(fz_context* ctx, fz_document* doc, int pageIndex, GeomRaw* g) 
             }
 
             collectFonts(ctx, pdf_dict_get_inheritable(ctx, page->obj, PDF_NAME(Resources)), g, 0);
+            scanTransparency(ctx, pdf_dict_get_inheritable(ctx, page->obj, PDF_NAME(Resources)), g, 0);
+            pdf_obj* group = pdf_dict_get(ctx, page->obj, PDF_NAME(Group));
+            if (group && pdf_dict_get(ctx, group, PDF_NAME(S))) {
+                pdf_obj* type = pdf_dict_get(ctx, group, PDF_NAME(S));
+                const char* typeName = pdf_to_name(ctx, type);
+                if (typeName && std::strcmp(typeName, "Transparency") == 0) g->transparencyUsed = 1;
+            }
             g->ok = 1;
         }
     }
@@ -208,6 +266,7 @@ bool PdfSeparationEngine::pageGeometry(int pageIndex, PageGeometry* out, std::st
         out->cropHeightPt = raw->cropH;
         out->hasTrim = raw->hasTrim != 0;
         out->hasBleed = raw->hasBleed != 0;
+        out->transparencyUsed = raw->transparencyUsed != 0;
         order(raw->trim, out->trim);
         order(raw->bleed, out->bleed);
         for (int i = 0; i < raw->fontCount; ++i) {
