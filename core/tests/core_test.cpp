@@ -1240,7 +1240,12 @@ static void testFixups() {
         CHECK(!applyFixups(data + "/phase3_scaled_form.pdf", out, profile,
                            choice, &report, &error));
         CHECK(error.find("scaled Form XObject") != std::string::npos);
+        CHECK(error.find("Unshare the form or correct each scaled use") != std::string::npos);
         CHECK(!std::filesystem::exists(std::filesystem::u8path(out)));
+        const auto outputPath = std::filesystem::u8path(out);
+        const std::string prefix = outputPath.filename().u8string() + ".pdffix-";
+        for (const auto& item : std::filesystem::directory_iterator(outputPath.parent_path()))
+            CHECK(item.path().filename().u8string().find(prefix) != 0);
     }
 }
 #endif

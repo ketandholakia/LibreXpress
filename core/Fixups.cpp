@@ -762,6 +762,17 @@ bool applyFixups(const std::string& input, const std::string& output,
     // expected hairline appearance changes cannot mask an overprint/spot difference.
     std::string previous = input;
     std::vector<fs::path> temporaries;
+    // On Windows the verification engines may still have a temporary PDF open when an
+    // early return first attempts cleanup. Retry after those engines have destructed.
+    struct RemoveTemporaryFiles {
+        const std::vector<fs::path>& paths;
+        ~RemoveTemporaryFiles() {
+            for (const auto& path : paths) {
+                std::error_code ignored;
+                fs::remove(path, ignored);
+            }
+        }
+    } removeTemporaryFiles{temporaries};
     const std::string token = ".pdffix-" +
         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     auto cleanup = [&]() {
@@ -865,7 +876,9 @@ bool applyFixups(const std::string& input, const std::string& output,
                     if (!consume(object.strokeWidthPt)) {
                         cleanup();
                         return fail("A stroke that was already above the minimum changed width; "
-                                    "a scaled Form XObject cannot be thickened safely.");
+                                    "a scaled Form XObject cannot be thickened safely. "
+                                    "Unshare the form or correct each scaled use in the source PDF, "
+                                    "then preview and Save As again.");
                     }
                 }
             } else {
