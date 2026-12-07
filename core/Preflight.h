@@ -70,6 +70,9 @@ struct PageReport {
     std::vector<PreflightFinding> findings;
 };
 
+/** Optional timing hook for document preflight; elapsed milliseconds per phase/page. */
+using PreflightTiming = std::function<void(int, const char*, double)>;
+
 /**
  * Scans every page and runs the checks. `progress(done, total)` is called after each page
  * (may be empty). Returns early, with the pages done so far, when `*cancel` becomes true.
@@ -79,8 +82,9 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                                            const std::atomic<bool>* cancel,
                                            const std::function<void(int, int)>& progress);
 std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
-                                          const std::atomic<bool>* cancel,
-                                          const std::function<void(int, int)>& progress);
+                                           const std::atomic<bool>* cancel,
+                                           const std::function<void(int, int)>& progress,
+                                           const PreflightTiming& timing = {});
 
 /** Plain-text report for the whole document, grouped by page. Pages without findings are summarised. */
 std::string formatDocumentReport(const std::vector<PageReport>& pages);

@@ -1,0 +1,1083 @@
+page,severity,code,message,object count
+1,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+1,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+1,"WARN","rgb-color","10 objects use RGB color",10
+1,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+1,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+1,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+1,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+2,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+2,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+2,"WARN","rgb-color","10 objects use RGB color",10
+2,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+2,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+2,"INFO","spot-color","Spot color ""PANTONE 200 C"" on 2 objects",2
+2,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+2,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+3,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+3,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+3,"WARN","rgb-color","10 objects use RGB color",10
+3,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+3,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+3,"INFO","spot-color","Spot color ""PANTONE 201 C"" on 3 objects",3
+3,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+3,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+4,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+4,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+4,"WARN","rgb-color","10 objects use RGB color",10
+4,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+4,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+4,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+4,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+5,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+5,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+5,"WARN","rgb-color","10 objects use RGB color",10
+5,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+5,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+5,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+5,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+6,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+6,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+6,"WARN","rgb-color","10 objects use RGB color",10
+6,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+6,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+6,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+6,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+7,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+7,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+7,"WARN","rgb-color","10 objects use RGB color",10
+7,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+7,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+7,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+7,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+8,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+8,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+8,"WARN","rgb-color","10 objects use RGB color",10
+8,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+8,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+8,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+8,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+9,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+9,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+9,"WARN","rgb-color","10 objects use RGB color",10
+9,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+9,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+9,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+9,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+10,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+10,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+10,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+10,"WARN","rgb-color","10 objects use RGB color",10
+10,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+10,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+10,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+10,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+10,"INFO","overprint","1 object has overprint set",1
+11,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+11,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+11,"WARN","rgb-color","10 objects use RGB color",10
+11,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+11,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+11,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+11,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+12,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+12,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+12,"WARN","rgb-color","10 objects use RGB color",10
+12,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+12,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+12,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+12,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+13,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+13,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+13,"WARN","rgb-color","10 objects use RGB color",10
+13,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+13,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+13,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+13,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+14,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+14,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+14,"WARN","rgb-color","10 objects use RGB color",10
+14,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+14,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+14,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+14,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+15,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+15,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+15,"WARN","rgb-color","10 objects use RGB color",10
+15,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+15,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+15,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+15,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+16,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+16,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+16,"WARN","rgb-color","10 objects use RGB color",10
+16,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+16,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+16,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+16,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+17,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+17,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+17,"WARN","rgb-color","10 objects use RGB color",10
+17,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+17,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+17,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+17,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+18,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+18,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+18,"WARN","rgb-color","10 objects use RGB color",10
+18,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+18,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+18,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+18,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+19,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+19,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+19,"WARN","rgb-color","10 objects use RGB color",10
+19,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+19,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+19,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+19,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+20,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+20,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+20,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+20,"WARN","rgb-color","10 objects use RGB color",10
+20,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+20,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+20,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+20,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+20,"INFO","overprint","1 object has overprint set",1
+21,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+21,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+21,"WARN","rgb-color","10 objects use RGB color",10
+21,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+21,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+21,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+21,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+22,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+22,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+22,"WARN","rgb-color","10 objects use RGB color",10
+22,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+22,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+22,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+22,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+23,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+23,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+23,"WARN","rgb-color","10 objects use RGB color",10
+23,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+23,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+23,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+23,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+24,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+24,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+24,"WARN","rgb-color","10 objects use RGB color",10
+24,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+24,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+24,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+24,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+25,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+25,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+25,"WARN","rgb-color","10 objects use RGB color",10
+25,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+25,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+25,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+25,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+26,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+26,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+26,"WARN","rgb-color","10 objects use RGB color",10
+26,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+26,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+26,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+26,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+27,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+27,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+27,"WARN","rgb-color","10 objects use RGB color",10
+27,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+27,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+27,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+27,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+28,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+28,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+28,"WARN","rgb-color","10 objects use RGB color",10
+28,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+28,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+28,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+28,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+29,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+29,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+29,"WARN","rgb-color","10 objects use RGB color",10
+29,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+29,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+29,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+29,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+30,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+30,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+30,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+30,"WARN","rgb-color","10 objects use RGB color",10
+30,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+30,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+30,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+30,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+30,"INFO","overprint","1 object has overprint set",1
+31,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+31,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+31,"WARN","rgb-color","10 objects use RGB color",10
+31,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+31,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+31,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+31,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+32,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+32,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+32,"WARN","rgb-color","10 objects use RGB color",10
+32,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+32,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+32,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+32,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+33,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+33,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+33,"WARN","rgb-color","10 objects use RGB color",10
+33,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+33,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+33,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+33,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+34,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+34,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+34,"WARN","rgb-color","10 objects use RGB color",10
+34,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+34,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+34,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+34,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+35,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+35,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+35,"WARN","rgb-color","10 objects use RGB color",10
+35,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+35,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+35,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+35,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+36,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+36,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+36,"WARN","rgb-color","10 objects use RGB color",10
+36,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+36,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+36,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+36,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+37,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+37,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+37,"WARN","rgb-color","10 objects use RGB color",10
+37,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+37,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+37,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+37,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+38,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+38,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+38,"WARN","rgb-color","10 objects use RGB color",10
+38,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+38,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+38,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+38,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+39,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+39,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+39,"WARN","rgb-color","10 objects use RGB color",10
+39,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+39,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+39,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+39,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+40,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+40,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+40,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+40,"WARN","rgb-color","10 objects use RGB color",10
+40,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+40,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+40,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+40,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+40,"INFO","overprint","1 object has overprint set",1
+41,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+41,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+41,"WARN","rgb-color","10 objects use RGB color",10
+41,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+41,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+41,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+41,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+42,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+42,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+42,"WARN","rgb-color","10 objects use RGB color",10
+42,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+42,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+42,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+42,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+43,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+43,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+43,"WARN","rgb-color","10 objects use RGB color",10
+43,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+43,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+43,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+43,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+44,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+44,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+44,"WARN","rgb-color","10 objects use RGB color",10
+44,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+44,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+44,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+44,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+45,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+45,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+45,"WARN","rgb-color","10 objects use RGB color",10
+45,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+45,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+45,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+45,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+46,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+46,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+46,"WARN","rgb-color","10 objects use RGB color",10
+46,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+46,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+46,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+46,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+47,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+47,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+47,"WARN","rgb-color","10 objects use RGB color",10
+47,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+47,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+47,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+47,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+48,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+48,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+48,"WARN","rgb-color","10 objects use RGB color",10
+48,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+48,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+48,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+48,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+49,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+49,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+49,"WARN","rgb-color","10 objects use RGB color",10
+49,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+49,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+49,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+49,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+50,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+50,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+50,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+50,"WARN","rgb-color","10 objects use RGB color",10
+50,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+50,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+50,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+50,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+50,"INFO","overprint","1 object has overprint set",1
+51,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+51,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+51,"WARN","rgb-color","10 objects use RGB color",10
+51,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+51,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+51,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+51,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+52,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+52,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+52,"WARN","rgb-color","10 objects use RGB color",10
+52,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+52,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+52,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+52,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+53,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+53,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+53,"WARN","rgb-color","10 objects use RGB color",10
+53,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+53,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+53,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+53,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+54,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+54,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+54,"WARN","rgb-color","10 objects use RGB color",10
+54,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+54,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+54,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+54,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+55,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+55,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+55,"WARN","rgb-color","10 objects use RGB color",10
+55,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+55,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+55,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+55,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+56,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+56,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+56,"WARN","rgb-color","10 objects use RGB color",10
+56,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+56,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+56,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+56,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+57,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+57,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+57,"WARN","rgb-color","10 objects use RGB color",10
+57,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+57,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+57,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+57,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+58,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+58,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+58,"WARN","rgb-color","10 objects use RGB color",10
+58,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+58,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+58,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+58,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+59,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+59,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+59,"WARN","rgb-color","10 objects use RGB color",10
+59,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+59,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+59,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+59,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+60,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+60,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+60,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+60,"WARN","rgb-color","10 objects use RGB color",10
+60,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+60,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+60,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+60,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+60,"INFO","overprint","1 object has overprint set",1
+61,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+61,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+61,"WARN","rgb-color","10 objects use RGB color",10
+61,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+61,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+61,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+61,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+62,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+62,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+62,"WARN","rgb-color","10 objects use RGB color",10
+62,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+62,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+62,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+62,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+63,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+63,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+63,"WARN","rgb-color","10 objects use RGB color",10
+63,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+63,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+63,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+63,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+64,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+64,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+64,"WARN","rgb-color","10 objects use RGB color",10
+64,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+64,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+64,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+64,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+65,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+65,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+65,"WARN","rgb-color","10 objects use RGB color",10
+65,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+65,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+65,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+65,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+66,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+66,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+66,"WARN","rgb-color","10 objects use RGB color",10
+66,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+66,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+66,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+66,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+67,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+67,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+67,"WARN","rgb-color","10 objects use RGB color",10
+67,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+67,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+67,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+67,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+68,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+68,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+68,"WARN","rgb-color","10 objects use RGB color",10
+68,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+68,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+68,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+68,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+69,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+69,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+69,"WARN","rgb-color","10 objects use RGB color",10
+69,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+69,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+69,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+69,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+70,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+70,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+70,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+70,"WARN","rgb-color","10 objects use RGB color",10
+70,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+70,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+70,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+70,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+70,"INFO","overprint","1 object has overprint set",1
+71,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+71,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+71,"WARN","rgb-color","10 objects use RGB color",10
+71,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+71,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+71,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+71,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+72,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+72,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+72,"WARN","rgb-color","10 objects use RGB color",10
+72,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+72,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+72,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+72,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+73,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+73,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+73,"WARN","rgb-color","10 objects use RGB color",10
+73,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+73,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+73,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+73,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+74,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+74,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+74,"WARN","rgb-color","10 objects use RGB color",10
+74,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+74,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+74,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+74,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+75,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+75,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+75,"WARN","rgb-color","10 objects use RGB color",10
+75,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+75,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+75,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+75,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+76,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+76,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+76,"WARN","rgb-color","10 objects use RGB color",10
+76,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+76,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+76,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+76,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+77,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+77,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+77,"WARN","rgb-color","10 objects use RGB color",10
+77,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+77,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+77,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+77,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+78,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+78,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+78,"WARN","rgb-color","10 objects use RGB color",10
+78,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+78,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+78,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+78,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+79,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+79,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+79,"WARN","rgb-color","10 objects use RGB color",10
+79,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+79,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+79,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+79,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+80,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+80,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+80,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+80,"WARN","rgb-color","10 objects use RGB color",10
+80,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+80,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+80,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+80,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+80,"INFO","overprint","1 object has overprint set",1
+81,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+81,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+81,"WARN","rgb-color","10 objects use RGB color",10
+81,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+81,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+81,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+81,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+82,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+82,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+82,"WARN","rgb-color","10 objects use RGB color",10
+82,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+82,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+82,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+82,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+83,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+83,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+83,"WARN","rgb-color","10 objects use RGB color",10
+83,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+83,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+83,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+83,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+84,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+84,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+84,"WARN","rgb-color","10 objects use RGB color",10
+84,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+84,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+84,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+84,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+85,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+85,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+85,"WARN","rgb-color","10 objects use RGB color",10
+85,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+85,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+85,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+85,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+86,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+86,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+86,"WARN","rgb-color","10 objects use RGB color",10
+86,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+86,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+86,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+86,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+87,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+87,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+87,"WARN","rgb-color","10 objects use RGB color",10
+87,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+87,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+87,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+87,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+88,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+88,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+88,"WARN","rgb-color","10 objects use RGB color",10
+88,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+88,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+88,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+88,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+89,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+89,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+89,"WARN","rgb-color","10 objects use RGB color",10
+89,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+89,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+89,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+89,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+90,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+90,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+90,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+90,"WARN","rgb-color","10 objects use RGB color",10
+90,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+90,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+90,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+90,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+90,"INFO","overprint","1 object has overprint set",1
+91,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+91,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+91,"WARN","rgb-color","10 objects use RGB color",10
+91,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+91,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+91,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+91,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+92,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+92,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+92,"WARN","rgb-color","10 objects use RGB color",10
+92,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+92,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+92,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+92,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+93,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+93,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+93,"WARN","rgb-color","10 objects use RGB color",10
+93,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+93,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+93,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+93,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+94,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+94,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+94,"WARN","rgb-color","10 objects use RGB color",10
+94,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+94,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+94,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+94,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+95,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+95,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+95,"WARN","rgb-color","10 objects use RGB color",10
+95,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+95,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+95,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+95,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+96,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+96,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+96,"WARN","rgb-color","10 objects use RGB color",10
+96,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+96,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+96,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+96,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+97,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+97,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+97,"WARN","rgb-color","10 objects use RGB color",10
+97,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+97,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+97,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+97,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+98,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+98,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+98,"WARN","rgb-color","10 objects use RGB color",10
+98,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+98,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+98,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+98,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+99,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+99,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+99,"WARN","rgb-color","10 objects use RGB color",10
+99,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+99,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+99,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+99,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+100,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+100,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+100,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+100,"WARN","rgb-color","10 objects use RGB color",10
+100,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+100,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+100,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+100,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+100,"INFO","overprint","1 object has overprint set",1
+101,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+101,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+101,"WARN","rgb-color","10 objects use RGB color",10
+101,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+101,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+101,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+101,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+102,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+102,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+102,"WARN","rgb-color","10 objects use RGB color",10
+102,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+102,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+102,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+102,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+103,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+103,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+103,"WARN","rgb-color","10 objects use RGB color",10
+103,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+103,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+103,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+103,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+104,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+104,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+104,"WARN","rgb-color","10 objects use RGB color",10
+104,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+104,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+104,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+104,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+105,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+105,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+105,"WARN","rgb-color","10 objects use RGB color",10
+105,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+105,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+105,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+105,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+106,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+106,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+106,"WARN","rgb-color","10 objects use RGB color",10
+106,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+106,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+106,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+106,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+107,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+107,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+107,"WARN","rgb-color","10 objects use RGB color",10
+107,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+107,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+107,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+107,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+108,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+108,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+108,"WARN","rgb-color","10 objects use RGB color",10
+108,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+108,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+108,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+108,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+109,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+109,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+109,"WARN","rgb-color","10 objects use RGB color",10
+109,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+109,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+109,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+109,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+110,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+110,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+110,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+110,"WARN","rgb-color","10 objects use RGB color",10
+110,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+110,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+110,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+110,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+110,"INFO","overprint","1 object has overprint set",1
+111,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+111,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+111,"WARN","rgb-color","10 objects use RGB color",10
+111,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+111,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+111,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+111,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+112,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+112,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+112,"WARN","rgb-color","10 objects use RGB color",10
+112,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+112,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+112,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+112,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+113,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+113,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+113,"WARN","rgb-color","10 objects use RGB color",10
+113,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+113,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+113,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+113,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+114,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+114,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+114,"WARN","rgb-color","10 objects use RGB color",10
+114,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+114,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+114,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+114,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+115,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+115,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+115,"WARN","rgb-color","10 objects use RGB color",10
+115,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+115,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+115,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+115,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+116,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+116,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+116,"WARN","rgb-color","10 objects use RGB color",10
+116,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+116,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+116,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+116,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+117,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+117,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+117,"WARN","rgb-color","10 objects use RGB color",10
+117,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+117,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+117,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+117,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+118,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+118,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+118,"WARN","rgb-color","10 objects use RGB color",10
+118,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+118,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+118,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+118,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+119,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+119,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+119,"WARN","rgb-color","10 objects use RGB color",10
+119,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+119,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+119,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+119,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+120,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+120,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+120,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+120,"WARN","rgb-color","10 objects use RGB color",10
+120,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+120,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+120,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+120,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+120,"INFO","overprint","1 object has overprint set",1
+121,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+121,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+121,"WARN","rgb-color","10 objects use RGB color",10
+121,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+121,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+121,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+121,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+122,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+122,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+122,"WARN","rgb-color","10 objects use RGB color",10
+122,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+122,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+122,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+122,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+123,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+123,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+123,"WARN","rgb-color","10 objects use RGB color",10
+123,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+123,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+123,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+123,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+124,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+124,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+124,"WARN","rgb-color","10 objects use RGB color",10
+124,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+124,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+124,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+124,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+125,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+125,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+125,"WARN","rgb-color","10 objects use RGB color",10
+125,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+125,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+125,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+125,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+126,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+126,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+126,"WARN","rgb-color","10 objects use RGB color",10
+126,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+126,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+126,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+126,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+127,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+127,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+127,"WARN","rgb-color","10 objects use RGB color",10
+127,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+127,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+127,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+127,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+128,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+128,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+128,"WARN","rgb-color","10 objects use RGB color",10
+128,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+128,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+128,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+128,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+129,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+129,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+129,"WARN","rgb-color","10 objects use RGB color",10
+129,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+129,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+129,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+129,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+130,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+130,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+130,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+130,"WARN","rgb-color","10 objects use RGB color",10
+130,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+130,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+130,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+130,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+130,"INFO","overprint","1 object has overprint set",1
+131,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+131,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+131,"WARN","rgb-color","10 objects use RGB color",10
+131,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+131,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+131,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+131,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+132,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+132,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+132,"WARN","rgb-color","10 objects use RGB color",10
+132,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+132,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+132,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+132,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+133,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+133,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+133,"WARN","rgb-color","10 objects use RGB color",10
+133,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+133,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+133,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+133,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+134,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+134,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+134,"WARN","rgb-color","10 objects use RGB color",10
+134,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+134,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+134,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+134,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+135,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+135,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+135,"WARN","rgb-color","10 objects use RGB color",10
+135,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+135,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+135,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+135,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+136,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+136,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+136,"WARN","rgb-color","10 objects use RGB color",10
+136,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+136,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+136,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+136,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+137,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+137,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+137,"WARN","rgb-color","10 objects use RGB color",10
+137,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+137,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+137,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+137,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+138,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+138,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+138,"WARN","rgb-color","10 objects use RGB color",10
+138,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+138,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+138,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+138,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+139,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+139,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+139,"WARN","rgb-color","10 objects use RGB color",10
+139,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+139,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+139,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+139,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+140,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+140,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+140,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+140,"WARN","rgb-color","10 objects use RGB color",10
+140,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+140,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+140,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+140,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+140,"INFO","overprint","1 object has overprint set",1
+141,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+141,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+141,"WARN","rgb-color","10 objects use RGB color",10
+141,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+141,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+141,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+141,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+142,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+142,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+142,"WARN","rgb-color","10 objects use RGB color",10
+142,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+142,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+142,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+142,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+143,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+143,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+143,"WARN","rgb-color","10 objects use RGB color",10
+143,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+143,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+143,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+143,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+144,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+144,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+144,"WARN","rgb-color","10 objects use RGB color",10
+144,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+144,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+144,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+144,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+145,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+145,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+145,"WARN","rgb-color","10 objects use RGB color",10
+145,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+145,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+145,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+145,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+146,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+146,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+146,"WARN","rgb-color","10 objects use RGB color",10
+146,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+146,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+146,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+146,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+147,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+147,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+147,"WARN","rgb-color","10 objects use RGB color",10
+147,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+147,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+147,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+147,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+148,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+148,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+148,"WARN","rgb-color","10 objects use RGB color",10
+148,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+148,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+148,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+148,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+149,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+149,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+149,"WARN","rgb-color","10 objects use RGB color",10
+149,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+149,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+149,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+149,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+150,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+150,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+150,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+150,"WARN","rgb-color","10 objects use RGB color",10
+150,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+150,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+150,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+150,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1
+150,"INFO","overprint","1 object has overprint set",1

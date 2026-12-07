@@ -1,5 +1,6 @@
 #include "Preflight.h"
 #include "PreflightProfile.h"
+#include <chrono>
 
 #include <algorithm>
 #include <cctype>
@@ -152,6 +153,13 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                                                const PageSeparation* raster) {
     constexpr float kPtToMm = 25.4f / 72.f;
     std::vector<PreflightFinding> out;
+    const auto enabled = [&](const char* code) {
+        if (!rules) return true;
+        const auto found = rules->find(code);
+        return found == rules->end() || found->second.enabled;
+    };
+    const bool reverseEnabled = enabled("reverse-text-small");
+    const bool hairlineEnabled = enabled("hairline");
 
     std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, lowResColorIds,
         lowResGrayIds, lowResBitmapIds, rgbImageIds, whiteOverprintIds, overprintIds, smallTextIds,
@@ -221,14 +229,15 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             const float size = textSize(o);
             if (!isLight(o.fill) && size > 0.f && size < limits.minPositiveTextPt)
                 smallTextIds.push_back(o.id);
-            if (isLight(o.fill) && size > 0.f && size < limits.minReverseTextPt &&
+            if (reverseEnabled && isLight(o.fill) &&
+                size > 0.f && size < limits.minReverseTextPt &&
                 isDarkBackground(o, page, raster))
                 reverseTextIds.push_back(o.id);
             if (isBlackOnly(o.fill) && !o.overprint) blackKnockoutIds.push_back(o.id);
         }
 
         // --- hairlines ---
-        if (o.stroke.present && o.strokeWidthPt < limits.minLineWidthPt) {
+        if (hairlineEnabled && o.stroke.present && o.strokeWidthPt < limits.minLineWidthPt) {
             hairlineIds.push_back(o.id);
             thinnest = std::min(thinnest, o.strokeWidthPt);
         }
@@ -559,8 +568,10 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
 }
 
 std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
-                                          const std::atomic<bool>* cancel,
-                                          const std::function<void(int, int)>& progress) {
+                                           const std::atomic<bool>* cancel,
+                                           const std::function<void(int, int)>& progress,
+                                           const PreflightTiming& timing) {
+    using Clock = std::chrono::steady_clock;
     std::vector<PageReport> reports;
     const int total = engine.pageCount();
     for (int i = 0; i < total; ++i) {
@@ -568,11 +579,18 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         PageReport report;
         report.pageIndex = i;
         PageObjects objects;
+        auto start = Clock::now();
         report.scanned = engine.scanObjects(i, &objects, &report.error);
+        auto mark = [&](const char* phase) {
+            if (timing) timing(i, phase, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+            start = Clock::now();
+        };
+        mark("scan");
         if (report.scanned) {
             PageGeometry geometry;
             std::string ignored;
             const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
+            mark("geometry");
             bool needsRaster = false;
             const auto reverseRule = profile.rules.find("reverse-text-small");
             if (reverseRule == profile.rules.end() || reverseRule->second.enabled) {
@@ -586,8 +604,10 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             }
             PageSeparation raster;
             const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
+            if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
-                                           haveRaster ? &raster : nullptr);
+                                            haveRaster ? &raster : nullptr);
+            mark("rules");
         }
         reports.push_back(std::move(report));
         if (progress) progress(i + 1, total);

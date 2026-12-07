@@ -1,0 +1,8 @@
+page,severity,code,message,object count
+1,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+1,"WARN","tac","500 objects exceed 300% total ink (highest 360%)",500
+1,"WARN","rgb-color","10 objects use RGB color",10
+1,"WARN","black-text-no-overprint","1 black text object is 100% K only and not set to overprint",1
+1,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+1,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+1,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 1 object",1

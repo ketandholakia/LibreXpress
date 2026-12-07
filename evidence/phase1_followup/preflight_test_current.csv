@@ -1,0 +1,14 @@
+page,severity,code,message,object count
+1,"ERROR","white-overprint","1 white object is set to overprint and will not print",1
+1,"ERROR","registration-color","1 object uses registration color",1
+1,"ERROR","font-not-embedded","2 fonts are not embedded: Helvetica, Helvetica-Bold",0
+1,"WARN","tac","1 object exceeds 300% total ink (highest 400%)",1
+1,"WARN","rgb-color","1 object uses RGB color",1
+1,"WARN","rgb-image","1 RGB image",1
+1,"WARN","low-res-image","1 color image is below 300 ppi (lowest 200 ppi)",1
+1,"WARN","black-text-no-overprint","2 black text objects are 100% K only and not set to overprint",2
+1,"WARN","image-colorspace","1 image uses Indexed or ICCBased RGB/Lab color space",1
+1,"WARN","no-trim-box","The page has no TrimBox, so its trim size cannot be verified",0
+1,"INFO","spot-color","Spot color ""PANTONE 300 C"" on 1 object",1
+1,"INFO","spot-color","Spot color ""PANTONE 485 C"" on 2 objects",2
+1,"INFO","overprint","1 object has overprint set",1

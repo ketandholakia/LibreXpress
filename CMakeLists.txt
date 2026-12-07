@@ -98,6 +98,7 @@ if(PDFFIX_BUILD_TESTS)
     enable_testing()
     add_executable(core_test core/tests/core_test.cpp)
     target_link_libraries(core_test PRIVATE pdffix_core)
+    target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
 endif()
 

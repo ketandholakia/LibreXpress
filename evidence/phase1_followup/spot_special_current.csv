@@ -1,0 +1,2 @@
+page,severity,code,message,object count
+1,"INFO","spot-color","Spot color ""Test & ""A"" <B>"" on 1 object",1

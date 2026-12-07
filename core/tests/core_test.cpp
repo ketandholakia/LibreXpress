@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <chrono>
 
 #include "ColorManagement.h"
 #include "ColorReplace.h"
@@ -589,8 +591,14 @@ static void testNewPreflightRules() {
     PageObject gray = indexed;
     gray.id = 14; gray.imageIndexed = false; gray.imageColorSpaceKind = ColorSpaceKind::Gray;
     gray.imageBitsPerComponent = 8; gray.imagePpiX = gray.imagePpiY = 200.f;
+    PageObject fullBleed = reg;
+    fullBleed.id = 15; fullBleed.fill = cmyk(0, 1, 0, 0);
+    fullBleed.x0 = 0; fullBleed.y0 = 0; fullBleed.x1 = 100; fullBleed.y1 = 100;
+    PageObject overprintingDieline = dieline;
+    overprintingDieline.id = 16; overprintingDieline.fill = spot("DieCut", 1.f);
+    overprintingDieline.overprint = true;
     page.objects = {small, reverse, black, reg, spot1, spot2, dieline, indexed, icc, outside, safe, bitmap,
-                    regSpot, gray};
+                    regSpot, gray, fullBleed, overprintingDieline};
 
     PageGeometry geometry;
     geometry.available = true; geometry.hasTrim = true; geometry.hasBleed = true;
@@ -617,6 +625,8 @@ static void testNewPreflightRules() {
     CHECK(findCode(findings, "registration-color")->objectIds.size() == 2);
     CHECK(findCode(findings, "low-res-image-gray")->objectIds == std::vector<int>{14});
     CHECK(findCode(findings, "low-res-image-bitmap")->objectIds == std::vector<int>{12});
+    CHECK(findCode(findings, "safe-margin")->objectIds == std::vector<int>{11});
+    CHECK(findCode(findings, "dieline-not-overprint")->objectIds == std::vector<int>{7});
 }
 
 static void testPreflightExportFormats() {
@@ -637,7 +647,72 @@ static void testPreflightExportFormats() {
     CHECK(csv.find("page,severity,code,message,object count") == 0);
     CHECK(csv.find("\"Text < 5 pt & needs review\"") != std::string::npos);
     CHECK(csv.find(",2\r\n") != std::string::npos);
+    const PreflightFinding special{Severity::Info, "spot-color",
+        "Spot color \"Test & \"A\" <B>\" on 1 object", {4}};
+    page.findings = {special};
+    const auto escaped = formatHtmlReport("Label flexo", "2026-12-07", {page});
+    CHECK(escaped.find("Test &amp; &quot;A&quot; &lt;B&gt;") != std::string::npos);
+    const auto quoted = formatCsvReport({page});
+    CHECK(quoted.find("Test & \"\"A\"\" <B>") != std::string::npos);
 }
+
+#if PDFFIX_HAVE_MUPDF
+static void testIccImageFixture() {
+    PdfSeparationEngine engine;
+    std::string error;
+    CHECK(engine.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/image_icc.pdf", &error));
+    PageObjects objects;
+    CHECK(engine.scanObjects(0, &objects, &error));
+    CHECK(objects.objects.size() == 5);
+    if (objects.objects.size() != 5) return;
+    const auto& images = objects.objects;
+    CHECK(images[0].imageIccBased && images[0].imageColorSpaceKind == ColorSpaceKind::Rgb);
+    CHECK(images[1].imageIccBased && images[1].imageColorSpaceKind == ColorSpaceKind::Cmyk);
+    CHECK(images[2].imageIndexed && images[2].imageColorSpaceKind == ColorSpaceKind::Indexed);
+    CHECK(images[3].imageColorSpaceKind == ColorSpaceKind::Gray && images[3].imageBitsPerComponent == 8);
+    CHECK(images[4].imageColorSpaceKind == ColorSpaceKind::Gray && images[4].imageBitsPerComponent == 1);
+    const auto findings = runPreflight(objects, labelFlexoProfile());
+    CHECK(findCode(findings, "image-colorspace")->objectIds == std::vector<int>({0, 2}));
+    CHECK(findCode(findings, "rgb-image")->objectIds == std::vector<int>({0, 2}));
+    CHECK(findCode(findings, "low-res-image-bitmap")->objectIds == std::vector<int>({4}));
+
+    PdfSeparationEngine dieline;
+    CHECK(dieline.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/diecut_overprint.pdf", &error));
+    PageObjects spotObjects;
+    CHECK(dieline.scanObjects(0, &spotObjects, &error));
+    CHECK(!findCode(runPreflight(spotObjects, labelFlexoProfile()), "dieline-not-overprint"));
+}
+
+static void testLazyReverseRaster() {
+    PdfSeparationEngine engine;
+    std::string error;
+    CHECK(engine.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/preflight_big.pdf", &error));
+    int rasterCount = 0;
+    auto profile = labelFlexoProfile();
+    const auto reports = preflightDocument(engine, profile, nullptr, {},
+        [&](int, const char* phase, double) {
+            if (std::strcmp(phase, "raster") == 0) ++rasterCount;
+        });
+    CHECK(reports.size() == 150 && rasterCount == 0);
+    PdfSeparationEngine reverse;
+    CHECK(reverse.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/reverse_small.pdf", &error));
+    rasterCount = 0;
+    const auto enabled = preflightDocument(reverse, profile, nullptr, {},
+        [&](int, const char* phase, double) {
+            if (std::strcmp(phase, "raster") == 0) ++rasterCount;
+        });
+    CHECK(rasterCount == 1 && enabled.size() == 1);
+    CHECK(findCode(enabled[0].findings, "reverse-text-small"));
+    profile.rules["reverse-text-small"].enabled = false;
+    rasterCount = 0;
+    const auto disabled = preflightDocument(reverse, profile, nullptr, {},
+        [&](int, const char* phase, double) {
+            if (std::strcmp(phase, "raster") == 0) ++rasterCount;
+        });
+    CHECK(rasterCount == 0 && disabled.size() == 1);
+    CHECK(!findCode(disabled[0].findings, "reverse-text-small"));
+}
+#endif
 
 static PageSeparation makeSep(int w, int h, uint8_t fill) {
     PageSeparation p;
@@ -691,7 +766,51 @@ static void testTextOutline() {
     CHECK(text.find("2 page(s) converted") != std::string::npos && text.find("differ") != std::string::npos);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 3 && std::strcmp(argv[1], "save-profile") == 0) {
+        std::string error;
+        if (!savePreflightProfile(labelFlexoProfile(), argv[2], &error)) {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
+        return 0;
+    }
+    if (argc > 1) {
+        PdfSeparationEngine engine;
+        std::string error;
+        if (!engine.loadDocument(argv[1], &error)) {
+            std::fprintf(stderr, "Cannot open: %s\n", error.c_str());
+            return 1;
+        }
+        auto profile = labelFlexoProfile();
+        if (argc > 2 && std::strcmp(argv[2], "objects") == 0) {
+            PageObjects objects;
+            if (!engine.scanObjects(0, &objects, &error)) return 2;
+            for (const auto& object : objects.objects)
+                std::printf("object %d kind=%d image_cs=%s kind=%d icc=%d indexed=%d bpc=%d ppi=%.0f\n",
+                    object.id, static_cast<int>(object.kind), object.imageColorspace.c_str(),
+                    static_cast<int>(object.imageColorSpaceKind), object.imageIccBased,
+                    object.imageIndexed, object.imageBitsPerComponent, object.imagePpiX);
+            for (const auto& finding : runPreflight(objects, profile)) {
+                std::printf("finding %s objects:", finding.code.c_str());
+                for (int id : finding.objectIds) std::printf(" %d", id);
+                std::puts("");
+            }
+            return 0;
+        }
+        if (argc > 2 && std::strcmp(argv[2], "no-reverse") == 0)
+            profile.rules["reverse-text-small"].enabled = false;
+        std::map<std::string, double> times;
+        std::map<std::string, int> counts;
+        auto start = std::chrono::steady_clock::now();
+        const auto reports = preflightDocument(engine, profile, nullptr, {},
+            [&](int, const char* phase, double ms) { times[phase] += ms; ++counts[phase]; });
+        for (const auto& entry : times)
+            std::printf("%s: %.2f ms (%d pages)\n", entry.first.c_str(), entry.second, counts[entry.first]);
+        std::printf("total: %.2f ms (%zu pages)\n",
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(), reports.size());
+        return 0;
+    }
     testCompositeBasic();
     testHideAndSolo();
     testTacHighlight();
@@ -711,6 +830,10 @@ int main() {
     testPreflightProfiles();
     testNewPreflightRules();
     testPreflightExportFormats();
+#if PDFFIX_HAVE_MUPDF
+    testIccImageFixture();
+    testLazyReverseRaster();
+#endif
     testTextOutline();
     if (g_failures == 0) std::puts("core_test: all passed");
     return g_failures == 0 ? 0 : 1;
