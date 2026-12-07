@@ -1,0 +1,29 @@
+-- pdffix: MuPDF libraries: C:/src/mupdf/platform/win32/x64/Release/libmupdf.lib;C:/src/mupdf/platform/win32/x64/Release/libharfbuzz.lib;C:/src/mupdf/platform/win32/x64/Release/libtesseract.lib;C:/src/mupdf/platform/win32/x64/Release/libmubarcode.lib;C:/src/mupdf/platform/win32/x64/Release/libextract.lib;C:/src/mupdf/platform/win32/x64/Release/libpkcs7.lib;C:/src/mupdf/platform/win32/x64/Release/libthirdparty.lib;C:/src/mupdf/platform/win32/x64/Release/libresources.lib;C:/src/mupdf/platform/win32/x64/Release/libleptonica.lib;C:/src/mupdf/platform/win32/x64/Release/libzxing.lib
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR)
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:119 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Configuring done (1.9s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/ketan/github/pdffix_desktop/build
+ninja: no work to do.
+Test project D:/ketan/github/pdffix_desktop/build
+    Start 1: core_test
+1/1 Test #1: core_test ........................   Passed    4.54 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   4.56 sec

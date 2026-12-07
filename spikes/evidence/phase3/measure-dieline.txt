@@ -1,0 +1,8 @@
+argument error: cannot find color converter
+argument error: cannot find color converter
+page=1 before object=0 kind=0 widthPt=0.000 fill=Spot "DieCut" 100%  (~CMYK 0/100/0/0) stroke=none overprint=0
+page=1 before preflight dieline-not-overprint=1
+page=1 after object=0 kind=0 widthPt=0.000 fill=Spot "DieCut" 100%  (~CMYK 0/100/0/0) stroke=none overprint=1
+page=1 after preflight dieline-not-overprint=0
+page=1 plateNames before=[Cyan,Magenta,Yellow,Black,DieCut] after=[Cyan,Magenta,Yellow,Black,DieCut]
+page=1 comparePlates comparable=1 worstPlane=DieCut worstDiffPercent=0.000000 note=

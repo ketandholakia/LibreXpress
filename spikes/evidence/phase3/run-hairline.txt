@@ -1,0 +1,6 @@
+Document-wide fix-ups (1 pages)
+hairline: will change 2 objects, changed 0, skipped 0. Not verified.
+Hairline thickening: appearance is expected to change.
+Document-wide fix-ups (1 pages)
+hairline: will change 2 objects, changed 2, skipped 0. Verified. Re-scanned path widths and preflight; appearance is expected to change.
+Hairline thickening: appearance is expected to change.

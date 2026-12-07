@@ -1,0 +1,6 @@
+Document-wide fix-ups (1 pages)
+hairline: will change 0 objects, changed 0, skipped 1. Not verified.
+  skipped: Tiling pattern streams are not safely countable as page objects; this document was left unchanged for this fix-up.
+Document-wide fix-ups (1 pages)
+hairline: will change 0 objects, changed 0, skipped 1. Verified. No supported objects to change; unsupported content was left unchanged.
+  skipped: Tiling pattern streams are not safely countable as page objects; this document was left unchanged for this fix-up.

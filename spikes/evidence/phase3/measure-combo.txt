@@ -1,0 +1,8 @@
+page=1 before object=0 kind=0 widthPt=0.100 fill=none stroke=CMYK 0/0/0/100 overprint=0
+page=1 before object=1 kind=1 widthPt=0.000 fill=CMYK 0/0/0/100 stroke=none overprint=0
+page=1 before preflight hairline=1
+page=1 after object=0 kind=0 widthPt=0.250 fill=none stroke=CMYK 0/0/0/100 overprint=0
+page=1 after object=1 kind=1 widthPt=0.000 fill=CMYK 0/0/0/100 stroke=none overprint=1
+page=1 after preflight hairline=0
+page=1 plateNames before=[Cyan,Magenta,Yellow,Black] after=[Cyan,Magenta,Yellow,Black]
+page=1 comparePlates comparable=1 worstPlane=Black worstDiffPercent=0.195833 note=

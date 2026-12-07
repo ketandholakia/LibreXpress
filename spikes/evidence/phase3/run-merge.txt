@@ -1,0 +1,7 @@
+Document-wide fix-ups (1 pages)
+spot-mapping: will change 1 objects, changed 0, skipped 0. Not verified.
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+Document-wide fix-ups (1 pages)
+spot-mapping: will change 1 objects, changed 1, skipped 0. Verified. Re-scanned every page and compared the mapped ink plates (0% difference).

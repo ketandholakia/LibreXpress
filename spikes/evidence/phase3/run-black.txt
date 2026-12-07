@@ -1,0 +1,4 @@
+Document-wide fix-ups (1 pages)
+black-text-overprint: will change 1 objects, changed 0, skipped 0. Not verified.
+Document-wide fix-ups (1 pages)
+black-text-overprint: will change 1 objects, changed 1, skipped 0. Verified. Re-scanned every page and checked the target plate plus overprint footprint.

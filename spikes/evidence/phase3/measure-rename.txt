@@ -1,0 +1,8 @@
+argument error: cannot find color converter
+argument error: cannot find color converter
+page=1 before object=0 kind=0 widthPt=0.000 fill=Spot "Pantone 185C" 80%  (~CMYK 0/72/64/0) stroke=none overprint=0
+page=1 before preflight hairline=0
+page=1 after object=0 kind=0 widthPt=0.000 fill=Spot "PDFFIX 185" 80%  (~CMYK 0/72/64/0) stroke=none overprint=0
+page=1 after preflight hairline=0
+page=1 plateNames before=[Cyan,Magenta,Yellow,Black,Pantone 185C] after=[Cyan,Magenta,Yellow,Black,PDFFIX 185]
+page=1 compareMappedPlates comparable=1 worstPlane=Yellow worstDiffPercent=0.000000 note=

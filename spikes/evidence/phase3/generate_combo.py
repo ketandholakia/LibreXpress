@@ -1,0 +1,28 @@
+"""Two-fix-up evidence-only PDF: one 0.10 pt hairline and one 100% K text show."""
+from pathlib import Path
+
+out = Path(__file__).with_name("combo_fixups.pdf")
+content = (
+    b"0 0 0 1 K 0.1 w 35 40 m 270 40 l S\n"
+    b"0 0 0 1 k BT /F1 24 Tf 35 100 Td (BLACK TEXT) Tj ET\n"
+)
+objects = [
+    b"<< /Type /Catalog /Pages 2 0 R >>",
+    b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] "
+    b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"endstream",
+]
+data = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+offsets = [0]
+for number, obj in enumerate(objects, 1):
+    offsets.append(len(data))
+    data.extend(f"{number} 0 obj\n".encode() + obj + b"\nendobj\n")
+xref = len(data)
+data.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
+for offset in offsets[1:]:
+    data.extend(f"{offset:010d} 00000 n \n".encode())
+data.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n".encode())
+out.write_bytes(data)

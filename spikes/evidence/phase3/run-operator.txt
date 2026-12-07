@@ -1,0 +1,6 @@
+Document-wide fix-ups (1 pages)
+black-text-overprint: will change 1 objects, changed 0, skipped 2. Not verified.
+  skipped: 2 unsupported text show(s): Type 3 font or a render mode that paints no fill.
+Document-wide fix-ups (1 pages)
+black-text-overprint: will change 1 objects, changed 1, skipped 2. Verified. Re-scanned every page and checked the target plate plus overprint footprint.
+  skipped: 2 unsupported text show(s): Type 3 font or a render mode that paints no fill.

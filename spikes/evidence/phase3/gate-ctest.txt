@@ -1,0 +1,7 @@
+Test project D:/ketan/github/pdffix_desktop/build
+    Start 1: core_test
+1/1 Test #1: core_test ........................   Passed    1.18 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   1.18 sec
