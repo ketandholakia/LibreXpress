@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <set>
 
 namespace pdffix {
 namespace {
@@ -173,6 +174,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     std::map<std::string, std::vector<std::string>> duplicateNames;
     std::vector<int> dielineIds;
     bool dielineFill = false;
+    std::set<std::string> paintedSpotKeys;  // normalized colorant names painted by any object
+    bool imageSpotSpace = false;            // a Separation/DeviceN image: its colorant is not attributable
 
     auto addSpot = [&](const ObjColor& c, const PageObject& o, bool isFill) {
         if (!isSpot(c)) return;
@@ -182,6 +185,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
         const std::string normalized = normalizeSpot(name);
         normalizedSpots[normalized][name].push_back(o.id);
+        for (const std::string& colorant : c.colorants) paintedSpotKeys.insert(normalizeSpot(colorant));
+        if (c.colorants.empty()) paintedSpotKeys.insert(normalizeSpot(c.csName));
         if (dielineNames && spotMatches(c, *dielineNames)) {
             if (!o.overprint) {
                 if (isFill) dielineFill = true;
@@ -260,6 +265,9 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             if (limits.flagRgb && o.imageColorspace.find("RGB") != std::string::npos) {
                 rgbImageIds.push_back(o.id);
             }
+            if (o.imageColorSpaceKind == ColorSpaceKind::Separation ||
+                o.imageColorSpaceKind == ColorSpaceKind::DeviceN)
+                imageSpotSpace = true;
             if (o.imageIndexed || o.imageColorSpaceKind == ColorSpaceKind::Indexed ||
                 (o.imageIccBased && (o.imageColorSpaceKind == ColorSpaceKind::Rgb ||
                                      o.imageColorSpaceKind == ColorSpaceKind::Lab)))
@@ -428,6 +436,24 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             plural(safeMarginIds.size(), "text/barcode object is", "text/barcode objects are") +
                 fmt(" within %.1f mm of the TrimBox edge", limits.minSafeMarginPt * kPtToMm),
             safeMarginIds);
+    // Declared in the page resources but painted by no scanned object. Skipped when the scan is
+    // incomplete or an image uses a spot space, since that colorant cannot be attributed by name.
+    // Shadings and annotations are not scanned, so a hit is a hint to check, not proof.
+    if (geometry && geometry->available && !page.truncated && !imageSpotSpace) {
+        std::vector<std::string> unused;
+        for (const std::string& name : geometry->spotNames) {
+            const std::string key = normalizeSpot(name);
+            if (!key.empty() && paintedSpotKeys.find(key) == paintedSpotKeys.end()) unused.push_back(name);
+        }
+        if (!unused.empty()) {
+            std::string list;
+            for (const std::string& name : unused) list += (list.empty() ? "\"" : ", \"") + name + "\"";
+            add(Severity::Info, "spot-unused",
+                plural(unused.size(), "spot color is", "spot colors are") +
+                    " declared on the page but not painted by any object: " + list,
+                {});
+        }
+    }
     for (const auto& entry : spotIds) {
         add(Severity::Info, "spot-color",
             "Spot color \"" + entry.first + "\" on " +

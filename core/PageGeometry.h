@@ -27,6 +27,8 @@ struct PageGeometry {
     float trim[4] = {0.f, 0.f, 0.f, 0.f};
     float bleed[4] = {0.f, 0.f, 0.f, 0.f};
     std::vector<FontInfo> fonts;
+    /** Separation / DeviceN colorant names declared in the page resources (All and None excluded). */
+    std::vector<std::string> spotNames;
 };
 
 }  // namespace pdffix

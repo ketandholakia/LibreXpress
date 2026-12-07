@@ -35,11 +35,16 @@ namespace {
 
 constexpr int kMaxFonts = 96;
 constexpr int kMaxForms = 64;
+constexpr int kMaxSpots = 128;
 
 struct FontRaw {
     char name[96];
     int embedded;
     int type3;
+};
+
+struct SpotRaw {
+    char name[96];
 };
 
 struct GeomRaw {
@@ -51,6 +56,8 @@ struct GeomRaw {
     float trim[4], bleed[4];
     int fontCount;
     FontRaw fonts[kMaxFonts];
+    int spotCount;
+    SpotRaw spots[kMaxSpots];
     int formCount;
     int formNums[kMaxForms];
     char err[256];
@@ -95,6 +102,35 @@ void addFont(fz_context* ctx, pdf_obj* font, GeomRaw* g) {
     g->fonts[g->fontCount++] = raw;
 }
 
+void addSpotName(const char* name, GeomRaw* g) {
+    if (!name || !*name || std::strcmp(name, "All") == 0 || std::strcmp(name, "None") == 0) return;
+    if (g->spotCount >= kMaxSpots) return;
+    for (int i = 0; i < g->spotCount; ++i)
+        if (std::strcmp(g->spots[i].name, name) == 0) return;
+    std::snprintf(g->spots[g->spotCount].name, sizeof(g->spots[g->spotCount].name), "%s", name);
+    ++g->spotCount;
+}
+
+// A ColorSpace entry is [/Separation name alt tint] or [/DeviceN [names...] alt tint attrs].
+void addSpotSpace(fz_context* ctx, pdf_obj* space, GeomRaw* g) {
+    if (!space || !pdf_is_array(ctx, space) || pdf_array_len(ctx, space) < 2) return;
+    pdf_obj* family = pdf_array_get(ctx, space, 0);
+    const char* familyName = family ? pdf_to_name(ctx, family) : nullptr;
+    if (!familyName) return;
+    if (std::strcmp(familyName, "Separation") == 0) {
+        pdf_obj* name = pdf_array_get(ctx, space, 1);
+        addSpotName(name ? pdf_to_name(ctx, name) : nullptr, g);
+    } else if (std::strcmp(familyName, "DeviceN") == 0) {
+        pdf_obj* names = pdf_array_get(ctx, space, 1);
+        if (!names || !pdf_is_array(ctx, names)) return;
+        const int n = pdf_array_len(ctx, names);
+        for (int i = 0; i < n; ++i) {
+            pdf_obj* name = pdf_array_get(ctx, names, i);
+            addSpotName(name ? pdf_to_name(ctx, name) : nullptr, g);
+        }
+    }
+}
+
 void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
     if (!resources || !pdf_is_dict(ctx, resources)) return;
 
@@ -102,6 +138,12 @@ void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
     if (fonts && pdf_is_dict(ctx, fonts)) {
         const int n = pdf_dict_len(ctx, fonts);
         for (int i = 0; i < n; ++i) addFont(ctx, pdf_dict_get_val(ctx, fonts, i), g);
+    }
+
+    pdf_obj* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
+    if (spaces && pdf_is_dict(ctx, spaces)) {
+        const int n = pdf_dict_len(ctx, spaces);
+        for (int i = 0; i < n; ++i) addSpotSpace(ctx, pdf_dict_get_val(ctx, spaces, i), g);
     }
 
     if (depth >= 3) return;
@@ -276,6 +318,7 @@ bool PdfSeparationEngine::pageGeometry(int pageIndex, PageGeometry* out, std::st
             f.type3 = raw->fonts[i].type3 != 0;
             out->fonts.push_back(std::move(f));
         }
+        for (int i = 0; i < raw->spotCount; ++i) out->spotNames.emplace_back(raw->spots[i].name);
     } catch (...) {
         delete raw;
         if (error) *error = "Out of memory.";

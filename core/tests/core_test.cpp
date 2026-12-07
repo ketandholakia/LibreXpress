@@ -629,6 +629,57 @@ static void testNewPreflightRules() {
     CHECK(findCode(findings, "dieline-not-overprint")->objectIds == std::vector<int>{7});
 }
 
+static void testSpotUnused() {
+    PageGeometry g;
+    g.available = true;
+    g.spotNames = {"PANTONE 485 C", "Pantone 300 C", "DieCut"};
+    PageObjects page;
+    page.pageWidthPt = 100.f;
+    page.pageHeightPt = 100.f;
+    PageObject painted;
+    painted.id = 0; painted.fill = spot("PANTONE 485 C", 1.f);
+    painted.x0 = 10; painted.x1 = 20; painted.y0 = 10; painted.y1 = 20;
+    page.objects = {painted};
+
+    const std::vector<PreflightFinding> findings = runPreflight(page, PreflightLimits(), &g);
+    const PreflightFinding* unused = findCode(findings, "spot-unused");
+    // "PANTONE 485 C" is painted; "Pantone 300 C" and "DieCut" are declared but unused.
+    CHECK(unused && unused->severity == Severity::Info);
+    CHECK(unused && unused->message.find("\"Pantone 300 C\"") != std::string::npos);
+    CHECK(unused && unused->message.find("\"DieCut\"") != std::string::npos);
+    CHECK(unused && unused->message.find("485") == std::string::npos);
+    CHECK(unused && unused->objectIds.empty());
+
+    // Normalisation matches case, spaces and the C/U/M suffix: "Pantone 485 C" counts as painted.
+    g.spotNames = {"Pantone 485 C"};
+    CHECK(!findCode(runPreflight(page, PreflightLimits(), &g), "spot-unused"));
+
+    // Nothing declared, or no geometry: no finding.
+    g.spotNames.clear();
+    CHECK(!findCode(runPreflight(page, PreflightLimits(), &g), "spot-unused"));
+    CHECK(!findCode(runPreflight(page, PreflightLimits(), nullptr), "spot-unused"));
+
+    // An incomplete scan cannot prove a spot unused.
+    g.spotNames = {"DieCut"};
+    PageObjects truncated = page;
+    truncated.truncated = true;
+    CHECK(!findCode(runPreflight(truncated, PreflightLimits(), &g), "spot-unused"));
+
+    // A Separation image cannot be attributed to a colorant name, so the rule stays quiet.
+    PageObject image;
+    image.id = 1; image.kind = ObjKind::Image; image.imageColorSpaceKind = ColorSpaceKind::Separation;
+    image.x0 = 30; image.x1 = 40; image.y0 = 30; image.y1 = 40;
+    PageObjects withImage = page;
+    withImage.objects.push_back(image);
+    CHECK(!findCode(runPreflight(withImage, PreflightLimits(), &g), "spot-unused"));
+
+    // The profile switches the rule off.
+    PreflightProfile profile = labelFlexoProfile();
+    CHECK(findCode(runPreflight(page, profile, &g), "spot-unused"));
+    profile.rules["spot-unused"].enabled = false;
+    CHECK(!findCode(runPreflight(page, profile, &g), "spot-unused"));
+}
+
 static void testPreflightExportFormats() {
     PageReport page;
     page.pageIndex = 1;
@@ -711,6 +762,21 @@ static void testLazyReverseRaster() {
         });
     CHECK(rasterCount == 0 && disabled.size() == 1);
     CHECK(!findCode(disabled[0].findings, "reverse-text-small"));
+}
+
+static void testSpotUnusedFixture() {
+    PdfSeparationEngine engine;
+    std::string error;
+    CHECK(engine.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/spot_unused.pdf", &error));
+    PageObjects objects;
+    CHECK(engine.scanObjects(0, &objects, &error));
+    PageGeometry geometry;
+    CHECK(engine.pageGeometry(0, &geometry, &error));
+    CHECK(geometry.spotNames.size() == 2);
+    const auto findings = runPreflight(objects, labelFlexoProfile(), &geometry);
+    const PreflightFinding* unused = findCode(findings, "spot-unused");
+    CHECK(unused && unused->message.find("\"PANTONE 300 C\"") != std::string::npos);
+    CHECK(unused && unused->message.find("485") == std::string::npos);
 }
 #endif
 
@@ -829,10 +895,12 @@ int main(int argc, char** argv) {
     testGeometryChecks();
     testPreflightProfiles();
     testNewPreflightRules();
+    testSpotUnused();
     testPreflightExportFormats();
 #if PDFFIX_HAVE_MUPDF
     testIccImageFixture();
     testLazyReverseRaster();
+    testSpotUnusedFixture();
 #endif
     testTextOutline();
     if (g_failures == 0) std::puts("core_test: all passed");

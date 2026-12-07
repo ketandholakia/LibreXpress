@@ -293,6 +293,7 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
         {"object-outside-trim", {true, Severity::Warning}},
         {"safe-margin", {true, Severity::Warning}},
         {"transparency-used", {true, Severity::Warning}},
+        {"spot-unused", {true, Severity::Info}},
         {"incomplete-scan", {true, Severity::Warning}},
     };
     p.dielineSpotNames = {"DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut",
