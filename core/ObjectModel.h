@@ -73,6 +73,8 @@ struct PageObject {
     float alpha = 1.f;
     bool overprint = false;
     float fontSizePt = 0.f;
+    /** Text only: the font is a Type 3 font (glyph programs, not a simple/CID font). */
+    bool type3Font = false;
 
     /** Bounds after intersecting with the active clip. */
     float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f;

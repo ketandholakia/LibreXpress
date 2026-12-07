@@ -429,9 +429,63 @@ void MainWindow::buildUi() {
     objectLayout->addWidget(new QLabel(tr("Colors on page"), objectPanel));
     objectLayout->addWidget(colorsTree_, 1);
     leftTabs_->insertTab(1, objectPanel, tr("Objects"));
-    // --- pending replacements in Fix-ups tab (existing actions only) -------
+    // --- document-wide fix-ups, followed by legacy colour replacements -------
     QWidget* rulesPanel = new QWidget(this);
     QVBoxLayout* rulesLayout = new QVBoxLayout(rulesPanel);
+    auto* fixupScope = new QLabel(tr("Document-wide fix-ups — applies to all pages."), rulesPanel);
+    fixupScope->setWordWrap(true);
+    rulesLayout->addWidget(fixupScope);
+    fixHairlines_ = new QCheckBox(tr("Thicken hairlines to the profile minimum"), rulesPanel);
+    fixBlackText_ = new QCheckBox(tr("Overprint 100% K text"), rulesPanel);
+    fixDielines_ = new QCheckBox(tr("Overprint technical die-line spots"), rulesPanel);
+    fixSpots_ = new QCheckBox(tr("Apply explicit spot name mappings"), rulesPanel);
+    for (auto* box : {fixHairlines_, fixBlackText_, fixDielines_, fixSpots_})
+        rulesLayout->addWidget(box);
+    spotMappingEdit_ = new QPlainTextEdit(rulesPanel);
+    spotMappingEdit_->setPlaceholderText(tr("One mapping per line: source spot = destination spot"));
+    spotMappingEdit_->setMaximumHeight(65);
+    spotMappingEdit_->setToolTip(tr("Enter exact source and destination names. No automatic spot matching."));
+    rulesLayout->addWidget(spotMappingEdit_);
+    auto* fixupButtons = new QHBoxLayout();
+    auto* previewFixupsButton = new QPushButton(tr("Preview all pages"), rulesPanel);
+    auto* saveFixupsButton = new QPushButton(tr("Save fixed PDF as..."), rulesPanel);
+    fixupButtons->addWidget(previewFixupsButton);
+    fixupButtons->addWidget(saveFixupsButton);
+    rulesLayout->addLayout(fixupButtons);
+    fixupReportEdit_ = new QPlainTextEdit(rulesPanel);
+    fixupReportEdit_->setReadOnly(true);
+    fixupReportEdit_->setPlaceholderText(tr("Preview counts, skipped items and verification will appear here."));
+    rulesLayout->addWidget(fixupReportEdit_, 1);
+    auto* copyFixupsButton = new QPushButton(tr("Copy fix-up report"), rulesPanel);
+    rulesLayout->addWidget(copyFixupsButton);
+    connect(previewFixupsButton, &QPushButton::clicked, this, &MainWindow::previewDocumentFixups);
+    connect(saveFixupsButton, &QPushButton::clicked, this, &MainWindow::saveDocumentFixups);
+    connect(copyFixupsButton, &QPushButton::clicked, this, [this]() {
+        QGuiApplication::clipboard()->setText(fixupReportEdit_->toPlainText());
+    });
+    auto invalidateFixupPreview = [this]() {
+        if (!syncingProfileControls_) fixupReportEdit_->clear();
+    };
+    for (auto* box : {fixHairlines_, fixBlackText_, fixDielines_, fixSpots_}) {
+        connect(box, &QCheckBox::toggled, this, [this, box, invalidateFixupPreview](bool checked) {
+            if (!syncingProfileControls_) {
+                const char* key = box == fixHairlines_ ? "hairline" :
+                                  box == fixBlackText_ ? "black-text-overprint" :
+                                  box == fixDielines_ ? "dieline-overprint" : "spot-mapping";
+                activeProfile_.fixups[key] = checked;
+            }
+            invalidateFixupPreview();
+        });
+    }
+    connect(spotMappingEdit_, &QPlainTextEdit::textChanged, this, [this, invalidateFixupPreview]() {
+        if (!syncingProfileControls_) {
+            bool valid = false;
+            const auto selection = currentFixupSelection(&valid);
+            if (valid) activeProfile_.spotMappings = selection.spotNames;
+        }
+        invalidateFixupPreview();
+    });
+    rulesLayout->addWidget(new QLabel(tr("Legacy colour-replacement rules (separate Save As):"), rulesPanel));
     rulesList_ = new QListWidget(rulesPanel);
     rulesList_->setWordWrap(true);
     rulesList_->setToolTip(tr("Rules are applied top to bottom; the first matching rule wins."));
@@ -1102,6 +1156,16 @@ void MainWindow::applyProfileToControls() {
     ppiSpin_->setValue(static_cast<int>(std::lround(limits.minColorImagePpi)));
     rgbCheck_->setChecked(limits.flagRgb);
     bleedSpin_->setValue(limits.minBleedPt * 25.4 / 72.0);
+    fixHairlines_->setChecked(activeProfile_.fixups["hairline"]);
+    fixBlackText_->setChecked(activeProfile_.fixups["black-text-overprint"]);
+    fixDielines_->setChecked(activeProfile_.fixups["dieline-overprint"]);
+    fixSpots_->setChecked(activeProfile_.fixups["spot-mapping"]);
+    QStringList mappings;
+    for (const auto& [source, destination] : activeProfile_.spotMappings)
+        mappings << QString::fromStdString(source) + QStringLiteral(" = ") +
+                    QString::fromStdString(destination);
+    spotMappingEdit_->setPlainText(mappings.join('\n'));
+    fixupReportEdit_->clear();
     syncingProfileControls_ = false;
     docReports_.clear();
     runPreflightChecks();
@@ -1864,6 +1928,95 @@ bool isSpotColor(const pdffix::ObjColor& c) {
     return c.kind == pdffix::ColorSpaceKind::Separation || c.kind == pdffix::ColorSpaceKind::DeviceN;
 }
 }  // namespace
+
+pdffix::FixupSelection MainWindow::currentFixupSelection(bool* valid) {
+    pdffix::FixupSelection selection;
+    selection.hairlines = fixHairlines_->isChecked();
+    selection.blackText = fixBlackText_->isChecked();
+    selection.dielines = fixDielines_->isChecked();
+    selection.spotMapping = fixSpots_->isChecked();
+    bool good = true;
+    const QStringList rows = spotMappingEdit_->toPlainText().split('\n');
+    for (const QString& row : rows) {
+        if (row.trimmed().isEmpty()) continue;
+        const int equals = row.indexOf('=');
+        if (equals < 1 || row.indexOf('=', equals + 1) >= 0) { good = false; break; }
+        const QString source = row.left(equals).trimmed();
+        const QString destination = row.mid(equals + 1).trimmed();
+        if (source.isEmpty() || destination.isEmpty() || source == destination ||
+            selection.spotNames.count(source.toStdString())) {
+            good = false;
+            break;
+        }
+        selection.spotNames[source.toUtf8().toStdString()] = destination.toUtf8().toStdString();
+    }
+    if (valid) *valid = good;
+    return selection;
+}
+
+void MainWindow::updateFixupReport(const pdffix::FixupReport& report) {
+    fixupReportEdit_->setPlainText(QString::fromStdString(pdffix::formatFixupReport(report)));
+}
+
+void MainWindow::previewDocumentFixups() {
+    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_) {
+        QMessageBox::information(this, tr("Fix-up preview"), tr("Open a PDF and wait for current operations to finish."));
+        return;
+    }
+    bool valid = false;
+    const auto selection = currentFixupSelection(&valid);
+    if (!valid) {
+        QMessageBox::warning(this, tr("Fix-up preview"), tr("Spot mappings must be exact 'source = destination' pairs with distinct, nonempty names."));
+        return;
+    }
+    pdffix::FixupReport report;
+    std::string error;
+    setCursor(Qt::WaitCursor);
+    const bool ok = pdffix::previewFixups(currentPath_.toUtf8().toStdString(), activeProfile_,
+                                           selection, &report, &error);
+    unsetCursor();
+    if (!ok) {
+        QMessageBox::warning(this, tr("Fix-up preview failed"), QString::fromStdString(error));
+        return;
+    }
+    updateFixupReport(report);
+}
+
+void MainWindow::saveDocumentFixups() {
+    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_) {
+        QMessageBox::information(this, tr("Save fixed PDF"), tr("Open a PDF and wait for current operations to finish."));
+        return;
+    }
+    bool valid = false;
+    const auto selection = currentFixupSelection(&valid);
+    if (!valid) {
+        QMessageBox::warning(this, tr("Save fixed PDF"), tr("Spot mappings must be exact 'source = destination' pairs with distinct, nonempty names."));
+        return;
+    }
+    const QFileInfo input(currentPath_);
+    const QString suggestion = input.dir().filePath(input.completeBaseName() + QStringLiteral("-fixed.pdf"));
+    const QString output = QFileDialog::getSaveFileName(this, tr("Save fixed PDF as a new file"),
+                                                        suggestion, tr("PDF files (*.pdf)"),
+                                                        nullptr, QFileDialog::DontConfirmOverwrite);
+    if (output.isEmpty()) return;
+    if (QFileInfo::exists(output) || QFileInfo(output).absoluteFilePath() == input.absoluteFilePath()) {
+        QMessageBox::warning(this, tr("Save fixed PDF"), tr("Choose a new, unused filename. The original cannot be overwritten."));
+        return;
+    }
+    pdffix::FixupReport report;
+    std::string error;
+    setCursor(Qt::WaitCursor);
+    const bool ok = pdffix::applyFixups(currentPath_.toUtf8().toStdString(),
+                                         output.toUtf8().toStdString(), activeProfile_,
+                                         selection, &report, &error);
+    unsetCursor();
+    if (!ok) {
+        QMessageBox::warning(this, tr("Save fixed PDF failed"), QString::fromStdString(error));
+        return;
+    }
+    updateFixupReport(report);
+    QMessageBox::information(this, tr("Fixed PDF saved"), tr("Saved and verified %1.\nThe original PDF was not changed.").arg(output));
+}
 
 void MainWindow::refreshRuleList() {
     rulesList_->clear();

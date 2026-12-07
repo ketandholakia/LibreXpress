@@ -501,6 +501,7 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
         for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
             const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
+            if (span->font && fz_font_t3_procs(ctx, span->font)) o.type3Font = true;
         }
         commit(st, std::move(o), bounds, false);
     } catch (...) {
@@ -529,6 +530,7 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
         for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
             const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
+            if (span->font && fz_font_t3_procs(ctx, span->font)) o.type3Font = true;
         }
         commit(st, std::move(o), bounds, true);
     } catch (...) {

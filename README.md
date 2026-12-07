@@ -110,6 +110,22 @@ boxes verified before it becomes available. Content streams are not edited.
 Not in this version: replacing with a spot color, per-object replace, the high-resolution region
 re-render.
 
+Document-wide fix-ups (Phase 3): the **Fix-ups** tab offers opt-in hairline thickening,
+100% K text overprint, technical die-line overprint, and exact spot-name mappings
+(`source = destination`, one per line). **Preview all pages** counts candidate and skipped
+objects without writing a file. **Save fixed PDF as...** accepts only a new filename,
+reopens each intermediate PDF and checks every page before publishing the result; the
+original is never modified. The result report is copyable, and fix-up choices and spot
+mappings are saved in preflight profile JSON. Hairline thickening intentionally changes
+appearance; overprint and spot-name mappings preserve the target ink plates.
+
+Unsupported content is not guessed: Type 3 text overprint is skipped; a tiling-pattern
+document is conservatively left unchanged with a reason. Hairlines in Type 3 documents
+are likewise skipped. Shared Form XObjects with incompatible scaling are rejected
+without writing an output PDF when a single Form-local width cannot safely fix all
+uses. Images and shadings are not rewritten by these fix-ups. RGB-to-CMYK conversion
+is not part of Phase 3.
+
 ## Build on Windows
 
 You need: Visual Studio 2022 (C++ workload), CMake 3.21+, Qt 6.5+ for MSVC 2022 64-bit.

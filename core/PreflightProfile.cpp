@@ -298,6 +298,8 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
     };
     p.dielineSpotNames = {"DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut",
                           "Thru Cut", "Crease", "Varnish", "White", "Foil", "Emboss"};
+    p.fixups = {{"hairline", false}, {"black-text-overprint", false},
+                {"dieline-overprint", false}, {"spot-mapping", false}};
     return p;
 }
 
@@ -385,6 +387,16 @@ bool loadPreflightProfile(const std::string& path, PreflightProfile* out, std::s
             }
         }
     }
+    if (const Json* fixes = get(root, "fixups"); fixes && fixes->type == Json::Type::Object)
+        for (const auto& entry : fixes->object)
+            if (entry.second.type == Json::Type::Boolean && p.fixups.count(entry.first))
+                p.fixups[entry.first] = entry.second.boolean;
+    if (const Json* mappings = get(root, "spotMappings");
+        mappings && mappings->type == Json::Type::Object)
+        for (const auto& entry : mappings->object)
+            if (entry.second.type == Json::Type::String && !entry.first.empty() &&
+                !entry.second.string.empty())
+                p.spotMappings[entry.first] = entry.second.string;
     *out = std::move(p);
     if (error) error->clear();
     return true;
@@ -425,6 +437,28 @@ bool savePreflightProfile(const PreflightProfile& p, const std::string& path, st
     }
     file << "]\n  },\n";
     writeRules(file, p);
+    file << "  \"fixups\": {";
+    bool firstFix = true;
+    for (const auto& entry : p.fixups) {
+        if (!firstFix) file << ',';
+        file << "\n    ";
+        writeString(file, entry.first);
+        file << ": " << (entry.second ? "true" : "false");
+        firstFix = false;
+    }
+    if (!firstFix) file << '\n' << "  ";
+    file << "},\n  \"spotMappings\": {";
+    bool firstMapping = true;
+    for (const auto& entry : p.spotMappings) {
+        if (!firstMapping) file << ',';
+        file << "\n    ";
+        writeString(file, entry.first);
+        file << ": ";
+        writeString(file, entry.second);
+        firstMapping = false;
+    }
+    if (!firstMapping) file << '\n' << "  ";
+    file << "},\n";
     file << "  \"version\": 1\n}\n";
     if (!file) {
         if (error) *error = "Failed while writing profile file.";

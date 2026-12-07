@@ -6,9 +6,11 @@
 #include <fstream>
 #include <map>
 #include <chrono>
+#include <filesystem>
 
 #include "ColorManagement.h"
 #include "ColorReplace.h"
+#include "Fixups.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
@@ -529,6 +531,8 @@ static void testPreflightProfiles() {
     profile.limits.minPositiveTextPt = 4.75f;
     profile.rules["text-too-small"].enabled = false;
     profile.rules["text-too-small"].severity = Severity::Error;
+    profile.fixups["hairline"] = true;
+    profile.spotMappings["Pantone 185C"] = "PANTONE 185 C";
     std::string error;
     CHECK(savePreflightProfile(profile, path, &error));
     PreflightProfile loaded;
@@ -538,16 +542,20 @@ static void testPreflightProfiles() {
     CHECK(std::fabs(loaded.limits.minPositiveTextPt - 4.75f) < 0.001f);
     CHECK(!loaded.rules["text-too-small"].enabled);
     CHECK(loaded.rules["text-too-small"].severity == Severity::Error);
+    CHECK(loaded.fixups["hairline"]);
+    CHECK(loaded.spotMappings["Pantone 185C"] == "PANTONE 185 C");
 
     {
         std::ofstream hand(path, std::ios::binary | std::ios::trunc);
-        hand << R"({"name":"Hand edited","unknown":{"ignored":true},"parameters":{"maxTacPercent":275},"rules":{"tac":{"enabled":false,"severity":"Info","parameters":{"maxPercent":260}},"not-a-rule":{"enabled":false}}})";
+        hand << R"({"name":"Hand edited","unknown":{"ignored":true},"parameters":{"maxTacPercent":275},"rules":{"tac":{"enabled":false,"severity":"Info","parameters":{"maxPercent":260}},"not-a-rule":{"enabled":false}},"fixups":{"hairline":true,"future-fix":true},"spotMappings":{"Pantone 185C":"PANTONE 185 C"}})";
     }
     CHECK(loadPreflightProfile(path, &loaded, &error));
     CHECK(loaded.name == "Hand edited");
     CHECK(std::fabs(loaded.limits.maxTacPercent - 260.f) < 0.001f);
     CHECK(std::fabs(loaded.limits.minLineWidthPt - 0.25f) < 0.001f);
     CHECK(!loaded.rules["tac"].enabled && loaded.rules["tac"].severity == Severity::Info);
+    CHECK(loaded.fixups["hairline"] && loaded.fixups.count("future-fix") == 0);
+    CHECK(loaded.spotMappings["Pantone 185C"] == "PANTONE 185 C");
     std::remove(path);
 }
 
@@ -972,6 +980,267 @@ static void testTextOutline() {
     CHECK(text.find("2 page(s) converted") != std::string::npos && text.find("differ") != std::string::npos);
 }
 
+#if PDFFIX_HAVE_MUPDF
+static std::string uniqueFixupPath(const char* name) {
+    namespace fs = std::filesystem;
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    return (fs::temp_directory_path() /
+            (std::string("pdffix_fixup_") + std::to_string(stamp) + "_" + name)).u8string();
+}
+static const FixupCount* fixupOf(const FixupReport& report, const char* name) {
+    for (const auto& fix : report.fixes) if (fix.name == name) return &fix;
+    return nullptr;
+}
+static void testFixups() {
+    const std::string data = PDFFIX_TESTDATA_DIR;
+    PreflightProfile profile = labelFlexoProfile();
+    FixupReport report;
+    std::string error;
+
+    // Black text inside a shared form: the single form is rewritten so both pages lose the
+    // finding, and the saved file is re-opened and verified before it is published.
+    {
+        FixupSelection choice;
+        choice.blackText = true;
+        CHECK(previewFixups(data + "/phase3_black_text_form.pdf", profile, choice, &report, &error));
+        CHECK(report.pages == 2);
+        CHECK(report.fixes.size() == 1);
+        CHECK(report.fixes[0].name == "black-text-overprint");
+        CHECK(report.fixes[0].willChange == 2);
+        CHECK(report.fixes[0].changed == 0 && !report.fixes[0].verified);
+
+        const std::string out = uniqueFixupPath("black_form.pdf");
+        CHECK(applyFixups(data + "/phase3_black_text_form.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "black-text-overprint");
+        CHECK(fix && fix->changed == 2 && fix->skipped == 0 && fix->verified);
+        CHECK(!fix->verification.empty());
+
+        {
+        PdfSeparationEngine saved;
+        CHECK(saved.loadDocument(out, &error));
+        CHECK(saved.pageCount() == 2);
+        for (int page = 0; page < 2; ++page) {
+            PageObjects objects;
+            CHECK(saved.scanObjects(page, &objects, &error));
+            CHECK(objects.objects.size() == 1);
+            CHECK(!findCode(runPreflight(objects, profile), "black-text-no-overprint"));
+        }
+        }
+        // Save As is new-file-only; the same path must be refused and left untouched.
+        FixupReport repeat;
+        const bool repeated = applyFixups(data + "/phase3_black_text_form.pdf", out, profile, choice, &repeat, &error);
+        CHECK(!repeated);
+        CHECK(error.find("new, unused") != std::string::npos);
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // Black text that overlaps magenta: the Black plate must stay identical and the Magenta
+    // plate may only change underneath black ink (the knockout is removed by overprinting).
+    {
+        FixupSelection choice;
+        choice.blackText = true;
+        const std::string out = uniqueFixupPath("black_overlap.pdf");
+        CHECK(applyFixups(data + "/phase3_black_overlap.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "black-text-overprint");
+        CHECK(fix && fix->changed == 1 && fix->verified);
+        {
+            PdfSeparationEngine saved;
+            CHECK(saved.loadDocument(out, &error));
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // Text clipping render modes must retain their clip. Non-painting modes are
+    // skipped; the changed paint operation is verified against the ink plates.
+    {
+        FixupSelection choice;
+        choice.blackText = true;
+        const std::string out = uniqueFixupPath("black_modes.pdf");
+        CHECK(applyFixups(data + "/phase3_black_modes.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "black-text-overprint");
+        CHECK(fix && fix->willChange == 1 && fix->changed == 1 &&
+              fix->skipped == 1 && fix->verified && !fix->reasons.empty());
+        {
+            PdfSeparationEngine saved;
+            CHECK(saved.loadDocument(out, &error));
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // Hairlines: only the two narrow strokes change; the 2 pt stroke keeps its width.
+    {
+        FixupSelection choice;
+        choice.hairlines = true;
+        PreflightProfile lines = profile;
+        lines.limits.minLineWidthPt = 1.5f;
+        CHECK(previewFixups(data + "/phase3_hairlines.pdf", lines, choice, &report, &error));
+        const FixupCount* preview = fixupOf(report, "hairline");
+        CHECK(preview && preview->willChange == 2);
+
+        const std::string out = uniqueFixupPath("hairlines.pdf");
+        CHECK(applyFixups(data + "/phase3_hairlines.pdf", out, lines, choice, &report, &error));
+        CHECK(report.appearanceExpectedToChange);
+        const FixupCount* fix = fixupOf(report, "hairline");
+        CHECK(fix && fix->changed == 2 && fix->skipped == 0 && fix->verified);
+
+        {
+        PdfSeparationEngine saved;
+        CHECK(saved.loadDocument(out, &error));
+        PageObjects objects;
+        CHECK(saved.scanObjects(0, &objects, &error));
+        int narrow = 0, wide = 0;
+        for (const auto& object : objects.objects) {
+            if (object.kind != ObjKind::Path || !object.stroke.present) continue;
+            CHECK(object.strokeWidthPt >= lines.limits.minLineWidthPt - 0.001f);
+            if (std::fabs(object.strokeWidthPt - 2.f) < 0.01f) ++wide;
+            if (std::fabs(object.strokeWidthPt - 1.5f) < 0.01f) ++narrow;
+        }
+        CHECK(narrow == 2 && wide == 1);
+        }
+        // A second preview of the saved file finds nothing left to change.
+        CHECK(previewFixups(out, lines, choice, &report, &error));
+        CHECK(fixupOf(report, "hairline")->willChange == 0);
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // Die-line spots and 100% K black text are different overprint targets.
+    {
+        FixupSelection choice;
+        choice.dielines = true;
+        CHECK(previewFixups(data + "/phase3_dieline.pdf", profile, choice, &report, &error));
+        CHECK(fixupOf(report, "dieline-overprint")->willChange == 1);
+        const std::string out = uniqueFixupPath("dieline.pdf");
+        CHECK(applyFixups(data + "/phase3_dieline.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "dieline-overprint");
+        CHECK(fix && fix->changed == 1 && fix->verified);
+        {
+        PdfSeparationEngine saved;
+        CHECK(saved.loadDocument(out, &error));
+        PageObjects objects;
+        CHECK(saved.scanObjects(0, &objects, &error));
+        CHECK(!findCode(runPreflight(objects, profile), "dieline-not-overprint"));
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // Type 3 glyph programs cannot receive overprint safely: they are reported, not guessed.
+    {
+        FixupSelection choice;
+        choice.blackText = true;
+        CHECK(previewFixups(data + "/text_type3.pdf", profile, choice, &report, &error));
+        const FixupCount* preview = fixupOf(report, "black-text-overprint");
+        CHECK(preview && preview->willChange == 0 && preview->skipped == 1);
+        CHECK(!preview->reasons.empty());
+
+        const std::string out = uniqueFixupPath("type3.pdf");
+        CHECK(applyFixups(data + "/text_type3.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "black-text-overprint");
+        CHECK(fix && fix->changed == 0 && fix->skipped == 1 && fix->verified);
+        {
+            PdfSeparationEngine saved;
+            CHECK(saved.loadDocument(out, &error));
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // A missing spot mapping is rejected before anything is written.
+    {
+        FixupSelection choice;
+        choice.spotMapping = true;
+        const std::string out = uniqueFixupPath("no_mapping.pdf");
+        CHECK(!applyFixups(data + "/phase3_spot_rename.pdf", out, profile, choice, &report, &error));
+        CHECK(error.find("explicit source") != std::string::npos);
+        CHECK(!std::filesystem::exists(std::filesystem::u8path(out)));
+    }
+
+    // Explicit rename: the mapped plate keeps its appearance and the old name is gone.
+    {
+        FixupSelection choice;
+        choice.spotMapping = true;
+        choice.spotNames["Pantone 185C"] = "PDFFIX 185";
+        CHECK(previewFixups(data + "/phase3_spot_rename.pdf", profile, choice, &report, &error));
+        const FixupCount* preview = fixupOf(report, "spot-mapping");
+        CHECK(preview && preview->willChange == 1);
+        const std::string out = uniqueFixupPath("spot_rename.pdf");
+        CHECK(applyFixups(data + "/phase3_spot_rename.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "spot-mapping");
+        CHECK(fix && fix->changed == 1 && fix->skipped == 0 && fix->verified);
+        {
+        PdfSeparationEngine saved;
+        CHECK(saved.loadDocument(out, &error));
+        PageObjects objects;
+        CHECK(saved.scanObjects(0, &objects, &error));
+        bool oldName = false, newName = false;
+        for (const auto& object : objects.objects)
+            for (const auto& ink : object.fill.colorants) {
+                if (ink == "Pantone 185C") oldName = true;
+                if (ink == "PDFFIX 185") newName = true;
+            }
+        CHECK(!oldName && newName);
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // Explicit merge/alias into an already-used spot. The source object count is one,
+    // not the duplicate finding's two objects; mapped-plate coverage stays identical.
+    {
+        FixupSelection choice;
+        choice.spotMapping = true;
+        choice.spotNames["Pantone 185C"] = "PANTONE 185 C";
+        const std::string out = uniqueFixupPath("spot_merge.pdf");
+        CHECK(previewFixups(data + "/phase3_spot_merge.pdf", profile, choice, &report, &error));
+        CHECK(fixupOf(report, "spot-mapping")->willChange == 1);
+        CHECK(applyFixups(data + "/phase3_spot_merge.pdf", out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "spot-mapping");
+        CHECK(fix && fix->changed == 1 && fix->verified);
+        {
+            PdfSeparationEngine saved;
+            CHECK(saved.loadDocument(out, &error));
+            PageObjects objects;
+            CHECK(saved.scanObjects(0, &objects, &error));
+            CHECK(objects.objects.size() == 2);
+            for (const auto& object : objects.objects)
+                CHECK(object.fill.colorants == std::vector<std::string>({"PANTONE 185 C"}));
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // MuPDF's recursive cleaner also enters tiling patterns. Do not guess at how many
+    // painted cells they represent; report the unsupported stream and copy unchanged.
+    {
+        FixupSelection choice;
+        choice.hairlines = true;
+        profile.limits.minLineWidthPt = 1.5f;
+        const std::string input = data + "/phase3_tiling_pattern.pdf";
+        CHECK(previewFixups(input, profile, choice, &report, &error));
+        const FixupCount* preview = fixupOf(report, "hairline");
+        CHECK(preview && preview->willChange == 0 && preview->skipped == 1);
+        CHECK(preview && !preview->reasons.empty());
+        const std::string out = uniqueFixupPath("pattern.pdf");
+        CHECK(applyFixups(input, out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "hairline");
+        CHECK(fix && fix->changed == 0 && fix->skipped == 1 && fix->verified);
+        {
+            PdfSeparationEngine saved;
+            CHECK(saved.loadDocument(out, &error));
+        }
+        std::filesystem::remove(std::filesystem::u8path(out));
+    }
+
+    // One shared form rendered at two scales cannot use a single rewritten width
+    // without also changing an already-wide stroke. Refuse the result, leave no PDF.
+    {
+        FixupSelection choice;
+        choice.hairlines = true;
+        const std::string out = uniqueFixupPath("scaled_form.pdf");
+        CHECK(!applyFixups(data + "/phase3_scaled_form.pdf", out, profile,
+                           choice, &report, &error));
+        CHECK(error.find("scaled Form XObject") != std::string::npos);
+        CHECK(!std::filesystem::exists(std::filesystem::u8path(out)));
+    }
+}
+#endif
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "save-profile") == 0) {
         std::string error;
@@ -981,6 +1250,13 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+#if PDFFIX_HAVE_MUPDF
+    if (argc == 2 && std::strcmp(argv[1], "fixups") == 0) {
+        testFixups();
+        std::printf("fixup tests: %s\n", g_failures ? "FAILED" : "all passed");
+        return g_failures == 0 ? 0 : 1;
+    }
+#endif
     if (argc > 1) {
         PdfSeparationEngine engine;
         std::string error;
@@ -1055,6 +1331,7 @@ int main(int argc, char** argv) {
     testLazyReverseRaster();
     testSpotUnusedFixture();
     testPageBoxes();
+    testFixups();
 #endif
     testTextOutline();
     testSpotPlateMapping();

@@ -20,6 +20,7 @@
 #include "PreflightProfile.h"
 #include "PageBoxes.h"
 #include "TextOutline.h"
+#include "Fixups.h"
 
 class PageView;
 class QCheckBox;
@@ -71,6 +72,10 @@ private slots:
     void removeSelectedRule();
     void clearRules();
     void saveWithReplacements();
+    void previewDocumentFixups();
+    void saveDocumentFixups();
+    pdffix::FixupSelection currentFixupSelection(bool* valid = nullptr);
+    void updateFixupReport(const pdffix::FixupReport& report);
     void onReplaceFinished();
     void convertTextToOutlines();
     void onOutlineFinished();
@@ -218,6 +223,12 @@ private:
     QDoubleSpinBox* toleranceSpin_ = nullptr;
     QListWidget* rulesList_ = nullptr;
     QCheckBox* allPagesCheck_ = nullptr;
+    QCheckBox* fixHairlines_ = nullptr;
+    QCheckBox* fixBlackText_ = nullptr;
+    QCheckBox* fixDielines_ = nullptr;
+    QCheckBox* fixSpots_ = nullptr;
+    QPlainTextEdit* spotMappingEdit_ = nullptr;
+    QPlainTextEdit* fixupReportEdit_ = nullptr;
     QPushButton* editProfileButton_ = nullptr;
     QTabWidget* leftTabs_ = nullptr;
     QCheckBox* boxChecks_[5] = {};

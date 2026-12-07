@@ -1,0 +1,8 @@
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+fixup tests: all passed
