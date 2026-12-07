@@ -1,0 +1,22 @@
+stage: rewrite
+stage: load and scan
+stage: render page 1
+argument error: cannot find color converter
+stage: render output page 1
+argument error: cannot find color converter
+stage: compare page 1
+callback changes=2
+before page=1: spot-color objects=1
+after page=1: spot-color objects=1
+page=1 painted spot pixels before=51681 after=51681
+before plate=Cyan
+before plate=Magenta
+before plate=Yellow
+before plate=Black
+before plate=Pantone 185C
+after plate=Cyan
+after plate=Magenta
+after plate=Yellow
+after plate=Black
+after plate=PDFFIX 185
+page=1 plate comparable=1 worstDiffPercent=0 note=

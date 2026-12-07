@@ -1,0 +1,31 @@
+stage: rewrite
+stage: load and scan
+stage: render page 1
+stage: render output page 1
+stage: compare page 1
+stage: render page 2
+stage: render output page 2
+stage: compare page 2
+callback changes=1
+before page=1: black-text-no-overprint objects=1
+before page=2: black-text-no-overprint objects=1
+after page=1: overprint objects=1
+after page=2: overprint objects=1
+before plate=Cyan
+before plate=Magenta
+before plate=Yellow
+before plate=Black
+after plate=Cyan
+after plate=Magenta
+after plate=Yellow
+after plate=Black
+page=1 plate comparable=1 worstDiffPercent=0 note=
+before plate=Cyan
+before plate=Magenta
+before plate=Yellow
+before plate=Black
+after plate=Cyan
+after plate=Magenta
+after plate=Yellow
+after plate=Black
+page=2 plate comparable=1 worstDiffPercent=0 note=

@@ -1,0 +1,70 @@
+-- pdffix: MuPDF libraries: C:/src/mupdf/platform/win32/x64/Release/libmupdf.lib;C:/src/mupdf/platform/win32/x64/Release/libharfbuzz.lib;C:/src/mupdf/platform/win32/x64/Release/libtesseract.lib;C:/src/mupdf/platform/win32/x64/Release/libmubarcode.lib;C:/src/mupdf/platform/win32/x64/Release/libextract.lib;C:/src/mupdf/platform/win32/x64/Release/libpkcs7.lib;C:/src/mupdf/platform/win32/x64/Release/libthirdparty.lib;C:/src/mupdf/platform/win32/x64/Release/libresources.lib;C:/src/mupdf/platform/win32/x64/Release/libleptonica.lib;C:/src/mupdf/platform/win32/x64/Release/libzxing.lib
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:116 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Configuring done (0.3s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/ketan/github/pdffix_desktop/build
+[1/8] Building CXX object CMakeFiles\pdffix_core.dir\core\SpotPlateCompare.cpp.obj
+[2/8] Linking CXX static library pdffix_core.lib
+[3/8] Automatic MOC and UIC for target pdffix_desktop
+[4/7] Building CXX object CMakeFiles\phase3_spike.dir\spikes\phase3_spike.cpp.obj
+[5/7] Linking CXX executable core_test.exe
+[6/7] Linking CXX executable phase3_spike.exe
+[7/7] Linking CXX executable pdffix_desktop.exe; Running windeployqt
+D:\ketan\github\pdffix_desktop\build\pdffix_desktop.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding Qt6Svg for qsvgicon.dll from plugin type: iconengines
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+Test project D:/ketan/github/pdffix_desktop/build
+    Start 1: core_test
+1/1 Test #1: core_test ........................   Passed    3.98 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   4.02 sec

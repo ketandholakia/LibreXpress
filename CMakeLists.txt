@@ -71,6 +71,7 @@ add_library(pdffix_core STATIC
     core/PreflightProfile.cpp
     core/PreflightReport.cpp
     core/TextOutline.cpp
+    core/SpotPlateCompare.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
@@ -101,6 +102,10 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+    if(PDFFIX_HAVE_MUPDF)
+        add_executable(phase3_spike spikes/phase3_spike.cpp)
+        target_link_libraries(phase3_spike PRIVATE pdffix_core)
+    endif()
 endif()
 
 # --- Qt app ----------------------------------------------------------------

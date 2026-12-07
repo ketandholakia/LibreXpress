@@ -17,6 +17,7 @@
 #include "PreflightReport.h"
 #include "PageBoxes.h"
 #include "TextOutline.h"
+#include "SpotPlateCompare.h"
 
 using namespace pdffix;
 
@@ -902,6 +903,35 @@ static PageSeparation makeSep(int w, int h, uint8_t fill) {
     return p;
 }
 
+static void testSpotPlateMapping() {
+    PageSeparation original = makePage();
+    original.planes.back().name = "Pantone 185C";
+    original.planes.back().pixels = {30, 90, 0};
+    original.planes.push_back(makePlane(kInkSpot, "PANTONE 185 C", {}, {80, 20, 70}));
+    PageSeparation merged = original;
+    merged.planes.pop_back();
+    merged.planes.back().name = "PANTONE 185 C";
+    merged.planes.back().pixels = {80, 90, 70};
+    const std::map<std::string, std::string> merge{{"Pantone 185C", "PANTONE 185 C"}};
+    CHECK(!comparePlates(original, merged, 0).comparable);
+    CHECK(compareMappedPlates(original, merged, merge, 0).comparable);
+    CHECK(compareMappedPlates(original, merged, merge, 0).worstDiffPercent == 0.f);
+    merged.planes.back().pixels[1] = 0;
+    CHECK(compareMappedPlates(original, merged, merge, 0).worstDiffPercent > 0.f);
+    CHECK(!compareMappedPlates(original, merged, {{"missing", "new"}}, 0).comparable);
+    CHECK(!compareMappedPlates(original, merged, {{"Black", "Cyan"}}, 0).comparable);
+
+    original.planes.pop_back();
+    merged = original;
+    merged.planes.back().name = "PDFFIX 185";
+    const std::map<std::string, std::string> rename{{"Pantone 185C", "PDFFIX 185"}};
+    CHECK(compareMappedPlates(original, merged, rename, 0).comparable);
+    CHECK(compareMappedPlates(original, merged, rename, 0).worstDiffPercent == 0.f);
+    merged.planes.front().pixels[1] = 0;
+    merged.planes.front().pixels[2] = 0;
+    CHECK(compareMappedPlates(original, merged, rename, 0).worstDiffPercent > 0.f);
+}
+
 static void testTextOutline() {
     PageSeparation a = makeSep(10, 10, 0), b = makeSep(10, 10, 0);
     PlaneComparison c = comparePlates(a, b, 96);
@@ -1027,6 +1057,7 @@ int main(int argc, char** argv) {
     testPageBoxes();
 #endif
     testTextOutline();
+    testSpotPlateMapping();
     if (g_failures == 0) std::puts("core_test: all passed");
     return g_failures == 0 ? 0 : 1;
 }
