@@ -172,6 +172,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/panels/SeparationsPanel.cpp
         app/ui/panels/ObjectsPanel.h
         app/ui/panels/ObjectsPanel.cpp
+        app/ui/panels/PreflightPanel.h
+        app/ui/panels/PreflightPanel.cpp
         app/resources/librexpress.qrc
         app/PageView.h
         app/PageView.cpp

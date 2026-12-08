@@ -5,6 +5,7 @@
 #include "ui/icons/IconProvider.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
+#include "ui/panels/PreflightPanel.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
@@ -676,125 +677,34 @@ void MainWindow::buildUi() {
     separationsPanel_->setActionsEnabled(false);
     leftTabs_->addTab(separationsPanel_, tr("Separations"));
 
-    // --- preflight dock (TAC) -------------------------------------------
-    QWidget* tacPanel = new QWidget(this);
-    QVBoxLayout* tacLayout = new QVBoxLayout(tacPanel);
-    tacCheck_ = new QCheckBox(tr("Highlight total ink above limit"), tacPanel);
-    tacCheck_->setObjectName(QStringLiteral("tacHighlight"));
-    tacSpin_ = new QDoubleSpinBox(tacPanel);
-    tacSpin_->setRange(100.0, 400.0);
-    tacSpin_->setSingleStep(5.0);
-    tacSpin_->setDecimals(0);
-    tacSpin_->setValue(300.0);
-    tacSpin_->setSuffix(" %");
-    QHBoxLayout* limitRow = new QHBoxLayout();
-    limitRow->addWidget(new QLabel(tr("TAC limit"), tacPanel));
-    limitRow->addWidget(tacSpin_);
-    tacLayout->addWidget(tacCheck_);
-    tacLayout->addLayout(limitRow);
-
-    toleranceSpin_ = new QDoubleSpinBox(tacPanel);
-    toleranceSpin_->setRange(0.0, 10.0);
-    toleranceSpin_->setSingleStep(0.1);
-    toleranceSpin_->setDecimals(1);
-    toleranceSpin_->setValue(0.5);
-    toleranceSpin_->setSuffix(" %");
-    toleranceSpin_->setToolTip(tr("How close two colors must be for \"select same color\"."));
-    QHBoxLayout* tolRow = new QHBoxLayout();
-    tolRow->addWidget(new QLabel(tr("Color tolerance"), tacPanel));
-    tolRow->addWidget(toleranceSpin_);
-    tacLayout->addLayout(tolRow);
-
-    lineSpin_ = new QDoubleSpinBox(tacPanel);
-    lineSpin_->setRange(0.0, 5.0);
-    lineSpin_->setSingleStep(0.05);
-    lineSpin_->setDecimals(2);
-    lineSpin_->setValue(0.25);
-    lineSpin_->setSuffix(" pt");
-    QHBoxLayout* lineRow = new QHBoxLayout();
-    lineRow->addWidget(new QLabel(tr("Min line width"), tacPanel));
-    lineRow->addWidget(lineSpin_);
-    tacLayout->addLayout(lineRow);
-
-    ppiSpin_ = new QSpinBox(tacPanel);
-    ppiSpin_->setRange(10, 1200);
-    ppiSpin_->setSingleStep(10);
-    ppiSpin_->setValue(300);
-    ppiSpin_->setSuffix(" ppi");
-    QHBoxLayout* ppiRow = new QHBoxLayout();
-    ppiRow->addWidget(new QLabel(tr("Min image resolution"), tacPanel));
-    ppiRow->addWidget(ppiSpin_);
-    tacLayout->addLayout(ppiRow);
-
-    bleedSpin_ = new QDoubleSpinBox(tacPanel);
-    bleedSpin_->setRange(0.0, 20.0);
-    bleedSpin_->setSingleStep(0.5);
-    bleedSpin_->setDecimals(1);
-    bleedSpin_->setValue(3.0);
-    bleedSpin_->setSuffix(" mm");
-    bleedSpin_->setToolTip(tr("Minimum bleed beyond the TrimBox. 0 turns the bleed checks off."));
-    QHBoxLayout* bleedRow = new QHBoxLayout();
-    bleedRow->addWidget(new QLabel(tr("Min bleed"), tacPanel));
-    bleedRow->addWidget(bleedSpin_);
-    tacLayout->addLayout(bleedRow);
-
-    rgbCheck_ = new QCheckBox(tr("Flag RGB colors and images"), tacPanel);
-    rgbCheck_->setChecked(true);
-    tacLayout->addWidget(rgbCheck_);
-
-    summaryLabel_ = new QLabel(tr("Open a PDF to run the checks."), tacPanel);
-    summaryLabel_->setObjectName(QStringLiteral("preflightSummary"));
-    summaryLabel_->setWordWrap(true);
-    tacLayout->addWidget(summaryLabel_);
-
-    findingsTree_ = new QTreeWidget(tacPanel);
-    findingsTree_->setObjectName(QStringLiteral("findingsTree"));
-    findingsTree_->setHeaderHidden(true);
-    findingsTree_->setRootIsDecorated(false);
-    findingsTree_->setTextElideMode(Qt::ElideNone);
-    findingsTree_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    findingsTree_->header()->setStretchLastSection(false);
-    findingsTree_->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
-    findingsTree_->setToolTip(tr("Double-click a finding to select the objects it refers to."));
-    tacLayout->addWidget(findingsTree_, 1);
-
-    QPushButton* copyButton = new QPushButton(tr("Copy report"), tacPanel);
-    QPushButton* allPagesButton = new QPushButton(tr("Check all pages..."), tacPanel);
-    QPushButton* exportButton = new QPushButton(tr("Export report..."), tacPanel);
-    tacLayout->addWidget(copyButton);
-    tacLayout->addWidget(allPagesButton);
-    tacLayout->addWidget(exportButton);
-    connect(allPagesButton, &QPushButton::clicked, this, [this]() { startDocumentCheck(); });
+    // --- Preflight panel (extracted component) ---------------------------
+    preflightPanel_ = new librexpress::ui::PreflightPanel(this);
     connect(&docWatcher_, &QFutureWatcher<std::vector<pdffix::PageReport>>::finished, this,
             [this]() { onDocumentCheckFinished(); });
-    connect(copyButton, &QPushButton::clicked, this, [this]() { copyReport(); });
-    connect(exportButton, &QPushButton::clicked, this, &MainWindow::exportReport);
-    connect(findingsTree_, &QTreeWidget::itemActivated, this,
-            [this](QTreeWidgetItem* item, int) { onFindingActivated(item); });
-    auto relint = [this]() {
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::copyReportRequested, this,
+            [this]() { copyReport(); });
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::checkAllPagesRequested, this,
+            [this]() { startDocumentCheck(); });
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::exportReportRequested, this,
+            &MainWindow::exportReport);
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::findingActivated, this,
+            &MainWindow::onFindingActivatedIndex);
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::limitsChanged, this, [this]() {
         if (syncingProfileControls_) return;
         docReports_.clear();
-        activeProfile_.limits.maxTacPercent = static_cast<float>(tacSpin_->value());
-        activeProfile_.limits.minLineWidthPt = static_cast<float>(lineSpin_->value());
-        activeProfile_.limits.minColorImagePpi = static_cast<float>(ppiSpin_->value());
-        activeProfile_.limits.minGrayImagePpi = static_cast<float>(ppiSpin_->value());
-        activeProfile_.limits.minImagePpi = static_cast<float>(ppiSpin_->value());
-        activeProfile_.limits.flagRgb = rgbCheck_->isChecked();
-        activeProfile_.limits.minBleedPt = static_cast<float>(bleedSpin_->value() * 72.0 / 25.4);
+        const auto lim = preflightPanel_->limits();
+        activeProfile_.limits.maxTacPercent = static_cast<float>(lim.maxTacPercent);
+        activeProfile_.limits.minLineWidthPt = static_cast<float>(lim.minLineWidthPt);
+        activeProfile_.limits.minColorImagePpi = static_cast<float>(lim.minImagePpi);
+        activeProfile_.limits.minGrayImagePpi = static_cast<float>(lim.minImagePpi);
+        activeProfile_.limits.minImagePpi = static_cast<float>(lim.minImagePpi);
+        activeProfile_.limits.flagRgb = lim.flagRgb;
+        activeProfile_.limits.minBleedPt = static_cast<float>(lim.minBleedMm * 72.0 / 25.4);
         runPreflightChecks();
-    };
-    connect(lineSpin_, &QDoubleSpinBox::valueChanged, this, relint);
-    connect(ppiSpin_, &QSpinBox::valueChanged, this, relint);
-    connect(rgbCheck_, &QCheckBox::toggled, this, relint);
-    connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, relint);
-    connect(bleedSpin_, &QDoubleSpinBox::valueChanged, this, relint);
-
-    leftTabs_->addTab(tacPanel, tr("Preflight"));
-
-    connect(tacCheck_, &QCheckBox::toggled, this, [this](bool) { recomposite(); });
-    connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, [this](double) {
-        if (tacCheck_->isChecked()) recomposite();
     });
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::tacHighlightChanged, this,
+            [this]() { recomposite(); });
+    leftTabs_->addTab(preflightPanel_, tr("Preflight"));
 
     // --- Objects panel (extracted component) -----------------------------
     objectsPanel_ = new librexpress::ui::ObjectsPanel(this);
@@ -1030,6 +940,10 @@ void MainWindow::openPath(const QString& path) {
         objectsPanel_->clear();
         objectsPanel_->setHasDocument(true);
     }
+    findings_.clear();
+    if (preflightPanel_) {
+        preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NotChecked);
+    }
 
     pageSpin_->blockSignals(true);
     pageSpin_->setRange(1, std::max(1, pageCount_));
@@ -1235,8 +1149,8 @@ void MainWindow::recomposite(bool resetView) {
     const std::vector<pdffix::PlateStyle> styles = pdffix::makePlateStyles(page_, states_);
 
     pdffix::CompositeOptions options;
-    options.tacThresholdPercent = static_cast<float>(tacSpin_->value());
-    options.highlightStrength = tacCheck_->isChecked() ? 0.85f : 0.f;
+    options.tacThresholdPercent = static_cast<float>(preflightPanel_->tacThresholdPercent());
+    options.highlightStrength = preflightPanel_->isTacHighlightEnabled() ? 0.85f : 0.f;
     options.cmykTransform = cmykDisplay_.get();
 
     QImage image(page_.widthPx, page_.heightPx, QImage::Format_RGBA8888);
@@ -1456,7 +1370,7 @@ double ptToMm(double pt) { return pt * 25.4 / 72.0; }
 }  // namespace
 
 float MainWindow::toleranceFraction() const {
-    return static_cast<float>(toleranceSpin_->value() / 100.0);
+    return static_cast<float>(preflightPanel_->colorTolerancePercent() / 100.0);
 }
 
 QRectF MainWindow::objectImageRect(const pdffix::PageObject& o) const {
@@ -1570,44 +1484,36 @@ pdffix::PreflightLimits MainWindow::currentLimits() const {
 }
 
 void MainWindow::runPreflightChecks() {
-    findingsTree_->clear();
     findings_.clear();
-    if (!havePage_ || objects_.objects.empty()) {
-        summaryLabel_->setText(havePage_ ? tr("No objects were found on this page.")
-                                         : tr("Open a PDF to run the checks."));
+    if (!havePage_) {
+        preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NoDocument);
+        return;
+    }
+    if (objects_.objects.empty()) {
+        preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NoObjects);
         return;
     }
     findings_ = pdffix::runPreflight(objects_, activeProfile_, haveGeometry_ ? &geometry_ : nullptr,
                                      havePage_ ? &page_ : nullptr);
-    int errors = 0, warnings = 0, infos = 0;
-    for (size_t i = 0; i < findings_.size(); ++i) {
-        const pdffix::PreflightFinding& f = findings_[i];
-        QString prefix;
-        switch (f.severity) {
-            case pdffix::Severity::Error: ++errors; prefix = tr("Error"); break;
-            case pdffix::Severity::Warning: ++warnings; prefix = tr("Warning"); break;
-            default: ++infos; prefix = tr("Info"); break;
-        }
-        auto* item = new QTreeWidgetItem(findingsTree_);
-        item->setText(0, prefix + QStringLiteral(": ") + QString::fromStdString(f.message));
-        item->setForeground(0, severityColor(f.severity));
-        item->setData(0, Qt::UserRole, static_cast<int>(i));
-        item->setData(0, kSeverityRole, static_cast<int>(f.severity));
-        item->setToolTip(0, f.objectIds.empty() ? tr("Page-level note")
-                                                : tr("%1 object(s). Double-click to select.").arg(f.objectIds.size()));
+    QVector<librexpress::ui::PreflightFindingRow> rows;
+    rows.reserve(static_cast<int>(findings_.size()));
+    for (const pdffix::PreflightFinding& f : findings_) {
+        rows.append({f.severity, QString::fromStdString(f.message),
+                     static_cast<int>(f.objectIds.size())});
     }
-    summaryLabel_->setText(tr("Page %1: %2 error(s), %3 warning(s), %4 note(s).")
-                               .arg(objects_.pageIndex + 1).arg(errors).arg(warnings).arg(infos));
+    preflightPanel_->setFindings(objects_.pageIndex + 1, rows);
 }
 
 void MainWindow::applyProfileToControls() {
     syncingProfileControls_ = true;
     const auto& limits = activeProfile_.limits;
-    tacSpin_->setValue(limits.maxTacPercent);
-    lineSpin_->setValue(limits.minLineWidthPt);
-    ppiSpin_->setValue(static_cast<int>(std::lround(limits.minColorImagePpi)));
-    rgbCheck_->setChecked(limits.flagRgb);
-    bleedSpin_->setValue(limits.minBleedPt * 25.4 / 72.0);
+    librexpress::ui::PreflightPanel::LimitsData limData;
+    limData.maxTacPercent = limits.maxTacPercent;
+    limData.minLineWidthPt = limits.minLineWidthPt;
+    limData.minImagePpi = static_cast<int>(std::lround(limits.minColorImagePpi));
+    limData.minBleedMm = limits.minBleedPt * 25.4 / 72.0;
+    limData.flagRgb = limits.flagRgb;
+    preflightPanel_->setLimits(limData);
     fixHairlines_->setChecked(activeProfile_.fixups["hairline"]);
     fixBlackText_->setChecked(activeProfile_.fixups["black-text-overprint"]);
     fixDielines_->setChecked(activeProfile_.fixups["dieline-overprint"]);
@@ -2008,11 +1914,9 @@ void MainWindow::editProfile() {
     applyProfileToControls();
 }
 
-void MainWindow::onFindingActivated(QTreeWidgetItem* item) {
-    if (!item) return;
-    const size_t index = static_cast<size_t>(item->data(0, Qt::UserRole).toInt());
-    if (index >= findings_.size()) return;
-    const pdffix::PreflightFinding& f = findings_[index];
+void MainWindow::onFindingActivatedIndex(int findingIndex) {
+    if (findingIndex < 0 || static_cast<size_t>(findingIndex) >= findings_.size()) return;
+    const pdffix::PreflightFinding& f = findings_[static_cast<size_t>(findingIndex)];
     if (f.objectIds.empty()) return;
     selected_ = f.objectIds;
     primary_ = selected_.front();
@@ -2032,6 +1936,9 @@ void MainWindow::startDocumentCheck() {
     docBusy_ = true;
     busy_ = true;  // keeps page changes and renders from touching the engine meanwhile
     docCancel_ = false;
+    if (preflightPanel_) {
+        preflightPanel_->setState(librexpress::ui::PreflightPanel::State::Checking);
+    }
 
     auto* progress = new QProgressDialog(tr("Checking pages..."), tr("Cancel"), 0, pageCount_, this);
     progress->setWindowModality(Qt::WindowModal);
@@ -2061,6 +1968,11 @@ void MainWindow::onDocumentCheckFinished() {
     docBusy_ = false;
     busy_ = false;
     docReports_ = docWatcher_.future().takeResult();
+    if (preflightPanel_ && havePage_) {
+        preflightPanel_->setState(objects_.objects.empty()
+                                      ? librexpress::ui::PreflightPanel::State::NoObjects
+                                      : librexpress::ui::PreflightPanel::State::Ready);
+    }
     if (pendingRender_) renderCurrentPage();
     if (docReports_.empty()) {
         statusBar()->showMessage(tr("The check was cancelled."), 4000);
@@ -3366,11 +3278,6 @@ void MainWindow::restyleSeverityItems() {
         if (!v.isValid()) return;
         item->setForeground(0, severityColor(static_cast<pdffix::Severity>(v.toInt())));
     };
-    if (findingsTree_) {
-        for (int i = 0; i < findingsTree_->topLevelItemCount(); ++i) {
-            recolorItem(findingsTree_->topLevelItem(i));
-        }
-    }
     if (docTree_) {
         for (int i = 0; i < docTree_->topLevelItemCount(); ++i) {
             QTreeWidgetItem* pageNode = docTree_->topLevelItem(i);

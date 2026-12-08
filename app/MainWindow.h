@@ -27,6 +27,7 @@
 #include "Fixups.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
+#include "ui/panels/PreflightPanel.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/widgets/ToolbarGroup.h"
 
@@ -142,7 +143,7 @@ private:
     void rebuildColorTable();
     void runPreflightChecks();
     pdffix::PreflightLimits currentLimits() const;
-    void onFindingActivated(QTreeWidgetItem* item);
+    void onFindingActivatedIndex(int findingIndex);
     void copyReport();
     void startDocumentCheck();
     void onDocumentCheckFinished();
@@ -311,19 +312,11 @@ private:
     QLabel* pageCountLabel_ = nullptr;
     QComboBox* resolutionCombo_ = nullptr;
     QComboBox* profileCombo_ = nullptr;
-    QCheckBox* tacCheck_ = nullptr;
-    QDoubleSpinBox* tacSpin_ = nullptr;
-    QDoubleSpinBox* lineSpin_ = nullptr;
-    QSpinBox* ppiSpin_ = nullptr;
-    QCheckBox* rgbCheck_ = nullptr;
-    QDoubleSpinBox* bleedSpin_ = nullptr;
-    QLabel* summaryLabel_ = nullptr;
-    QTreeWidget* findingsTree_ = nullptr;
+    librexpress::ui::PreflightPanel* preflightPanel_ = nullptr;
     QLabel* readout_ = nullptr;
     QLabel* zoomLabel_ = nullptr;
     QLabel* infoLabel_ = nullptr;
     librexpress::ui::ObjectsPanel* objectsPanel_ = nullptr;
-    QDoubleSpinBox* toleranceSpin_ = nullptr;
     QListWidget* rulesList_ = nullptr;
     QCheckBox* allPagesCheck_ = nullptr;
     QCheckBox* fixHairlines_ = nullptr;
