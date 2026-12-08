@@ -12,7 +12,9 @@
 #include "ui/widgets/EmptyState.h"
 #include "ui/widgets/InkRowDelegate.h"
 #include "ui/widgets/SegmentedControl.h"
+#include "ui/widgets/StatusInfoBar.h"
 #include "ui/widgets/ToolbarGroup.h"
+#include "ui/widgets/ZoomControl.h"
 
 #include "Bleed.h"
 #include "PageView.h"
@@ -357,6 +359,7 @@ void MainWindow::buildUi() {
     });
     connect(liveAction_, &QAction::toggled, this, [this](bool on) {
         QSettings().setValue("view/livePreview", on);
+        if (statusInfoBar_) statusInfoBar_->setPreviewState(showingPreview_, on);
         if (on) schedulePreview();
     });
 
@@ -811,23 +814,20 @@ void MainWindow::buildUi() {
     leftDock->setMinimumWidth(260);
     addDockWidget(Qt::LeftDockWidgetArea, leftDock);
 
-    // --- status bar ----------------------------------------------------
-    readout_ = new QLabel(this);
-    readout_->setTextFormat(Qt::PlainText);
-    statusBar()->addWidget(readout_, 1);
-    cmykLabel_ = new QLabel(this);
-    cmykLabel_->setTextFormat(Qt::PlainText);
-    statusBar()->addPermanentWidget(cmykLabel_);
-    previewBanner_ = new QLabel(this);
-    previewBanner_->setObjectName(QStringLiteral("previewBanner"));
-    previewBanner_->setTextFormat(Qt::PlainText);
-    previewBanner_->hide();
-    statusBar()->addPermanentWidget(previewBanner_);
-    infoLabel_ = new QLabel(this);
-    statusBar()->addPermanentWidget(infoLabel_);
-    zoomLabel_ = new QLabel(tr("100%"), this);
-    zoomLabel_->setMinimumWidth(56);
-    statusBar()->addPermanentWidget(zoomLabel_);
+    // --- status bar (reusable StatusInfoBar + embedded ZoomControl) -----
+    statusInfoBar_ = new librexpress::ui::StatusInfoBar(this);
+    statusBar()->addPermanentWidget(statusInfoBar_, 1);
+    if (auto* zc = statusInfoBar_->zoomControl()) {
+        connect(zc, &librexpress::ui::ZoomControl::zoomOutRequested, view_, &PageView::zoomOut);
+        connect(zc, &librexpress::ui::ZoomControl::zoomInRequested, view_, &PageView::zoomIn);
+        connect(zc, &librexpress::ui::ZoomControl::zoomRequested, view_, &PageView::setZoom);
+        connect(zc, &librexpress::ui::ZoomControl::fitToWindowRequested, view_,
+                &PageView::fitToWindow);
+        connect(zc, &librexpress::ui::ZoomControl::fitToWidthRequested, view_,
+                &PageView::fitToWidth);
+        connect(zc, &librexpress::ui::ZoomControl::actualSizeRequested, view_,
+                &PageView::actualSize);
+    }
     setReadout(tr("No document"));
 
     connect(view_, &PageView::emptyDoubleClicked, this, &MainWindow::chooseFile);
@@ -841,7 +841,7 @@ void MainWindow::buildUi() {
                         if (auto* e = view_->emptyState()) {
                             e->setRecentFiles(librexpress::ui::EmptyState::loadRecentFiles());
                         }
-                        statusBar()->showMessage(
+                        showStatusMessage(
                             tr("File no longer exists: %1").arg(QDir::toNativeSeparators(path)),
                             5000);
                         return;
@@ -887,7 +887,7 @@ void MainWindow::dropEvent(QDropEvent* event) {
 
 void MainWindow::openPath(const QString& path) {
     if (busy_) {
-        statusBar()->showMessage(tr("Wait for the current render to finish."), 3000);
+        showStatusMessage(tr("Wait for the current render to finish."), 3000);
         return;
     }
 
@@ -956,7 +956,7 @@ void MainWindow::renderCurrentPage() {
 
     busy_ = true;
     pendingRender_ = false;
-    statusBar()->showMessage(tr("Rendering page %1...").arg(pageIndex_ + 1));
+    showStatusMessage(tr("Rendering page %1...").arg(pageIndex_ + 1));
     setCursor(Qt::BusyCursor);
 
     const int pageIndex = pageIndex_;
@@ -980,7 +980,7 @@ void MainWindow::renderCurrentPage() {
 void MainWindow::onRenderFinished() {
     busy_ = false;
     unsetCursor();
-    statusBar()->clearMessage();
+    clearStatusMessage();
 
     RenderResult result = watcher_.future().takeResult();
 
@@ -1035,17 +1035,18 @@ void MainWindow::onRenderFinished() {
     view_->setHoverRect(QRectF());
     objectsPanel_->setHoverText(QString());
     if (!result.objectsOk) {
-        statusBar()->showMessage(
+        showStatusMessage(
             tr("Object scan failed (separations still work): %1")
                 .arg(QString::fromStdString(result.objectsError)),
             8000);
     } else if (objects_.truncated) {
-        statusBar()->showMessage(tr("Page has too many objects; the object list is incomplete."), 8000);
+        showStatusMessage(tr("Page has too many objects; the object list is incomplete."), 8000);
     }
 
-    infoLabel_->setText(QStringLiteral("%1 x %2 pt   ")
-                            .arg(page_.pageWidthPt, 0, 'f', 1)
-                            .arg(page_.pageHeightPt, 0, 'f', 1));
+    if (statusInfoBar_) {
+        statusInfoBar_->setDocumentInfo(QFileInfo(currentPath_).fileName(), pageIndex_ + 1,
+                                        pageCount_, page_.pageWidthPt, page_.pageHeightPt);
+    }
 
     const bool reset = pendingResetView_;
     pendingResetView_ = false;
@@ -1146,7 +1147,7 @@ void MainWindow::recomposite(bool resetView) {
     }
     if (!pdffix::compositeRgba(page_, styles, options, image.bits(),
                                static_cast<size_t>(image.bytesPerLine()))) {
-        statusBar()->showMessage(tr("Compositing failed."), 5000);
+        showStatusMessage(tr("Compositing failed."), 5000);
         return;
     }
     view_->setImage(image, resetView);
@@ -1172,12 +1173,15 @@ double MainWindow::basePxPerPt() const {
 }
 
 void MainWindow::updateZoomLabel() {
-    QString text = QString::number(std::lround(zoomPercent_)) + "%";
-    if (detailActive_ && detailRegionPt_.width() > 0.0 && detailPage_.widthPx > 0) {
-        const double ppi = detailPage_.widthPx / detailRegionPt_.width() * 72.0;
-        text += tr("  detail %1 ppi").arg(std::lround(ppi));
+    if (!statusInfoBar_) return;
+    if (view_ && statusInfoBar_->zoomControl()) {
+        statusInfoBar_->zoomControl()->setZoomScale(view_->zoom());
     }
-    zoomLabel_->setText(text);
+    int ppi = 0;
+    if (detailActive_ && detailRegionPt_.width() > 0.0 && detailPage_.widthPx > 0) {
+        ppi = static_cast<int>(std::lround(detailPage_.widthPx / detailRegionPt_.width() * 72.0));
+    }
+    statusInfoBar_->setDetailPpi(ppi);
 }
 
 void MainWindow::clearDetail() {
@@ -1234,7 +1238,7 @@ void MainWindow::startDetailRender() {
     busy_ = true;
     detailBusy_ = true;
     setCursor(Qt::BusyCursor);
-    statusBar()->showMessage(tr("Rendering detail..."));
+    showStatusMessage(tr("Rendering detail..."));
 
     const int pageIndex = pageIndex_;
     pdffix::PdfSeparationEngine* engine = activeEngine();
@@ -1255,7 +1259,7 @@ void MainWindow::onDetailFinished() {
     busy_ = false;
     detailBusy_ = false;
     unsetCursor();
-    statusBar()->clearMessage();
+    clearStatusMessage();
     DetailResult result = detailWatcher_.future().takeResult();
 
     if (pendingRender_) {  // the user changed page or width meanwhile
@@ -1263,7 +1267,7 @@ void MainWindow::onDetailFinished() {
         return;
     }
     if (!result.ok) {  // no automatic retry: it would fail again the same way
-        statusBar()->showMessage(tr("Detail render failed: %1").arg(QString::fromStdString(result.error)), 6000);
+        showStatusMessage(tr("Detail render failed: %1").arg(QString::fromStdString(result.error)), 6000);
         return;
     }
     if (result.pageIndex != pageIndex_) {
@@ -1286,7 +1290,15 @@ void MainWindow::onDetailFinished() {
 // ---------------------------------------------------------------------------
 
 void MainWindow::setReadout(const QString& text) {
-    readout_->setText(text);
+    if (statusInfoBar_) statusInfoBar_->setReadout(text);
+}
+
+void MainWindow::showStatusMessage(const QString& text, int timeoutMs) {
+    if (statusInfoBar_) statusInfoBar_->showMessage(text, timeoutMs);
+}
+
+void MainWindow::clearStatusMessage() {
+    if (statusInfoBar_) statusInfoBar_->clearMessage();
 }
 
 void MainWindow::onHoverPoint(const QPointF& pos) {
@@ -1426,20 +1438,20 @@ void MainWindow::onClickedPoint(const QPointF& pos, Qt::KeyboardModifiers modifi
 
 void MainWindow::selectSame(pdffix::ColorRole role) {
     if (primary_ < 0 || primary_ >= static_cast<int>(objects_.objects.size())) {
-        statusBar()->showMessage(tr("Click an object first."), 3000);
+        showStatusMessage(tr("Click an object first."), 3000);
         return;
     }
     const pdffix::PageObject& ref = objects_.objects[static_cast<size_t>(primary_)];
     const pdffix::ObjColor& wanted = role == pdffix::ColorRole::Fill ? ref.fill : ref.stroke;
     if (!wanted.present) {
-        statusBar()->showMessage(role == pdffix::ColorRole::Fill
+        showStatusMessage(role == pdffix::ColorRole::Fill
                                      ? tr("The selected object has no fill color.")
                                      : tr("The selected object has no stroke color."),
                                  4000);
         return;
     }
     selected_ = pdffix::selectSameColor(objects_, ref, role, toleranceFraction());
-    statusBar()->showMessage(tr("%1 objects with the same %2 color.")
+    showStatusMessage(tr("%1 objects with the same %2 color.")
                                  .arg(selected_.size())
                                  .arg(role == pdffix::ColorRole::Fill ? tr("fill") : tr("stroke")),
                              4000);
@@ -1461,7 +1473,7 @@ void MainWindow::onColorActivatedIndex(int colorIndex) {
     std::sort(selected_.begin(), selected_.end());
     selected_.erase(std::unique(selected_.begin(), selected_.end()), selected_.end());
     primary_ = selected_.empty() ? -1 : selected_.front();
-    statusBar()->showMessage(tr("%1 objects use this color.").arg(selected_.size()), 4000);
+    showStatusMessage(tr("%1 objects use this color.").arg(selected_.size()), 4000);
     updateSelectionUi();
 }
 
@@ -1610,7 +1622,7 @@ void MainWindow::editPageBoxesRequested() { editPageBoxes(); }
 
 void MainWindow::editPageBoxes() {
     if (busy_ || !havePage_ || !haveGeometry_ || !geometry_.available) {
-        statusBar()->showMessage(tr("Wait for the PDF page and its boxes to load."), 4000);
+        showStatusMessage(tr("Wait for the PDF page and its boxes to load."), 4000);
         return;
     }
     QDialog dialog(this);
@@ -1708,7 +1720,7 @@ void MainWindow::editPageBoxes() {
         QMessageBox::warning(this, tr("Page boxes not saved"), QString::fromStdString(error));
         return;
     }
-    statusBar()->showMessage(tr("Verified edited boxes in %1").arg(QDir::toNativeSeparators(output)), 8000);
+    showStatusMessage(tr("Verified edited boxes in %1").arg(QDir::toNativeSeparators(output)), 8000);
     if (QMessageBox::question(this, tr("Boxes saved"), tr("Open the new PDF now?")) == QMessageBox::Yes)
         openPath(output);
 }
@@ -1908,17 +1920,17 @@ void MainWindow::onFindingActivatedIndex(int findingIndex) {
     if (f.objectIds.empty()) return;
     selected_ = f.objectIds;
     primary_ = selected_.front();
-    statusBar()->showMessage(tr("%1 object(s) selected.").arg(selected_.size()), 4000);
+    showStatusMessage(tr("%1 object(s) selected.").arg(selected_.size()), 4000);
     updateSelectionUi();
 }
 
 void MainWindow::startDocumentCheck() {
     if (pageCount_ <= 0) {
-        statusBar()->showMessage(tr("Open a PDF first."), 3000);
+        showStatusMessage(tr("Open a PDF first."), 3000);
         return;
     }
     if (busy_ || docBusy_ || replaceBusy_) {
-        statusBar()->showMessage(tr("Wait for the current operation to finish."), 3000);
+        showStatusMessage(tr("Wait for the current operation to finish."), 3000);
         return;
     }
     docBusy_ = true;
@@ -1963,7 +1975,7 @@ void MainWindow::onDocumentCheckFinished() {
     }
     if (pendingRender_) renderCurrentPage();
     if (docReports_.empty()) {
-        statusBar()->showMessage(tr("The check was cancelled."), 4000);
+        showStatusMessage(tr("The check was cancelled."), 4000);
         return;
     }
     showDocumentReport();
@@ -2037,7 +2049,7 @@ void MainWindow::showDocumentReport() {
     if (failed > 0) summary += tr(" %1 page(s) could not be checked.").arg(failed);
     if (static_cast<int>(docReports_.size()) < pageCount_) summary += tr(" (Stopped early.)");
     docSummary_->setText(summary);
-    statusBar()->showMessage(summary, 8000);
+    showStatusMessage(summary, 8000);
     docDialog_->show();
     docDialog_->raise();
 }
@@ -2052,7 +2064,7 @@ void MainWindow::onDocFindingActivated(QTreeWidgetItem* item) {
     if (fi >= 0 && static_cast<size_t>(fi) < page.findings.size()) ids = page.findings[static_cast<size_t>(fi)].objectIds;
 
     if (busy_) {
-        statusBar()->showMessage(tr("Wait for the current render to finish."), 3000);
+        showStatusMessage(tr("Wait for the current render to finish."), 3000);
         return;
     }
     if (havePage_ && objects_.pageIndex == page.pageIndex) {
@@ -2072,12 +2084,12 @@ void MainWindow::copyDocumentReport() {
     QString text = tr("Preflight report - %1\n").arg(QFileInfo(currentPath_).fileName());
     text += QString::fromStdString(pdffix::formatDocumentReport(docReports_));
     QGuiApplication::clipboard()->setText(text);
-    statusBar()->showMessage(tr("Report copied to the clipboard."), 3000);
+    showStatusMessage(tr("Report copied to the clipboard."), 3000);
 }
 
 void MainWindow::exportReport() {
     if (!havePage_) {
-        statusBar()->showMessage(tr("Open a PDF first."), 3000);
+        showStatusMessage(tr("Open a PDF first."), 3000);
         return;
     }
     std::vector<pdffix::PageReport> pages;
@@ -2189,7 +2201,7 @@ void MainWindow::exportReport() {
             y += 8;
         }
         painter.end();
-        statusBar()->showMessage(tr("PDF summary exported to %1").arg(QDir::toNativeSeparators(path)), 5000);
+        showStatusMessage(tr("PDF summary exported to %1").arg(QDir::toNativeSeparators(path)), 5000);
         return;
     }
     const std::string contents = html
@@ -2203,14 +2215,14 @@ void MainWindow::exportReport() {
         return;
     }
     file.close();
-    statusBar()->showMessage(tr("Report exported to %1").arg(QDir::toNativeSeparators(path)), 5000);
+    showStatusMessage(tr("Report exported to %1").arg(QDir::toNativeSeparators(path)), 5000);
 }
 
 void MainWindow::copyReport() {
     QString text = tr("Preflight report - %1, page %2\n").arg(QFileInfo(currentPath_).fileName()).arg(pageIndex_ + 1);
     text += QString::fromStdString(pdffix::formatReport(findings_));
     QGuiApplication::clipboard()->setText(text);
-    statusBar()->showMessage(tr("Report copied to the clipboard."), 3000);
+    showStatusMessage(tr("Report copied to the clipboard."), 3000);
 }
 
 void MainWindow::rebuildColorTable() {
@@ -2523,7 +2535,7 @@ void MainWindow::refreshRuleList() {
 void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
     rules_.push_back(rule);
     refreshRuleList();
-    statusBar()->showMessage(
+    showStatusMessage(
         tr("Rule added (%1 pending). Edit > Save with replacements as... writes a new PDF.")
             .arg(rules_.size()),
         6000);
@@ -2583,7 +2595,7 @@ bool MainWindow::askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4])
 void MainWindow::addReplaceRuleFor(const pdffix::ObjColor& source) {
     if (!source.present) return;
     if (showingPreview_) {
-        statusBar()->showMessage(tr("Switch to Before to pick colours: the After view already "
+        showStatusMessage(tr("Switch to Before to pick colours: the After view already "
                                     "shows the changed colours."), 6000);
         return;
     }
@@ -2601,7 +2613,7 @@ void MainWindow::addReplaceRuleFor(const pdffix::ObjColor& source) {
 void MainWindow::addConvertRuleFor(const pdffix::ObjColor& source) {
     if (!source.present || !isSpotColor(source)) return;
     if (showingPreview_) {
-        statusBar()->showMessage(tr("Switch to Before to pick colours: the After view already "
+        showStatusMessage(tr("Switch to Before to pick colours: the After view already "
                                     "shows the changed colours."), 6000);
         return;
     }
@@ -2614,13 +2626,13 @@ void MainWindow::addConvertRuleFor(const pdffix::ObjColor& source) {
 
 void MainWindow::replaceReferenceColor() {
     if (primary_ < 0 || primary_ >= static_cast<int>(objects_.objects.size())) {
-        statusBar()->showMessage(tr("Click an object first, then choose Edit > Replace color."), 4000);
+        showStatusMessage(tr("Click an object first, then choose Edit > Replace color."), 4000);
         return;
     }
     const pdffix::PageObject& o = objects_.objects[static_cast<size_t>(primary_)];
     const pdffix::ObjColor& source = o.fill.present ? o.fill : o.stroke;
     if (!source.present) {
-        statusBar()->showMessage(tr("The selected object has no color to replace."), 4000);
+        showStatusMessage(tr("The selected object has no color to replace."), 4000);
         return;
     }
     addReplaceRuleFor(source);
@@ -2670,15 +2682,15 @@ void MainWindow::clearRules() {
 
 void MainWindow::saveWithReplacements() {
     if (replaceBusy_ || busy_) {
-        statusBar()->showMessage(tr("Please wait for the current operation to finish."), 3000);
+        showStatusMessage(tr("Please wait for the current operation to finish."), 3000);
         return;
     }
     if (currentPath_.isEmpty()) {
-        statusBar()->showMessage(tr("Open a PDF first."), 3000);
+        showStatusMessage(tr("Open a PDF first."), 3000);
         return;
     }
     if (rules_.empty()) {
-        statusBar()->showMessage(
+        showStatusMessage(
             tr("No replacements yet. Right-click a color in \"Colors on page\", or use Edit > Replace color."),
             6000);
         return;
@@ -2700,7 +2712,7 @@ void MainWindow::saveWithReplacements() {
 
     replaceBusy_ = true;
     setCursor(Qt::BusyCursor);
-    statusBar()->showMessage(tr("Writing %1...").arg(QFileInfo(outPath).fileName()));
+    showStatusMessage(tr("Writing %1...").arg(QFileInfo(outPath).fileName()));
 
     const std::string in = currentPath_.toUtf8().toStdString();
     const std::string out = outPath.toUtf8().toStdString();
@@ -2717,11 +2729,11 @@ void MainWindow::saveWithReplacements() {
 
 void MainWindow::convertTextToOutlines() {
     if (replaceBusy_ || busy_) {
-        statusBar()->showMessage(tr("Please wait for the current operation to finish."), 3000);
+        showStatusMessage(tr("Please wait for the current operation to finish."), 3000);
         return;
     }
     if (currentPath_.isEmpty()) {
-        statusBar()->showMessage(tr("Open a PDF first."), 3000);
+        showStatusMessage(tr("Open a PDF first."), 3000);
         return;
     }
 
@@ -2765,7 +2777,7 @@ void MainWindow::convertTextToOutlines() {
 
     replaceBusy_ = true;
     setCursor(Qt::BusyCursor);
-    statusBar()->showMessage(tr("Converting text to outlines..."));
+    showStatusMessage(tr("Converting text to outlines..."));
 
     const std::string in = currentPath_.toUtf8().toStdString();
     const std::string out = outPath.toUtf8().toStdString();
@@ -2785,7 +2797,7 @@ void MainWindow::convertTextToOutlines() {
 void MainWindow::onOutlineFinished() {
     replaceBusy_ = false;
     unsetCursor();
-    statusBar()->clearMessage();
+    clearStatusMessage();
 
     const OutlineResult result = outlineWatcher_.future().result();
     if (!result.ok) {
@@ -2825,7 +2837,7 @@ void MainWindow::onOutlineFinished() {
 void MainWindow::onReplaceFinished() {
     replaceBusy_ = false;
     unsetCursor();
-    statusBar()->clearMessage();
+    clearStatusMessage();
 
     const ReplaceResult result = replaceWatcher_.future().result();
     if (!result.ok) {
@@ -2901,7 +2913,7 @@ void MainWindow::resetPreviewState() {
     if (beforeAction_) {
         beforeAction_->setChecked(true);
         afterAction_->setEnabled(false);
-        previewBanner_->hide();
+        if (statusInfoBar_) statusInfoBar_->setPreviewBanner(QString());
     }
     updateViewTitle();
 }
@@ -2911,11 +2923,10 @@ void MainWindow::setPreviewView(bool after) {
     const bool changed = after != showingPreview_;
     showingPreview_ = after;
     (after ? afterAction_ : beforeAction_)->setChecked(true);
-    if (after) {
-        previewBanner_->setText(tr("PREVIEW - changes not saved (Ctrl+B: original)"));
-        previewBanner_->show();
-    } else {
-        previewBanner_->hide();
+    if (statusInfoBar_) {
+        statusInfoBar_->setPreviewBanner(
+            after ? tr("PREVIEW - changes not saved (Ctrl+B: original)") : QString());
+        statusInfoBar_->setPreviewState(after, liveAction_ && liveAction_->isChecked());
     }
     updateViewTitle();
     if (changed) {
@@ -2945,8 +2956,9 @@ void MainWindow::schedulePreview() {
     previewStale_ = true;
     // Rebuild automatically when live preview is on, or when the After view is showing.
     if (liveAction_->isChecked() || showingPreview_) {
-        previewBanner_->setText(tr("Updating preview..."));
-        if (showingPreview_) previewBanner_->show();
+        if (showingPreview_ && statusInfoBar_) {
+            statusInfoBar_->setPreviewBanner(tr("Updating preview..."));
+        }
         previewTimer_.start();
     }
 }
@@ -2965,14 +2977,14 @@ void MainWindow::startPreview(bool switchToAfter) {
     const bool anyFixup = selection.hairlines || selection.blackText || selection.dielines ||
                           selection.spotMapping || selection.bleed;
     if (anyFixup && !validSpots) {
-        statusBar()->showMessage(tr("Preview paused: spot mappings must be exact "
+        showStatusMessage(tr("Preview paused: spot mappings must be exact "
                                     "'source = destination' pairs."), 6000);
         previewWantSwitch_ = false;
         return;
     }
     if (!previewDir_ || !previewDir_->isValid()) previewDir_ = std::make_unique<QTemporaryDir>();
     if (!previewDir_->isValid()) {
-        statusBar()->showMessage(tr("Cannot create a temporary folder for the preview."), 6000);
+        showStatusMessage(tr("Cannot create a temporary folder for the preview."), 6000);
         previewWantSwitch_ = false;
         return;
     }
@@ -2980,8 +2992,7 @@ void MainWindow::startPreview(bool switchToAfter) {
     previewRunning_ = true;
     previewDirty_ = false;
     if (showingPreview_ || previewWantSwitch_) {
-        previewBanner_->setText(tr("Updating preview..."));
-        previewBanner_->show();
+        if (statusInfoBar_) statusInfoBar_->setPreviewBanner(tr("Updating preview..."));
     }
     const int generation = previewGeneration_;
     const QString dir = previewDir_->path();
@@ -3056,9 +3067,9 @@ void MainWindow::onPreviewFinished() {
         const bool wanted = previewWantSwitch_ || showingPreview_;
         previewWantSwitch_ = false;
         if (showingPreview_) setPreviewView(false);
-        previewBanner_->hide();
+        if (statusInfoBar_) statusInfoBar_->setPreviewBanner(QString());
         if (wanted) {
-            statusBar()->showMessage(tr("Preview unavailable: %1")
+            showStatusMessage(tr("Preview unavailable: %1")
                                          .arg(QString::fromStdString(result.error)), 10000);
         }
         return;
@@ -3092,8 +3103,8 @@ void MainWindow::finishPreviewSwap() {
         previewPath_.clear();
         previewWantSwitch_ = false;
         if (wasShowing) setPreviewView(false);
-        previewBanner_->hide();
-        statusBar()->showMessage(tr("Preview unavailable: %1").arg(QString::fromStdString(error)),
+        if (statusInfoBar_) statusInfoBar_->setPreviewBanner(QString());
+        showStatusMessage(tr("Preview unavailable: %1").arg(QString::fromStdString(error)),
                                  10000);
         return;
     }
@@ -3112,20 +3123,24 @@ void MainWindow::finishPreviewSwap() {
     if (previewEngine_.pageCount() != pageCount_) {
         previewLoaded_ = false;
         if (wasShowing) setPreviewView(false);
-        statusBar()->showMessage(tr("Preview unavailable: the edits change the page count."), 8000);
+        showStatusMessage(tr("Preview unavailable: the edits change the page count."), 8000);
         return;
     }
     if (wasShowing || switchNow) {
         if (wasShowing) {
             // Same view, new content: force a re-render from the fresh document.
             pendingResetView_ = false;
-            previewBanner_->setText(tr("PREVIEW - changes not saved (Ctrl+B: original)"));
+            if (statusInfoBar_) {
+                statusInfoBar_->setPreviewBanner(
+                    tr("PREVIEW - changes not saved (Ctrl+B: original)"));
+                statusInfoBar_->setPreviewState(true, liveAction_ && liveAction_->isChecked());
+            }
             updateViewTitle();
             renderCurrentPage();
         } else {
             setPreviewView(true);
         }
-        statusBar()->showMessage(tr("Preview: %1.").arg(result.summary), 5000);
+        showStatusMessage(tr("Preview: %1.").arg(result.summary), 5000);
     }
 }
 
@@ -3152,11 +3167,13 @@ void MainWindow::loadCmykDisplayProfile(const QString& path, bool report) {
 }
 
 void MainWindow::updateCmykLabel() {
-    if (!cmykLabel_) return;
-    cmykLabel_->setText(cmykDisplay_ ? tr("CMYK: %1   ").arg(QString::fromStdString(cmykDisplay_->name()))
-                                     : tr("CMYK: simple   "));
-    cmykLabel_->setToolTip(cmykDisplay_ ? QDir::toNativeSeparators(cmykProfilePath_)
-                                        : tr("No CMYK profile: colours are approximate."));
+    if (!statusInfoBar_) return;
+    if (cmykDisplay_) {
+        statusInfoBar_->setCmykDisplayProfile(QString::fromStdString(cmykDisplay_->name()),
+                                              cmykProfilePath_, false);
+    } else {
+        statusInfoBar_->setCmykDisplayProfile(QString(), QString(), true);
+    }
 }
 
 void MainWindow::chooseCmykProfile() {

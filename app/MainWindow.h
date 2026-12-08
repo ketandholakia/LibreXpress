@@ -54,6 +54,7 @@ class ActionRegistry;
 class OverlaysSection;
 class SegmentedControl;
 class SeparationsPanel;
+class StatusInfoBar;
 }  // namespace librexpress::ui
 
 class MainWindow : public QMainWindow {
@@ -141,6 +142,8 @@ private:
     void onPanelShowAll();
     void onPanelHideAll();
     void setReadout(const QString& text);
+    void showStatusMessage(const QString& text, int timeoutMs = 0);
+    void clearStatusMessage();
     void rebuildColorTable();
     void runPreflightChecks();
     pdffix::PreflightLimits currentLimits() const;
@@ -189,7 +192,6 @@ private:
     librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
     librexpress::ui::ToolbarDisplayMode toolbarMode_ = librexpress::ui::ToolbarDisplayMode::IconsAndText;
     QAction* simpleCmykAction_ = nullptr;
-    QLabel* cmykLabel_ = nullptr;
     QAction* themeLightAction_ = nullptr;
     QAction* themeDarkAction_ = nullptr;
     QAction* themeSystemAction_ = nullptr;
@@ -239,7 +241,6 @@ private:
     QAction* beforeAction_ = nullptr;
     QAction* afterAction_ = nullptr;
     QAction* liveAction_ = nullptr;
-    QLabel* previewBanner_ = nullptr;
 
     // The engine serialises its own calls, but a render holds its lock for the whole
     // rasterisation, so the UI never calls it while `busy_` is true.
@@ -314,9 +315,7 @@ private:
     QComboBox* resolutionCombo_ = nullptr;
     QComboBox* profileCombo_ = nullptr;
     librexpress::ui::PreflightPanel* preflightPanel_ = nullptr;
-    QLabel* readout_ = nullptr;
-    QLabel* zoomLabel_ = nullptr;
-    QLabel* infoLabel_ = nullptr;
+    librexpress::ui::StatusInfoBar* statusInfoBar_ = nullptr;
     librexpress::ui::ObjectsPanel* objectsPanel_ = nullptr;
     librexpress::ui::FixupsPanel* fixupsPanel_ = nullptr;
     QTabWidget* leftTabs_ = nullptr;
