@@ -33,3 +33,12 @@ Before/After preview, 260 px narrow dock, and 200% HiDPI panel render), generate
 
     set LX_PHASE3_GRAB_DIR=testdata\ui_baseline
     build\panels_test.exe
+
+`phase4-light/` and `phase4-dark/` hold the Phase 4 (workspace polish: EmptyState, ZoomControl,
+StatusInfoBar) screenshots in Light and Dark themes (empty workspace, no-document disabled states
+with recent list, loaded workspace, zoom 50%/100% actual/200%/fit, live cursor ink readout,
+Before/After preview banner, custom canvas background, 1280 px compact width, and 200% HiDPI
+status bar), generated with:
+
+    set LX_PHASE4_GRAB_DIR=testdata\ui_baseline
+    build\workspace_test.exe
