@@ -500,16 +500,18 @@ int main(int argc, char** argv) {
                 settle(120);
                 grabWin(sub, QStringLiteral("zoom_200.png"));
 
-                // Cursor ink readout over Cyan patch (~25% width, ~26% height of page).
+                // Cursor ink readout over the Cyan patch center (~12.8% width, ~21% height).
                 zc->fitWindowButton()->click();
                 settle(120);
                 const QRectF pr = view->pageWidgetRect();
-                const QPointF cyanPt(pr.left() + pr.width() * 0.25, pr.top() + pr.height() * 0.26);
+                const QPointF cyanPt(pr.left() + pr.width() * 0.128,
+                                     pr.top() + pr.height() * 0.21);
                 QMouseEvent moveEv(QEvent::MouseMove, cyanPt, cyanPt, Qt::NoButton, Qt::NoButton,
                                    Qt::NoModifier);
                 QApplication::sendEvent(view, &moveEv);
                 settle(100);
-                CHECK(statusBar->readoutText().contains(QStringLiteral("TAC")));
+                CHECK(statusBar->readoutText().contains(QStringLiteral("C 100%")) &&
+                      statusBar->readoutText().contains(QStringLiteral("TAC 100%")));
                 grabWin(sub, QStringLiteral("cursor_ink_readout.png"));
 
                 // Custom canvas background (#3B4A5A) — untouched PDF raster.

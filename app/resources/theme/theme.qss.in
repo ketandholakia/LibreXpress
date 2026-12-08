@@ -691,6 +691,10 @@ QSlider[lxZoomSlider="true"]::sub-page:horizontal {
     border-radius: 2px;
 }
 
+QSlider[lxZoomSlider="true"]::sub-page:horizontal:disabled {
+    background-color: @disabledBorder@;
+}
+
 QSlider[lxZoomSlider="true"]::handle:horizontal {
     background-color: @surface@;
     border: 1px solid @borderStrong@;
