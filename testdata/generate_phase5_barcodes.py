@@ -33,6 +33,17 @@ def pgm(kind, text):
     return w, h, pixels
 
 
+def nearest(w, h, pixels, factor):
+    assert factor >= 1
+    if factor == 1:
+        return w, h, pixels
+    rows = []
+    for row in range(h):
+        wide = bytes(value for value in pixels[row*w:(row+1)*w] for _ in range(factor))
+        rows.extend([wide] * factor)
+    return w * factor, h * factor, b"".join(rows)
+
+
 class Pdf:
     def __init__(self):
         self.objects = []
@@ -60,6 +71,28 @@ class Pdf:
         OUT.write_bytes(data)
 
 
+def expected_line(i, row, meta):
+    """One line of phase5_barcodes_expected.txt for page i (row = description, meta = placement)."""
+    tag, kind, mode = row[0], row[1], row[2]
+    prefix = f"page {i}: {tag} — "
+    if mode == "stripes":
+        return prefix + "must not decode; negative artwork"
+    if mode == "none":
+        return prefix + "must not decode; blank page"
+    text = next(t for k, t in MASTERS if k == kind)
+    if tag == "short-quiet-zone":
+        note = "quiet-zone defect; still may decode"
+    elif tag == "tiny":
+        note = "very small; measure minimum dpi"
+    elif tag == "low-contrast":
+        note = "low contrast; determine limit"
+    elif mode == "raster":
+        note = f"{meta[7]:.0f}x{meta[8]:.0f} effective ppi"
+    else:
+        note = "verify at tested dpi"
+    return prefix + f"expected {kind} text {text}; {note}"
+
+
 def main():
     pdf = Pdf()
     pages = pdf.add("<< /Type /Pages /Kids [] /Count 0 >>")
@@ -81,14 +114,23 @@ def main():
         ("low-contrast", "code128", "vector", {"color": "light"}),
         ("striped-artwork", "ean13", "stripes", {}),
         ("no-barcode", "ean13", "none", {}),
+        ("low-ppi-image", "ean13", "raster", {"factor": 1}),
+        ("600-ppi-image", "qrcode", "raster", {"factor": 13}),
     ):
         w, h, pixels = next((d[3], d[4], d[5]) for d in descriptions if d[1] == kind)
         descriptions.append((tag, kind, mode, w, h, pixels, options))
+    metadata = []
     for tag, kind, mode, w, h, pixels, options in descriptions:
         scale = 0.2 if options.get("tiny") else min(1.5, 300 / w, 170 / h)
         sx = scale * (1.7 if options.get("asymmetric") else 1)
         sy = scale
         x, y = 40, 35
+        factor = options.get("factor", 8) if mode == "raster" else 1
+        image_w, image_h, image_pixels = nearest(w, h, pixels, factor) if mode == "raster" else (w, h, pixels)
+        metadata.append((tag, kind, next(t for k, t in MASTERS if k == kind)
+                         if mode not in ("none", "stripes") else "",
+                         x, y, sx*w, sy*h, 72*factor/sx if mode == "raster" else 0,
+                         72*factor/sy if mode == "raster" else 0))
         if mode == "none":
             paint = ""
         elif mode == "stripes":
@@ -120,12 +162,14 @@ def main():
                 first = min(i % w for i, p in enumerate(pixels) if p < 128)
                 paint += f"{x + (first-1)*scale:.3f} {y} {scale:.3f} {h*scale:.2f} re f\n"
         else:
-            paint = f"q {sx:.6f} 0 0 {sy:.6f} {x} {y} cm /Barcode Do Q\n"
+            # PDF Image XObjects paint a UNIT square. Multiply by the master
+            # dimensions to preserve the intended physical size in points.
+            paint = f"q {sx*w:.6f} 0 0 {sy*h:.6f} {x} {y} cm /Barcode Do Q\n"
         image = 0
         if mode == "raster":
             image = pdf.stream(
-                f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h}"
-                " /ColorSpace /DeviceGray /BitsPerComponent 8", pixels)
+                f"<< /Type /XObject /Subtype /Image /Width {image_w} /Height {image_h}"
+                " /ColorSpace /DeviceGray /BitsPerComponent 8", image_pixels)
         content = pdf.stream("<<", paint.encode("ascii"))
         resources = (f"/XObject << /Barcode {image} 0 R >> " if image else "")
         if options.get("color") == "spot":
@@ -138,8 +182,13 @@ def main():
     catalog = pdf.add(f"<< /Type /Catalog /Pages {pages} 0 R >>")
     pdf.write(catalog)
     (OUT.parent / "phase5_barcodes_expected.txt").write_text(
-        "\n".join(f"page {i}: {row[0]}, expected {row[1] if row[2] not in ('none', 'stripes') else 'no barcode'}"
-                  for i, row in enumerate(descriptions, 1)) + "\n")
+        "\n".join(expected_line(i, row, metadata[i - 1]) for i, row in enumerate(descriptions, 1)) + "\n",
+        encoding="utf-8")
+    (OUT.parent / "phase5_barcodes_placement.csv").write_text(
+        "page,tag,symbology,text,x_pt,y_bottom_pt,width_pt,height_pt,ppi_x,ppi_y\n"
+        + "".join(f'{i},"{tag}",{kind},{text},{x},{y},{width:.4f},{height:.4f},{ppi_x:.2f},{ppi_y:.2f}\n'
+                  for i, (tag, kind, text, x, y, width, height, ppi_x, ppi_y) in enumerate(metadata, 1)),
+        encoding="utf-8")
     print(f"{OUT}: {len(page_ids)} pages")
 
 

@@ -1,18 +1,20 @@
-page 1: ean13-vector, expected ean13
-page 2: ean13-raster, expected ean13
-page 3: code128-vector, expected code128
-page 4: code128-raster, expected code128
-page 5: qrcode-vector, expected qrcode
-page 6: qrcode-raster, expected qrcode
-page 7: datamatrix-vector, expected datamatrix
-page 8: datamatrix-raster, expected datamatrix
-page 9: rotated-bars, expected code128
-page 10: rotated-page, expected ean13
-page 11: spot, expected ean13
-page 12: rich-black, expected ean13
-page 13: short-quiet-zone, expected ean13
-page 14: asymmetric-image, expected code128
-page 15: tiny, expected ean13
-page 16: low-contrast, expected code128
-page 17: striped-artwork, expected no barcode
-page 18: no-barcode, expected no barcode
+page 1: ean13-vector — expected ean13 text 5901234123457; verify at tested dpi
+page 2: ean13-raster — expected ean13 text 5901234123457; 384x384 effective ppi
+page 3: code128-vector — expected code128 text PHASE5-128; verify at tested dpi
+page 4: code128-raster — expected code128 text PHASE5-128; 384x384 effective ppi
+page 5: qrcode-vector — expected qrcode text PHASE5-QR; verify at tested dpi
+page 6: qrcode-raster — expected qrcode text PHASE5-QR; 384x384 effective ppi
+page 7: datamatrix-vector — expected datamatrix text PHASE5-DM; verify at tested dpi
+page 8: datamatrix-raster — expected datamatrix text PHASE5-DM; 384x384 effective ppi
+page 9: rotated-bars — expected code128 text PHASE5-128; verify at tested dpi
+page 10: rotated-page — expected ean13 text 5901234123457; verify at tested dpi
+page 11: spot — expected ean13 text 5901234123457; verify at tested dpi
+page 12: rich-black — expected ean13 text 5901234123457; verify at tested dpi
+page 13: short-quiet-zone — expected ean13 text 5901234123457; quiet-zone defect; still may decode
+page 14: asymmetric-image — expected code128 text PHASE5-128; 226x384 effective ppi
+page 15: tiny — expected ean13 text 5901234123457; very small; measure minimum dpi
+page 16: low-contrast — expected code128 text PHASE5-128; low contrast; determine limit
+page 17: striped-artwork — must not decode; negative artwork
+page 18: no-barcode — must not decode; blank page
+page 19: low-ppi-image — expected ean13 text 5901234123457; 48x48 effective ppi
+page 20: 600-ppi-image — expected qrcode text PHASE5-QR; 624x624 effective ppi
