@@ -178,6 +178,10 @@ path is accurate enough for swatches; separations and ink values do not use it.
 
 ## Licenses
 
-MuPDF is AGPL-3.0: fine for internal use in your company; if you distribute the app, you must
-publish its source under AGPL or buy Artifex's commercial license. Qt is used under
-LGPLv3 (link dynamically, which this CMake does).
+LibreXpress is licensed under the **GNU AGPL v3 or later** (see [LICENSE](LICENSE) and
+[NOTICE](NOTICE)), because it links MuPDF, which is AGPL-3.0-or-later. Using it inside your own
+company is fine; if you give a build to others or run it as a network service, you must offer
+the complete source under the AGPL, or buy Artifex's commercial MuPDF license and drop the AGPL
+requirement for your own code. Qt is used under the LGPLv3 (link dynamically, which this CMake
+does). What each component requires if you redistribute a build is in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
