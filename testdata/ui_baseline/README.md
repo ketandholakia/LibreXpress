@@ -25,3 +25,11 @@ generated with:
 
     set LX_PHASE2_GRAB_DIR=testdata\ui_baseline
     build\segmented_control_test.exe
+
+`phase3-light/` and `phase3-dark/` hold the Phase 3 (extracted panels & widgets) screenshots in
+Light and Dark themes (no document, Separations process/spot, Solo active, Page overlays, Objects
+hover and multi-selection, Preflight findings and settings, Fix-ups collapsible sections, pending
+Before/After preview, 260 px narrow dock, and 200% HiDPI panel render), generated with:
+
+    set LX_PHASE3_GRAB_DIR=testdata\ui_baseline
+    build\panels_test.exe
