@@ -3,6 +3,7 @@
 #include "AboutDialog.h"
 #include "ui/actions/ActionRegistry.h"
 #include "ui/icons/IconProvider.h"
+#include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/OverlayColors.h"
@@ -795,42 +796,19 @@ void MainWindow::buildUi() {
         if (tacCheck_->isChecked()) recomposite();
     });
 
-    // --- object dock (hover + selection details) ------------------------
-    QWidget* objectPanel = new QWidget(this);
-    QVBoxLayout* objectLayout = new QVBoxLayout(objectPanel);
-    hoverInfo_ = new QLabel(objectPanel);
-    hoverInfo_->setObjectName(QStringLiteral("hoverInfo"));
-    hoverInfo_->setWordWrap(true);
-    hoverInfo_->setTextFormat(Qt::PlainText);
-    hoverInfo_->setMinimumHeight(48);
-    hoverInfo_->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-    selectionInfo_ = new QPlainTextEdit(objectPanel);
-    selectionInfo_->setReadOnly(true);
-    objectLayout->addWidget(new QLabel(tr("Under cursor"), objectPanel));
-    objectLayout->addWidget(hoverInfo_);
-    objectLayout->addWidget(new QLabel(tr("Selection"), objectPanel));
-    objectLayout->addWidget(selectionInfo_, 1);
-
-    // --- colors on the Objects tab ----------------------------------------
-    colorsTree_ = new QTreeWidget(objectPanel);
-    colorsTree_->setObjectName(QStringLiteral("colorsTree"));
-    colorsTree_->setColumnCount(3);
-    colorsTree_->setHeaderLabels({tr("Color"), tr("Fill"), tr("Stroke")});
-    colorsTree_->setRootIsDecorated(false);
-    colorsTree_->setUniformRowHeights(true);
-    colorsTree_->header()->setStretchLastSection(false);
-    colorsTree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    colorsTree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    colorsTree_->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    colorsTree_->setToolTip(tr("Double-click a color to select every object that uses it."));
-    connect(colorsTree_, &QTreeWidget::itemActivated, this, &MainWindow::onColorActivated);
-    colorsTree_->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(colorsTree_, &QWidget::customContextMenuRequested, this,
-            &MainWindow::showColorsContextMenu);
-
-    objectLayout->addWidget(new QLabel(tr("Colors on page"), objectPanel));
-    objectLayout->addWidget(colorsTree_, 1);
-    leftTabs_->insertTab(1, objectPanel, tr("Objects"));
+    // --- Objects panel (extracted component) -----------------------------
+    objectsPanel_ = new librexpress::ui::ObjectsPanel(this);
+    connect(objectsPanel_, &librexpress::ui::ObjectsPanel::colorActivated, this,
+            &MainWindow::onColorActivatedIndex);
+    connect(objectsPanel_, &librexpress::ui::ObjectsPanel::colorContextMenuRequested, this,
+            &MainWindow::showColorsContextMenuAt);
+    connect(objectsPanel_, &librexpress::ui::ObjectsPanel::selectSameFillRequested, this,
+            [this]() { selectSame(pdffix::ColorRole::Fill); });
+    connect(objectsPanel_, &librexpress::ui::ObjectsPanel::selectSameStrokeRequested, this,
+            [this]() { selectSame(pdffix::ColorRole::Stroke); });
+    connect(objectsPanel_, &librexpress::ui::ObjectsPanel::clearSelectionRequested, this,
+            &MainWindow::clearSelection);
+    leftTabs_->insertTab(1, objectsPanel_, tr("Objects"));
     // --- document-wide fix-ups, followed by legacy colour replacements -------
     QWidget* rulesPanel = new QWidget(this);
     QVBoxLayout* rulesLayout = new QVBoxLayout(rulesPanel);
@@ -1045,6 +1023,13 @@ void MainWindow::openPath(const QString& path) {
     havePage_ = false;
     planeSignature_.clear();
     states_.clear();
+    selected_.clear();
+    primary_ = -1;
+    colorTable_.clear();
+    if (objectsPanel_) {
+        objectsPanel_->clear();
+        objectsPanel_->setHasDocument(true);
+    }
 
     pageSpin_->blockSignals(true);
     pageSpin_->setRange(1, std::max(1, pageCount_));
@@ -1143,11 +1128,12 @@ void MainWindow::onRenderFinished() {
     }
     pendingSelectPage_ = -1;
     pendingSelect_.clear();
+    objectsPanel_->setHasDocument(true);
     rebuildColorTable();
     runPreflightChecks();
     updateSelectionUi();
     view_->setHoverRect(QRectF());
-    hoverInfo_->clear();
+    objectsPanel_->setHoverText(QString());
     if (!result.objectsOk) {
         statusBar()->showMessage(
             tr("Object scan failed (separations still work): %1")
@@ -1483,7 +1469,7 @@ QRectF MainWindow::objectImageRect(const pdffix::PageObject& o) const {
 void MainWindow::updateHoverObject(const QPointF& pos) {
     if (pos.x() < 0 || pos.y() < 0 || objects_.objects.empty() || page_.widthPx <= 0) {
         view_->setHoverRect(QRectF());
-        hoverInfo_->clear();
+        objectsPanel_->setHoverText(QString());
         return;
     }
     const double ptPerPx = page_.pageWidthPt / page_.widthPx;
@@ -1496,12 +1482,12 @@ void MainWindow::updateHoverObject(const QPointF& pos) {
     const int hit = pdffix::hitTest(objects_, xPt, yPt, tolPt);
     if (hit < 0) {
         view_->setHoverRect(QRectF());
-        hoverInfo_->setText(tr("(no object)"));
+        objectsPanel_->setHoverText(tr("(no object)"));
         return;
     }
     const pdffix::PageObject& o = objects_.objects[static_cast<size_t>(hit)];
     view_->setHoverRect(objectImageRect(o));
-    hoverInfo_->setText(QString::fromStdString(pdffix::describeObject(o)));
+    objectsPanel_->setHoverText(QString::fromStdString(pdffix::describeObject(o)));
 }
 
 void MainWindow::onClickedPoint(const QPointF& pos, Qt::KeyboardModifiers modifiers) {
@@ -1566,11 +1552,9 @@ void MainWindow::clearSelection() {
     updateSelectionUi();
 }
 
-void MainWindow::onColorActivated(QTreeWidgetItem* item, int) {
-    if (!item) return;
-    const size_t index = static_cast<size_t>(item->data(0, Qt::UserRole).toInt());
-    if (index >= colorTable_.size()) return;
-    const pdffix::ColorUsage& usage = colorTable_[index];
+void MainWindow::onColorActivatedIndex(int colorIndex) {
+    if (colorIndex < 0 || static_cast<size_t>(colorIndex) >= colorTable_.size()) return;
+    const pdffix::ColorUsage& usage = colorTable_[static_cast<size_t>(colorIndex)];
 
     selected_ = usage.fillIds;
     selected_.insert(selected_.end(), usage.strokeIds.begin(), usage.strokeIds.end());
@@ -2331,25 +2315,19 @@ void MainWindow::copyReport() {
 
 void MainWindow::rebuildColorTable() {
     colorTable_ = pdffix::buildColorTable(objects_);
-    colorsTree_->clear();
-    for (size_t i = 0; i < colorTable_.size(); ++i) {
-        const pdffix::ColorUsage& usage = colorTable_[i];
-        auto* item = new QTreeWidgetItem(colorsTree_);
-        item->setText(0, QString::fromStdString(pdffix::describeColor(usage.color)));
-        item->setText(1, QString::number(usage.fillIds.size()));
-        item->setText(2, QString::number(usage.strokeIds.size()));
-        item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
-        item->setTextAlignment(2, Qt::AlignRight | Qt::AlignVCenter);
-        item->setData(0, Qt::UserRole, static_cast<int>(i));
-
-        QColor swatch(0x88, 0x88, 0x88);
-        if (usage.color.hasRgb) {
-            swatch = QColor::fromRgbF(usage.color.rgb.r, usage.color.rgb.g, usage.color.rgb.b);
-        }
-        QPixmap pix(14, 14);
-        pix.fill(swatch);
-        item->setIcon(0, QIcon(pix));
+    QVector<librexpress::ui::ColorTableRow> rows;
+    rows.reserve(static_cast<int>(colorTable_.size()));
+    for (const pdffix::ColorUsage& usage : colorTable_) {
+        librexpress::ui::ColorTableRow row;
+        row.description = QString::fromStdString(pdffix::describeColor(usage.color));
+        row.fillCount = static_cast<int>(usage.fillIds.size());
+        row.strokeCount = static_cast<int>(usage.strokeIds.size());
+        row.swatch = usage.color.hasRgb
+                         ? QColor::fromRgbF(usage.color.rgb.r, usage.color.rgb.g, usage.color.rgb.b)
+                         : QColor(0x88, 0x88, 0x88);
+        rows.append(row);
     }
+    objectsPanel_->setColors(rows);
 }
 
 void MainWindow::updateSelectionUi() {
@@ -2362,10 +2340,7 @@ void MainWindow::updateSelectionUi() {
     view_->setSelectionRects(rects);
 
     if (selected_.empty()) {
-        selectionInfo_->setPlainText(
-            tr("Click an object to inspect it.\nCtrl+click adds or removes objects.\n"
-               "Select > Same fill / stroke color selects matching objects.\n"
-               "Double-click a color in \"Colors on page\" to select everything using it."));
+        objectsPanel_->setSelectionSummary(0, QString());
         return;
     }
 
@@ -2396,7 +2371,7 @@ void MainWindow::updateSelectionUi() {
               << QString::fromStdString(pdffix::describeObject(o));
         if (o.alpha < 0.999f) lines << tr("Opacity: %1 %").arg(o.alpha * 100.0, 0, 'f', 0);
     }
-    selectionInfo_->setPlainText(lines.join(QChar('\n')));
+    objectsPanel_->setSelectionSummary(static_cast<int>(selected_.size()), lines.join(QChar('\n')));
 }
 
 // ---------------------------------------------------------------------------
@@ -2756,12 +2731,9 @@ void MainWindow::convertAllSpotsToCmyk() {
     addRule(rule);
 }
 
-void MainWindow::showColorsContextMenu(const QPoint& pos) {
-    QTreeWidgetItem* item = colorsTree_->itemAt(pos);
-    if (!item) return;
-    const size_t index = static_cast<size_t>(item->data(0, Qt::UserRole).toInt());
-    if (index >= colorTable_.size()) return;
-    const pdffix::ObjColor color = colorTable_[index].color;
+void MainWindow::showColorsContextMenuAt(int colorIndex, const QPoint& globalPos) {
+    if (colorIndex < 0 || static_cast<size_t>(colorIndex) >= colorTable_.size()) return;
+    const pdffix::ObjColor color = colorTable_[static_cast<size_t>(colorIndex)].color;
 
     QMenu menu(this);
     QAction* replace = menu.addAction(tr("Replace with CMYK..."));
@@ -2771,7 +2743,7 @@ void MainWindow::showColorsContextMenu(const QPoint& pos) {
     }
     QAction* convertAll = menu.addAction(tr("Convert all spot colors to CMYK"));
 
-    QAction* chosen = menu.exec(colorsTree_->viewport()->mapToGlobal(pos));
+    QAction* chosen = menu.exec(globalPos);
     if (!chosen) return;
     if (chosen == replace) {
         addReplaceRuleFor(color);

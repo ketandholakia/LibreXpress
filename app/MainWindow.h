@@ -25,6 +25,7 @@
 #include "PageBoxes.h"
 #include "TextOutline.h"
 #include "Fixups.h"
+#include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/widgets/ToolbarGroup.h"
@@ -85,8 +86,8 @@ private slots:
     double basePxPerPt() const;
     void selectSame(pdffix::ColorRole role);
     void clearSelection();
-    void onColorActivated(QTreeWidgetItem* item, int column);
-    void showColorsContextMenu(const QPoint& pos);
+    void onColorActivatedIndex(int colorIndex);
+    void showColorsContextMenuAt(int colorIndex, const QPoint& globalPos);
     void replaceReferenceColor();
     void convertAllSpotsToCmyk();
     void removeSelectedRule();
@@ -321,9 +322,7 @@ private:
     QLabel* readout_ = nullptr;
     QLabel* zoomLabel_ = nullptr;
     QLabel* infoLabel_ = nullptr;
-    QLabel* hoverInfo_ = nullptr;
-    QPlainTextEdit* selectionInfo_ = nullptr;
-    QTreeWidget* colorsTree_ = nullptr;
+    librexpress::ui::ObjectsPanel* objectsPanel_ = nullptr;
     QDoubleSpinBox* toleranceSpin_ = nullptr;
     QListWidget* rulesList_ = nullptr;
     QCheckBox* allPagesCheck_ = nullptr;
