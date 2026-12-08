@@ -123,6 +123,69 @@ static void testCompositeBasic() {
     CHECK(out[8] == 0 && out[9] == 0 && out[10] == 255);                       // blue overprint
 }
 
+static void testCmykDisplayTransform() {
+    // Synthetic table: rgb = (1-c, 1-m, 1-y) * (1-k) at every grid node -> interpolation is exact.
+    const int grid = 5;
+    std::vector<float> table;
+    for (int c = 0; c < grid; ++c)
+        for (int m = 0; m < grid; ++m)
+            for (int y = 0; y < grid; ++y)
+                for (int k = 0; k < grid; ++k) {
+                    const float f = 1.f / (grid - 1), kk = 1.f - k * f;
+                    table.push_back((1.f - c * f) * kk);
+                    table.push_back((1.f - m * f) * kk);
+                    table.push_back((1.f - y * f) * kk);
+                }
+    auto transform = CmykDisplayTransform::fromTable(table, grid, "synthetic");
+    CHECK(transform != nullptr);
+    float rgb[3];
+    transform->toRgb(0.f, 0.f, 0.f, 0.f, rgb);
+    CHECK(rgb[0] == 1.f && rgb[1] == 1.f && rgb[2] == 1.f);
+    transform->toRgb(1.f, 0.f, 0.f, 0.f, rgb);  // upper table corner must be reachable
+    CHECK(std::fabs(rgb[0]) < 1e-5f && std::fabs(rgb[1] - 1.f) < 1e-5f);
+    transform->toRgb(0.5f, 0.f, 0.f, 0.5f, rgb);
+    CHECK(std::fabs(rgb[0] - 0.25f) < 1e-4f && std::fabs(rgb[1] - 0.5f) < 1e-4f);
+    CHECK(CmykDisplayTransform::fromTable({1.f}, grid, "bad") == nullptr);
+
+    // In the compositor: process plates use the table, a spot plate multiplies on top.
+    PageSeparation page = makePage();
+    std::vector<PlateState> states(page.planes.size());
+    auto styles = makePlateStyles(page, states);
+    CompositeOptions opt;
+    opt.cmykTransform = transform.get();
+    uint8_t out[12] = {};
+    CHECK(compositeRgba(page, styles, opt, out, sizeof(out)));
+    CHECK(out[0] == 255 && out[1] == 255 && out[2] == 255);  // paper stays white
+    CHECK(out[4] == 0 && out[5] == 255 && out[6] == 255);    // 100% cyan under the synthetic table
+    // Hidden plates contribute nothing to the table lookup.
+    states[0].visible = false;
+    styles = makePlateStyles(page, states);
+    CHECK(compositeRgba(page, styles, opt, out, sizeof(out)));
+    CHECK(out[4] == 255 && out[5] == 255 && out[6] == 255);
+}
+
+static void testCmykDisplayProfileFile() {
+    // Uses a real CMYK profile when the machine has one; otherwise only checks the error path.
+    std::string error;
+    CHECK(CmykDisplayTransform::fromIccFile("no-such-profile.icc", &error) == nullptr);
+    CHECK(!error.empty());
+    const char* candidates[] = {"C:/Windows/System32/spool/drivers/color/RSWOP.icm"};
+    for (const char* path : candidates) {
+        if (!std::filesystem::exists(path)) continue;
+        auto transform = CmykDisplayTransform::fromIccFile(path, &error);
+        CHECK(transform != nullptr);
+        if (!transform) continue;
+        float paper[3], cyan[3], black[3];
+        transform->toRgb(0, 0, 0, 0, paper);
+        transform->toRgb(1, 0, 0, 0, cyan);
+        transform->toRgb(0, 0, 0, 1, black);
+        CHECK(paper[0] > 0.95f && paper[1] > 0.95f && paper[2] > 0.95f);
+        // A real cyan ink is not the pure sRGB (0,1,1): its green and blue are well below 1.
+        CHECK(cyan[0] < 0.2f && cyan[1] < 0.9f && cyan[2] > 0.5f);
+        CHECK(black[0] < 0.2f && black[1] < 0.2f && black[2] < 0.2f);
+    }
+}
+
 static void testHideAndSolo() {
     PageSeparation page = makePage();
     std::vector<PlateState> states(page.planes.size());
@@ -1978,6 +2041,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     testCompositeBasic();
+    testCmykDisplayTransform();
+    testCmykDisplayProfileFile();
     testPlateRegionComparison();
     testMirroredRegionComparison();
     testHideAndSolo();

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "CmykDisplay.h"
 #include "PdfSeparationEngine.h"
 
 namespace pdffix {
@@ -31,6 +32,12 @@ struct CompositeOptions {
     float tacThresholdPercent = 300.f;
     /** 0 disables the TAC highlight; 1 paints over-limit pixels solid highlight colour. */
     float highlightStrength = 0.f;
+    /**
+     * When set (and the page has the four process plates first), C/M/Y/K are converted to sRGB
+     * through this profile instead of the simple per-plate absorption model; spot plates are
+     * then multiplied on top. Null keeps the simple model.
+     */
+    const CmykDisplayTransform* cmykTransform = nullptr;
 };
 
 /**

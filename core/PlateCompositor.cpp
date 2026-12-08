@@ -20,6 +20,7 @@ struct Job {
     float strength;
     uint8_t* out;
     size_t stride;
+    const CmykDisplayTransform* cmyk;  // null: simple absorption model
 };
 
 void compositeRows(const Job& job, int rowBegin, int rowEnd) {
@@ -38,17 +39,30 @@ void compositeRows(const Job& job, int rowBegin, int rowEnd) {
             float g = 1.f;
             float b = 1.f;
             float tac = 0.f;
+            float ink[4] = {0.f, 0.f, 0.f, 0.f};
 
             for (size_t i = 0; i < planeCount; ++i) {
                 const PlateStyle& style = styles[i];
                 const float coverage =
                     static_cast<float>(page.planes[i].pixels[rowOffset + x]) * (1.f / 255.f);
                 if (style.isProcess) tac += coverage;
+                if (job.cmyk && i < 4) {  // process plates go through the profile below
+                    if (style.enabled) ink[i] = coverage;
+                    continue;
+                }
                 if (!style.enabled || coverage <= 0.f) continue;
 
                 r *= 1.f - coverage * (1.f - style.r);
                 g *= 1.f - coverage * (1.f - style.g);
                 b *= 1.f - coverage * (1.f - style.b);
+            }
+
+            if (job.cmyk) {
+                float base[3];
+                job.cmyk->toRgb(ink[0], ink[1], ink[2], ink[3], base);
+                r *= base[0];
+                g *= base[1];
+                b *= base[2];
             }
 
             if (highlight && tac * 100.f >= job.tacThreshold) {
@@ -110,6 +124,15 @@ bool compositeRgba(const PageSeparation& page, const std::vector<PlateStyle>& st
     job.strength = std::clamp(options.highlightStrength, 0.f, 1.f);
     job.out = out;
     job.stride = strideBytes;
+    job.cmyk = nullptr;
+    if (options.cmykTransform && page.planes.size() >= 4 && styles.size() >= 4) {
+        bool processFirst = true;
+        for (size_t i = 0; i < 4; ++i) {
+            if (page.planes[i].kind != static_cast<InkKind>(i) || !styles[i].isProcess)
+                processFirst = false;
+        }
+        if (processFirst) job.cmyk = options.cmykTransform;
+    }
 
     const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
     const int threads = static_cast<int>(std::min<unsigned>(hw, 8u));

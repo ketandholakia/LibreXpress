@@ -97,6 +97,36 @@ MainWindow::MainWindow() {
         if (index >= 0) profileCombo_->setCurrentIndex(index);
     }
 
+    // CMYK display profile: the saved choice, else the first ISO Coated v2 300 % profile found.
+    {
+        const bool simple = settings.value("display/cmykSimple", false).toBool();
+        QString path = settings.value("display/cmykProfile").toString();
+        if (!simple) {
+            if (path.isEmpty() || !QFileInfo::exists(path)) {
+                path.clear();
+                QStringList candidates = {
+                    QCoreApplication::applicationDirPath() +
+                        QStringLiteral("/profiles/ISOcoated_v2_300_eci.icc"),
+                };
+                for (const QString& root : {QStringLiteral("C:/Program Files/Corel"),
+                                            QStringLiteral("C:/Program Files (x86)/Corel")}) {
+                    const QDir corel(root);
+                    for (const QString& suite : corel.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+                        candidates << corel.filePath(suite + QStringLiteral("/Color/ISOcoated_v2_300_eci.icc"));
+                }
+                candidates << QStringLiteral("C:/Windows/System32/spool/drivers/color/ISOcoated_v2_300_eci.icc")
+                           << QStringLiteral("C:/Windows/System32/spool/drivers/color/RSWOP.icm");
+                for (const QString& candidate : candidates) {
+                    if (QFileInfo::exists(candidate)) { path = candidate; break; }
+                }
+            }
+            if (!path.isEmpty()) loadCmykDisplayProfile(path, false);
+        }
+        QSignalBlocker blocker(simpleCmykAction_);
+        simpleCmykAction_->setChecked(!cmykDisplay_);
+        updateCmykLabel();
+    }
+
     connect(&watcher_, &QFutureWatcher<RenderResult>::finished, this,
             &MainWindow::onRenderFinished);
     connect(&replaceWatcher_, &QFutureWatcher<ReplaceResult>::finished, this,
@@ -253,6 +283,15 @@ void MainWindow::buildUi() {
     viewMenu->addAction(afterAction_);
     viewMenu->addAction(liveAction_);
     viewMenu->addAction(toggleViewAction);
+    viewMenu->addSeparator();
+    QAction* cmykProfileAction = viewMenu->addAction(tr("CMYK display &profile..."));
+    cmykProfileAction->setToolTip(tr("Soft-proof C, M, Y and K through an ICC profile such as "
+                                     "ISO Coated v2 300%, so on-screen colours match prepress "
+                                     "software."));
+    connect(cmykProfileAction, &QAction::triggered, this, &MainWindow::chooseCmykProfile);
+    simpleCmykAction_ = viewMenu->addAction(tr("&Simple CMYK display (no profile)"));
+    simpleCmykAction_->setCheckable(true);
+    connect(simpleCmykAction_, &QAction::toggled, this, &MainWindow::useSimpleCmykDisplay);
     bar->addWidget(new QLabel(tr(" View "), this));
     bar->addAction(beforeAction_);
     bar->addAction(afterAction_);
@@ -634,6 +673,9 @@ void MainWindow::buildUi() {
     readout_ = new QLabel(this);
     readout_->setTextFormat(Qt::PlainText);
     statusBar()->addWidget(readout_, 1);
+    cmykLabel_ = new QLabel(this);
+    cmykLabel_->setTextFormat(Qt::PlainText);
+    statusBar()->addPermanentWidget(cmykLabel_);
     previewBanner_ = new QLabel(this);
     previewBanner_->setTextFormat(Qt::PlainText);
     previewBanner_->setStyleSheet(QStringLiteral(
@@ -870,7 +912,15 @@ void MainWindow::rebuildChannelTree() {
         item->setTextAlignment(kColCoverage, Qt::AlignRight | Qt::AlignVCenter);
 
         QPixmap swatch(14, 14);
-        swatch.fill(swatchColor(plane.rgb));
+        pdffix::RgbF shown = plane.rgb;
+        if (cmykDisplay_ && i < 4 && plane.kind != pdffix::kInkSpot) {
+            float ink[4] = {0.f, 0.f, 0.f, 0.f};
+            ink[i] = 1.f;  // the solid ink as the profile prints it
+            float rgb[3];
+            cmykDisplay_->toRgb(ink[0], ink[1], ink[2], ink[3], rgb);
+            shown = pdffix::RgbF{rgb[0], rgb[1], rgb[2]};
+        }
+        swatch.fill(swatchColor(shown));
         item->setIcon(kColInk, QIcon(swatch));
         item->setData(kColInk, Qt::UserRole, static_cast<int>(i));
     }
@@ -902,6 +952,7 @@ void MainWindow::recomposite(bool resetView) {
     pdffix::CompositeOptions options;
     options.tacThresholdPercent = static_cast<float>(tacSpin_->value());
     options.highlightStrength = tacCheck_->isChecked() ? 0.85f : 0.f;
+    options.cmykTransform = cmykDisplay_.get();
 
     QImage image(page_.widthPx, page_.heightPx, QImage::Format_RGBA8888);
     if (image.isNull()) {
@@ -2173,7 +2224,8 @@ void MainWindow::previewBleedInViewer() {
     layout->addWidget(pageCombo);
     layout->addWidget(imageLabel, 1);
 
-    const auto render = [engine, imageLabel, dialog](int page) {
+    const auto cmykDisplay = cmykDisplay_;
+    const auto render = [engine, imageLabel, dialog, cmykDisplay](int page) {
         pdffix::PageSeparation separation;
         std::string renderError;
         if (!engine->extractPage(page, 900, &separation, &renderError)) {
@@ -2184,7 +2236,9 @@ void MainWindow::previewBleedInViewer() {
         QImage image(separation.widthPx, separation.heightPx, QImage::Format_RGBA8888);
         const auto styles = pdffix::makePlateStyles(
             separation, std::vector<pdffix::PlateState>(separation.planes.size()));
-        if (!pdffix::compositeRgba(separation, styles, pdffix::CompositeOptions{},
+        pdffix::CompositeOptions displayOptions;
+        displayOptions.cmykTransform = cmykDisplay.get();
+        if (!pdffix::compositeRgba(separation, styles, displayOptions,
                                    image.bits(),
                                    static_cast<size_t>(image.bytesPerLine()))) {
             imageLabel->setText(tr("Composite failed."));
@@ -2895,3 +2949,71 @@ void MainWindow::finishPreviewSwap() {
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// CMYK display profile
+// ---------------------------------------------------------------------------
+
+void MainWindow::loadCmykDisplayProfile(const QString& path, bool report) {
+    std::string error;
+    setCursor(Qt::WaitCursor);
+    auto transform = pdffix::CmykDisplayTransform::fromIccFile(path.toUtf8().toStdString(), &error);
+    unsetCursor();
+    if (!transform) {
+        if (report) {
+            QMessageBox::warning(this, tr("CMYK display profile"),
+                                 tr("%1 cannot be used as a CMYK profile:\n%2")
+                                     .arg(QDir::toNativeSeparators(path), QString::fromStdString(error)));
+        }
+        return;
+    }
+    cmykDisplay_ = std::move(transform);
+    cmykProfilePath_ = path;
+}
+
+void MainWindow::updateCmykLabel() {
+    if (!cmykLabel_) return;
+    cmykLabel_->setText(cmykDisplay_ ? tr("CMYK: %1   ").arg(QString::fromStdString(cmykDisplay_->name()))
+                                     : tr("CMYK: simple   "));
+    cmykLabel_->setToolTip(cmykDisplay_ ? QDir::toNativeSeparators(cmykProfilePath_)
+                                        : tr("No CMYK profile: colours are approximate."));
+}
+
+void MainWindow::chooseCmykProfile() {
+    const QString start = cmykProfilePath_.isEmpty() ? QString() : QFileInfo(cmykProfilePath_).absolutePath();
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("CMYK display profile"), start, tr("ICC profiles (*.icc *.icm);;All files (*)"));
+    if (path.isEmpty()) return;
+    loadCmykDisplayProfile(path, true);
+    if (!cmykDisplay_ || cmykProfilePath_ != path) return;
+    QSettings settings;
+    settings.setValue("display/cmykProfile", path);
+    settings.setValue("display/cmykSimple", false);
+    QSignalBlocker blocker(simpleCmykAction_);
+    simpleCmykAction_->setChecked(false);
+    updateCmykLabel();
+    recomposite();
+}
+
+void MainWindow::useSimpleCmykDisplay(bool simple) {
+    QSettings settings;
+    settings.setValue("display/cmykSimple", simple);
+    if (simple) {
+        cmykDisplay_.reset();
+    } else {
+        QString path = settings.value("display/cmykProfile", cmykProfilePath_).toString();
+        if (path.isEmpty() || !QFileInfo::exists(path)) {
+            QSignalBlocker blocker(simpleCmykAction_);
+            simpleCmykAction_->setChecked(true);
+            chooseCmykProfile();
+            return;
+        }
+        loadCmykDisplayProfile(path, true);
+        if (!cmykDisplay_) {
+            QSignalBlocker blocker(simpleCmykAction_);
+            simpleCmykAction_->setChecked(true);
+        }
+    }
+    updateCmykLabel();
+    recomposite();
+}

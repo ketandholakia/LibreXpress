@@ -147,6 +147,16 @@ private:
     QRectF objectImageRect(const pdffix::PageObject& object) const;
     float toleranceFraction() const;
 
+    // --- CMYK display profile (soft proof of the process plates) ----------------
+    void loadCmykDisplayProfile(const QString& path, bool report);
+    void chooseCmykProfile();
+    void useSimpleCmykDisplay(bool simple);
+    void updateCmykLabel();
+    std::shared_ptr<const pdffix::CmykDisplayTransform> cmykDisplay_;
+    QString cmykProfilePath_;
+    QAction* simpleCmykAction_ = nullptr;
+    QLabel* cmykLabel_ = nullptr;
+
     // --- live preview of pending edits ------------------------------------------
     // The original file and engine_ are never touched. Pending rules / fix-ups are applied
     // to temporary PDFs in a background thread; previewEngine_ renders the result.

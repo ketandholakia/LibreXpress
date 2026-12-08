@@ -62,6 +62,7 @@ add_library(pdffix_core STATIC
     core/PdfSeparationEngine.cpp
     core/ColorManagement.cpp
     core/PlateCompositor.cpp
+    core/CmykDisplay.cpp
     core/ObjectModel.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
