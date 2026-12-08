@@ -226,6 +226,11 @@ void PdfSeparationEngine::closeDocumentLocked() {
     regionRaster_ = CachedRaster{};
 }
 
+void PdfSeparationEngine::closeDocument() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    closeDocumentLocked();
+}
+
 int PdfSeparationEngine::pageCount() const {
     std::lock_guard<std::mutex> lock(mutex_);
 #if PDFFIX_HAVE_MUPDF

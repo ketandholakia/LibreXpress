@@ -110,6 +110,9 @@ public:
      */
     bool loadDocument(const std::string& path, std::string* error);
 
+    /** Releases the open document and its file handle; pageCount() becomes 0. */
+    void closeDocument();
+
     int pageCount() const;
 
     /**

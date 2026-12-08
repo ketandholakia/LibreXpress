@@ -8,7 +8,11 @@
 #include <QTimer>
 #include <QString>
 
+#include <QStringList>
+#include <QTemporaryDir>
+
 #include <atomic>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -23,6 +27,7 @@
 #include "Fixups.h"
 
 class PageView;
+class QAction;
 class QCheckBox;
 class QComboBox;
 class QDialog;
@@ -79,6 +84,11 @@ private slots:
     void updateFixupReport(const pdffix::FixupReport& report);
     void updateBleedAmountLabel();
     void onReplaceFinished();
+    void schedulePreview();
+    void startPreview(bool switchToAfter);
+    void onPreviewFinished();
+    void finishPreviewSwap();
+    void setPreviewView(bool after);
     void convertTextToOutlines();
     void onOutlineFinished();
 
@@ -136,6 +146,43 @@ private:
     void updateHoverObject(const QPointF& imagePos);
     QRectF objectImageRect(const pdffix::PageObject& object) const;
     float toleranceFraction() const;
+
+    // --- live preview of pending edits ------------------------------------------
+    // The original file and engine_ are never touched. Pending rules / fix-ups are applied
+    // to temporary PDFs in a background thread; previewEngine_ renders the result.
+    struct PreviewResult {
+        bool ok = false;
+        std::string error;
+        QString path;          // final temporary PDF ("" when nothing was pending)
+        int generation = 0;
+        QStringList stageFiles;  // every temporary file this job created
+        QString summary;
+    };
+    bool hasPendingChanges() const;
+    pdffix::PdfSeparationEngine* activeEngine();
+    void resetPreviewState();
+    void updateViewTitle();
+    void removePreviewFile(const QString& path);
+    std::unique_ptr<QTemporaryDir> previewDir_;  // declared before previewEngine_: outlives it
+    pdffix::PdfSeparationEngine previewEngine_;
+    QFutureWatcher<PreviewResult> previewWatcher_;
+    QTimer previewTimer_;
+    QTimer previewSwapTimer_;
+    PreviewResult pendingSwap_;
+    bool haveSwap_ = false;
+    bool previewRunning_ = false;
+    bool previewDirty_ = false;
+    bool previewWantSwitch_ = false;
+    bool previewStale_ = false;
+    bool previewLoaded_ = false;
+    bool showingPreview_ = false;
+    int previewGeneration_ = 0;
+    int previewCounter_ = 0;
+    QString previewPath_;
+    QAction* beforeAction_ = nullptr;
+    QAction* afterAction_ = nullptr;
+    QAction* liveAction_ = nullptr;
+    QLabel* previewBanner_ = nullptr;
 
     // The engine serialises its own calls, but a render holds its lock for the whole
     // rasterisation, so the UI never calls it while `busy_` is true.

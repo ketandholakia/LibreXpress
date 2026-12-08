@@ -7,6 +7,7 @@
 #include "PreflightReport.h"
 
 #include <QAction>
+#include <QActionGroup>
 #include <QApplication>
 #include <QColor>
 #include <QCheckBox>
@@ -107,6 +108,8 @@ MainWindow::MainWindow() {
 MainWindow::~MainWindow() {
     // A render in flight uses engine_; wait for it before the members go away.
     watcher_.waitForFinished();
+    previewTimer_.stop();
+    previewWatcher_.waitForFinished();
     replaceWatcher_.waitForFinished();
     outlineWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
@@ -207,6 +210,63 @@ void MainWindow::buildUi() {
     bar->addAction(sameStrokeAction);
     bar->addAction(clearAction);
     bar->addSeparator();
+
+    // Before / After view of the pending edits (the original file is never changed).
+    beforeAction_ = new QAction(tr("Before"), this);
+    beforeAction_->setCheckable(true);
+    beforeAction_->setChecked(true);
+    beforeAction_->setToolTip(tr("Show the original file."));
+    afterAction_ = new QAction(tr("After"), this);
+    afterAction_->setCheckable(true);
+    afterAction_->setEnabled(false);
+    afterAction_->setToolTip(tr("Show the page with all pending rules and fix-ups applied "
+                                "(a temporary preview; nothing is saved)."));
+    auto* viewGroup = new QActionGroup(this);
+    viewGroup->addAction(beforeAction_);
+    viewGroup->addAction(afterAction_);
+    liveAction_ = new QAction(tr("Live preview"), this);
+    liveAction_->setCheckable(true);
+    liveAction_->setChecked(QSettings().value("view/livePreview", true).toBool());
+    liveAction_->setToolTip(tr("Update the After view automatically after every change. "
+                               "Turn off for very large files."));
+    QAction* toggleViewAction = new QAction(tr("Toggle &before / after"), this);
+    toggleViewAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+    connect(toggleViewAction, &QAction::triggered, this, [this]() {
+        if (showingPreview_) {
+            beforeAction_->trigger();
+        } else if (afterAction_->isEnabled()) {
+            afterAction_->trigger();
+        }
+    });
+    addAction(toggleViewAction);
+    connect(beforeAction_, &QAction::triggered, this, [this]() { setPreviewView(false); });
+    connect(afterAction_, &QAction::triggered, this, [this]() {
+        if (previewLoaded_ && !previewStale_) setPreviewView(true);
+        else startPreview(true);
+    });
+    connect(liveAction_, &QAction::toggled, this, [this](bool on) {
+        QSettings().setValue("view/livePreview", on);
+        if (on) schedulePreview();
+    });
+    viewMenu->addSeparator();
+    viewMenu->addAction(beforeAction_);
+    viewMenu->addAction(afterAction_);
+    viewMenu->addAction(liveAction_);
+    viewMenu->addAction(toggleViewAction);
+    bar->addWidget(new QLabel(tr(" View "), this));
+    bar->addAction(beforeAction_);
+    bar->addAction(afterAction_);
+    bar->addAction(liveAction_);
+    bar->addSeparator();
+
+    previewTimer_.setSingleShot(true);
+    previewTimer_.setInterval(500);
+    connect(&previewTimer_, &QTimer::timeout, this, [this]() { startPreview(false); });
+    previewSwapTimer_.setSingleShot(true);
+    previewSwapTimer_.setInterval(150);
+    connect(&previewSwapTimer_, &QTimer::timeout, this, [this]() { finishPreviewSwap(); });
+    connect(&previewWatcher_, &QFutureWatcher<PreviewResult>::finished, this,
+            [this]() { onPreviewFinished(); });
 
     bar->addWidget(new QLabel(tr(" Page "), this));
     pageSpin_ = new QSpinBox(this);
@@ -503,6 +563,7 @@ void MainWindow::buildUi() {
     });
     auto invalidateFixupPreview = [this]() {
         if (!syncingProfileControls_) fixupReportEdit_->clear();
+        schedulePreview();
     };
     for (auto* box : {fixHairlines_, fixBlackText_, fixDielines_, fixSpots_}) {
         connect(box, &QCheckBox::toggled, this, [this, box, invalidateFixupPreview](bool checked) {
@@ -557,6 +618,7 @@ void MainWindow::buildUi() {
     rulesLayout->addWidget(allPagesCheck_);
     rulesLayout->addLayout(ruleButtons);
     rulesLayout->addWidget(rulesHint);
+    connect(allPagesCheck_, &QCheckBox::toggled, this, [this]() { schedulePreview(); });
     connect(removeRuleButton, &QPushButton::clicked, this, &MainWindow::removeSelectedRule);
     connect(clearRulesButton, &QPushButton::clicked, this, &MainWindow::clearRules);
     connect(saveButton, &QPushButton::clicked, this, &MainWindow::saveWithReplacements);
@@ -572,6 +634,12 @@ void MainWindow::buildUi() {
     readout_ = new QLabel(this);
     readout_->setTextFormat(Qt::PlainText);
     statusBar()->addWidget(readout_, 1);
+    previewBanner_ = new QLabel(this);
+    previewBanner_->setTextFormat(Qt::PlainText);
+    previewBanner_->setStyleSheet(QStringLiteral(
+        "QLabel { background:#d97706; color:white; font-weight:bold; padding:1px 8px; }"));
+    previewBanner_->hide();
+    statusBar()->addPermanentWidget(previewBanner_);
     infoLabel_ = new QLabel(this);
     statusBar()->addPermanentWidget(infoLabel_);
     zoomLabel_ = new QLabel(tr("100%"), this);
@@ -629,6 +697,7 @@ void MainWindow::openPath(const QString& path) {
     }
 
     currentPath_ = path;
+    resetPreviewState();
     docReports_.clear();
     detailTimer_.stop();
     clearDetail();
@@ -652,7 +721,7 @@ void MainWindow::openPath(const QString& path) {
     pageSpin_->blockSignals(false);
     pageCountLabel_->setText(tr(" / %1 ").arg(pageCount_));
 
-    setWindowTitle(QStringLiteral("%1 - LibreXpress").arg(QFileInfo(path).fileName()));
+    updateViewTitle();
     pendingResetView_ = true;
     renderCurrentPage();
 }
@@ -675,7 +744,7 @@ void MainWindow::renderCurrentPage() {
 
     const int pageIndex = pageIndex_;
     const int width = resolutionCombo_->currentData().toInt();
-    pdffix::PdfSeparationEngine* engine = &engine_;
+    pdffix::PdfSeparationEngine* engine = activeEngine();
 
     watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width]() {
         RenderResult result;
@@ -932,7 +1001,7 @@ void MainWindow::startDetailRender() {
     statusBar()->showMessage(tr("Rendering detail..."));
 
     const int pageIndex = pageIndex_;
-    pdffix::PdfSeparationEngine* engine = &engine_;
+    pdffix::PdfSeparationEngine* engine = activeEngine();
     const float x0 = static_cast<float>(region.left()), y0 = static_cast<float>(region.top());
     const float x1 = static_cast<float>(region.right()), y1 = static_cast<float>(region.bottom());
     const float sc = static_cast<float>(scale);
@@ -1004,11 +1073,11 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         detailRegionPt_.width() > 0.0 && detailRegionPt_.height() > 0.0) {
         const int rx = static_cast<int>(std::floor((xPt - detailRegionPt_.x()) * detailPage_.widthPx / detailRegionPt_.width()));
         const int ry = static_cast<int>(std::floor((yPt - detailRegionPt_.y()) * detailPage_.heightPx / detailRegionPt_.height()));
-        sampled = engine_.sampleInk(pageIndex_, rx, ry, true, &sample);
+        sampled = activeEngine()->sampleInk(pageIndex_, rx, ry, true, &sample);
     }
     if (!sampled) {
-        sampled = engine_.sampleInk(pageIndex_, static_cast<int>(std::floor(pos.x())),
-                                    static_cast<int>(std::floor(pos.y())), false, &sample);
+        sampled = activeEngine()->sampleInk(pageIndex_, static_cast<int>(std::floor(pos.x())),
+                                            static_cast<int>(std::floor(pos.y())), false, &sample);
     }
     if (!sampled) return;
 
@@ -1226,6 +1295,7 @@ void MainWindow::applyProfileToControls() {
     docReports_.clear();
     runPreflightChecks();
     refreshOverlays();
+    schedulePreview();
 }
 
 void MainWindow::refreshOverlays() {
@@ -2213,6 +2283,7 @@ void MainWindow::refreshRuleList() {
     for (const pdffix::ReplaceRule& rule : rules_) {
         rulesList_->addItem(QString::fromStdString(pdffix::describeRule(rule)));
     }
+    schedulePreview();
 }
 
 void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
@@ -2277,6 +2348,11 @@ bool MainWindow::askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4])
 
 void MainWindow::addReplaceRuleFor(const pdffix::ObjColor& source) {
     if (!source.present) return;
+    if (showingPreview_) {
+        statusBar()->showMessage(tr("Switch to Before to pick colours: the After view already "
+                                    "shows the changed colours."), 6000);
+        return;
+    }
     float cmyk[4] = {0.f, 0.f, 0.f, 0.f};
     if (!askCmykTarget(source, cmyk)) return;
 
@@ -2290,6 +2366,11 @@ void MainWindow::addReplaceRuleFor(const pdffix::ObjColor& source) {
 
 void MainWindow::addConvertRuleFor(const pdffix::ObjColor& source) {
     if (!source.present || !isSpotColor(source)) return;
+    if (showingPreview_) {
+        statusBar()->showMessage(tr("Switch to Before to pick colours: the After view already "
+                                    "shows the changed colours."), 6000);
+        return;
+    }
     pdffix::ReplaceRule rule;
     rule.mode = pdffix::ReplaceRule::Mode::ConvertToCmyk;
     rule.source = source;
@@ -2542,3 +2623,275 @@ void MainWindow::onReplaceFinished() {
         openPath(result.outPath);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Live preview of pending edits (Before / After)
+// ---------------------------------------------------------------------------
+
+bool MainWindow::hasPendingChanges() const {
+    return !rules_.empty() || fixHairlines_->isChecked() || fixBlackText_->isChecked() ||
+           fixDielines_->isChecked() || fixSpots_->isChecked() || fixBleed_->isChecked();
+}
+
+pdffix::PdfSeparationEngine* MainWindow::activeEngine() {
+    return (showingPreview_ && previewLoaded_) ? &previewEngine_ : &engine_;
+}
+
+void MainWindow::updateViewTitle() {
+    if (currentPath_.isEmpty()) return;
+    QString title = QStringLiteral("%1 - LibreXpress").arg(QFileInfo(currentPath_).fileName());
+    if (showingPreview_) title += tr("  [PREVIEW - unsaved changes]");
+    setWindowTitle(title);
+}
+
+void MainWindow::removePreviewFile(const QString& path) {
+    if (!path.isEmpty()) QFile::remove(path);
+}
+
+void MainWindow::resetPreviewState() {
+    previewTimer_.stop();
+    previewSwapTimer_.stop();
+    ++previewGeneration_;  // a job still running for the previous file is discarded
+    previewDirty_ = false;
+    previewWantSwitch_ = false;
+    previewStale_ = false;
+    haveSwap_ = false;
+    showingPreview_ = false;
+    previewLoaded_ = false;
+    previewEngine_.closeDocument();
+    removePreviewFile(previewPath_);
+    previewPath_.clear();
+    if (pendingSwap_.generation) {
+        for (const QString& f : pendingSwap_.stageFiles) removePreviewFile(f);
+        pendingSwap_ = PreviewResult{};
+    }
+    if (beforeAction_) {
+        beforeAction_->setChecked(true);
+        afterAction_->setEnabled(false);
+        previewBanner_->hide();
+    }
+    updateViewTitle();
+}
+
+void MainWindow::setPreviewView(bool after) {
+    if (after && !(previewLoaded_ && previewEngine_.pageCount() == pageCount_)) after = false;
+    const bool changed = after != showingPreview_;
+    showingPreview_ = after;
+    (after ? afterAction_ : beforeAction_)->setChecked(true);
+    if (after) {
+        previewBanner_->setText(tr("PREVIEW - changes not saved (Ctrl+B: original)"));
+        previewBanner_->show();
+    } else {
+        previewBanner_->hide();
+    }
+    updateViewTitle();
+    if (changed) {
+        pendingResetView_ = false;
+        renderCurrentPage();
+    }
+}
+
+void MainWindow::schedulePreview() {
+    if (currentPath_.isEmpty()) return;
+    const bool pending = hasPendingChanges();
+    afterAction_->setEnabled(pending);
+    if (!pending) {
+        // Nothing to show: drop the preview and go back to the original.
+        previewTimer_.stop();
+        ++previewGeneration_;
+        previewDirty_ = false;
+        previewStale_ = false;
+        if (showingPreview_) setPreviewView(false);
+        previewLoaded_ = false;
+        previewEngine_.closeDocument();
+        removePreviewFile(previewPath_);
+        previewPath_.clear();
+        return;
+    }
+    previewStale_ = true;
+    // Rebuild automatically when live preview is on, or when the After view is showing.
+    if (liveAction_->isChecked() || showingPreview_) {
+        previewBanner_->setText(tr("Updating preview..."));
+        if (showingPreview_) previewBanner_->show();
+        previewTimer_.start();
+    }
+}
+
+void MainWindow::startPreview(bool switchToAfter) {
+    if (currentPath_.isEmpty()) return;
+    previewTimer_.stop();
+    if (switchToAfter) previewWantSwitch_ = true;
+    if (previewRunning_) {
+        previewDirty_ = true;
+        return;
+    }
+    if (!hasPendingChanges()) return;
+    bool validSpots = true;
+    const pdffix::FixupSelection selection = currentFixupSelection(&validSpots);
+    const bool anyFixup = selection.hairlines || selection.blackText || selection.dielines ||
+                          selection.spotMapping || selection.bleed;
+    if (anyFixup && !validSpots) {
+        statusBar()->showMessage(tr("Preview paused: spot mappings must be exact "
+                                    "'source = destination' pairs."), 6000);
+        previewWantSwitch_ = false;
+        return;
+    }
+    if (!previewDir_ || !previewDir_->isValid()) previewDir_ = std::make_unique<QTemporaryDir>();
+    if (!previewDir_->isValid()) {
+        statusBar()->showMessage(tr("Cannot create a temporary folder for the preview."), 6000);
+        previewWantSwitch_ = false;
+        return;
+    }
+
+    previewRunning_ = true;
+    previewDirty_ = false;
+    if (showingPreview_ || previewWantSwitch_) {
+        previewBanner_->setText(tr("Updating preview..."));
+        previewBanner_->show();
+    }
+    const int generation = previewGeneration_;
+    const QString dir = previewDir_->path();
+    const int counter = ++previewCounter_;
+    const std::string input = currentPath_.toUtf8().toStdString();
+    const std::vector<pdffix::ReplaceRule> rules = rules_;
+    const int ruleScope = allPagesCheck_->isChecked() ? -1 : pageIndex_;
+    const pdffix::PreflightProfile profile = activeProfile_;
+
+    previewWatcher_.setFuture(QtConcurrent::run(
+        [input, rules, ruleScope, profile, selection, anyFixup, dir, counter, generation]() {
+            PreviewResult result;
+            result.generation = generation;
+            std::string current = input;
+            std::string error;
+            int step = 0;
+            const auto nextPath = [&]() {
+                const QString path = QDir(dir).filePath(
+                    QStringLiteral("preview-%1-%2.pdf").arg(counter).arg(++step));
+                result.stageFiles << path;
+                return path;
+            };
+            QStringList parts;
+            if (!rules.empty()) {
+                const QString out = nextPath();
+                pdffix::ReplaceStats stats;
+                if (!pdffix::replaceColorsInFile(current, out.toUtf8().toStdString(), rules,
+                                                 ruleScope, &stats, &error)) {
+                    result.error = "Colour replacement: " + error;
+                    return result;
+                }
+                current = out.toUtf8().toStdString();
+                parts << QObject::tr("%1 colour setting(s) replaced").arg(stats.colorsReplaced);
+            }
+            if (anyFixup) {
+                const QString out = nextPath();
+                pdffix::FixupReport report;
+                if (!pdffix::applyFixups(current, out.toUtf8().toStdString(), profile, selection,
+                                         &report, &error)) {
+                    result.error = "Fix-ups: " + error;
+                    return result;
+                }
+                current = out.toUtf8().toStdString();
+                parts << QObject::tr("fix-ups applied");
+            }
+            result.ok = true;
+            result.path = QString::fromStdString(current);
+            result.summary = parts.join(QStringLiteral(", "));
+            return result;
+        }));
+}
+
+void MainWindow::onPreviewFinished() {
+    previewRunning_ = false;
+    PreviewResult result = previewWatcher_.future().takeResult();
+
+    const auto discard = [this](const PreviewResult& r) {
+        for (const QString& f : r.stageFiles) removePreviewFile(f);
+    };
+    if (result.generation != previewGeneration_) {  // another file was opened meanwhile
+        discard(result);
+        if (previewDirty_) startPreview(false);
+        return;
+    }
+    if (previewDirty_) {  // the edits changed while this job ran; rebuild with the latest
+        discard(result);
+        startPreview(false);
+        return;
+    }
+    if (!result.ok) {
+        discard(result);
+        const bool wanted = previewWantSwitch_ || showingPreview_;
+        previewWantSwitch_ = false;
+        if (showingPreview_) setPreviewView(false);
+        previewBanner_->hide();
+        if (wanted) {
+            statusBar()->showMessage(tr("Preview unavailable: %1")
+                                         .arg(QString::fromStdString(result.error)), 10000);
+        }
+        return;
+    }
+    pendingSwap_ = std::move(result);
+    haveSwap_ = true;
+    finishPreviewSwap();
+}
+
+void MainWindow::finishPreviewSwap() {
+    if (!haveSwap_) return;
+    if (busy_) {  // a render may be using the preview engine; try again shortly
+        previewSwapTimer_.start();
+        return;
+    }
+    PreviewResult result = std::move(pendingSwap_);
+    pendingSwap_ = PreviewResult{};
+    haveSwap_ = false;
+    if (result.generation != previewGeneration_) {
+        for (const QString& f : result.stageFiles) removePreviewFile(f);
+        return;
+    }
+
+    std::string error;
+    const bool wasShowing = showingPreview_;
+    previewLoaded_ = false;
+    if (!previewEngine_.loadDocument(result.path.toUtf8().toStdString(), &error)) {
+        for (const QString& f : result.stageFiles) removePreviewFile(f);
+        previewEngine_.closeDocument();
+        removePreviewFile(previewPath_);
+        previewPath_.clear();
+        previewWantSwitch_ = false;
+        if (wasShowing) setPreviewView(false);
+        previewBanner_->hide();
+        statusBar()->showMessage(tr("Preview unavailable: %1").arg(QString::fromStdString(error)),
+                                 10000);
+        return;
+    }
+    // The new document is open; the superseded temporary files can go.
+    const QString old = previewPath_;
+    previewPath_ = result.path;
+    previewLoaded_ = true;
+    previewStale_ = false;
+    for (const QString& f : result.stageFiles) {
+        if (f != previewPath_) removePreviewFile(f);
+    }
+    if (old != previewPath_) removePreviewFile(old);
+
+    const bool switchNow = previewWantSwitch_;
+    previewWantSwitch_ = false;
+    if (previewEngine_.pageCount() != pageCount_) {
+        previewLoaded_ = false;
+        if (wasShowing) setPreviewView(false);
+        statusBar()->showMessage(tr("Preview unavailable: the edits change the page count."), 8000);
+        return;
+    }
+    if (wasShowing || switchNow) {
+        if (wasShowing) {
+            // Same view, new content: force a re-render from the fresh document.
+            pendingResetView_ = false;
+            previewBanner_->setText(tr("PREVIEW - changes not saved (Ctrl+B: original)"));
+            updateViewTitle();
+            renderCurrentPage();
+        } else {
+            setPreviewView(true);
+        }
+        statusBar()->showMessage(tr("Preview: %1.").arg(result.summary), 5000);
+    }
+}
+
