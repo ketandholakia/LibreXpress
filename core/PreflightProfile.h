@@ -21,6 +21,8 @@ struct PreflightProfile {
     std::vector<std::string> dielineSpotNames;
     /** Opt-in document-wide fix-ups. Keys unknown to this version are ignored on load. */
     std::map<std::string, bool> fixups;
+    /** Bleed fix-up strategy: "mirror", "extend" or "scale". Unknown values keep the default. */
+    std::string bleedMode = "mirror";
     /** Explicit source spot name -> destination spot name; never inferred for execution. */
     std::map<std::string, std::string> spotMappings;
 };

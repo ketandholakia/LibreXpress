@@ -1,0 +1,318 @@
+--- before
++++ after
+@@ -1,9 +1,9 @@
+-file=D:/ketan/github/pdffix_before_partb/testdata/black_text_knockout.pdf pages=1
++file=testdata/black_text_knockout.pdf pages=1
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_flat_edges.pdf pages=1
++file=testdata/bleed_fix_flat_edges.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_mirror_spot.pdf pages=1
++file=testdata/bleed_fix_mirror_spot.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] safe-margin ids=[1] 1 text/barcode object is within 3.0 mm of the TrimBox edge
+@@ -11,70 +11,70 @@
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+   page=1 [INFO] spot-color ids=[0] Spot color "SpotBlue" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_overprint_edge.pdf pages=1
++file=testdata/bleed_fix_overprint_edge.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0,1] 2 objects reach the trim edge but do not extend 3.0 mm into the bleed
+   page=1 [INFO] overprint ids=[1] 1 object has overprint set
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_rotated_edge.pdf pages=1
++file=testdata/bleed_fix_rotated_edge.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[2] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] safe-margin ids=[2] 1 text/barcode object is within 3.0 mm of the TrimBox edge
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0,1] 2 objects reach the trim edge but do not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_single_bg_image.pdf pages=1
++file=testdata/bleed_fix_single_bg_image.pdf pages=1
+   page=1 [WARN] rgb-image ids=[0] 1 RGB image
+   page=1 [WARN] low-res-image ids=[0] 1 color image is below 300 ppi (lowest 6 ppi)
+   page=1 [WARN] image-colorspace ids=[0] 1 image uses Indexed or ICCBased RGB/Lab color space
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_single_bg_rect.pdf pages=1
++file=testdata/bleed_fix_single_bg_rect.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_fix_transparency_edge.pdf pages=1
++file=testdata/bleed_fix_transparency_edge.pdf pages=1
+   page=1 [WARN] transparency-used ids=[] Transparency is used on this page; flattening is not yet available
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0,1] 2 objects reach the trim edge but do not extend 3.0 mm into the bleed
+   page=1 [INFO] spot-color ids=[0] Spot color "SpotBlue" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_mixed_2page.pdf pages=2
++file=testdata/bleed_mixed_2page.pdf pages=2
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+   page=1 [INFO] spot-color ids=[0] Spot color "SpotBlue" on 1 object
+   page=2 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_ok.pdf pages=1
++file=testdata/bleed_ok.pdf pages=1
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_short.pdf pages=1
++file=testdata/bleed_short.pdf pages=1
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 1.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_already.pdf pages=1
++file=testdata/bleed_skip_already.pdf pages=1
+   page=1 no-findings
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_annots.pdf pages=1
++file=testdata/bleed_skip_annots.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_bg_plus_fg.pdf pages=1
++file=testdata/bleed_skip_bg_plus_fg.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_gradient_edge.pdf pages=1
++file=testdata/bleed_skip_gradient_edge.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_no_trim.pdf pages=1
+-  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_pagegroup.pdf pages=1
++file=testdata/bleed_skip_no_trim.pdf pages=1
++  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
++file=testdata/bleed_skip_pagegroup.pdf pages=1
+   page=1 [WARN] transparency-used ids=[] Transparency is used on this page; flattening is not yet available
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_partial.pdf pages=1
++file=testdata/bleed_skip_partial.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0,1] 2 objects reach the trim edge but do not extend 3.0 mm into the bleed
+-file=D:/ketan/github/pdffix_before_partb/testdata/bleed_skip_spot_edge.pdf pages=1
++file=testdata/bleed_skip_spot_edge.pdf pages=1
+   page=1 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=1 [WARN] bleed-missing ids=[0] 1 object reaches the trim edge but does not extend 3.0 mm into the bleed
+   page=1 [INFO] spot-color ids=[0] Spot color "SpotBlue" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/clean.pdf pages=1
++file=testdata/clean.pdf pages=1
+   page=1 no-findings
+-file=D:/ketan/github/pdffix_before_partb/testdata/cmyk_spot_test.pdf pages=1
++file=testdata/cmyk_spot_test.pdf pages=1
+   page=1 [ERROR] registration-color ids=[26] 1 object uses registration color
+   page=1 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+   page=1 [WARN] tac ids=[26] 1 object exceeds 300% total ink (highest 400%)
+@@ -82,84 +82,84 @@
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-color ids=[52] Spot color "PANTONE 300 C" on 1 object
+   page=1 [INFO] spot-color ids=[34,38,57] Spot color "PANTONE 485 C" on 3 objects
+-file=D:/ketan/github/pdffix_before_partb/testdata/diecut_overprint.pdf pages=1
++file=testdata/diecut_overprint.pdf pages=1
+   page=1 [INFO] spot-color ids=[0] Spot color "DieCut" on 1 object
+   page=1 [INFO] overprint ids=[0] 1 object has overprint set
+-file=D:/ketan/github/pdffix_before_partb/testdata/dieline_no_overprint.pdf pages=1
++file=testdata/dieline_no_overprint.pdf pages=1
+   page=1 [WARN] dieline-not-overprint ids=[0] 1 technical spot object is not set to overprint; a matching technical color is used as a fill, not just a stroke
+   page=1 [INFO] spot-color ids=[0] Spot color "CutContour" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/image_icc.pdf pages=1
++file=testdata/image_icc.pdf pages=1
+   page=1 [WARN] rgb-image ids=[0,2] 2 RGB images
+   page=1 [WARN] low-res-image-bitmap ids=[4] 1 1-bit image is below 600 ppi (lowest 300 ppi)
+   page=1 [WARN] image-colorspace ids=[0,2] 2 images use Indexed or ICCBased RGB/Lab color space
+-file=D:/ketan/github/pdffix_before_partb/testdata/image_indexed_icc.pdf pages=1
++file=testdata/image_indexed_icc.pdf pages=1
+   page=1 [WARN] rgb-image ids=[0,1,2,4] 4 RGB images
+   page=1 [WARN] low-res-image ids=[2,4] 2 color images are below 300 ppi (lowest 100 ppi)
+   page=1 [WARN] low-res-image-gray ids=[3] 1 grayscale image is below 300 ppi (lowest 100 ppi)
+   page=1 [WARN] image-colorspace ids=[0,1,2,4] 4 images use Indexed or ICCBased RGB/Lab color space
+-file=D:/ketan/github/pdffix_before_partb/testdata/no_boxes.pdf pages=1
++file=testdata/no_boxes.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/outside_trim.pdf pages=1
++file=testdata/outside_trim.pdf pages=1
+   page=1 [WARN] object-outside-trim ids=[0] 1 object lies entirely outside the TrimBox
+-file=D:/ketan/github/pdffix_before_partb/testdata/page_boxes_missing.pdf pages=1
+-  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/page_boxes_phase2.pdf pages=1
++file=testdata/page_boxes_missing.pdf pages=1
++  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
++file=testdata/page_boxes_phase2.pdf pages=1
+   page=1 no-findings
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_black_modes.pdf pages=1
++file=testdata/phase3_black_modes.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_black_overlap.pdf pages=1
++file=testdata/phase3_black_overlap.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_black_text_form.pdf pages=2
++file=testdata/phase3_black_text_form.pdf pages=2
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=2 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=2 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=2 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_dieline.pdf pages=1
++file=testdata/phase3_dieline.pdf pages=1
+   page=1 [WARN] dieline-not-overprint ids=[0] 1 technical spot object is not set to overprint; a matching technical color is used as a fill, not just a stroke
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-color ids=[0] Spot color "DieCut" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_form_own_resources.pdf pages=1
++file=testdata/phase3_form_own_resources.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_hairlines.pdf pages=1
++file=testdata/phase3_hairlines.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_inherited_resources.pdf pages=1
++file=testdata/phase3_inherited_resources.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_scaled_form.pdf pages=2
++file=testdata/phase3_scaled_form.pdf pages=2
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: (unnamed)
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=2 [ERROR] font-not-embedded ids=[] 1 font is not embedded: (unnamed)
+   page=2 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_shared_form.pdf pages=2
++file=testdata/phase3_shared_form.pdf pages=2
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=2 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=2 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=2 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_spot_merge.pdf pages=1
++file=testdata/phase3_spot_merge.pdf pages=1
+   page=1 [WARN] spot-duplicates ids=[0,1] Spot colors appear to be duplicates: "PANTONE 185 C" and "Pantone 185C"
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-color ids=[1] Spot color "PANTONE 185 C" on 1 object
+   page=1 [INFO] spot-color ids=[0] Spot color "Pantone 185C" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_spot_rename.pdf pages=1
++file=testdata/phase3_spot_rename.pdf pages=1
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-color ids=[0] Spot color "Pantone 185C" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase3_tiling_pattern.pdf pages=1
+-  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/phase4_bleed_cases.pdf pages=3
++file=testdata/phase3_tiling_pattern.pdf pages=1
++  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
++file=testdata/phase4_bleed_cases.pdf pages=3
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] safe-margin ids=[1] 1 text/barcode object is within 3.0 mm of the TrimBox edge
+@@ -178,7 +178,7 @@
+   page=3 [WARN] bleed-box-small ids=[] BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+   page=3 [WARN] bleed-missing ids=[0,1] 2 objects reach the trim edge but do not extend 3.0 mm into the bleed
+   page=3 [INFO] spot-color ids=[0] Spot color "SpotBlue" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/preflight_big.pdf pages=150
++file=testdata/preflight_big.pdf pages=150
+   page=1 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+   page=1 [WARN] tac ids=[1,5,9,13,17,21,25,29,33,37,41,45,49,53,57,61,65,69,73,77,81,85,89,93,97,101,105,109,113,117,121,125,129,133,137,141,145,149,153,157,161,165,169,173,177,181,185,189,193,197,201,205,209,213,217,221,225,229,233,237,241,245,249,253,257,261,265,269,273,277,281,285,289,293,297,301,305,309,313,317,321,325,329,333,337,341,345,349,353,357,361,365,369,373,377,381,385,389,393,397,401,405,409,413,417,421,425,429,433,437,441,445,449,453,457,461,465,469,473,477,481,485,489,493,497,501,505,509,513,517,521,525,529,533,537,541,545,549,553,557,561,565,569,573,577,581,585,589,593,597,601,605,609,613,617,621,625,629,633,637,641,645,649,653,657,661,665,669,673,677,681,685,689,693,697,701,705,709,713,717,721,725,729,733,737,741,745,749,753,757,761,765,769,773,777,781,785,789,793,797,801,805,809,813,817,821,825,829,833,837,841,845,849,853,857,861,865,869,873,877,881,885,889,893,897,901,905,909,913,917,921,925,929,933,937,941,945,949,953,957,961,965,969,973,977,981,985,989,993,997,1001,1005,1009,1013,1017,1021,1025,1029,1033,1037,1041,1045,1049,1053,1057,1061,1065,1069,1073,1077,1081,1085,1089,1093,1097,1101,1105,1109,1113,1117,1121,1125,1129,1133,1137,1141,1145,1149,1153,1157,1161,1165,1169,1173,1177,1181,1185,1189,1193,1197,1201,1205,1209,1213,1217,1221,1225,1229,1233,1237,1241,1245,1249,1253,1257,1261,1265,1269,1273,1277,1281,1285,1289,1293,1297,1301,1305,1309,1313,1317,1321,1325,1329,1333,1337,1341,1345,1349,1353,1357,1361,1365,1369,1373,1377,1381,1385,1389,1393,1397,1401,1405,1409,1413,1417,1421,1425,1429,1433,1437,1441,1445,1449,1453,1457,1461,1465,1469,1473,1477,1481,1485,1489,1493,1497,1501,1505,1509,1513,1517,1521,1525,1529,1533,1537,1541,1545,1549,1553,1557,1561,1565,1569,1573,1577,1581,1585,1589,1593,1597,1601,1605,1609,1613,1617,1621,1625,1629,1633,1637,1641,1645,1649,1653,1657,1661,1665,1669,1673,1677,1681,1685,1689,1693,1697,1701,1705,1709,1713,1717,1721,1725,1729,1733,1737,1741,1745,1749,1753,1757,1761,1765,1769,1773,1777,1781,1785,1789,1793,1797,1801,1805,1809,1813,1817,1821,1825,1829,1833,1837,1841,1845,1849,1853,1857,1861,1865,1869,1873,1877,1881,1885,1889,1893,1897,1901,1905,1909,1913,1917,1921,1925,1929,1933,1937,1941,1945,1949,1953,1957,1961,1965,1969,1973,1977,1981,1985,1989,1993,1997] 500 objects exceed 300% total ink (highest 360%)
+   page=1 [WARN] rgb-color ids=[2001,2002,2003,2004,2005,2006,2007,2008,2009,2010] 10 objects use RGB color
+@@ -1261,7 +1261,7 @@
+   page=150 [INFO] spot-color ids=[2013] Spot color "PANTONE 300 C" on 1 object
+   page=150 [INFO] spot-color ids=[2012] Spot color "PANTONE 485 C" on 1 object
+   page=150 [INFO] overprint ids=[2014] 1 object has overprint set
+-file=D:/ketan/github/pdffix_before_partb/testdata/preflight_test.pdf pages=2
++file=testdata/preflight_test.pdf pages=2
+   page=1 [ERROR] white-overprint ids=[1] 1 white object is set to overprint and will not print
+   page=1 [ERROR] registration-color ids=[2] 1 object uses registration color
+   page=1 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+@@ -1278,36 +1278,36 @@
+   page=2 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+   page=2 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=2 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/registration.pdf pages=1
++file=testdata/registration.pdf pages=1
+   page=1 [ERROR] registration-color ids=[0] 1 object uses registration color
+   page=1 [WARN] tac ids=[0] 1 object exceeds 300% total ink (highest 400%)
+-file=D:/ketan/github/pdffix_before_partb/testdata/reverse_small.pdf pages=1
++file=testdata/reverse_small.pdf pages=1
+   page=1 no-findings
+-file=D:/ketan/github/pdffix_before_partb/testdata/rotated.pdf pages=1
++file=testdata/rotated.pdf pages=1
+   page=1 [WARN] black-text-no-overprint ids=[1] 1 black text object is 100% K only and not set to overprint
+-file=D:/ketan/github/pdffix_before_partb/testdata/safe_margin.pdf pages=1
++file=testdata/safe_margin.pdf pages=1
+   page=1 [WARN] safe-margin ids=[0] 1 text/barcode object is within 3.0 mm of the TrimBox edge
+-file=D:/ketan/github/pdffix_before_partb/testdata/small_text.pdf pages=1
++file=testdata/small_text.pdf pages=1
+   page=1 [WARN] text-too-small ids=[0] 1 text object is smaller than 5.0 pt
+-file=D:/ketan/github/pdffix_before_partb/testdata/spot_dupes.pdf pages=1
++file=testdata/spot_dupes.pdf pages=1
+   page=1 [WARN] spot-duplicates ids=[0,1] Spot colors appear to be duplicates: "PANTONE 185 C" and "Pantone 185C"
+   page=1 [INFO] spot-color ids=[1] Spot color "PANTONE 185 C" on 1 object
+   page=1 [INFO] spot-color ids=[0] Spot color "Pantone 185C" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/spot_special.pdf pages=1
++file=testdata/spot_special.pdf pages=1
+   page=1 [INFO] spot-color ids=[0] Spot color "Test & "A" <B>" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/spot_unused.pdf pages=1
++file=testdata/spot_unused.pdf pages=1
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-unused ids=[] 1 spot color is declared on the page but not painted by any object: "PANTONE 300 C"
+   page=1 [INFO] spot-color ids=[0] Spot color "PANTONE 485 C" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/text_embedded.pdf pages=2
++file=testdata/text_embedded.pdf pages=2
+   page=1 [WARN] black-text-no-overprint ids=[0,2,3] 3 black text objects are 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=2 [WARN] black-text-no-overprint ids=[0,2,3] 3 black text objects are 100% K only and not set to overprint
+   page=2 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=2 [INFO] spot-color ids=[4] Spot color "PANTONE 485 C" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/text_form.pdf pages=1
+-  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/text_modes.pdf pages=4
++file=testdata/text_form.pdf pages=1
++  page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
++file=testdata/text_modes.pdf pages=4
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: HeiseiMin-W3
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=2 [ERROR] font-not-embedded ids=[] 1 font is not embedded: HeiseiMin-W3
+@@ -1317,16 +1317,16 @@
+   page=4 [ERROR] font-not-embedded ids=[] 1 font is not embedded: HeiseiMin-W3
+   page=4 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=4 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/text_nonembedded.pdf pages=1
++file=testdata/text_nonembedded.pdf pages=1
+   page=1 [ERROR] font-not-embedded ids=[] 1 font is not embedded: Helvetica
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/text_type3.pdf pages=1
++file=testdata/text_type3.pdf pages=1
+   page=1 [WARN] black-text-no-overprint ids=[0] 1 black text object is 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+-file=D:/ketan/github/pdffix_before_partb/testdata/transparency.pdf pages=1
++file=testdata/transparency.pdf pages=1
+   page=1 [WARN] transparency-used ids=[] Transparency is used on this page; flattening is not yet available
+-file=D:/ketan/github/pdffix_before_partb/testdata/v03_f1_magenta.pdf pages=1
++file=testdata/v03_f1_magenta.pdf pages=1
+   page=1 [ERROR] registration-color ids=[26] 1 object uses registration color
+   page=1 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+   page=1 [WARN] tac ids=[26] 1 object exceeds 300% total ink (highest 400%)
+@@ -1334,14 +1334,14 @@
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-color ids=[52] Spot color "PANTONE 300 C" on 1 object
+   page=1 [INFO] spot-color ids=[34,38,57] Spot color "PANTONE 485 C" on 3 objects
+-file=D:/ketan/github/pdffix_before_partb/testdata/v03_f2_485.pdf pages=1
++file=testdata/v03_f2_485.pdf pages=1
+   page=1 [ERROR] registration-color ids=[26] 1 object uses registration color
+   page=1 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+   page=1 [WARN] tac ids=[26] 1 object exceeds 300% total ink (highest 400%)
+   page=1 [WARN] black-text-no-overprint ids=[0,1,4,5,8,9,12,13,16,17,20,21,24,25,28,29,32,33,36,37,50,51,54,55,59,60,61,62] 28 black text objects are 100% K only and not set to overprint
+   page=1 [WARN] no-trim-box ids=[] The page has no TrimBox, so its trim size cannot be verified
+   page=1 [INFO] spot-color ids=[52] Spot color "PANTONE 300 C" on 1 object
+-file=D:/ketan/github/pdffix_before_partb/testdata/v03_f3_allspots.pdf pages=1
++file=testdata/v03_f3_allspots.pdf pages=1
+   page=1 [ERROR] registration-color ids=[26] 1 object uses registration color
+   page=1 [ERROR] font-not-embedded ids=[] 2 fonts are not embedded: Helvetica, Helvetica-Bold
+   page=1 [WARN] tac ids=[26] 1 object exceeds 300% total ink (highest 400%)

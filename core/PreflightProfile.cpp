@@ -1,4 +1,5 @@
 #include "PreflightProfile.h"
+#include "Bleed.h"
 
 #include <cctype>
 #include <cstdio>
@@ -299,7 +300,7 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
     p.dielineSpotNames = {"DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut",
                           "Thru Cut", "Crease", "Varnish", "White", "Foil", "Emboss"};
     p.fixups = {{"hairline", false}, {"black-text-overprint", false},
-                {"dieline-overprint", false}, {"spot-mapping", false}};
+                {"dieline-overprint", false}, {"spot-mapping", false}, {"bleed", false}};
     return p;
 }
 
@@ -391,6 +392,10 @@ bool loadPreflightProfile(const std::string& path, PreflightProfile* out, std::s
         for (const auto& entry : fixes->object)
             if (entry.second.type == Json::Type::Boolean && p.fixups.count(entry.first))
                 p.fixups[entry.first] = entry.second.boolean;
+    if (const Json* mode = get(root, "bleedMode"); mode && mode->type == Json::Type::String) {
+        BleedMode parsed;
+        if (bleedModeFromName(mode->string, &parsed)) p.bleedMode = mode->string;
+    }
     if (const Json* mappings = get(root, "spotMappings");
         mappings && mappings->type == Json::Type::Object)
         for (const auto& entry : mappings->object)
@@ -459,6 +464,9 @@ bool savePreflightProfile(const PreflightProfile& p, const std::string& path, st
     }
     if (!firstMapping) file << '\n' << "  ";
     file << "},\n";
+    file << "  \"bleedMode\": ";
+    writeString(file, p.bleedMode);
+    file << ",\n";
     file << "  \"version\": 1\n}\n";
     if (!file) {
         if (error) *error = "Failed while writing profile file.";

@@ -98,6 +98,9 @@ int main(int argc, char** argv) {
         geometry.bleed[0], geometry.bleed[1], geometry.bleed[2], geometry.bleed[3],
         geometry.media[0], geometry.media[1], geometry.media[2], geometry.media[3],
         geometry.hasTrim ? 1 : 0, geometry.hasBleed ? 1 : 0);
+    std::printf("spots:");
+    for (const std::string& name : geometry.spotNames) std::printf(" %s", name.c_str());
+    std::printf("\n");
     for (const pdffix::PageObject& o : objects.objects) {
         std::printf("obj id=%d kind=%s bounds=[%.3f %.3f %.3f %.3f] op=%d alpha=%.2f "
                     "fill=%s stroke=%s\n",

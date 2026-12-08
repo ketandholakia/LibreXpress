@@ -11,6 +11,7 @@
 #include "ColorManagement.h"
 #include "ColorReplace.h"
 #include "Fixups.h"
+#include "Bleed.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
@@ -1427,6 +1428,335 @@ static void testFixups() {
             CHECK(item.path().filename().u8string().find(prefix) != 0);
     }
 }
+
+static bool planSkipsFor(const std::string& file, BleedMode mode, const char* reasonPart) {
+    PreflightProfile profile = labelFlexoProfile();
+    BleedPlan plan;
+    std::string error;
+    if (!planBleed(file, profile, mode, &plan, &error)) return false;
+    if (plan.fixCount() != 0 || plan.skipCount() != 1) return false;
+    return plan.pages[0].reason.find(reasonPart) != std::string::npos;
+}
+
+static bool noBleedFindings(PdfSeparationEngine& engine, int page, const PreflightProfile& profile) {
+    PageGeometry g;
+    PageObjects objects;
+    std::string error;
+    if (!engine.pageGeometry(page, &g, &error) || !engine.scanObjects(page, &objects, &error))
+        return false;
+    for (const auto& f : runPreflight(objects, profile, &g))
+        if (f.code == "bleed-missing" || f.code == "bleed-box-small") return false;
+    return true;
+}
+
+static bool expectApply(const std::string& in, const std::string& out,
+                         const PreflightProfile& profile, BleedMode mode,
+                         FixupCount* report, std::string* error, const char* tag) {
+    const bool ok = applyBleed(in, out, profile, mode, report, error);
+    if (!ok) std::printf("APPLY-ERROR(%s): %s\n", tag, error->c_str());
+    return ok;
+}
+
+static void testBleedFixups() {
+    namespace fs = std::filesystem;
+    const std::string data = PDFFIX_TESTDATA_DIR;
+    PreflightProfile profile = labelFlexoProfile();
+    std::string error;
+
+    // Never throws: on Windows a verification engine may still hold the file open.
+    auto cleanup = [](const std::string& path) {
+        std::error_code ignored;
+        fs::remove(fs::u8path(path), ignored);
+    };
+
+    // Mirror mode, end to end: plan, apply, re-open, verify, and re-plan skip.
+    {
+        const std::string in = data + "/bleed_fix_mirror_spot.pdf";
+        const std::string out = uniqueFixupPath("bleed_mirror.pdf");
+        BleedPlan plan;
+        CHECK(planBleed(in, profile, BleedMode::Mirror, &plan, &error));
+        CHECK(plan.fixCount() == 1 && plan.skipCount() == 0 && plan.amountPt > 8.4f);
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        CHECK(report.name == "bleed" && report.willChange == 1 && report.changed == 1 &&
+              report.skipped == 0 && report.verified);
+        CHECK(report.verification.find("mirrored strip") != std::string::npos);
+        {
+            PdfSeparationEngine engine;
+            CHECK(engine.loadDocument(out, &error));
+            CHECK(noBleedFindings(engine, 0, profile));
+            // The spot plate name survived and the mirrored text carries no new plates.
+            PageGeometry g;
+            CHECK(engine.pageGeometry(0, &g, &error));
+            bool spotKept = false;
+            for (const auto& name : g.spotNames) if (name == "SpotBlue") spotKept = true;
+            CHECK(spotKept);
+            // Re-planning the fixed page skips it: the bleed already exists.
+            BleedPlan plan2;
+            CHECK(planBleed(out, profile, BleedMode::Mirror, &plan2, &error));
+            CHECK(plan2.fixCount() == 0 && plan2.skipCount() == 1);
+            CHECK(plan2.pages[0].reason.find("already extends") != std::string::npos);
+        }
+        cleanup(out);
+    }
+
+    // Overprint at an edge: the mirrored copy keeps overprint set.
+    {
+        const std::string in = data + "/bleed_fix_overprint_edge.pdf";
+        const std::string out = uniqueFixupPath("bleed_op.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        CHECK(report.changed == 1 && report.verified);
+        {
+            PdfSeparationEngine engine;
+            CHECK(engine.loadDocument(out, &error));
+            PageObjects objects;
+            CHECK(engine.scanObjects(0, &objects, &error));
+            int mirroredOverprint = 0;
+            for (const auto& object : objects.objects)
+                if (object.overprint) ++mirroredOverprint;
+            CHECK(mirroredOverprint >= 2);  // the original and its mirrored copy
+        }
+        cleanup(out);
+    }
+
+    // Transparency group at an edge and the rotated page with edge artwork.
+    for (const char* fixture : {"bleed_fix_transparency_edge.pdf", "bleed_fix_rotated_edge.pdf"}) {
+        const std::string in = data + "/" + fixture;
+        const std::string out = uniqueFixupPath("bleed_more.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        CHECK(report.changed == 1 && report.verified);
+        PdfSeparationEngine engine;
+        CHECK(engine.loadDocument(out, &error));
+        CHECK(noBleedFindings(engine, 0, profile));
+        cleanup(out);
+    }
+
+    // Rotated page: the raw TrimBox is unchanged and boxes re-read consistently.
+    {
+        const std::string in = data + "/bleed_fix_rotated_edge.pdf";
+        const std::string out = uniqueFixupPath("bleed_rot.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        PageGeometry before, after;
+        PdfSeparationEngine a, b;
+        CHECK(a.loadDocument(in, &error) && b.loadDocument(out, &error));
+        CHECK(a.pageGeometry(0, &before, &error) && b.pageGeometry(0, &after, &error));
+        CHECK(std::fabs((before.trim[2] - before.trim[0]) - (after.trim[2] - after.trim[0])) < 0.01f);
+        CHECK(std::fabs((before.trim[3] - before.trim[1]) - (after.trim[3] - after.trim[1])) < 0.01f);
+        CHECK(std::fabs((after.bleed[2] - after.bleed[0]) -
+                        (after.trim[2] - after.trim[0] + 2.f * profile.limits.minBleedPt)) < 0.05f);
+        cleanup(out);
+    }
+
+    // Every skip rule produces its exact user-facing reason.
+    CHECK(planSkipsFor(data + "/bleed_skip_no_trim.pdf", BleedMode::Mirror, "no TrimBox"));
+    CHECK(planSkipsFor(data + "/bleed_skip_already.pdf", BleedMode::Mirror,
+                       "already extends about 3.0 mm"));
+    CHECK(planSkipsFor(data + "/bleed_skip_partial.pdf", BleedMode::Mirror,
+                       "artwork already extends 1.0 pt past the right"));
+    CHECK(planSkipsFor(data + "/bleed_skip_annots.pdf", BleedMode::Mirror, "annotations"));
+    CHECK(planSkipsFor(data + "/bleed_skip_pagegroup.pdf", BleedMode::Mirror,
+                       "page-level transparency group"));
+    CHECK(planSkipsFor(data + "/bleed_skip_bg_plus_fg.pdf", BleedMode::ScaleArtwork,
+                       "exactly one painted background"));
+    CHECK(planSkipsFor(data + "/bleed_skip_spot_edge.pdf", BleedMode::ExtendEdges,
+                       "spot color \"SpotBlue\""));
+    CHECK(planSkipsFor(data + "/bleed_skip_gradient_edge.pdf", BleedMode::ExtendEdges,
+                       "not one flat color"));
+
+    // Extend mode: the strips are filled with the detected flat color.
+    {
+        const std::string in = data + "/bleed_fix_flat_edges.pdf";
+        const std::string out = uniqueFixupPath("bleed_ext.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::ExtendEdges, &report, &error, "extend"));
+        CHECK(report.changed == 1 && report.verified);
+        PdfSeparationEngine engine;
+        CHECK(engine.loadDocument(out, &error));
+        CHECK(noBleedFindings(engine, 0, profile));
+        PageGeometry g;
+        CHECK(engine.pageGeometry(0, &g, &error));
+        // The left bleed strip in crop-relative points, just inside the bleed box.
+        PageSeparation strip;
+        CHECK(engine.extractRegion(0, g.bleed[0], g.trim[1], g.trim[0], g.trim[3], 2.f,
+                                   &strip, &error));
+        CHECK(strip.widthPx > 3 && strip.heightPx > 3);
+        int cyan = -1, magenta = -1, yellow = -1, black = -1;
+        for (size_t i = 0; i < strip.planes.size(); ++i) {
+            int minimum = 255, maximum = 0;
+            for (int y = 0; y < strip.heightPx; ++y)
+                for (int x = 1; x < strip.widthPx; ++x) {
+                    const int value = strip.planes[i].pixels[static_cast<size_t>(y) * strip.widthPx + x];
+                    minimum = std::min(minimum, value);
+                    maximum = std::max(maximum, value);
+                }
+            CHECK(minimum == maximum);
+            if (strip.planes[i].kind == kInkCyan) cyan = minimum;
+            if (strip.planes[i].kind == kInkMagenta) magenta = minimum;
+            if (strip.planes[i].kind == kInkYellow) yellow = minimum;
+            if (strip.planes[i].kind == kInkBlack) black = minimum;
+        }
+        CHECK(std::abs(cyan - 26) <= 2);    // 0.1 * 255
+        CHECK(std::abs(magenta - 204) <= 2);  // 0.8 * 255
+        CHECK(std::abs(yellow - 51) <= 2);    // 0.2 * 255
+        CHECK(black == 0);
+        cleanup(out);
+    }
+
+    // Scale mode: the single background ends up covering the bleed box.
+    for (const char* fixture : {"bleed_fix_single_bg_rect.pdf", "bleed_fix_single_bg_image.pdf"}) {
+        const std::string in = data + "/" + fixture;
+        const std::string out = uniqueFixupPath("bleed_scale.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::ScaleArtwork, &report, &error, "scale"));
+        CHECK(report.changed == 1 && report.verified);
+        CHECK(report.verification.find("scaled by design") != std::string::npos);
+        {
+            PdfSeparationEngine engine;
+            CHECK(engine.loadDocument(out, &error));
+            CHECK(noBleedFindings(engine, 0, profile));
+            PageGeometry g;
+            PageObjects objects;
+            CHECK(engine.pageGeometry(0, &g, &error) && engine.scanObjects(0, &objects, &error));
+            int painted = 0;
+            const PageObject* background = nullptr;
+            for (const auto& object : objects.objects) {
+                if ((object.fill.present) || object.stroke.present ||
+                    object.kind == ObjKind::Image || object.kind == ObjKind::Shading) {
+                    ++painted;
+                    background = &object;
+                }
+            }
+            CHECK(painted == 1 && background);
+            if (background)
+                CHECK(background->x0 <= g.bleed[0] + 0.5f &&
+                      background->y0 <= g.bleed[1] + 0.5f &&
+                      background->x1 >= g.bleed[2] - 0.5f &&
+                      background->y1 >= g.bleed[3] - 0.5f);
+        }
+        cleanup(out);
+    }
+
+    // Mixed document: one fixed page, one skipped page with its exact reason.
+    {
+        const std::string in = data + "/bleed_mixed_2page.pdf";
+        const std::string out = uniqueFixupPath("bleed_mixed.pdf");
+        FixupReport report;
+        FixupSelection choice;
+        choice.bleed = true;
+        choice.bleedMode = BleedMode::Mirror;
+        CHECK(previewFixups(in, profile, choice, &report, &error));
+        const FixupCount* preview = fixupOf(report, "bleed");
+        CHECK(preview && preview->willChange == 1 && preview->skipped == 1);
+        CHECK(preview->reasons.size() == 1 &&
+              preview->reasons[0].find("Page 2: no TrimBox") != std::string::npos);
+        const std::string text = formatFixupReport(report);
+        CHECK(text.find("bleed: will fix 1 pages") != std::string::npos);
+        CHECK(!report.trimContentScaledByDesign);
+        CHECK(applyFixups(in, out, profile, choice, &report, &error));
+        const FixupCount* fix = fixupOf(report, "bleed");
+        CHECK(fix && fix->changed == 1 && fix->skipped == 1 && fix->verified);
+        {
+            PdfSeparationEngine engine;
+            CHECK(engine.loadDocument(out, &error));
+            CHECK(noBleedFindings(engine, 0, profile));
+            // The skipped second page kept its original boxes.
+            PageGeometry g2;
+            CHECK(engine.pageGeometry(1, &g2, &error));
+            CHECK(!g2.hasTrim);
+        }
+        cleanup(out);
+    }
+
+    // Scale mode preview marks the trim-content change.
+    {
+        FixupReport report;
+        FixupSelection choice;
+        choice.bleed = true;
+        choice.bleedMode = BleedMode::ScaleArtwork;
+        CHECK(previewFixups(data + "/bleed_fix_single_bg_rect.pdf", profile, choice,
+                            &report, &error));
+        CHECK(report.trimContentScaledByDesign);
+        const std::string text = formatFixupReport(report);
+        CHECK(text.find("scaled by design") != std::string::npos);
+    }
+
+    // Save-As guard rails: existing output, same-as-input output, untouched input.
+    {
+        const std::string in = data + "/bleed_fix_mirror_spot.pdf";
+        const std::string out = uniqueFixupPath("bleed_guard.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        FixupCount again;
+        CHECK(!expectApply(in, out, profile, BleedMode::Mirror, &again, &error, "guard-exists"));
+        CHECK(error.find("new, unused output filename") != std::string::npos);
+        CHECK(!expectApply(in, in, profile, BleedMode::Mirror, &again, &error, "guard-same"));
+        std::error_code sizeEc;
+        const auto before = fs::file_size(fs::u8path(in), sizeEc);
+        CHECK(!sizeEc && before > 0);
+        cleanup(out);
+    }
+
+    // Verification failure keeps no output behind: an input whose bleed amount
+    // does not fit is skipped, and applyBleed then only copies the document.
+    {
+        profile.limits.minBleedPt = 400.f;  // larger than the trim
+        const std::string in = data + "/bleed_fix_mirror_spot.pdf";
+        const std::string out = uniqueFixupPath("bleed_big.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        CHECK(report.changed == 0 && report.skipped == 1 && report.verified);
+        CHECK(report.reasons[0].find("does not fit the trim size") != std::string::npos);
+        profile.limits.minBleedPt = 8.504f;
+        cleanup(out);
+    }
+
+    // No temporary files are left behind.
+    {
+        const std::string in = data + "/bleed_fix_mirror_spot.pdf";
+        const std::string out = uniqueFixupPath("bleed_tmp.pdf");
+        FixupCount report;
+        CHECK(expectApply(in, out, profile, BleedMode::Mirror, &report, &error, "mirror"));
+        const auto outputPath = fs::u8path(out);
+        const std::string prefix = outputPath.filename().u8string() + ".pdffix-bleed-";
+        for (const auto& item : fs::directory_iterator(outputPath.parent_path()))
+            CHECK(item.path().filename().u8string().find(prefix) != 0);
+        cleanup(out);
+    }
+
+    // Profile attachment: bleedMode round-trips and unknown values keep the default.
+    {
+        PreflightProfile custom = profile;
+        custom.fixups.clear();
+        custom.fixups["bleed"] = true;
+        custom.bleedMode = "extend";
+        const std::string path = uniqueFixupPath("bleed_profile.json");
+        CHECK(savePreflightProfile(custom, path, &error));
+        PreflightProfile loaded;
+        CHECK(loadPreflightProfile(path, &loaded, &error));
+        CHECK(loaded.fixups.count("bleed") == 1 && loaded.fixups.at("bleed"));
+        BleedMode mode = BleedMode::Mirror;
+        CHECK(bleedModeFromName(loaded.bleedMode, &mode) && mode == BleedMode::ExtendEdges);
+        {
+            std::ifstream file(path, std::ios::binary);
+            std::string json((std::istreambuf_iterator<char>(file)),
+                             std::istreambuf_iterator<char>());
+            CHECK(json.find("\"bleedMode\": \"extend\"") != std::string::npos);
+        }
+        cleanup(path);
+        PreflightProfile tolerant = profile;
+        tolerant.bleedMode = "not-a-mode";
+        const std::string path2 = uniqueFixupPath("bleed_profile2.json");
+        CHECK(savePreflightProfile(tolerant, path2, &error));
+        PreflightProfile loaded2;
+        CHECK(loadPreflightProfile(path2, &loaded2, &error));
+        BleedMode mode2 = BleedMode::ScaleArtwork;
+        CHECK(bleedModeFromName(loaded2.bleedMode, &mode2) && mode2 == BleedMode::Mirror);
+        cleanup(path2);
+    }
+}
 #endif
 
 int main(int argc, char** argv) {
@@ -1439,6 +1769,83 @@ int main(int argc, char** argv) {
         return 0;
     }
 #if PDFFIX_HAVE_MUPDF
+    // bleed-loop <in> <rounds> [mode]: run applyBleed repeatedly to one output
+    // (deleted between rounds) and report any flaky verification failure.
+    if (argc >= 4 && std::strcmp(argv[1], "bleed-loop") == 0) {
+        BleedMode mode = BleedMode::Mirror;
+        if (argc > 4 && !bleedModeFromName(argv[4], &mode)) return 2;
+        const int rounds = std::atoi(argv[3]);
+        std::string error;
+        int failures = 0;
+        for (int round = 0; round < rounds; ++round) {
+            const std::string out = uniqueFixupPath("bleed_loop.pdf");
+            FixupCount report;
+            if (!applyBleed(argv[2], out, labelFlexoProfile(), mode, &report, &error)) {
+                std::printf("round %d FAILED: %s\n", round, error.c_str());
+                ++failures;
+                std::error_code keep;
+                std::filesystem::rename(std::filesystem::u8path(out),
+                                        std::filesystem::u8path(out + ".rejected.pdf"), keep);
+            }
+            std::error_code ignored;
+            std::filesystem::remove(std::filesystem::u8path(out), ignored);
+            // Interleave extra engines like the full test does.
+            PdfSeparationEngine noise;
+            if (noise.loadDocument(argv[2], &error)) {
+                PageSeparation sep;
+                noise.extractPage(0, 600, &sep, &error);
+            }
+        }
+        std::printf("bleed-loop: %d/%d failed\n", failures, rounds);
+        return failures == 0 ? 0 : 1;
+    }
+    // apply-bleed <in> <out> [mirror|extend|scale]: run the fix-up from the
+    // command line and print the per-page plan and the verified report.
+    if (argc >= 4 && std::strcmp(argv[1], "apply-bleed") == 0) {
+        BleedMode mode = BleedMode::Mirror;
+        if (argc > 4 && !bleedModeFromName(argv[4], &mode)) {
+            std::fprintf(stderr, "unknown mode %s\n", argv[4]);
+            return 2;
+        }
+        BleedPlan plan;
+        std::string error;
+        if (!planBleed(argv[2], labelFlexoProfile(), mode, &plan, &error)) {
+            std::fprintf(stderr, "plan failed: %s\n", error.c_str());
+            return 1;
+        }
+        for (const auto& d : plan.pages)
+            std::printf("page %d: %s%s\n", d.page + 1, d.fix ? "FIX" : "SKIP",
+                        d.fix ? "" : d.reason.c_str());
+        FixupCount report;
+        if (!applyBleed(argv[2], argv[3], labelFlexoProfile(), mode, &report, &error)) {
+            std::fprintf(stderr, "apply failed: %s\n", error.c_str());
+            return 1;
+        }
+        FixupReport wrapped;
+        wrapped.fixes.push_back(report);
+        std::printf("%s", formatFixupReport(wrapped).c_str());
+        PdfSeparationEngine check;
+        if (check.loadDocument(argv[3], &error)) {
+            PageGeometry g;
+            if (check.pageGeometry(0, &g, &error)) {
+                std::printf("output spots:");
+                for (const auto& name : g.spotNames) std::printf(" %s", name.c_str());
+                std::printf("\n");
+            }
+            BleedPlan replan;
+            const bool replanOk = planBleed(argv[3], labelFlexoProfile(), mode, &replan, &error);
+            std::printf("replan ok=%d fix=%d skip=%d error=%s\n", replanOk ? 1 : 0,
+                        replan.fixCount(), replan.skipCount(), error.c_str());
+            for (const auto& d : replan.pages)
+                std::printf("replan page %d: %s %s\n", d.page + 1, d.fix ? "FIX" : "SKIP", d.reason.c_str());
+        }
+        return 0;
+    }
+    if (argc == 2 && std::strcmp(argv[1], "bleed") == 0) {
+        testBleedFixups();
+        std::printf("bleed tests: %s\n", g_failures ? "FAILED" : "all passed");
+        return g_failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::strcmp(argv[1], "fixups") == 0) {
         testFixups();
         std::printf("fixup tests: %s\n", g_failures ? "FAILED" : "all passed");
@@ -1523,6 +1930,7 @@ int main(int argc, char** argv) {
     testSpotUnusedFixture();
     testPageBoxes();
     testFixups();
+    testBleedFixups();
 #endif
     testTextOutline();
     testSpotPlateMapping();

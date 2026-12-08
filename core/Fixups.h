@@ -5,12 +5,22 @@
 #include <vector>
 
 namespace pdffix {
+
+/** Automatic-bleed strategy for the "bleed" fix-up. */
+enum class BleedMode {
+    Mirror,        // wrap the page in a Form XObject and mirror the edge artwork
+    ExtendEdges,   // fill the bleed strips with each edge's flat process color
+    ScaleArtwork,  // scale a single full-trim background about the trim center
+};
+
 struct FixupSelection {
     bool hairlines = false;
     bool blackText = false;
     bool dielines = false;
     bool spotMapping = false;
     std::map<std::string, std::string> spotNames;
+    bool bleed = false;
+    BleedMode bleedMode = BleedMode::Mirror;
 };
 struct FixupCount {
     std::string name;
@@ -25,6 +35,8 @@ struct FixupReport {
     std::vector<FixupCount> fixes;
     int pages = 0;
     bool appearanceExpectedToChange = false;
+    /** True when the scale-artwork bleed mode changes the trim content by design. */
+    bool trimContentScaledByDesign = false;
 };
 
 /** Read-only document-wide preview. Does not write a PDF. */

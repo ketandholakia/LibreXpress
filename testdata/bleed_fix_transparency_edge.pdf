@@ -1,0 +1,47 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /XObject << /Grp 5 0 R >> /ColorSpace << /Spot 6 0 R >> /ExtGState << /Half << /ca 0.5 >> >> >> >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [20 20 220 220] /CropBox [20 20 220 220] /TrimBox [20 20 220 220] /BleedBox [20 20 220 220] /Contents 4 0 R >>
+endobj
+4 0 obj
+<<  /Length 8 >>
+stream
+/Grp Do
+
+endstream
+endobj
+5 0 obj
+<< /Type /XObject /Subtype /Form /FormType 1 /BBox [20 20 220 220] /Group << /S /Transparency /CS /DeviceCMYK /I true >> /Resources << /ColorSpace << /Spot 6 0 R >> /ExtGState << /Half << /ca 0.5 >> >> >> /Length 77 >>
+stream
+q /Half gs /Spot cs 1 sc 20 20 200 200 re f Q
+q 1 0 0 0 k 20 30 60 70 re f Q
+
+endstream
+endobj
+6 0 obj
+[ /Separation /SpotBlue /DeviceCMYK 7 0 R ]
+endobj
+7 0 obj
+<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0.7 0 0] /N 1 >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000231 00000 n 
+0000000396 00000 n 
+0000000454 00000 n 
+0000000783 00000 n 
+0000000842 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+928
+%%EOF

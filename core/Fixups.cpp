@@ -1,4 +1,5 @@
 #include "Fixups.h"
+#include "Bleed.h"
 #include "SpotPlateCompare.h"
 #include "TextOutline.h"
 #include <algorithm>
@@ -176,13 +177,21 @@ std::string formatFixupReport(const FixupReport& report) {
     std::ostringstream out;
     out << "Document-wide fix-ups (" << report.pages << " pages)\n";
     for (const auto& fix : report.fixes) {
-        out << fix.name << ": will change " << fix.willChange << " objects, changed "
-            << fix.changed << ", skipped " << fix.skipped << ". "
-            << (fix.verified ? "Verified. " : "Not verified. ") << fix.verification << '\n';
+        if (fix.name == "bleed") {
+            out << fix.name << ": will fix " << fix.willChange << " pages, fixed "
+                << fix.changed << ", skipped " << fix.skipped << ". "
+                << (fix.verified ? "Verified. " : "Not verified. ") << fix.verification << '\n';
+        } else {
+            out << fix.name << ": will change " << fix.willChange << " objects, changed "
+                << fix.changed << ", skipped " << fix.skipped << ". "
+                << (fix.verified ? "Verified. " : "Not verified. ") << fix.verification << '\n';
+        }
         for (const auto& reason : fix.reasons) out << "  skipped: " << reason << '\n';
     }
     if (report.appearanceExpectedToChange)
         out << "Hairline thickening: appearance is expected to change.\n";
+    if (report.trimContentScaledByDesign)
+        out << "Bleed (scale artwork): the trim content is scaled by design.\n";
     return out.str();
 }
 bool previewFixups(const std::string& input, const PreflightProfile& profile,
@@ -193,6 +202,7 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
     if (selection.blackText) report->fixes.push_back({"black-text-overprint"});
     if (selection.dielines) report->fixes.push_back({"dieline-overprint"});
     if (selection.spotMapping) report->fixes.push_back({"spot-mapping"});
+    if (selection.bleed) report->fixes.push_back({"bleed"});
     if (report->fixes.empty()) { if (error) *error = "No fix-up selected."; return false; }
     if (selection.spotMapping && selection.spotNames.empty()) {
         if (error) *error = "Spot mapping requires an explicit source and destination.";
@@ -227,6 +237,12 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
                                "hairline thickening was left unchanged for this document.");
     }
 #endif
+    // When the bleed fix-up is the only selection, planBleed decides per page and
+    // skips pages it cannot scan completely; the object-level fix-ups below still
+    // require a complete scan of every page.
+    const bool bleedOnly = selection.bleed && !selection.hairlines && !selection.blackText &&
+                           !selection.dielines && !selection.spotMapping;
+    if (!bleedOnly) {
     for (int i = 0; i < report->pages; ++i) {
         PageObjects page;
         if (!engine.scanObjects(i, &page, error) || page.truncated) {
@@ -292,6 +308,21 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
                 }
             }
         }
+    }
+    }
+    if (selection.bleed) {
+        BleedPlan plan;
+        if (!planBleed(input, profile, selection.bleedMode, &plan, error)) return false;
+        if (auto* count = find(report, "bleed")) {
+            count->willChange = plan.fixCount();
+            count->skipped = plan.skipCount();
+            for (const auto& decision : plan.pages)
+                if (!decision.fix) count->reasons.push_back(decision.reason);
+        }
+        const auto* bleedEntry = find(report, "bleed");
+        report->trimContentScaledByDesign =
+            selection.bleedMode == BleedMode::ScaleArtwork && bleedEntry &&
+            bleedEntry->willChange > 0;
     }
     // The rendered-object scanner cannot see non-painting Tj/TJ operators (Tr 3/7).
     // Run the same operator filter in MuPDF's no-update mode, without writing a PDF,
@@ -797,6 +828,37 @@ bool applyFixups(const std::string& input, const std::string& output,
             entry.verification = entry.skipped
                 ? "No supported objects to change; unsupported content was left unchanged."
                 : "No matching objects; the document was left unchanged.";
+            continue;
+        }
+        if (entry.name == "bleed") {
+            const fs::path temporary =
+                fs::u8path(output + token + "-" + std::to_string(index) + ".tmp");
+            temporaries.push_back(temporary);
+            BleedPlan plan;
+            std::string bleedProblem;
+            if (!planBleed(previous, profile, selection.bleedMode, &plan, &bleedProblem)) {
+                cleanup();
+                return fail(bleedProblem.empty() ? "Cannot plan the bleed fix-up." : bleedProblem);
+            }
+            if (plan.fixCount() == 0) {
+                entry.changed = 0;
+                entry.verified = true;
+                entry.verification = "No page needs bleed on the current content.";
+                continue;
+            }
+            if (!writeBleed(previous, temporary.u8string(), plan, &bleedProblem)) {
+                cleanup();
+                return fail(bleedProblem.empty() ? "The bleed rewrite failed." : bleedProblem);
+            }
+            if (!verifyBleedOutput(previous, temporary.u8string(), profile, plan,
+                                   &bleedProblem)) {
+                cleanup();
+                return fail(bleedProblem.empty() ? "The bleed verification failed." : bleedProblem);
+            }
+            entry.changed = plan.fixCount();
+            entry.verified = true;
+            entry.verification = bleedVerificationNote(selection.bleedMode);
+            previous = temporary.u8string();
             continue;
         }
         const FixupSelection one = selected(entry.name);

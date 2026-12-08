@@ -1,0 +1,38 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 /Resources << /ColorSpace << /Spot 4 0 R >> >> >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [20 20 220 220] /CropBox [20 20 220 220] /TrimBox [20 20 220 220] /BleedBox [20 20 220 220] /Contents 5 0 R >>
+endobj
+4 0 obj
+[ /Separation /SpotBlue /DeviceCMYK 6 0 R ]
+endobj
+5 0 obj
+<<  /Length 33 >>
+stream
+/Spot cs 1 sc 20 20 200 200 re f
+
+endstream
+endobj
+6 0 obj
+<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0.7 0 0] /N 1 >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000168 00000 n 
+0000000333 00000 n 
+0000000392 00000 n 
+0000000476 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+562
+%%EOF
