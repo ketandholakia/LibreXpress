@@ -1,7 +1,7 @@
 # Windows development setup (verified 2026-12-06)
 
 This is the exact environment and sequence used to produce a working
-`build\pdffix_desktop.exe` (Release x64, MuPDF linked) and a passing `ctest`.
+`build\LibreXpress.exe` (Release x64, MuPDF linked) and a passing `ctest`.
 
 ## Versions and paths
 
@@ -68,7 +68,7 @@ The libraries produced (and linked below) are:
 
 Headers: `C:\src\mupdf\include\mupdf\fitz.h` (2,980 bytes).
 
-## Configure and build pdffix
+## Configure and build LibreXpress
 
 Use `build.bat` from a normal command prompt:
 
@@ -104,7 +104,7 @@ and must **not** contain `Building the stub engine`. `PDFFIX_USE_LCMS2` stays `O
 ## Run and test
 
 ```bat
-build\pdffix_desktop.exe testdata\cmyk_spot_test.pdf
+build\LibreXpress.exe testdata\cmyk_spot_test.pdf
 ```
 
 `testdata\cmyk_spot_test.pdf` is an A4 CMYK page generated with ReportLab 5.1.3

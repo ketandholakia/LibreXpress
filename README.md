@@ -1,4 +1,4 @@
-# pdffix desktop (Qt 6, Windows)
+# LibreXpress (Qt 6, Windows)
 
 Desktop port of the pdffix separation viewer. The C++ engine from the Android app
 (`PdfSeparationEngine`, `ColorManagement`) is reused unchanged in `core/`, without JNI.
@@ -19,7 +19,7 @@ app/                          Qt Widgets application
 
 ## What it does now
 
-- Open a PDF (Ctrl+O, drag and drop, or `pdffix_desktop.exe file.pdf`), page spinner.
+- Open a PDF (Ctrl+O, drag and drop, or `LibreXpress.exe file.pdf`), page spinner.
 - Separations panel: every process ink and every spot/Pantone plate, each with a
   visible checkbox, a Solo checkbox, and mean coverage.
 - Hover read-out in the status bar: position in mm, C/M/Y/K %, TAC, and any spot ink
@@ -149,7 +149,7 @@ MuPDF's solution defaults to the static runtime (/MT). Qt for MSVC uses the DLL 
 (/MD). If the link step reports `LNK2038 RuntimeLibrary mismatch`, change the MuPDF
 projects to **Multi-threaded DLL (/MD)** and rebuild them.
 
-### 2. Configure and build pdffix
+### 2. Configure and build LibreXpress
 
 From a "x64 Native Tools Command Prompt for VS 2022":
 
@@ -160,7 +160,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
   -DPDFFIX_MUPDF_ROOT=C:\src\mupdf ^
   -DPDFFIX_MUPDF_LIB_DIR=C:\src\mupdf\platform\win32\x64\Release
 cmake --build build
-build\pdffix_desktop.exe
+build\LibreXpress.exe
 ```
 
 (Use `-G "Visual Studio 17 2022"` instead of Ninja if you prefer; then add

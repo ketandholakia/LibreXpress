@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(pdffix_desktop VERSION 0.1.0 LANGUAGES CXX)
+project(LibreXpress VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -126,21 +126,37 @@ if(PDFFIX_BUILD_APP)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent PrintSupport)
     qt_standard_project_setup()
 
-    qt_add_executable(pdffix_desktop WIN32
+    qt_add_executable(LibreXpress WIN32
         app/main.cpp
         app/MainWindow.h
         app/MainWindow.cpp
+        app/SettingsMigration.h
+        app/SettingsMigration.cpp
         app/PageView.h
         app/PageView.cpp
     )
-    target_link_libraries(pdffix_desktop PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport)
+    target_link_libraries(LibreXpress PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport)
+
+    if(WIN32)
+        find_program(PDFFIX_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
+    endif()
+
+    if(PDFFIX_BUILD_TESTS)
+        qt_add_executable(settings_migration_test app/tests/settings_migration_test.cpp
+            app/SettingsMigration.h app/SettingsMigration.cpp)
+        target_link_libraries(settings_migration_test PRIVATE Qt6::Core)
+        add_test(NAME settings_migration_test COMMAND settings_migration_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET settings_migration_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:settings_migration_test>")
+        endif()
+    endif()
 
     # Copy the Qt runtime next to the exe so it starts by double-click.
     if(WIN32)
-        find_program(PDFFIX_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
         if(PDFFIX_WINDEPLOYQT)
-            add_custom_command(TARGET pdffix_desktop POST_BUILD
-                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:pdffix_desktop>"
+            add_custom_command(TARGET LibreXpress POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:LibreXpress>"
                 COMMENT "Running windeployqt")
         endif()
     endif()

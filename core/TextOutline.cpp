@@ -97,7 +97,7 @@ std::string describeOutlineResult(const TextOutlineStats& s) {
 
 bool outlineTextInFile(const std::string&, const std::string&, const TextOutlineOptions&, TextOutlineStats*,
                        std::string* error) {
-    if (error) *error = "The pdffix native engine was built without libmupdf.";
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
     return false;
 }
 

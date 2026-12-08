@@ -244,7 +244,7 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
 #if !PDFFIX_HAVE_MUPDF
     (void)path;
     setError(error,
-             "The pdffix native engine was built without libmupdf. Drop the MuPDF payload into "
+             "The LibreXpress native engine was built without libmupdf. Drop the MuPDF payload into "
              "app/src/main/cpp/third_party/mupdf and rebuild.");
     return false;
 #else
@@ -304,7 +304,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
     (void)pageIndex;
     (void)targetWidthPx;
     (void)out;
-    setError(error, "The pdffix native engine was built without libmupdf.");
+    setError(error, "The LibreXpress native engine was built without libmupdf.");
     return false;
 #else
     if (!out) {
@@ -551,7 +551,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     (void)y1Pt;
     (void)scale;
     (void)out;
-    setError(error, "The pdffix native engine was built without libmupdf.");
+    setError(error, "The LibreXpress native engine was built without libmupdf.");
     return false;
 #else
     if (!out) {

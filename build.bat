@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 
-rem pdffix_desktop one-command Release build (Ninja + MSVC 2022 x64).
+rem LibreXpress one-command Release build (Ninja + MSVC 2022 x64).
 rem Override these variables before running, or edit the defaults.
 if not defined PDFFIX_QT_PREFIX set "PDFFIX_QT_PREFIX=C:\Qt\6.8.3\msvc2022_64"
 if not defined PDFFIX_MUPDF_ROOT set "PDFFIX_MUPDF_ROOT=C:\src\mupdf"

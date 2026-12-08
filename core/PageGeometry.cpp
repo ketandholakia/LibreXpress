@@ -25,7 +25,7 @@ namespace pdffix {
 
 bool PdfSeparationEngine::pageGeometry(int, PageGeometry* out, std::string* error) {
     if (out) *out = PageGeometry();
-    if (error) *error = "The pdffix native engine was built without libmupdf.";
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
     return false;
 }
 

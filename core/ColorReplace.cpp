@@ -77,7 +77,7 @@ std::string describeRule(const ReplaceRule& rule) {
 
 bool replaceColorsInFile(const std::string&, const std::string&, const std::vector<ReplaceRule>&,
                          int, ReplaceStats*, std::string* error) {
-    if (error) *error = "The pdffix native engine was built without libmupdf.";
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
     return false;
 }
 

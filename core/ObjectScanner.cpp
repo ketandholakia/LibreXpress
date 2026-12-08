@@ -29,7 +29,7 @@ namespace pdffix {
 #if !PDFFIX_HAVE_MUPDF
 
 bool PdfSeparationEngine::scanObjects(int, PageObjects*, std::string* error) {
-    if (error) *error = "The pdffix native engine was built without libmupdf.";
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
     return false;
 }
 

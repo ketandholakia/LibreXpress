@@ -10,7 +10,7 @@ namespace pdffix {
 struct PageObjects;
 struct PageGeometry;  // see ObjectModel.h
 
-/** The five plate families pdffix understands. Mirrors `InkKind` on the Kotlin side. */
+/** The five plate families LibreXpress understands. Mirrors `InkKind` on the Kotlin side. */
 enum InkKind : int32_t {
     kInkCyan = 0,
     kInkMagenta = 1,

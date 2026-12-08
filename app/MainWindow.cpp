@@ -70,10 +70,10 @@ QColor swatchColor(const pdffix::RgbF& rgb) {
 }  // namespace
 
 MainWindow::MainWindow() {
-    setWindowTitle("pdffix");
+    setWindowTitle("LibreXpress");
     setAcceptDrops(true);
     buildUi();
-    QSettings settings("pdffix", "pdffix_desktop");
+    QSettings settings;
     restoreGeometry(settings.value("window/geometry").toByteArray());
     restoreState(settings.value("window/stateV2").toByteArray());
     const QString profilePath = settings.value("preflight/profilePath").toString();
@@ -107,7 +107,7 @@ MainWindow::~MainWindow() {
     replaceWatcher_.waitForFinished();
     outlineWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
-    QSettings settings("pdffix", "pdffix_desktop");
+    QSettings settings;
     settings.setValue("window/geometry", saveGeometry());
     settings.setValue("window/stateV2", saveState());
     settings.setValue("preflight/profileName", QString::fromStdString(activeProfile_.name));
@@ -639,7 +639,7 @@ void MainWindow::openPath(const QString& path) {
     pageSpin_->blockSignals(false);
     pageCountLabel_->setText(tr(" / %1 ").arg(pageCount_));
 
-    setWindowTitle(QStringLiteral("%1 - pdffix").arg(QFileInfo(path).fileName()));
+    setWindowTitle(QStringLiteral("%1 - LibreXpress").arg(QFileInfo(path).fileName()));
     pendingResetView_ = true;
     renderCurrentPage();
 }
@@ -1798,7 +1798,7 @@ void MainWindow::exportReport() {
     if (pdf) {
         QPdfWriter writer(path);
         writer.setTitle(tr("Preflight summary"));
-        writer.setCreator(QStringLiteral("pdffix"));
+        writer.setCreator(QStringLiteral("LibreXpress"));
         writer.setPageSize(QPageSize(QPageSize::A4));
         QPainter painter(&writer);
         if (!painter.isActive()) {
