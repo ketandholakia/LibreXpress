@@ -214,12 +214,33 @@ void MainWindow::buildUi() {
     });
     connect(fitAction, &QAction::triggered, view_, &PageView::fitToWindow);
 
+    QAction* fitWidthAction = reg({
+        acts::kViewFitWidth, tr("Fit &width"), tr("Fit width"), QStringLiteral("move-horizontal"),
+        QKeySequence(), tr("Scale the page to fit the viewport width"),
+        tr("Fit width"), tr("Scale the current page horizontally across the workspace"),
+    });
+    connect(fitWidthAction, &QAction::triggered, view_, &PageView::fitToWidth);
+
     QAction* actualAction = reg({
         acts::kViewActual, tr("&Actual pixels"), tr("1:1"), QStringLiteral("scan-search"),
         QKeySequence(Qt::CTRL | Qt::Key_1), tr("Display the base raster at 100% actual pixels"),
         tr("Actual pixels"), tr("Reset zoom to 100% raster pixel scale"),
     });
     connect(actualAction, &QAction::triggered, view_, &PageView::actualSize);
+
+    QAction* zoomInAction = reg({
+        acts::kViewZoomIn, tr("Zoom &in"), tr("Zoom in"), QStringLiteral("zoom-in"),
+        QKeySequence(Qt::CTRL | Qt::Key_Equal), tr("Zoom in on the page"),
+        tr("Zoom in"), tr("Increase display zoom"),
+    });
+    connect(zoomInAction, &QAction::triggered, view_, &PageView::zoomIn);
+
+    QAction* zoomOutAction = reg({
+        acts::kViewZoomOut, tr("Zoom &out"), tr("Zoom out"), QStringLiteral("zoom-out"),
+        QKeySequence(Qt::CTRL | Qt::Key_Minus), tr("Zoom out from the page"),
+        tr("Zoom out"), tr("Decrease display zoom"),
+    });
+    connect(zoomOutAction, &QAction::triggered, view_, &PageView::zoomOut);
 
     QAction* sameFillAction = reg({
         acts::kSelectSameFill, tr("Same &fill color"), tr("Fill"), QStringLiteral("paint-bucket"),
@@ -407,7 +428,10 @@ void MainWindow::buildUi() {
     editMenu->addAction(saveAction);
 
     QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
+    viewMenu->addAction(zoomInAction);
+    viewMenu->addAction(zoomOutAction);
     viewMenu->addAction(fitAction);
+    viewMenu->addAction(fitWidthAction);
     viewMenu->addAction(actualAction);
     viewMenu->addSeparator();
     viewMenu->addAction(beforeAction_);

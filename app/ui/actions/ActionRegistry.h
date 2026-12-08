@@ -18,7 +18,10 @@ inline constexpr const char* kFileOpen = "file.open";
 inline constexpr const char* kFileQuit = "file.quit";
 
 inline constexpr const char* kViewFit = "view.fit";
+inline constexpr const char* kViewFitWidth = "view.fitWidth";
 inline constexpr const char* kViewActual = "view.actual";
+inline constexpr const char* kViewZoomIn = "view.zoomIn";
+inline constexpr const char* kViewZoomOut = "view.zoomOut";
 inline constexpr const char* kViewBefore = "view.before";
 inline constexpr const char* kViewAfter = "view.after";
 inline constexpr const char* kViewLivePreview = "view.livePreview";

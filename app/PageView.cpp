@@ -15,8 +15,9 @@
 #include <cmath>
 
 namespace {
-constexpr double kMinScale = 0.02;
-constexpr double kMaxScale = 64.0;
+constexpr double kMinScale = PageView::kMinZoom;
+constexpr double kMaxScale = PageView::kMaxZoom;
+constexpr double kZoomStepFactor = 1.25;
 }  // namespace
 
 PageView::PageView(QWidget* parent)
@@ -130,9 +131,46 @@ void PageView::fitToWindow() {
     update();
 }
 
+void PageView::fitToWidth() {
+    if (image_.isNull() || width() <= 0 || height() <= 0) {
+        update();
+        return;
+    }
+    QRectF bounds(0, 0, image_.width(), image_.height());
+    for (const OverlayRect& overlay : overlays_) bounds = bounds.united(overlay.rect);
+    if (bounds.width() <= 0.0) return;
+    const double sx = static_cast<double>(width()) / bounds.width();
+    scale_ = std::clamp(sx * 0.97, kMinScale, kMaxScale);
+    const double scaledH = bounds.height() * scale_;
+    const double topY =
+        scaledH <= height() ? (height() - scaledH) / 2.0 : 12.0;
+    offset_ = QPointF((width() - bounds.width() * scale_) / 2.0 - bounds.left() * scale_,
+                      topY - bounds.top() * scale_);
+    emit zoomChanged(scale_);
+    emit viewChanged();
+    update();
+}
+
 void PageView::actualSize() {
     if (image_.isNull()) return;
     setScaleAround(1.0, QPointF(width() / 2.0, height() / 2.0));
+}
+
+void PageView::setZoom(double scale) {
+    if (image_.isNull() || !std::isfinite(scale)) return;
+    const double clamped = std::clamp(scale, kMinScale, kMaxScale);
+    if (std::fabs(clamped - scale_) < 1e-6) return;
+    setScaleAround(clamped, QPointF(width() / 2.0, height() / 2.0));
+}
+
+void PageView::zoomIn() {
+    if (image_.isNull()) return;
+    setScaleAround(scale_ * kZoomStepFactor, QPointF(width() / 2.0, height() / 2.0));
+}
+
+void PageView::zoomOut() {
+    if (image_.isNull()) return;
+    setScaleAround(scale_ / kZoomStepFactor, QPointF(width() / 2.0, height() / 2.0));
 }
 
 void PageView::setScaleAround(double newScale, const QPointF& anchor) {

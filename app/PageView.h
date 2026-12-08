@@ -33,6 +33,9 @@ public:
         QPainterPath path;
         QColor color;
     };
+    static constexpr double kMinZoom = 0.01;  // 1%
+    static constexpr double kMaxZoom = 64.0;  // 6400%
+
     explicit PageView(QWidget* parent = nullptr);
 
     librexpress::ui::EmptyState* emptyState() const { return emptyState_; }
@@ -70,7 +73,11 @@ public:
 
 public slots:
     void fitToWindow();
+    void fitToWidth();
     void actualSize();
+    void setZoom(double scale);
+    void zoomIn();
+    void zoomOut();
 
 signals:
     /** Position under the cursor in image pixels (fractional), or (-1, -1) when off the page. */
