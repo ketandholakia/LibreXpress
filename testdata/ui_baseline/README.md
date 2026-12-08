@@ -17,3 +17,11 @@ About, Profile editor, and Page boxes dialogs), generated with:
 
     set LX_PHASE1_GRAB_DIR=testdata\ui_baseline
     build\theme_test.exe
+
+`phase2-light/` and `phase2-dark/` hold the Phase 2 (Lucide icons, ActionRegistry, grouped toolbar,
+Before/After SegmentedControl) screenshots in Light and Dark themes (Icons only, Icons and text,
+Compact, 1280 px width, 200% HiDPI toolbar, Before/After, Live Preview on/off, disabled states),
+generated with:
+
+    set LX_PHASE2_GRAB_DIR=testdata\ui_baseline
+    build\segmented_control_test.exe
