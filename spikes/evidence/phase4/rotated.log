@@ -1,0 +1,12 @@
+page=1 rotate? trim before=[17.000 15.000 254.000 355.000] after=[47.000 35.000 284.000 375.000] bleed after=[38.496 26.496 292.504 383.504] crop after=[0.000 0.000 320.000 420.000]
+page=1 preflight bleed-missing before=0 after=0 bleed-box-small before=0 after=0
+page=1 inside region pixels before=474x680 after=474x680 plateNames before: Cyan Magenta Yellow Black after: Cyan Magenta Yellow Black
+page=1 inside-trim comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip bottomLeft size=16x16 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip bottom size=474x16 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip bottomRight size=16x16 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip left size=16x680 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip right size=16x680 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip topLeft size=16x16 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip top size=474x16 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=
+page=1 strip topRight size=16x16 comparable=1 worstPlate=Black worstDiffPercent=0.000000 note=

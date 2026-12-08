@@ -1,0 +1,6 @@
+pdf=testdata/phase4_bleed_cases.pdf page=1 truncated=0
+geometry: available=1 crop=[0.000 0.000 200.000 200.000] trim=[0.000 0.000 200.000 200.000] bleed=[0.000 0.000 200.000 200.000] media=[0.000 0.000 200.000 200.000] hasTrim=1 hasBleed=1
+obj id=0 kind=Path bounds=[0.000 0.000 200.000 200.000] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=1 kind=Text bounds=[6.800 12.180 120.000 29.460] op=0 alpha=1.00 fill=DeviceCMYK[0.00,0.00,0.00,1.00] stroke=-
+finding bleed-box-small ids=[] msg=BleedBox extends only 0.0 mm beyond the trim (minimum 3.0 mm)
+finding bleed-missing ids=[0] msg=1 object reaches the trim edge but does not extend 3.0 mm into the bleed

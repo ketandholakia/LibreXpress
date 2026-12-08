@@ -133,6 +133,93 @@ void names(const pdffix::PageSeparation& sep) {
     for (const auto& plane : sep.planes)
         std::printf(" %s", plane.name.c_str());
 }
+
+// Part A check (b): each bleed strip/corner of the mirrored output must equal the
+// mirrored inside strip of the same render (compareMirroredPlateRegions). Regions
+// are computed in crop-relative points and rounded to pixels; rounded rect sizes
+// are shrunk to the common part when rounding disagrees by a pixel.
+void checkMirroredStrips(pdffix::PdfSeparationEngine& engine, int page,
+                         const pdffix::PageGeometry& geometry, const std::string& errorPrefix) {
+    const float scale = 2.f;
+    const float* t = geometry.trim;
+    const float* b = geometry.bleed;
+    if (!geometry.hasTrim || !geometry.hasBleed) {
+        std::printf("page=%d strips skipped (no trim/bleed)\n", page + 1);
+        return;
+    }
+    pdffix::PageSeparation render;
+    std::string error;
+    if (!engine.extractRegion(page, 0.f, 0.f, geometry.cropWidthPt, geometry.cropHeightPt,
+                              scale, &render, &error)) {
+        std::printf("page=%d strips render failed: %s\n", page + 1, error.c_str());
+        return;
+    }
+    auto px = [scale](float point) { return static_cast<int>(std::lround(point * scale)); };
+    auto shrink = [](pdffix::PlatePixelRect a, pdffix::PlatePixelRect r) {
+        const int w = std::min(a.width, r.width), h = std::min(a.height, r.height);
+        a.width = r.width = w;
+        a.height = r.height = h;
+        return std::make_pair(a, r);
+    };
+    // The raster grid cannot place the trim line exactly on a pixel boundary
+    // (217.008 pt render as 434 px: scale 1.999926), so the pixel adjacent to the
+    // trim edge catches an antialiasing sliver of the box edge (one 240-vs-255
+    // column) that is a raster artifact, not a mirror difference. Both rects are
+    // therefore inset by one pixel on the sides touching the trim line.
+    auto inset = [](pdffix::PlatePixelRect source, pdffix::PlatePixelRect target,
+                    bool insetX, bool xAtMin, bool insetY, bool yAtMin) {
+        if (insetX) {
+            if (xAtMin) { source.x += 1; source.width -= 1; target.width -= 1; }
+            else { source.width -= 1; target.x += 1; target.width -= 1; }
+        }
+        if (insetY) {
+            if (yAtMin) { source.y += 1; source.height -= 1; target.height -= 1; }
+            else { source.height -= 1; target.y += 1; target.height -= 1; }
+        }
+        return std::make_pair(source, target);
+    };
+    auto rect = [&](float x0, float y0, float x1, float y1) {
+        pdffix::PlatePixelRect r;
+        r.x = px(x0); r.y = px(y0);
+        r.width = px(x1) - r.x; r.height = px(y1) - r.y;
+        return r;
+    };
+    // Each across-the-edge axis is inset by one pixel; along-the-edge axes of the
+    // plain strips are not (corners inset both axes: both are across an edge).
+    auto compare = [&](const char* what, bool flipX, bool flipY,
+                       bool insetX, bool xAtMin, bool insetY, bool yAtMin,
+                       float sx0, float sy0, float sx1, float sy1,
+                       float tx0, float ty0, float tx1, float ty1) {
+        auto pair = inset(rect(sx0, sy0, sx1, sy1), rect(tx0, ty0, tx1, ty1),
+                          insetX, xAtMin, insetY, yAtMin);
+        const auto result = pdffix::compareMirroredPlateRegions(render, pair.first, pair.second,
+                                                                flipX, flipY, 0);
+        std::printf("page=%d strip %s size=%dx%d comparable=%d worstPlate=%s "
+                    "worstDiffPercent=%.6f note=%s\n",
+            page + 1, what, pair.first.width, pair.first.height, result.comparable,
+            result.worstPlane.c_str(), result.worstDiffPercent, result.note.c_str());
+    };
+    const float lb = t[0] - b[0], bb = t[1] - b[1], rb = b[2] - t[2], tb = b[3] - t[3];
+    // Bottom-left / bottom / bottom-right.
+    compare("bottomLeft", true, true, true, true, true, true,
+            t[0], t[1], t[0] + lb, t[1] + bb, b[0], b[1], t[0], t[1]);
+    compare("bottom", false, true, false, true, true, true,
+            t[0], t[1], t[2], t[1] + bb, t[0], b[1], t[2], t[1]);
+    compare("bottomRight", true, true, true, false, true, true,
+            t[2] - rb, t[1], t[2], t[1] + bb, t[2], b[1], b[2], t[1]);
+    // Left / right.
+    compare("left", true, false, true, true, false, true,
+            t[0], t[1], t[0] + lb, t[3], b[0], t[1], t[0], t[3]);
+    compare("right", true, false, true, false, false, true,
+            t[2] - rb, t[1], t[2], t[3], t[2], t[1], b[2], t[3]);
+    // Top-left / top / top-right.
+    compare("topLeft", true, true, true, true, true, false,
+            t[0], t[3] - tb, t[0] + lb, t[3], b[0], t[3], t[0], b[3]);
+    compare("top", false, true, false, true, true, false,
+            t[0], t[3] - tb, t[2], t[3], t[0], t[3], t[2], b[3]);
+    compare("topRight", true, true, true, false, true, false,
+            t[2] - rb, t[3] - tb, t[2], t[3], t[2], t[3], b[2], b[3]);
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -195,6 +282,7 @@ int main(int argc, char** argv) {
         std::printf("page=%d inside-trim comparable=%d worstPlate=%s worstDiffPercent=%.6f note=%s\n",
             page+1,compared.comparable,compared.worstPlane.c_str(),compared.worstDiffPercent,
             compared.note.c_str());
+        checkMirroredStrips(result, page, newGeometry, "mirrored strips");
     }
     return 0;
 }

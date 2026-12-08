@@ -1,0 +1,14 @@
+pdf=C:\Users\Ketan\AppData\Local\Temp\opencode\phase4_bleed_spike\cases-mirrored.pdf page=1 truncated=0
+geometry: available=1 crop=[0.000 0.000 217.008 217.008] trim=[8.504 8.504 208.504 208.504] bleed=[0.000 0.000 217.008 217.008] media=[0.000 0.000 217.008 217.008] hasTrim=1 hasBleed=1
+obj id=0 kind=Path bounds=[-0.000 208.504 8.504 217.008] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=1 kind=Path bounds=[-0.000 8.504 8.504 208.504] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=2 kind=Text bounds=[-0.000 20.684 1.704 37.964] op=0 alpha=1.00 fill=DeviceCMYK[0.00,0.00,0.00,1.00] stroke=-
+obj id=3 kind=Path bounds=[-0.000 0.000 8.504 8.504] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=4 kind=Path bounds=[8.504 208.504 208.504 217.008] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=5 kind=Path bounds=[8.504 0.000 208.504 8.504] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=6 kind=Path bounds=[208.504 208.504 217.008 217.008] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=7 kind=Path bounds=[208.504 8.504 217.008 208.504] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=8 kind=Path bounds=[208.504 0.000 217.008 8.504] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=9 kind=Path bounds=[8.504 8.504 208.504 208.504] op=0 alpha=1.00 fill=Separation(DeviceCMYK,SpotBlue):SpotBlue[1.00] stroke=-
+obj id=10 kind=Text bounds=[15.304 20.684 128.504 37.964] op=0 alpha=1.00 fill=DeviceCMYK[0.00,0.00,0.00,1.00] stroke=-
+finding bleed-missing ids=[9] msg=1 object reaches the trim edge but does not extend 3.0 mm into the bleed

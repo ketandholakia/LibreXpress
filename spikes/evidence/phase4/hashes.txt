@@ -1,1 +1,1 @@
-original PDFs checked=30 mismatches=0
+original PDFs checked=30 mismatches=0 (re-checked 2026-12-08 against phase2_hashes_before.csv)

@@ -51,4 +51,55 @@ PlaneComparison comparePlateRegions(const PageSeparation& before, PlatePixelRect
     }
     return comparePlates(a, b, level);
 }
+
+PlaneComparison compareMirroredPlateRegions(const PageSeparation& render, PlatePixelRect source,
+                                            PlatePixelRect target, bool flipX, bool flipY,
+                                            int level) {
+    PlaneComparison invalid;
+    if (!flipX && !flipY) return comparePlateRegions(render, source, render, target, level);
+    if (source.width <= 0 || source.height <= 0 || source.width != target.width ||
+        source.height != target.height || source.x < 0 || source.y < 0 || target.x < 0 ||
+        target.y < 0 || source.x > render.widthPx - source.width ||
+        source.y > render.heightPx - source.height ||
+        target.x > render.widthPx - target.width || target.y > render.heightPx - target.height) {
+        invalid.note = "The mirror comparison rectangles differ or are outside the render.";
+        return invalid;
+    }
+    PageSeparation a;
+    a.widthPx = source.width;
+    a.heightPx = source.height;
+    for (const InkPlane& plane : render.planes) {
+        if (plane.pixels.size() != static_cast<size_t>(render.widthPx) * render.heightPx) {
+            invalid.note = "A render plate has invalid pixel data.";
+            return invalid;
+        }
+        InkPlane flipped = plane;
+        flipped.pixels.clear();
+        flipped.pixels.reserve(static_cast<size_t>(source.width) * source.height);
+        for (int y = 0; y < source.height; ++y) {
+            const int sy = flipY ? source.height - 1 - y : y;
+            for (int x = 0; x < source.width; ++x) {
+                const int sx = flipX ? source.width - 1 - x : x;
+                flipped.pixels.push_back(
+                    plane.pixels[static_cast<size_t>(source.y + sy) * render.widthPx +
+                                 source.x + sx]);
+            }
+        }
+        a.planes.push_back(std::move(flipped));
+    }
+    PageSeparation b;
+    b.widthPx = target.width;
+    b.heightPx = target.height;
+    for (const InkPlane& plane : render.planes) {
+        InkPlane cropped = plane;
+        cropped.pixels.clear();
+        cropped.pixels.reserve(static_cast<size_t>(target.width) * target.height);
+        for (int y = target.y; y < target.y + target.height; ++y) {
+            const auto first = plane.pixels.begin() + static_cast<size_t>(y) * render.widthPx + target.x;
+            cropped.pixels.insert(cropped.pixels.end(), first, first + target.width);
+        }
+        b.planes.push_back(std::move(cropped));
+    }
+    return comparePlates(a, b, level);
+}
 } // namespace pdffix

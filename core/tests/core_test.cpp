@@ -74,6 +74,42 @@ static void testPlateRegionComparison() {
     CHECK(!comparePlateRegions(before, {0, 0, 4, 1}, after, {1, 0, 4, 1}, 0).comparable);
 }
 
+static void testMirroredRegionComparison() {
+    // One plane, asymmetric pixels so every flip direction is observable.
+    PageSeparation render;
+    render.widthPx = 4;
+    render.heightPx = 2;
+    render.pageWidthPt = 4.f;
+    render.pageHeightPt = 2.f;
+    render.planes.push_back(makePlane(kInkCyan, "Cyan", {0.f, 1.f, 1.f}, {10, 20, 30, 40,
+                                                                          1, 2, 3, 4}));
+    // flipX of the left half {10,20} equals the right half {30,40} reversed only
+    // when the halves mirror each other; first prove a mismatch reports a diff.
+    auto mismatch = compareMirroredPlateRegions(render, {0, 0, 2, 1}, {2, 0, 2, 1}, true, false, 0);
+    CHECK(mismatch.comparable && mismatch.worstDiffPercent > 0.f);
+    // Symmetric render: identical rows {30,40,40,30} — flipX of {30,40} equals
+    // {40,30} and flipY of the top row equals the bottom row.
+    render.planes[0].pixels = {30, 40, 40, 30, 30, 40, 40, 30};
+    auto flipX = compareMirroredPlateRegions(render, {0, 0, 2, 1}, {2, 0, 2, 1}, true, false, 0);
+    CHECK(flipX.comparable && flipX.worstDiffPercent == 0.f);
+    // flipY: top row mirrored equals the bottom row.
+    auto flipY = compareMirroredPlateRegions(render, {0, 0, 4, 1}, {0, 1, 4, 1}, false, true, 0);
+    CHECK(flipY.comparable && flipY.worstDiffPercent == 0.f);
+    // flipXY: pixel {0,0} mirrored equals pixel {3,1}.
+    auto flipXY = compareMirroredPlateRegions(render, {0, 0, 1, 1}, {3, 1, 1, 1}, true, true, 0);
+    CHECK(flipXY.comparable && flipXY.worstDiffPercent == 0.f);
+    // Asymmetric bottom row still mismatches under flipY.
+    render.planes[0].pixels = {30, 40, 40, 30, 1, 2, 3, 4};
+    CHECK(compareMirroredPlateRegions(render, {0, 0, 4, 1}, {0, 1, 4, 1}, false, true, 0)
+              .worstDiffPercent > 0.f);
+    // Without flips it degenerates to the plain region compare.
+    auto plain = compareMirroredPlateRegions(render, {0, 0, 2, 1}, {0, 0, 2, 1}, false, false, 0);
+    CHECK(plain.comparable && plain.worstDiffPercent == 0.f);
+    // Size and bounds validation still applies.
+    CHECK(!compareMirroredPlateRegions(render, {0, 0, 2, 1}, {2, 0, 3, 1}, true, false, 0).comparable);
+    CHECK(!compareMirroredPlateRegions(render, {0, 0, 2, 2}, {3, 0, 2, 2}, true, false, 0).comparable);
+}
+
 static void testCompositeBasic() {
     PageSeparation page = makePage();
     std::vector<PlateState> states(page.planes.size());
@@ -1460,6 +1496,7 @@ int main(int argc, char** argv) {
     }
     testCompositeBasic();
     testPlateRegionComparison();
+    testMirroredRegionComparison();
     testHideAndSolo();
     testTacHighlight();
     testBadInput();
