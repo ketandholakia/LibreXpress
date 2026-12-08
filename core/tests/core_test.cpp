@@ -505,8 +505,9 @@ static void testGeometryChecks() {
     CHECK(font && font->message.find("Helvetica") != std::string::npos);
     CHECK(font && font->message.find("Arial") == std::string::npos && font->message.find("T3") == std::string::npos);
     CHECK(findCode(r, "bleed-box-small"));
-    const PreflightFinding* miss = findCode(r, "bleed-missing");
-    CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    // `edge` stops at the left trim edge, but `full` reaches 10 pt beyond it and spans
+    // the edge object's extent, so the coverage-aware rule no longer reports it.
+    CHECK(!findCode(r, "bleed-missing"));
     CHECK(!findCode(r, "no-trim-box") && !findCode(r, "no-bleed-box"));
 
     lim.minBleedPt = 0;  // bleed checks off
@@ -523,6 +524,132 @@ static void testGeometryChecks() {
     PageGeometry unavailable;  // e.g. not a PDF
     CHECK(!findCode(runPreflight(page, PreflightLimits(), &unavailable), "no-trim-box"));
     CHECK(!findCode(runPreflight(page, PreflightLimits(), nullptr), "no-trim-box"));
+}
+
+// Coverage-aware bleed-missing: an edge object that stops at a trim edge is fine when
+// OTHER painting objects reach the required depth beyond that edge and cover its extent
+// along the edge (what mirrored automatic-bleed copies do).
+static void testBleedCoverage() {
+    PageGeometry g;
+    g.available = true;
+    g.hasTrim = true; g.hasBleed = true;
+    const float trim[4] = {100, 100, 500, 400};
+    const float bleed[4] = {90, 90, 510, 410};  // 10 pt beyond trim: the box check passes
+    for (int i = 0; i < 4; ++i) { g.trim[i] = trim[i]; g.bleed[i] = bleed[i]; }
+    PreflightLimits lim;
+    lim.minBleedPt = 10.f;  // round numbers: a cover must reach x0 <= 90.5 / x1 >= 509.5
+
+    auto report = [&](const std::vector<PageObject>& objects) {
+        PageObjects page;
+        page.objects = objects;
+        for (size_t i = 0; i < page.objects.size(); ++i) page.objects[i].id = static_cast<int>(i);
+        return runPreflight(page, lim, &g);
+    };
+    auto edge = [&](float x0, float y0, float x1, float y1) {
+        PageObject o = pathObject(x0, y0, x1, y1);
+        o.fill = cmyk(0, 1, 1, 0);
+        return o;
+    };
+
+    // Edge object on the left trim edge, short there only.
+    // 1) Full-width covering objects: no finding.
+    {
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250)};
+        objects.push_back(edge(90, 90, 510, 410));  // full-bleed background
+        CHECK(!findCode(report(objects), "bleed-missing"));
+        // Same with two strips that together span the edge object's y extent.
+        objects.resize(1);
+        objects.push_back(edge(90, 140, 110, 200));
+        objects.push_back(edge(90, 200, 110, 260));
+        CHECK(!findCode(report(objects), "bleed-missing"));
+    }
+    // 2) Partial coverage with a gap above tolerance: finding.
+    {
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250),
+                                           edge(90, 140, 110, 190), edge(90, 220, 110, 260)};
+        const std::vector<PreflightFinding> findings = report(objects);
+        const PreflightFinding* miss = findCode(findings, "bleed-missing");
+        CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    }
+    // 3) Covering object that does not reach the required depth: finding. The
+    // cover itself crosses the trim edge but stops inside the bleed, so both
+    // objects are listed.
+    {
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250), edge(95, 90, 510, 410)};
+        const std::vector<PreflightFinding> findings = report(objects);
+        const PreflightFinding* miss = findCode(findings, "bleed-missing");
+        CHECK(miss && miss->objectIds.size() == 2 && miss->objectIds[0] == 0 && miss->objectIds[1] == 1);
+    }
+    // 4) An edge object with no other painting objects: finding.
+    {
+        const std::vector<PreflightFinding> findings = report({edge(100, 150, 200, 250)});
+        const PreflightFinding* miss = findCode(findings, "bleed-missing");
+        CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    }
+    // 5) Corner cases.
+    {   // Depth exactly at the tolerance boundary (9.5 pt beyond) still covers...
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250), edge(90.5f, 140, 110, 260)};
+        CHECK(!findCode(report(objects), "bleed-missing"));
+        // ...0.1 pt short of it does not.
+        objects[1] = edge(90.6f, 140, 110, 260);
+        CHECK(findCode(report(objects), "bleed-missing"));
+    }
+    {   // Spans abutting within the 0.5 pt tolerance merge into one coverage...
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250),
+                                           edge(90, 140, 110, 200), edge(90, 200.4f, 110, 260)};
+        CHECK(!findCode(report(objects), "bleed-missing"));
+        // ...a 0.6 pt gap between them stays a finding.
+        objects[2] = edge(90, 200.6f, 110, 260);
+        CHECK(findCode(report(objects), "bleed-missing"));
+    }
+    {   // A white cover paints nothing and does not count.
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250)};
+        PageObject white = edge(90, 90, 510, 410);
+        white.fill = cmyk(0, 0, 0, 0);
+        objects.push_back(white);
+        const std::vector<PreflightFinding> findings = report(objects);
+        const PreflightFinding* miss = findCode(findings, "bleed-missing");
+        CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    }
+    {   // A stroke-only cover counts.
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250)};
+        PageObject stroked = edge(90, 90, 510, 410);
+        stroked.fill = ObjColor();
+        stroked.stroke = cmyk(0, 0, 0, 1);
+        objects.push_back(stroked);
+        CHECK(!findCode(report(objects), "bleed-missing"));
+    }
+    {   // An object does not cover itself: it reaches beyond the left edge but is
+        // short on the right edge with no other painting objects.
+        const std::vector<PreflightFinding> findings = report({edge(90, 150, 500, 250)});
+        const PreflightFinding* miss = findCode(findings, "bleed-missing");
+        CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    }
+    {   // A cover on the far side of the page does not cover this edge.
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250), edge(300, 90, 510, 410)};
+        CHECK(findCode(report(objects), "bleed-missing"));
+    }
+    {   // Coverage that misses one end of the edge object's extent: finding.
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250), edge(90, 160, 110, 240)};
+        CHECK(findCode(report(objects), "bleed-missing"));
+    }
+    {   // Images and shadings paint without fill/stroke and count as coverage.
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250)};
+        PageObject image = pathObject(90, 90, 510, 410);
+        image.kind = ObjKind::Image;
+        objects.push_back(image);
+        CHECK(!findCode(report(objects), "bleed-missing"));
+        objects[1] = pathObject(90, 90, 510, 410);
+        objects[1].kind = ObjKind::Shading;
+        CHECK(!findCode(report(objects), "bleed-missing"));
+    }
+    {   // Two short objects, only one of them covered: just the uncovered one is listed.
+        std::vector<PageObject> objects = {edge(100, 150, 200, 250), edge(300, 150, 500, 250),
+                                           edge(300, 90, 510, 410)};  // covers object 1 on the right
+        const std::vector<PreflightFinding> findings = report(objects);
+        const PreflightFinding* miss = findCode(findings, "bleed-missing");
+        CHECK(miss && miss->objectIds.size() == 1 && miss->objectIds[0] == 0);
+    }
 }
 
 static void testPreflightProfiles() {
@@ -1348,6 +1475,7 @@ int main(int argc, char** argv) {
     testPreflight();
     testPreflightDocument();
     testGeometryChecks();
+    testBleedCoverage();
     testPreflightProfiles();
     testNewPreflightRules();
     testSpotUnused();

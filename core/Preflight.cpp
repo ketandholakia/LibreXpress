@@ -508,17 +508,50 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
 
         // Artwork that reaches a trim edge but stops before the required bleed.
+        // An edge object counts as covered on an edge when other painting objects reach
+        // the required depth beyond that edge and their extents along the edge together
+        // cover the short object's extent along it (mirrored automatic-bleed copies do
+        // exactly this while the original edge object itself still stops at trim).
         if (geometry->hasTrim && limits.minBleedPt > 0.f) {
             const float* t = geometry->trim;
             const float eps = 0.5f;
             const float need = limits.minBleedPt;
-            std::vector<int> shortIds;
+            std::vector<const PageObject*> paints;
             for (const PageObject& o : page.objects) {
-                const bool paints = (o.fill.present && !isWhite(o.fill)) || o.stroke.present ||
-                                    o.kind == ObjKind::Image || o.kind == ObjKind::Shading;
-                if (!paints) continue;
-                const bool overlapsX = o.x1 > t[0] + eps && o.x0 < t[2] - eps;
-                const bool overlapsY = o.y1 > t[1] + eps && o.y0 < t[3] - eps;
+                const bool paint = (o.fill.present && !isWhite(o.fill)) || o.stroke.present ||
+                                   o.kind == ObjKind::Image || o.kind == ObjKind::Shading;
+                if (paint) paints.push_back(&o);
+            }
+            // True when the other painting objects reach `need` beyond the trim edge
+            // `line` and their extents along it (y for a vertical edge, x otherwise)
+            // cover [objLo, objHi] via interval union with the eps tolerance.
+            auto edgeCovered = [&](const PageObject& o, float line, bool lowSide, bool alongY) {
+                const float objLo = alongY ? o.y0 : o.x0;
+                const float objHi = alongY ? o.y1 : o.x1;
+                std::vector<std::pair<float, float>> spans;
+                for (const PageObject* c : paints) {
+                    if (c == &o) continue;  // an object does not cover itself
+                    const float nearSide = alongY ? c->x0 : c->y0;
+                    const float farSide = alongY ? c->x1 : c->y1;
+                    const float beyond = lowSide ? line - nearSide : farSide - line;
+                    if (beyond < need - eps) continue;
+                    spans.emplace_back(alongY ? c->y0 : c->x0, alongY ? c->y1 : c->x1);
+                }
+                std::sort(spans.begin(), spans.end());
+                // Sweep with tolerance; the union covers the object when one merged
+                // span reaches from (tolerantly) below objLo to (tolerantly) above objHi.
+                float reach = objLo + eps;
+                for (const auto& span : spans) {
+                    if (span.first > reach) return false;  // gap above tolerance
+                    reach = std::max(reach, span.second + eps);
+                    if (reach >= objHi - eps) return true;
+                }
+                return false;
+            };
+            std::vector<int> shortIds;
+            for (const PageObject* o : paints) {
+                const bool overlapsX = o->x1 > t[0] + eps && o->x0 < t[2] - eps;
+                const bool overlapsY = o->y1 > t[1] + eps && o->y0 < t[3] - eps;
                 auto shortAt = [&](float edge, float objEdge, bool lowSide) {
                     // Object touches/crosses the trim edge...
                     const bool touches = lowSide ? (objEdge <= edge + eps) : (objEdge >= edge - eps);
@@ -526,9 +559,16 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                     const float beyond = lowSide ? (edge - objEdge) : (objEdge - edge);
                     return touches && beyond < need - eps;
                 };
-                const bool hit = (overlapsY && (shortAt(t[0], o.x0, true) || shortAt(t[2], o.x1, false))) ||
-                                 (overlapsX && (shortAt(t[1], o.y0, true) || shortAt(t[3], o.y1, false)));
-                if (hit) shortIds.push_back(o.id);
+                const bool shortL = overlapsY && shortAt(t[0], o->x0, true);
+                const bool shortR = overlapsY && shortAt(t[2], o->x1, false);
+                const bool shortB = overlapsX && shortAt(t[1], o->y0, true);
+                const bool shortT = overlapsX && shortAt(t[3], o->y1, false);
+                if (!(shortL || shortR || shortB || shortT)) continue;
+                const bool covered = (!shortL || edgeCovered(*o, t[0], true, true)) &&
+                                     (!shortR || edgeCovered(*o, t[2], false, true)) &&
+                                     (!shortB || edgeCovered(*o, t[1], true, false)) &&
+                                     (!shortT || edgeCovered(*o, t[3], false, false));
+                if (!covered) shortIds.push_back(o->id);
             }
             if (!shortIds.empty()) {
                 add(Severity::Warning, "bleed-missing",
