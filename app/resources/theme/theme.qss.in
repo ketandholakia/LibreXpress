@@ -1,0 +1,451 @@
+/*
+ * LibreXpress centralized application stylesheet template.
+ * All placeholders are expanded by ThemeManager::renderQss().
+ * Structural metrics, focus rings, and checkbox/radio indicators live in LibreXpressStyle.
+ */
+
+QMainWindow, QDialog, QMessageBox {
+    background-color: @window@;
+    color: @text@;
+}
+
+QMainWindow::separator {
+    background-color: @border@;
+    width: 1px;
+    height: 1px;
+}
+
+QMainWindow::separator:hover {
+    background-color: @accent@;
+}
+
+/* --- Menu bar & menus --------------------------------------------------- */
+
+QMenuBar {
+    background-color: @surface@;
+    color: @text@;
+    border-bottom: 1px solid @border@;
+    padding: 2px 4px;
+    spacing: 2px;
+}
+
+QMenuBar::item {
+    background: transparent;
+    color: @text@;
+    padding: 4px 8px;
+    border-radius: @radiusSm@px;
+}
+
+QMenuBar::item:selected {
+    background-color: @hoverBg@;
+    color: @text@;
+}
+
+QMenuBar::item:pressed {
+    background-color: @pressedBg@;
+    color: @text@;
+}
+
+QMenu {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @border@;
+    padding: 4px 2px;
+}
+
+QMenu::item {
+    padding: 5px 24px 5px 12px;
+    border-radius: @radiusSm@px;
+    margin: 1px 4px;
+}
+
+QMenu::item:selected {
+    background-color: @selectionBg@;
+    color: @selectionText@;
+}
+
+QMenu::item:disabled {
+    color: @textDisabled@;
+    background-color: transparent;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: @separator@;
+    margin: 4px 8px;
+}
+
+/* --- Toolbars & tool buttons ------------------------------------------- */
+
+QToolBar {
+    background-color: @surface@;
+    border: none;
+    border-bottom: 1px solid @border@;
+    padding: 3px 6px;
+    spacing: @spaceXs@px;
+}
+
+QToolBar::separator {
+    width: 1px;
+    background-color: @separator@;
+    margin: 4px 4px;
+}
+
+QToolButton {
+    background-color: transparent;
+    color: @text@;
+    border: 1px solid transparent;
+    border-radius: @radiusSm@px;
+    padding: 3px 7px;
+}
+
+QToolButton:hover {
+    background-color: @hoverBg@;
+    border-color: @border@;
+}
+
+QToolButton:pressed {
+    background-color: @pressedBg@;
+    border-color: @borderStrong@;
+}
+
+QToolButton:checked {
+    background-color: @selectionBg@;
+    color: @selectionText@;
+    border-color: @accent@;
+}
+
+QToolButton:checked:hover {
+    background-color: @pressedBg@;
+    border-color: @accent@;
+}
+
+QToolButton:disabled {
+    color: @textDisabled@;
+    background-color: transparent;
+    border-color: transparent;
+}
+
+/* --- Dock widgets ------------------------------------------------------- */
+
+QDockWidget {
+    color: @text@;
+}
+
+QDockWidget::title {
+    background-color: @surfaceAlt@;
+    color: @text@;
+    border-bottom: 1px solid @border@;
+    padding: 5px 8px;
+    font-weight: 600;
+    text-align: left;
+}
+
+/* --- Tabs --------------------------------------------------------------- */
+
+QTabWidget::pane {
+    background-color: @window@;
+    border: 1px solid @border@;
+    border-top: 1px solid @border@;
+    top: -1px;
+}
+
+QTabBar::tab {
+    background-color: @surfaceAlt@;
+    color: @textMuted@;
+    border: 1px solid @border@;
+    border-bottom: none;
+    border-top-left-radius: @radiusSm@px;
+    border-top-right-radius: @radiusSm@px;
+    padding: 4px 10px;
+    margin-right: 2px;
+}
+
+QTabBar::tab:hover:!selected {
+    background-color: @hoverBg@;
+    color: @text@;
+}
+
+QTabBar::tab:selected {
+    background-color: @window@;
+    color: @text@;
+    border-top: 2px solid @accent@;
+    font-weight: 600;
+}
+
+QTabBar::tab:disabled {
+    color: @textDisabled@;
+    background-color: @disabledBg@;
+}
+
+/* --- Buttons ------------------------------------------------------------ */
+
+QPushButton {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @borderStrong@;
+    border-radius: @radiusSm@px;
+    padding: 3px 10px;
+}
+
+QPushButton:hover {
+    background-color: @hoverBg@;
+    border-color: @accent@;
+}
+
+QPushButton:pressed {
+    background-color: @pressedBg@;
+    border-color: @accent@;
+}
+
+QPushButton:focus {
+    border-color: @focusRing@;
+}
+
+QPushButton:default {
+    background-color: @accent@;
+    color: @accentText@;
+    border-color: @accent@;
+    font-weight: 600;
+}
+
+QPushButton:default:hover {
+    background-color: @accentHover@;
+    border-color: @accentHover@;
+}
+
+QPushButton:default:pressed {
+    background-color: @accentPressed@;
+    border-color: @accentPressed@;
+}
+
+QPushButton:checked {
+    background-color: @selectionBg@;
+    color: @selectionText@;
+    border-color: @accent@;
+}
+
+QPushButton:disabled {
+    background-color: @disabledBg@;
+    color: @textDisabled@;
+    border-color: @disabledBorder@;
+}
+
+/* --- Inputs: line edit, text edits, combo box, spin boxes --------------- */
+
+QLineEdit, QPlainTextEdit, QTextEdit, QTextBrowser {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 3px 6px;
+    selection-background-color: @selectionBg@;
+    selection-color: @selectionText@;
+}
+
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
+    border: 1px solid @focusRing@;
+}
+
+QLineEdit:disabled, QPlainTextEdit:disabled, QTextEdit:disabled {
+    background-color: @disabledBg@;
+    color: @textDisabled@;
+    border-color: @disabledBorder@;
+}
+
+/* SpinBox and ComboBox frames and vector arrows are painted by LibreXpressStyle. */
+QAbstractSpinBox QLineEdit {
+    border: none;
+    background: transparent;
+    padding: 0px 2px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @borderStrong@;
+    selection-background-color: @selectionBg@;
+    selection-color: @selectionText@;
+    outline: 0;
+}
+
+/* --- Checkboxes & radio buttons (indicators painted by LibreXpressStyle) - */
+
+QCheckBox, QRadioButton {
+    color: @text@;
+    spacing: 6px;
+}
+
+QCheckBox:disabled, QRadioButton:disabled {
+    color: @textDisabled@;
+}
+
+/* --- Item views: trees, lists, tables, headers -------------------------- */
+
+QTreeView, QTreeWidget, QListView, QListWidget, QTableView, QTableWidget {
+    background-color: @surface@;
+    alternate-background-color: @surfaceAlt@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    outline: 0;
+    gridline-color: @separator@;
+}
+
+QTreeView::item, QListView::item, QTableView::item {
+    padding: 2px 4px;
+}
+
+QTreeView::item:hover, QListView::item:hover, QTableView::item:hover {
+    background-color: @hoverBg@;
+}
+
+QTreeView::item:selected, QListView::item:selected, QTableView::item:selected {
+    background-color: @selectionBg@;
+    color: @selectionText@;
+}
+
+QHeaderView::section {
+    background-color: @surfaceAlt@;
+    color: @textMuted@;
+    border: none;
+    border-right: 1px solid @separator@;
+    border-bottom: 1px solid @border@;
+    padding: 4px 6px;
+    font-weight: 600;
+}
+
+QHeaderView::section:last {
+    border-right: none;
+}
+
+QTableCornerButton::section {
+    background-color: @surfaceAlt@;
+    border: none;
+    border-right: 1px solid @separator@;
+    border-bottom: 1px solid @border@;
+}
+
+/* --- Scrollbars --------------------------------------------------------- */
+
+QScrollBar:vertical {
+    background-color: @scrollbarTrack@;
+    width: @scrollbarWidth@px;
+    margin: 0px;
+}
+
+QScrollBar::handle:vertical {
+    background-color: @scrollbarThumb@;
+    min-height: 28px;
+    border-radius: 4px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background-color: @scrollbarThumbHover@;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: none;
+    height: 0px;
+}
+
+QScrollBar:horizontal {
+    background-color: @scrollbarTrack@;
+    height: @scrollbarWidth@px;
+    margin: 0px;
+}
+
+QScrollBar::handle:horizontal {
+    background-color: @scrollbarThumb@;
+    min-width: 28px;
+    border-radius: 4px;
+    margin: 2px;
+}
+
+QScrollBar::handle:horizontal:hover {
+    background-color: @scrollbarThumbHover@;
+}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+    background: none;
+    width: 0px;
+}
+
+/* --- Group boxes, splitters, progress bars ------------------------------ */
+
+QGroupBox {
+    border: 1px solid @border@;
+    border-radius: @radiusMd@px;
+    margin-top: 8px;
+    padding-top: 8px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 8px;
+    padding: 0 4px;
+    color: @textMuted@;
+    font-weight: 600;
+}
+
+QSplitter::handle {
+    background-color: @separator@;
+}
+
+QSplitter::handle:hover {
+    background-color: @accent@;
+}
+
+QProgressBar {
+    background-color: @surfaceAlt@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    text-align: center;
+    min-height: 16px;
+}
+
+QProgressBar::chunk {
+    background-color: @accent@;
+    border-radius: 3px;
+}
+
+/* --- Status bar & tooltips ---------------------------------------------- */
+
+QStatusBar {
+    background-color: @surface@;
+    color: @text@;
+    border-top: 1px solid @border@;
+}
+
+QStatusBar::item {
+    border: none;
+}
+
+QToolTip {
+    background-color: @tooltipBg@;
+    color: @tooltipText@;
+    border: 1px solid @tooltipBorder@;
+    border-radius: @radiusSm@px;
+    padding: 4px 8px;
+}
+
+/* --- Named application components --------------------------------------- */
+
+QLabel#previewBanner {
+    background-color: @previewBannerBg@;
+    color: @previewBannerText@;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: @radiusSm@px;
+}
+
+QLabel#aboutLogoCard {
+    background-color: #FFFFFF;
+    border: 1px solid @border@;
+    border-radius: @radiusMd@px;
+    padding: 12px;
+}

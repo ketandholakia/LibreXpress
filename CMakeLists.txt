@@ -147,6 +147,12 @@ if(PDFFIX_BUILD_APP)
         app/AboutInfo.cpp
         app/AboutDialog.h
         app/AboutDialog.cpp
+        app/ui/theme/DesignTokens.h
+        app/ui/theme/OverlayColors.h
+        app/ui/theme/LibreXpressStyle.h
+        app/ui/theme/LibreXpressStyle.cpp
+        app/ui/theme/ThemeManager.h
+        app/ui/theme/ThemeManager.cpp
         app/resources/librexpress.qrc
         app/PageView.h
         app/PageView.cpp
@@ -201,6 +207,20 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ui_smoke_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:ui_smoke_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Phase 1 design system, accessibility contrast, persistence and rendering-independence tests.
+        qt_add_executable(theme_test app/tests/theme_test.cpp)
+        target_link_libraries(theme_test PRIVATE librexpress_app)
+        target_compile_definitions(theme_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata"
+            PDFFIX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME theme_test COMMAND theme_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET theme_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:theme_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:theme_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:theme_test>/platforms/qoffscreen.dll")
         endif()
     endif()
 

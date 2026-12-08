@@ -152,10 +152,23 @@ private:
     void chooseCmykProfile();
     void useSimpleCmykDisplay(bool simple);
     void updateCmykLabel();
+    void syncThemeMenuChecks();
+    void syncCanvasMenuChecks();
+    void chooseCustomCanvasColor();
+    void restyleSeverityItems();
     std::shared_ptr<const pdffix::CmykDisplayTransform> cmykDisplay_;
     QString cmykProfilePath_;
     QAction* simpleCmykAction_ = nullptr;
     QLabel* cmykLabel_ = nullptr;
+    QAction* themeLightAction_ = nullptr;
+    QAction* themeDarkAction_ = nullptr;
+    QAction* themeSystemAction_ = nullptr;
+    QAction* canvasNeutralAction_ = nullptr;
+    QAction* canvasDarkAction_ = nullptr;
+    QAction* canvasLightAction_ = nullptr;
+    QAction* canvasWhiteAction_ = nullptr;
+    QAction* canvasCustomAction_ = nullptr;
+    QAction* canvasThemeAction_ = nullptr;
 
     // --- live preview of pending edits ------------------------------------------
     // The original file and engine_ are never touched. Pending rules / fix-ups are applied

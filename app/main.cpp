@@ -14,6 +14,7 @@
 #include "MainWindow.h"
 #include "SettingsMigration.h"
 #include "SplashScreen.h"
+#include "ui/theme/ThemeManager.h"
 
 namespace {
 // The splash stays up at least this long so it does not just flash on a fast start.
@@ -31,6 +32,8 @@ int main(int argc, char* argv[]) {
         QSettings current;
         librexpress::migrateLegacySettings(legacy, current);
     }
+
+    librexpress::ui::ThemeManager::instance().initialize(&app);
 
     QCommandLineParser parser;
     parser.setApplicationDescription("LibreXpress - PDF separation inspector and prepress fix-up tool");

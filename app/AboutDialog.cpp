@@ -29,7 +29,7 @@ AboutDialog::AboutDialog(const QString& mupdfVersion, QWidget* parent) : QDialog
         logo->setPixmap(pixmap);
     }
     logo->setAlignment(Qt::AlignCenter);
-    logo->setStyleSheet(QStringLiteral("background: white; padding: 12px;"));
+    logo->setObjectName(QStringLiteral("aboutLogoCard"));
     layout->addWidget(logo);
 
     auto* tabs = new QTabWidget;

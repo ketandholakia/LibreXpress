@@ -1,6 +1,8 @@
 #include "MainWindow.h"
 
 #include "AboutDialog.h"
+#include "ui/theme/OverlayColors.h"
+#include "ui/theme/ThemeManager.h"
 
 #include "Bleed.h"
 #include "PageView.h"
@@ -10,6 +12,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QColor>
+#include <QColorDialog>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QClipboard>
@@ -69,6 +72,20 @@ enum Column { kColInk = 0, kColSolo = 1, kColCoverage = 2 };
 
 QColor swatchColor(const pdffix::RgbF& rgb) {
     return QColor::fromRgbF(rgb.r, rgb.g, rgb.b);
+}
+
+constexpr int kSeverityRole = Qt::UserRole + 2;
+
+QColor severityColor(pdffix::Severity severity) {
+    const auto& tokens = librexpress::ui::ThemeManager::instance().tokens();
+    switch (severity) {
+        case pdffix::Severity::Error:
+            return tokens.error;
+        case pdffix::Severity::Warning:
+            return tokens.warning;
+        default:
+            return tokens.info;
+    }
 }
 
 }  // namespace
@@ -153,6 +170,7 @@ MainWindow::~MainWindow() {
 void MainWindow::buildUi() {
     view_ = new PageView(this);
     view_->setObjectName(QStringLiteral("pageView"));
+    view_->setCanvasBackground(librexpress::ui::ThemeManager::instance().resolvedCanvasColor());
     setCentralWidget(view_);
 
     // --- menu / toolbar ------------------------------------------------
@@ -297,6 +315,74 @@ void MainWindow::buildUi() {
     simpleCmykAction_ = viewMenu->addAction(tr("&Simple CMYK display (no profile)"));
     simpleCmykAction_->setCheckable(true);
     connect(simpleCmykAction_, &QAction::toggled, this, &MainWindow::useSimpleCmykDisplay);
+
+    viewMenu->addSeparator();
+    {
+        using librexpress::ui::CanvasBackgroundMode;
+        using librexpress::ui::ThemeManager;
+        using librexpress::ui::ThemeMode;
+
+        QMenu* themeMenu = viewMenu->addMenu(tr("&Theme"));
+        themeMenu->setObjectName(QStringLiteral("themeMenu"));
+        auto* themeGroup = new QActionGroup(this);
+        themeGroup->setExclusive(true);
+        auto addThemeAction = [&](const QString& label, const QString& objName, ThemeMode mode) {
+            QAction* action = themeMenu->addAction(label);
+            action->setObjectName(objName);
+            action->setCheckable(true);
+            themeGroup->addAction(action);
+            connect(action, &QAction::triggered, this, [mode]() {
+                ThemeManager::instance().setThemeMode(mode);
+            });
+            return action;
+        };
+        themeLightAction_ = addThemeAction(tr("&Light"), QStringLiteral("actionThemeLight"), ThemeMode::Light);
+        themeDarkAction_ = addThemeAction(tr("&Dark"), QStringLiteral("actionThemeDark"), ThemeMode::Dark);
+        themeSystemAction_ = addThemeAction(tr("&System"), QStringLiteral("actionThemeSystem"), ThemeMode::System);
+        syncThemeMenuChecks();
+
+        QMenu* canvasMenu = viewMenu->addMenu(tr("&Canvas background"));
+        canvasMenu->setObjectName(QStringLiteral("canvasMenu"));
+        auto* canvasGroup = new QActionGroup(this);
+        canvasGroup->setExclusive(true);
+        auto addCanvasAction = [&](const QString& label, const QString& objName, CanvasBackgroundMode mode) {
+            QAction* action = canvasMenu->addAction(label);
+            action->setObjectName(objName);
+            action->setCheckable(true);
+            canvasGroup->addAction(action);
+            connect(action, &QAction::triggered, this, [mode]() {
+                ThemeManager::instance().setCanvasMode(mode);
+            });
+            return action;
+        };
+        canvasNeutralAction_ =
+            addCanvasAction(tr("&Neutral gray"), QStringLiteral("actionCanvasNeutral"), CanvasBackgroundMode::NeutralGray);
+        canvasDarkAction_ =
+            addCanvasAction(tr("&Dark gray"), QStringLiteral("actionCanvasDark"), CanvasBackgroundMode::DarkGray);
+        canvasLightAction_ =
+            addCanvasAction(tr("&Light gray"), QStringLiteral("actionCanvasLight"), CanvasBackgroundMode::LightGray);
+        canvasWhiteAction_ =
+            addCanvasAction(tr("&White"), QStringLiteral("actionCanvasWhite"), CanvasBackgroundMode::White);
+        canvasCustomAction_ = canvasMenu->addAction(tr("&Custom color..."));
+        canvasCustomAction_->setObjectName(QStringLiteral("actionCanvasCustom"));
+        canvasCustomAction_->setCheckable(true);
+        canvasGroup->addAction(canvasCustomAction_);
+        connect(canvasCustomAction_, &QAction::triggered, this, &MainWindow::chooseCustomCanvasColor);
+        canvasThemeAction_ = addCanvasAction(tr("&Follow application theme"), QStringLiteral("actionCanvasTheme"),
+                                             CanvasBackgroundMode::FollowTheme);
+        syncCanvasMenuChecks();
+
+        connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
+                [this](librexpress::ui::ResolvedTheme, ThemeMode) {
+                    syncThemeMenuChecks();
+                    restyleSeverityItems();
+                });
+        connect(&ThemeManager::instance(), &ThemeManager::canvasBackgroundChanged, this,
+                [this](const QColor& color, CanvasBackgroundMode) {
+                    if (view_) view_->setCanvasBackground(color);
+                    syncCanvasMenuChecks();
+                });
+    }
     bar->addWidget(new QLabel(tr(" View "), this));
     bar->addAction(beforeAction_);
     bar->addAction(afterAction_);
@@ -315,6 +401,8 @@ void MainWindow::buildUi() {
     bar->addWidget(new QLabel(tr(" Page "), this));
     pageSpin_ = new QSpinBox(this);
     pageSpin_->setObjectName(QStringLiteral("pageSpin"));
+    pageSpin_->setAccessibleName(tr("Page number"));
+    pageSpin_->setToolTip(tr("Current page number"));
     pageSpin_->setRange(1, 1);
     pageSpin_->setEnabled(false);
     bar->addWidget(pageSpin_);
@@ -698,9 +786,8 @@ void MainWindow::buildUi() {
     cmykLabel_->setTextFormat(Qt::PlainText);
     statusBar()->addPermanentWidget(cmykLabel_);
     previewBanner_ = new QLabel(this);
+    previewBanner_->setObjectName(QStringLiteral("previewBanner"));
     previewBanner_->setTextFormat(Qt::PlainText);
-    previewBanner_->setStyleSheet(QStringLiteral(
-        "QLabel { background:#d97706; color:white; font-weight:bold; padding:1px 8px; }"));
     previewBanner_->hide();
     statusBar()->addPermanentWidget(previewBanner_);
     infoLabel_ = new QLabel(this);
@@ -1322,16 +1409,16 @@ void MainWindow::runPreflightChecks() {
     for (size_t i = 0; i < findings_.size(); ++i) {
         const pdffix::PreflightFinding& f = findings_[i];
         QString prefix;
-        QColor color;
         switch (f.severity) {
-            case pdffix::Severity::Error: ++errors; prefix = tr("Error"); color = QColor(0xC6, 0x28, 0x28); break;
-            case pdffix::Severity::Warning: ++warnings; prefix = tr("Warning"); color = QColor(0xB2, 0x6A, 0x00); break;
-            default: ++infos; prefix = tr("Info"); color = QColor(0x1E, 0x6F, 0xB8); break;
+            case pdffix::Severity::Error: ++errors; prefix = tr("Error"); break;
+            case pdffix::Severity::Warning: ++warnings; prefix = tr("Warning"); break;
+            default: ++infos; prefix = tr("Info"); break;
         }
         auto* item = new QTreeWidgetItem(findingsTree_);
         item->setText(0, prefix + QStringLiteral(": ") + QString::fromStdString(f.message));
-        item->setForeground(0, color);
+        item->setForeground(0, severityColor(f.severity));
         item->setData(0, Qt::UserRole, static_cast<int>(i));
+        item->setData(0, kSeverityRole, static_cast<int>(f.severity));
         item->setToolTip(0, f.objectIds.empty() ? tr("Page-level note")
                                                 : tr("%1 object(s). Double-click to select.").arg(f.objectIds.size()));
     }
@@ -1384,8 +1471,9 @@ void MainWindow::refreshOverlays() {
         const float* boxes[5] = {geometry_.media, geometry_.crop, geometry_.bleed,
                                  geometry_.trim, geometry_.art};
         const bool present[5] = {true, true, geometry_.hasBleed, geometry_.hasTrim, geometry_.hasArt};
-        const QColor colors[5] = {QColor("#ed6a5a"), QColor("#ffa62b"), QColor("#199ae0"),
-                                  QColor("#1aa864"), QColor("#9b58bf")};
+        namespace oc = librexpress::ui::overlay_colors;
+        const QColor colors[5] = {oc::kMediaBox, oc::kCropBox, oc::kBleedBox,
+                                  oc::kTrimBox, oc::kArtBox};
         const QString labels[5] = {tr("Media"), tr("Crop"), tr("Bleed"), tr("Trim"), tr("Art")};
         for (int i = 0; i < 5; ++i) {
             if (present[i] && boxChecks_[i]->isChecked())
@@ -1395,7 +1483,7 @@ void MainWindow::refreshOverlays() {
             const float d = activeProfile_.limits.minSafeMarginPt;
             float safe[4] = {};
             if (pdffix::insetPageBox(geometry_.trim, d, safe))
-                overlays.append({imageRect(safe), QColor("#e0608e"), tr("Safe margin"), Qt::DashLine});
+                overlays.append({imageRect(safe), oc::kSafeMargin, tr("Safe margin"), Qt::DashLine});
         }
     }
     if (dielineCheck_->isChecked()) {
@@ -1416,7 +1504,7 @@ void MainWindow::refreshOverlays() {
             }
             if (match) {
                 const float rect[4] = {object.x0, object.y0, object.x1, object.y1};
-                overlays.append({imageRect(rect), QColor("#ec2990"),
+                overlays.append({imageRect(rect), librexpress::ui::overlay_colors::kTechnicalSpot,
                                  tr("Technical spot"), Qt::DashLine});
             }
         }
@@ -1440,9 +1528,10 @@ void MainWindow::refreshOverlays() {
                 const float bounds[4] = {object.x0, object.y0, object.x1, object.y1};
                 path.addRect(imageRect(bounds));
             }
-            const QColor color = object.kind == pdffix::ObjKind::Text ? QColor("#2c70cf")
-                                 : object.kind == pdffix::ObjKind::Shading ? QColor("#993399")
-                                 : QColor("#188b54");
+            namespace oc = librexpress::ui::overlay_colors;
+            const QColor color = object.kind == pdffix::ObjKind::Text ? oc::kWireframeText
+                                 : object.kind == pdffix::ObjKind::Shading ? oc::kWireframeShading
+                                 : oc::kWireframePath;
             outlines.append({path, color});
         }
     }
@@ -1855,15 +1944,15 @@ void MainWindow::showDocumentReport() {
         node->setData(0, Qt::UserRole + 1, -1);
         for (size_t fi = 0; fi < page.findings.size(); ++fi) {
             const pdffix::PreflightFinding& f = page.findings[fi];
-            QColor color(0x1E, 0x6F, 0xB8);
             QString prefix = tr("Info");
-            if (f.severity == pdffix::Severity::Error) { color = QColor(0xC6, 0x28, 0x28); prefix = tr("Error"); }
-            else if (f.severity == pdffix::Severity::Warning) { color = QColor(0xB2, 0x6A, 0x00); prefix = tr("Warning"); }
+            if (f.severity == pdffix::Severity::Error) { prefix = tr("Error"); }
+            else if (f.severity == pdffix::Severity::Warning) { prefix = tr("Warning"); }
             auto* child = new QTreeWidgetItem(node);
             child->setText(0, prefix + QStringLiteral(": ") + QString::fromStdString(f.message));
-            child->setForeground(0, color);
+            child->setForeground(0, severityColor(f.severity));
             child->setData(0, Qt::UserRole, static_cast<int>(pi));
             child->setData(0, Qt::UserRole + 1, static_cast<int>(fi));
+            child->setData(0, kSeverityRole, static_cast<int>(f.severity));
         }
         node->setExpanded(pe + pw > 0);
     }
@@ -2271,11 +2360,11 @@ void MainWindow::previewBleedInViewer() {
         if (engine->pageGeometry(page, &geometry, &renderError) && geometry.available) {
             QPainter painter(&image);
             const double px = static_cast<double>(separation.widthPx) / separation.pageWidthPt;
-            painter.setPen(QPen(QColor(0xd5, 0x2a, 0x1e), 2));
+            painter.setPen(QPen(librexpress::ui::overlay_colors::kBleedPreviewTrim, 2));
             painter.drawRect(QRectF(geometry.trim[0] * px, geometry.trim[1] * px,
                                     (geometry.trim[2] - geometry.trim[0]) * px,
                                     (geometry.trim[3] - geometry.trim[1]) * px));
-            QPen bleedPen(QColor(0x1e, 0x90, 0xff), 2, Qt::DashLine);
+            QPen bleedPen(librexpress::ui::overlay_colors::kBleedPreviewBleed, 2, Qt::DashLine);
             painter.setPen(bleedPen);
             painter.drawRect(QRectF(geometry.bleed[0] * px, geometry.bleed[1] * px,
                                     (geometry.bleed[2] - geometry.bleed[0]) * px,
@@ -3038,4 +3127,68 @@ void MainWindow::useSimpleCmykDisplay(bool simple) {
     }
     updateCmykLabel();
     recomposite();
+}
+
+void MainWindow::syncThemeMenuChecks() {
+    const auto mode = librexpress::ui::ThemeManager::instance().themeMode();
+    if (themeLightAction_) {
+        QSignalBlocker b(themeLightAction_);
+        themeLightAction_->setChecked(mode == librexpress::ui::ThemeMode::Light);
+    }
+    if (themeDarkAction_) {
+        QSignalBlocker b(themeDarkAction_);
+        themeDarkAction_->setChecked(mode == librexpress::ui::ThemeMode::Dark);
+    }
+    if (themeSystemAction_) {
+        QSignalBlocker b(themeSystemAction_);
+        themeSystemAction_->setChecked(mode == librexpress::ui::ThemeMode::System);
+    }
+}
+
+void MainWindow::syncCanvasMenuChecks() {
+    using librexpress::ui::CanvasBackgroundMode;
+    const auto mode = librexpress::ui::ThemeManager::instance().canvasMode();
+    auto sync = [&](QAction* action, CanvasBackgroundMode target) {
+        if (!action) return;
+        QSignalBlocker b(action);
+        action->setChecked(mode == target);
+    };
+    sync(canvasNeutralAction_, CanvasBackgroundMode::NeutralGray);
+    sync(canvasDarkAction_, CanvasBackgroundMode::DarkGray);
+    sync(canvasLightAction_, CanvasBackgroundMode::LightGray);
+    sync(canvasWhiteAction_, CanvasBackgroundMode::White);
+    sync(canvasCustomAction_, CanvasBackgroundMode::Custom);
+    sync(canvasThemeAction_, CanvasBackgroundMode::FollowTheme);
+}
+
+void MainWindow::chooseCustomCanvasColor() {
+    auto& mgr = librexpress::ui::ThemeManager::instance();
+    const QColor chosen =
+        QColorDialog::getColor(mgr.customCanvasColor(), this, tr("Canvas background color"));
+    if (chosen.isValid()) {
+        mgr.setCustomCanvasColor(chosen);
+    } else {
+        syncCanvasMenuChecks();
+    }
+}
+
+void MainWindow::restyleSeverityItems() {
+    auto recolorItem = [](QTreeWidgetItem* item) {
+        const QVariant v = item->data(0, kSeverityRole);
+        if (!v.isValid()) return;
+        item->setForeground(0, severityColor(static_cast<pdffix::Severity>(v.toInt())));
+    };
+    if (findingsTree_) {
+        for (int i = 0; i < findingsTree_->topLevelItemCount(); ++i) {
+            recolorItem(findingsTree_->topLevelItem(i));
+        }
+    }
+    if (docTree_) {
+        for (int i = 0; i < docTree_->topLevelItemCount(); ++i) {
+            QTreeWidgetItem* pageNode = docTree_->topLevelItem(i);
+            for (int j = 0; j < pageNode->childCount(); ++j) {
+                recolorItem(pageNode->child(j));
+            }
+        }
+    }
 }

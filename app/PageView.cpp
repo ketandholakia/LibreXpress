@@ -1,5 +1,8 @@
 #include "PageView.h"
 
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/OverlayColors.h"
+
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
@@ -14,7 +17,8 @@ constexpr double kMinScale = 0.02;
 constexpr double kMaxScale = 64.0;
 }  // namespace
 
-PageView::PageView(QWidget* parent) : QWidget(parent) {
+PageView::PageView(QWidget* parent)
+    : QWidget(parent), canvasBackground_(librexpress::ui::kCanvasNeutralGray) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAutoFillBackground(false);
@@ -75,6 +79,17 @@ void PageView::setWireframe(bool enabled, const QList<Outline>& outlines) {
     update();
 }
 
+void PageView::setCanvasBackground(const QColor& color) {
+    if (!color.isValid() || color == canvasBackground_) return;
+    canvasBackground_ = color;
+    update();
+}
+
+QRectF PageView::pageWidgetRect() const {
+    if (image_.isNull()) return QRectF();
+    return QRectF(offset_, QSizeF(image_.width() * scale_, image_.height() * scale_));
+}
+
 void PageView::setSelectionRects(const QList<QRectF>& rects) {
     selectionRects_ = rects;
     update();
@@ -129,16 +144,16 @@ QPointF PageView::imagePosAt(const QPointF& widgetPos) const {
 
 void PageView::paintEvent(QPaintEvent*) {
     QPainter painter(this);
-    painter.fillRect(rect(), QColor(0x2b, 0x2d, 0x31));
+    painter.fillRect(rect(), canvasBackground_);
     if (image_.isNull()) {
-        painter.setPen(QColor(0x9a, 0x9d, 0xa3));
+        painter.setPen(librexpress::ui::contrastingTextFor(canvasBackground_));
         painter.drawText(rect(), Qt::AlignCenter, tr("Open a PDF (Ctrl+O), double-click here, or drop it here"));
         return;
     }
 
     // Soft drop shadow so a white page is distinguishable from the background.
     const QRectF pageRect(offset_, QSizeF(image_.width() * scale_, image_.height() * scale_));
-    painter.fillRect(pageRect.translated(3, 3), QColor(0, 0, 0, 90));
+    painter.fillRect(pageRect.translated(3, 3), librexpress::ui::overlay_colors::kPageShadow);
 
     // Smooth when shrinking, crisp pixels when magnifying (so ink edges stay honest).
     painter.setRenderHint(QPainter::SmoothPixmapTransform, scale_ < 1.0);
@@ -181,17 +196,17 @@ void PageView::paintEvent(QPaintEvent*) {
 
     // Overlays: cosmetic pens stay 1-2 screen pixels wide at any zoom.
     if (!hoverRect_.isNull()) {
-        QPen pen(QColor(0xff, 0xd5, 0x4a), 1.0);
+        QPen pen(librexpress::ui::overlay_colors::kHoverOutline, 1.0);
         pen.setCosmetic(true);
         painter.setPen(pen);
         painter.setBrush(Qt::NoBrush);
         painter.drawRect(hoverRect_);
     }
     if (!selectionRects_.isEmpty()) {
-        QPen pen(QColor(0x1e, 0x90, 0xff), 2.0, Qt::DashLine);
+        QPen pen(librexpress::ui::overlay_colors::kSelectionOutline, 2.0, Qt::DashLine);
         pen.setCosmetic(true);
         painter.setPen(pen);
-        painter.setBrush(QColor(0x1e, 0x90, 0xff, 40));
+        painter.setBrush(librexpress::ui::overlay_colors::kSelectionFill);
         for (const QRectF& r : selectionRects_) painter.drawRect(r);
     }
 }

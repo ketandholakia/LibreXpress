@@ -42,6 +42,8 @@ public:
     void setHoverRect(const QRectF& rect);  // null rect = none
     void setOverlays(const QList<OverlayRect>& overlays);
     void setWireframe(bool enabled, const QList<Outline>& outlines);
+    void setCanvasBackground(const QColor& color);
+    QColor canvasBackground() const { return canvasBackground_; }
 
     /**
      * Sharper pixels for part of the page. `rect` is where the detail image sits, in the same
@@ -55,6 +57,7 @@ public:
     const QList<OverlayRect>& overlays() const { return overlays_; }
     bool wireframe() const { return wireframe_; }
     const QList<Outline>& outlines() const { return outlines_; }
+    QRectF pageWidgetRect() const;
 
     /** The part of the base image currently visible in the widget (image pixels, clipped to the image). */
     QRectF visibleImageRect() const;
@@ -102,4 +105,5 @@ private:
     QList<OverlayRect> overlays_;
     QList<Outline> outlines_;
     bool wireframe_ = false;
+    QColor canvasBackground_;
 };
