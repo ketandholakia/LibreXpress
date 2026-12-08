@@ -9,6 +9,10 @@
 #include <QPainterPath>
 #include <QWidget>
 
+namespace librexpress::ui {
+class EmptyState;
+}  // namespace librexpress::ui
+
 /**
  * Pan / zoom canvas for the composited page image.
  *
@@ -30,6 +34,8 @@ public:
         QColor color;
     };
     explicit PageView(QWidget* parent = nullptr);
+
+    librexpress::ui::EmptyState* emptyState() const { return emptyState_; }
 
     /** Replaces the image. When `resetView` is true the page is fitted to the window. */
     void setImage(const QImage& image, bool resetView);
@@ -106,4 +112,5 @@ private:
     QList<Outline> outlines_;
     bool wireframe_ = false;
     QColor canvasBackground_;
+    librexpress::ui::EmptyState* emptyState_ = nullptr;
 };

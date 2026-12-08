@@ -13,6 +13,7 @@
         <file>icons/lucide/download.svg</file>
         <file>icons/lucide/eye.svg</file>
         <file>icons/lucide/eye-off.svg</file>
+        <file>icons/lucide/file-text.svg</file>
         <file>icons/lucide/focus.svg</file>
         <file>icons/lucide/folder-open.svg</file>
         <file>icons/lucide/info.svg</file>
@@ -22,6 +23,7 @@
         <file>icons/lucide/maximize-2.svg</file>
         <file>icons/lucide/monitor.svg</file>
         <file>icons/lucide/moon.svg</file>
+        <file>icons/lucide/move-horizontal.svg</file>
         <file>icons/lucide/paint-bucket.svg</file>
         <file>icons/lucide/palette.svg</file>
         <file>icons/lucide/pen-tool.svg</file>
@@ -34,5 +36,7 @@
         <file>icons/lucide/triangle-alert.svg</file>
         <file>icons/lucide/type.svg</file>
         <file>icons/lucide/zap.svg</file>
+        <file>icons/lucide/zoom-in.svg</file>
+        <file>icons/lucide/zoom-out.svg</file>
     </qresource>
 </RCC>

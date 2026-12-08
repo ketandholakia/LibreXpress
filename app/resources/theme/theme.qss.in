@@ -571,3 +571,140 @@ QToolButton[lxPanelAction="true"]:disabled {
     color: @textDisabled@;
     border-color: @disabledBorder@;
 }
+
+/* --- Phase 4 workspace: EmptyState, StatusInfoBar & ZoomControl --------- */
+
+QFrame#emptyStateCard {
+    background-color: @surface@;
+    border: 1px solid @border@;
+    border-radius: @radiusLg@px;
+}
+
+QLabel[lxEmptyHeading="true"] {
+    color: @text@;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+QLabel[lxEmptyHint="true"] {
+    color: @textMuted@;
+}
+
+QLabel[lxEmptyShortcut="true"] {
+    background-color: @surfaceAlt@;
+    color: @textMuted@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 2px 8px;
+}
+
+QPushButton[lxPrimaryAction="true"] {
+    background-color: @accent@;
+    color: @accentText@;
+    border: 1px solid @accent@;
+    border-radius: @radiusSm@px;
+    padding: 6px 16px;
+    font-weight: 600;
+}
+
+QPushButton[lxPrimaryAction="true"]:hover {
+    background-color: @accentHover@;
+    border-color: @accentHover@;
+}
+
+QPushButton[lxPrimaryAction="true"]:pressed {
+    background-color: @accentPressed@;
+    border-color: @accentPressed@;
+}
+
+QToolButton[lxRecentFile="true"] {
+    background-color: transparent;
+    color: @accent@;
+    border: 1px solid transparent;
+    border-radius: @radiusSm@px;
+    padding: 3px 6px;
+    text-align: left;
+}
+
+QToolButton[lxRecentFile="true"]:hover {
+    background-color: @hoverBg@;
+    border-color: @border@;
+}
+
+QFrame[lxStatusDivider="true"] {
+    background-color: @separator@;
+    max-width: 1px;
+    min-width: 1px;
+}
+
+QLabel[lxStatusSegment="true"] {
+    color: @text@;
+    padding: 0px 4px;
+}
+
+QLabel[lxStatusMuted="true"] {
+    color: @textMuted@;
+    padding: 0px 4px;
+}
+
+QLabel[lxStatusChip="true"] {
+    background-color: @surfaceAlt@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 1px 6px;
+}
+
+QToolButton[lxZoomButton="true"] {
+    background-color: transparent;
+    color: @text@;
+    border: 1px solid transparent;
+    border-radius: @radiusSm@px;
+    padding: 2px 3px;
+}
+
+QToolButton[lxZoomButton="true"]:hover {
+    background-color: @hoverBg@;
+    border-color: @border@;
+}
+
+QToolButton[lxZoomButton="true"]:pressed {
+    background-color: @pressedBg@;
+    border-color: @borderStrong@;
+}
+
+QToolButton[lxZoomButton="true"]:disabled {
+    color: @textDisabled@;
+    background-color: transparent;
+    border-color: transparent;
+}
+
+QSlider[lxZoomSlider="true"]::groove:horizontal {
+    height: 4px;
+    background-color: @surfaceAlt@;
+    border: 1px solid @border@;
+    border-radius: 2px;
+}
+
+QSlider[lxZoomSlider="true"]::sub-page:horizontal {
+    background-color: @accent@;
+    border-radius: 2px;
+}
+
+QSlider[lxZoomSlider="true"]::handle:horizontal {
+    background-color: @surface@;
+    border: 1px solid @borderStrong@;
+    width: 10px;
+    height: 10px;
+    margin: -4px 0px;
+    border-radius: 5px;
+}
+
+QSlider[lxZoomSlider="true"]::handle:horizontal:hover {
+    border-color: @accent@;
+}
+
+QSlider[lxZoomSlider="true"]::handle:horizontal:disabled {
+    background-color: @disabledBg@;
+    border-color: @disabledBorder@;
+}

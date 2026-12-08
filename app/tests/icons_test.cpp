@@ -100,7 +100,9 @@ int main(int argc, char** argv) {
         QStringLiteral("chevron-right"),      QStringLiteral("focus"),
         QStringLiteral("circle-alert"),       QStringLiteral("triangle-alert"),
         QStringLiteral("copy"),               QStringLiteral("download"),
-        QStringLiteral("trash-2"),
+        QStringLiteral("trash-2"),            QStringLiteral("file-text"),
+        QStringLiteral("zoom-in"),            QStringLiteral("zoom-out"),
+        QStringLiteral("move-horizontal"),
     };
     const QStringList discovered = IconProvider::availableIcons();
     CHECK(discovered.size() >= requiredIcons.size());

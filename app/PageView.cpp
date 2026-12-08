@@ -2,11 +2,13 @@
 
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/OverlayColors.h"
+#include "ui/widgets/EmptyState.h"
 
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
 #include <QResizeEvent>
+#include <QVBoxLayout>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -23,10 +25,19 @@ PageView::PageView(QWidget* parent)
     setFocusPolicy(Qt::StrongFocus);
     setAutoFillBackground(false);
     setMinimumSize(320, 240);
+
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    emptyState_ = new librexpress::ui::EmptyState(this);
+    layout->addWidget(emptyState_);
+    connect(emptyState_, &librexpress::ui::EmptyState::doubleClicked, this, [this]() {
+        if (image_.isNull()) emit emptyDoubleClicked();
+    });
 }
 
 void PageView::setImage(const QImage& image, bool resetView) {
     image_ = image;
+    if (emptyState_) emptyState_->setVisible(image_.isNull());
     if (resetView) {
         fitToWindow();
     } else {
@@ -65,6 +76,7 @@ void PageView::clear() {
     hoverRect_ = QRectF();
     overlays_.clear();
     outlines_.clear();
+    if (emptyState_) emptyState_->setVisible(true);
     update();
 }
 
@@ -146,9 +158,7 @@ void PageView::paintEvent(QPaintEvent*) {
     QPainter painter(this);
     painter.fillRect(rect(), canvasBackground_);
     if (image_.isNull()) {
-        painter.setPen(librexpress::ui::contrastingTextFor(canvasBackground_));
-        painter.drawText(rect(), Qt::AlignCenter, tr("Open a PDF (Ctrl+O), double-click here, or drop it here"));
-        return;
+        return;  // EmptyState child widget renders the workspace prompt over canvasBackground_.
     }
 
     // Soft drop shadow so a white page is distinguishable from the background.

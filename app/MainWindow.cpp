@@ -9,6 +9,7 @@
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/widgets/EmptyState.h"
 #include "ui/widgets/InkRowDelegate.h"
 #include "ui/widgets/SegmentedControl.h"
 #include "ui/widgets/ToolbarGroup.h"
@@ -806,6 +807,24 @@ void MainWindow::buildUi() {
     setReadout(tr("No document"));
 
     connect(view_, &PageView::emptyDoubleClicked, this, &MainWindow::chooseFile);
+    if (auto* empty = view_->emptyState()) {
+        empty->setOpenAction(openAction);
+        empty->setRecentFiles(librexpress::ui::EmptyState::loadRecentFiles());
+        connect(empty, &librexpress::ui::EmptyState::recentFileRequested, this,
+                [this](const QString& path) {
+                    if (!QFileInfo::exists(path)) {
+                        librexpress::ui::EmptyState::removeRecentFile(path);
+                        if (auto* e = view_->emptyState()) {
+                            e->setRecentFiles(librexpress::ui::EmptyState::loadRecentFiles());
+                        }
+                        statusBar()->showMessage(
+                            tr("File no longer exists: %1").arg(QDir::toNativeSeparators(path)),
+                            5000);
+                        return;
+                    }
+                    openPath(path);
+                });
+    }
     connect(view_, &PageView::hoverPoint, this, &MainWindow::onHoverPoint);
     connect(view_, &PageView::clickedPoint, this, &MainWindow::onClickedPoint);
     connect(view_, &PageView::zoomChanged, this, [this](double s) {
@@ -856,6 +875,10 @@ void MainWindow::openPath(const QString& path) {
     }
 
     currentPath_ = path;
+    librexpress::ui::EmptyState::recordRecentFile(path);
+    if (auto* empty = view_->emptyState()) {
+        empty->setRecentFiles(librexpress::ui::EmptyState::loadRecentFiles());
+    }
     resetPreviewState();
     docReports_.clear();
     detailTimer_.stop();

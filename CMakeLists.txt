@@ -166,6 +166,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/CollapsibleSection.cpp
         app/ui/widgets/InkRowDelegate.h
         app/ui/widgets/InkRowDelegate.cpp
+        app/ui/widgets/EmptyState.h
+        app/ui/widgets/EmptyState.cpp
         app/ui/panels/OverlaysSection.h
         app/ui/panels/OverlaysSection.cpp
         app/ui/panels/SeparationsPanel.h
