@@ -106,6 +106,12 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+
+    # Pixel-exact guard for the plate compositor (see core/tests/render_golden_test.cpp).
+    add_executable(render_golden_test core/tests/render_golden_test.cpp)
+    target_link_libraries(render_golden_test PRIVATE pdffix_core)
+    target_compile_definitions(render_golden_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME render_golden_test COMMAND render_golden_test)
     if(PDFFIX_HAVE_MUPDF)
         add_executable(phase3_spike spikes/phase3_spike.cpp)
         target_link_libraries(phase3_spike PRIVATE pdffix_core)
@@ -124,13 +130,13 @@ endif()
 
 # --- Qt app ----------------------------------------------------------------
 if(PDFFIX_BUILD_APP)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent PrintSupport)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent PrintSupport Svg)
     qt_standard_project_setup()
     # qt_standard_project_setup() enables AUTOMOC and AUTOUIC but not AUTORCC; the logo and license are .qrc resources.
     set(CMAKE_AUTORCC ON)
 
-    qt_add_executable(LibreXpress WIN32
-        app/main.cpp
+    # All UI code lives in an object library so the executable and the UI tests share it.
+    add_library(librexpress_app OBJECT
         app/MainWindow.h
         app/MainWindow.cpp
         app/SettingsMigration.h
@@ -145,7 +151,11 @@ if(PDFFIX_BUILD_APP)
         app/PageView.h
         app/PageView.cpp
     )
-    target_link_libraries(LibreXpress PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport)
+    target_include_directories(librexpress_app PUBLIC app)
+    target_link_libraries(librexpress_app PUBLIC pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport Qt6::Svg)
+
+    qt_add_executable(LibreXpress WIN32 app/main.cpp)
+    target_link_libraries(LibreXpress PRIVATE librexpress_app)
 
     if(WIN32)
         find_program(PDFFIX_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
@@ -179,6 +189,18 @@ if(PDFFIX_BUILD_APP)
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET splash_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:splash_test>")
+        endif()
+
+        # Builds the whole window offscreen, opens a PDF and exercises every control.
+        qt_add_executable(ui_smoke_test app/tests/ui_smoke_test.cpp)
+        target_link_libraries(ui_smoke_test PRIVATE librexpress_app)
+        target_compile_definitions(ui_smoke_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME ui_smoke_test COMMAND ui_smoke_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET ui_smoke_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ui_smoke_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:ui_smoke_test>/platforms/qoffscreen.dll")
         endif()
     endif()
 

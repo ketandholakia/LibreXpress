@@ -243,10 +243,12 @@ void MainWindow::buildUi() {
 
     // Before / After view of the pending edits (the original file is never changed).
     beforeAction_ = new QAction(tr("Before"), this);
+    beforeAction_->setObjectName(QStringLiteral("actionBefore"));
     beforeAction_->setCheckable(true);
     beforeAction_->setChecked(true);
     beforeAction_->setToolTip(tr("Show the original file."));
     afterAction_ = new QAction(tr("After"), this);
+    afterAction_->setObjectName(QStringLiteral("actionAfter"));
     afterAction_->setCheckable(true);
     afterAction_->setEnabled(false);
     afterAction_->setToolTip(tr("Show the page with all pending rules and fix-ups applied "
@@ -255,6 +257,7 @@ void MainWindow::buildUi() {
     viewGroup->addAction(beforeAction_);
     viewGroup->addAction(afterAction_);
     liveAction_ = new QAction(tr("Live preview"), this);
+    liveAction_->setObjectName(QStringLiteral("actionLive"));
     liveAction_->setCheckable(true);
     liveAction_->setChecked(QSettings().value("view/livePreview", true).toBool());
     liveAction_->setToolTip(tr("Update the After view automatically after every change. "
@@ -351,9 +354,11 @@ void MainWindow::buildUi() {
 
     // --- tabbed left panel -----------------------------------------------
     leftTabs_ = new QTabWidget(this);
+    leftTabs_->setObjectName(QStringLiteral("toolTabs"));
     QWidget* separationsPanel = new QWidget(leftTabs_);
     auto* separationsLayout = new QVBoxLayout(separationsPanel);
     channels_ = new QTreeWidget(separationsPanel);
+    channels_->setObjectName(QStringLiteral("separationsTree"));
     channels_->setColumnCount(3);
     channels_->setHeaderLabels({tr("Ink"), tr("Solo"), tr("Coverage")});
     channels_->setRootIsDecorated(false);
@@ -550,6 +555,7 @@ void MainWindow::buildUi() {
     fixupScope->setWordWrap(true);
     rulesLayout->addWidget(fixupScope);
     fixHairlines_ = new QCheckBox(tr("Thicken hairlines to the profile minimum"), rulesPanel);
+    fixHairlines_->setObjectName(QStringLiteral("fixHairlines"));
     fixBlackText_ = new QCheckBox(tr("Overprint 100% K text"), rulesPanel);
     fixDielines_ = new QCheckBox(tr("Overprint technical die-line spots"), rulesPanel);
     fixSpots_ = new QCheckBox(tr("Apply explicit spot name mappings"), rulesPanel);

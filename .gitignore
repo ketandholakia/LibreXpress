@@ -21,3 +21,4 @@ testdata/preflight_big.pdf
 
 # Overlay/release archives
 pdffix_desktop_v*.zip
+build_dev/
