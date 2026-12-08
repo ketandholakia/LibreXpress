@@ -74,8 +74,10 @@ private slots:
     void saveWithReplacements();
     void previewDocumentFixups();
     void saveDocumentFixups();
+    void previewBleedInViewer();
     pdffix::FixupSelection currentFixupSelection(bool* valid = nullptr);
     void updateFixupReport(const pdffix::FixupReport& report);
+    void updateBleedAmountLabel();
     void onReplaceFinished();
     void convertTextToOutlines();
     void onOutlineFinished();
@@ -227,6 +229,9 @@ private:
     QCheckBox* fixBlackText_ = nullptr;
     QCheckBox* fixDielines_ = nullptr;
     QCheckBox* fixSpots_ = nullptr;
+    QCheckBox* fixBleed_ = nullptr;
+    QComboBox* bleedModeCombo_ = nullptr;
+    QLabel* bleedAmountLabel_ = nullptr;
     QPlainTextEdit* spotMappingEdit_ = nullptr;
     QPlainTextEdit* fixupReportEdit_ = nullptr;
     QPushButton* editProfileButton_ = nullptr;

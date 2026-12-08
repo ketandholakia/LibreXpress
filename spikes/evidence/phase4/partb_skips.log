@@ -1,0 +1,31 @@
+===== bleed_skip_spot_edge.pdf (extend)
+page 1: SKIP Page 1: extend-edges needs one flat process color along every edge (the artwork along the left edge is the spot color "SpotBlue"; the artwork along the bottom edge is the spot color "SpotBlue"; the artwork along the right edge is the spot color "SpotBlue"; the artwork along the top edge is the spot color "SpotBlue")
+Document-wide fix-ups (1 pages)
+bleed: will fix 0 pages, fixed 0, skipped 1. Verified. No page needed bleed; every page was skipped (see reasons).
+  skipped: Page 1: extend-edges needs one flat process color along every edge (the artwork along the left edge is the spot color "SpotBlue"; the artwork along the bottom edge is the spot color "SpotBlue"; the artwork along the right edge is the spot color "SpotBlue"; the artwork along the top edge is the spot color "SpotBlue")
+output spots: SpotBlue
+inside-trim worst=SpotBlue 0.000000%
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: extend-edges needs one flat process color along every edge (the artwork along the left edge is the spot color "SpotBlue"; the artwork along the bottom edge is the spot color "SpotBlue"; the artwork along the right edge is the spot color "SpotBlue"; the artwork along the top edge is the spot color "SpotBlue")
+EXIT 0
+===== bleed_skip_gradient_edge.pdf (extend)
+page 1: SKIP Page 1: extend-edges needs one flat process color along every edge (the artwork along the left edge is not one flat color; the artwork along the bottom edge is not one flat color; the artwork along the right edge is not one flat color; the artwork along the top edge is not one flat color)
+EXIT 1
+===== bleed_skip_bg_plus_fg.pdf (scale)
+page 1: SKIP Page 1: scale artwork needs exactly one painted background and nothing else on the page; this page has 2 painted objects
+EXIT 1
+===== bleed_skip_no_trim.pdf (mirror)
+page 1: SKIP Page 1: no TrimBox; a trim cannot be inferred
+EXIT 1
+===== bleed_skip_already.pdf (mirror)
+page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+EXIT 1
+===== bleed_skip_partial.pdf (mirror)
+page 1: SKIP Page 1: artwork already extends 1.0 pt past the right trim edge; adding bleed would double it
+EXIT 1
+===== bleed_skip_annots.pdf (mirror)
+page 1: SKIP Page 1: the page has annotations; they are not part of the page content and would be clipped or misplaced by the new boxes
+EXIT 1
+===== bleed_skip_pagegroup.pdf (mirror)
+page 1: SKIP Page 1: the page has a page-level transparency group; wrapping the content could change its compositing
+EXIT 1

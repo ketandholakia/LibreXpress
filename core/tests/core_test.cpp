@@ -1814,7 +1814,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         for (const auto& d : plan.pages)
-            std::printf("page %d: %s%s\n", d.page + 1, d.fix ? "FIX" : "SKIP",
+            std::printf("page %d: %s %s\n", d.page + 1, d.fix ? "FIX" : "SKIP",
                         d.fix ? "" : d.reason.c_str());
         FixupCount report;
         if (!applyBleed(argv[2], argv[3], labelFlexoProfile(), mode, &report, &error)) {
@@ -1823,6 +1823,7 @@ int main(int argc, char** argv) {
         }
         FixupReport wrapped;
         wrapped.fixes.push_back(report);
+        wrapped.pages = plan.pages.empty() ? 0 : static_cast<int>(plan.pages.size());
         std::printf("%s", formatFixupReport(wrapped).c_str());
         PdfSeparationEngine check;
         if (check.loadDocument(argv[3], &error)) {
@@ -1831,6 +1832,81 @@ int main(int argc, char** argv) {
                 std::printf("output spots:");
                 for (const auto& name : g.spotNames) std::printf(" %s", name.c_str());
                 std::printf("\n");
+            }
+            // Measured numbers for the evidence report: inside-trim difference
+            // and, for mirror mode, each strip's worst percentage.
+            {
+                PdfSeparationEngine beforeEngine;
+                PageGeometry gBefore;
+                if (beforeEngine.loadDocument(argv[2], &error) &&
+                    beforeEngine.pageGeometry(0, &gBefore, &error) &&
+                    mode != BleedMode::ScaleArtwork) {
+                    constexpr float scale = 2.f;
+                    PageSeparation a, b;
+                    if (beforeEngine.extractRegion(0, gBefore.trim[0], gBefore.trim[1],
+                                                   gBefore.trim[2], gBefore.trim[3], scale,
+                                                   &a, &error) &&
+                        check.extractRegion(0, g.trim[0], g.trim[1], g.trim[2], g.trim[3],
+                                            scale, &b, &error)) {
+                        const int w = std::min(a.widthPx, b.widthPx);
+                        const int h = std::min(a.heightPx, b.heightPx);
+                        const PlaneComparison inside =
+                            comparePlateRegions(a, {0, 0, w, h}, b, {0, 0, w, h}, 0);
+                        std::printf("inside-trim worst=%s %.6f%%\n",
+                                    inside.worstPlane.c_str(), inside.worstDiffPercent);
+                    }
+                }
+            }
+            if (mode == BleedMode::Mirror) {
+                constexpr float scale = 2.f;
+                PageSeparation render;
+                if (check.extractRegion(0, 0.f, 0.f, g.cropWidthPt, g.cropHeightPt,
+                                        scale, &render, &error)) {
+                    auto strip = [&](const char* what, bool flipX, bool flipY,
+                                     pdffix::PlatePixelRect s, pdffix::PlatePixelRect t) {
+                        const PlaneComparison result = compareMirroredPlateRegions(
+                            render, s, t, flipX, flipY, 0);
+                        std::printf("strip %s %.6f%%\n", what, result.worstDiffPercent);
+                    };
+                    auto px = [&](float point) {
+                        return static_cast<int>(std::lround(point * scale));
+                    };
+                    auto rect = [&](float x0, float y0, float x1, float y1) {
+                        pdffix::PlatePixelRect r;
+                        r.x = px(x0); r.y = px(y0);
+                        r.width = px(x1) - r.x; r.height = px(y1) - r.y;
+                        return r;
+                    };
+                    const float* t = g.trim;
+                    const float* b = g.bleed;
+                    const float lb = t[0] - b[0], bb = t[1] - b[1];
+                    const float rb = b[2] - t[2], tb = b[3] - t[3];
+                    auto shrink = [&](pdffix::PlatePixelRect s, pdffix::PlatePixelRect d) {
+                        s.width = d.width = std::min(s.width, d.width);
+                        s.height = d.height = std::min(s.height, d.height);
+                        return std::make_pair(s, d);
+                    };
+                    auto pair = shrink(rect(t[0], t[1], t[0] + lb, t[1] + bb),
+                                       rect(b[0], b[1], t[0], t[1]));
+                    strip("bottomLeft", true, true, pair.first, pair.second);
+                    pair = shrink(rect(t[0], t[1], t[2], t[1] + bb), rect(t[0], b[1], t[2], t[1]));
+                    strip("bottom", false, true, pair.first, pair.second);
+                    pair = shrink(rect(t[2] - rb, t[1], t[2], t[1] + bb),
+                                  rect(t[2], b[1], b[2], t[1]));
+                    strip("bottomRight", true, true, pair.first, pair.second);
+                    pair = shrink(rect(t[0], t[1], t[0] + lb, t[3]), rect(b[0], t[1], t[0], t[3]));
+                    strip("left", true, false, pair.first, pair.second);
+                    pair = shrink(rect(t[2] - rb, t[1], t[2], t[3]), rect(t[2], t[1], b[2], t[3]));
+                    strip("right", true, false, pair.first, pair.second);
+                    pair = shrink(rect(t[0], t[3] - tb, t[0] + lb, t[3]),
+                                  rect(b[0], t[3], t[0], b[3]));
+                    strip("topLeft", true, true, pair.first, pair.second);
+                    pair = shrink(rect(t[0], t[3] - tb, t[2], t[3]), rect(t[0], t[3], t[2], b[3]));
+                    strip("top", false, true, pair.first, pair.second);
+                    pair = shrink(rect(t[2] - rb, t[3] - tb, t[2], t[3]),
+                                  rect(t[2], t[3], b[2], b[3]));
+                    strip("topRight", true, true, pair.first, pair.second);
+                }
             }
             BleedPlan replan;
             const bool replanOk = planBleed(argv[3], labelFlexoProfile(), mode, &replan, &error);

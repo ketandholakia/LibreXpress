@@ -1,0 +1,105 @@
+===== bleed_fix_mirror_spot.pdf (mirror)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, 0% inside-trim plates, every mirrored strip equals the flipped inside strip, preflight clean, spot names unchanged.
+output spots: SpotBlue
+inside-trim worst=SpotBlue 0.000000%
+strip bottomLeft 0.000000%
+strip bottom 0.000000%
+strip bottomRight 5.882353%
+strip left 0.441176%
+strip right 5.882353%
+strip topLeft 5.882353%
+strip top 5.882353%
+strip topRight 11.418685%
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+===== bleed_fix_overprint_edge.pdf (mirror)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, 0% inside-trim plates, every mirrored strip equals the flipped inside strip, preflight clean, spot names unchanged.
+output spots:
+inside-trim worst=Black 0.000000%
+strip bottomLeft 0.000000%
+strip bottom 0.000000%
+strip bottomRight 5.882353%
+strip left 0.000000%
+strip right 5.882353%
+strip topLeft 5.882353%
+strip top 5.882353%
+strip topRight 11.418685%
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+===== bleed_fix_transparency_edge.pdf (mirror)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, 0% inside-trim plates, every mirrored strip equals the flipped inside strip, preflight clean, spot names unchanged.
+output spots: SpotBlue
+inside-trim worst=SpotBlue 0.000000%
+strip bottomLeft 0.000000%
+strip bottom 0.000000%
+strip bottomRight 5.882353%
+strip left 0.000000%
+strip right 5.882353%
+strip topLeft 5.882353%
+strip top 5.882353%
+strip topRight 11.418685%
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+===== bleed_fix_rotated_edge.pdf (mirror)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, 0% inside-trim plates, every mirrored strip equals the flipped inside strip, preflight clean, spot names unchanged.
+output spots:
+inside-trim worst=Black 0.000000%
+strip bottomLeft 0.000000%
+strip bottom 0.620501%
+strip bottomRight 0.000000%
+strip left 0.380623%
+strip right 0.000000%
+strip topLeft 0.000000%
+strip top 0.000000%
+strip topRight 0.000000%
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+===== bleed_mixed_2page.pdf (mirror)
+page 1: FIX 
+page 2: SKIP Page 2: no TrimBox; a trim cannot be inferred
+Document-wide fix-ups (2 pages)
+bleed: will fix 1 pages, fixed 1, skipped 1. Verified. Re-opened the output: boxes re-read, 0% inside-trim plates, every mirrored strip equals the flipped inside strip, preflight clean, spot names unchanged.
+  skipped: Page 2: no TrimBox; a trim cannot be inferred
+output spots: SpotBlue
+inside-trim worst=SpotBlue 0.000000%
+strip bottomLeft 0.000000%
+strip bottom 0.000000%
+strip bottomRight 5.882353%
+strip left 0.000000%
+strip right 5.882353%
+strip topLeft 5.882353%
+strip top 5.882353%
+strip topRight 11.418685%
+replan ok=1 fix=0 skip=2 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+replan page 2: SKIP Page 2: no TrimBox; a trim cannot be inferred
+===== bleed_fix_flat_edges.pdf (extend)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, 0% inside-trim plates, bleed strips filled with the detected flat colors, preflight clean, spot names unchanged.
+output spots:
+inside-trim worst=Black 0.000000%
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+===== bleed_fix_single_bg_rect.pdf (scale)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, the scaled background covers the bleed box, preflight clean, spot names unchanged. The trim content is scaled by design and was not plate-compared.
+output spots:
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed
+===== bleed_fix_single_bg_image.pdf (scale)
+page 1: FIX 
+Document-wide fix-ups (1 pages)
+bleed: will fix 1 pages, fixed 1, skipped 0. Verified. Re-opened the output: boxes re-read, the scaled background covers the bleed box, preflight clean, spot names unchanged. The trim content is scaled by design and was not plate-compared.
+output spots:
+replan ok=1 fix=0 skip=1 error=
+replan page 1: SKIP Page 1: the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed

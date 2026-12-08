@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "Bleed.h"
 #include "PageView.h"
 #include "PreflightReport.h"
 
@@ -39,6 +40,7 @@
 #include <QPlainTextEdit>
 #include <QPdfWriter>
 #include <QPainter>
+#include <QTemporaryDir>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSpinBox>
@@ -446,12 +448,35 @@ void MainWindow::buildUi() {
     spotMappingEdit_->setMaximumHeight(65);
     spotMappingEdit_->setToolTip(tr("Enter exact source and destination names. No automatic spot matching."));
     rulesLayout->addWidget(spotMappingEdit_);
+    // --- automatic bleed ------------------------------------------------------
+    fixBleed_ = new QCheckBox(tr("Add bleed (whole document)"), rulesPanel);
+    fixBleed_->setToolTip(tr("Mirrors or extends the edge artwork into the bleed area. "
+                             "The amount comes from the active profile's minimum bleed."));
+    rulesLayout->addWidget(fixBleed_);
+    auto* bleedModeRow = new QHBoxLayout();
+    bleedModeRow->addWidget(new QLabel(tr("Mode:"), rulesPanel));
+    bleedModeCombo_ = new QComboBox(rulesPanel);
+    bleedModeCombo_->addItem(tr("Mirror edges"));
+    bleedModeCombo_->addItem(tr("Extend edge colors"));
+    bleedModeCombo_->addItem(tr("Scale artwork (changes the trim content)"));
+    bleedModeRow->addWidget(bleedModeCombo_, 1);
+    rulesLayout->addLayout(bleedModeRow);
+    bleedAmountLabel_ = new QLabel(rulesPanel);
+    bleedAmountLabel_->setWordWrap(true);
+    rulesLayout->addWidget(bleedAmountLabel_);
     auto* fixupButtons = new QHBoxLayout();
     auto* previewFixupsButton = new QPushButton(tr("Preview all pages"), rulesPanel);
     auto* saveFixupsButton = new QPushButton(tr("Save fixed PDF as..."), rulesPanel);
     fixupButtons->addWidget(previewFixupsButton);
     fixupButtons->addWidget(saveFixupsButton);
     rulesLayout->addLayout(fixupButtons);
+    auto* bleedPreviewButton =
+        new QPushButton(tr("Preview bleed result in a viewer..."), rulesPanel);
+    bleedPreviewButton->setToolTip(tr("Writes the bleed result to a temporary file, shows it "
+                                      "with the TrimBox and BleedBox overlays, and deletes the "
+                                      "temporary file when the window closes."));
+    rulesLayout->addWidget(bleedPreviewButton);
+    connect(bleedPreviewButton, &QPushButton::clicked, this, &MainWindow::previewBleedInViewer);
     fixupReportEdit_ = new QPlainTextEdit(rulesPanel);
     fixupReportEdit_->setReadOnly(true);
     fixupReportEdit_->setPlaceholderText(tr("Preview counts, skipped items and verification will appear here."));
@@ -485,6 +510,17 @@ void MainWindow::buildUi() {
         }
         invalidateFixupPreview();
     });
+    connect(fixBleed_, &QCheckBox::toggled, this, [this, invalidateFixupPreview](bool checked) {
+        if (!syncingProfileControls_) activeProfile_.fixups["bleed"] = checked;
+        invalidateFixupPreview();
+    });
+    connect(bleedModeCombo_, &QComboBox::currentIndexChanged, this,
+            [this, invalidateFixupPreview](int index) {
+                if (syncingProfileControls_) return;
+                const char* name = index == 1 ? "extend" : index == 2 ? "scale" : "mirror";
+                activeProfile_.bleedMode = name;
+                invalidateFixupPreview();
+            });
     rulesLayout->addWidget(new QLabel(tr("Legacy colour-replacement rules (separate Save As):"), rulesPanel));
     rulesList_ = new QListWidget(rulesPanel);
     rulesList_->setWordWrap(true);
@@ -1160,6 +1196,13 @@ void MainWindow::applyProfileToControls() {
     fixBlackText_->setChecked(activeProfile_.fixups["black-text-overprint"]);
     fixDielines_->setChecked(activeProfile_.fixups["dieline-overprint"]);
     fixSpots_->setChecked(activeProfile_.fixups["spot-mapping"]);
+    fixBleed_->setChecked(activeProfile_.fixups["bleed"]);
+    pdffix::BleedMode bleedMode = pdffix::BleedMode::Mirror;
+    if (!pdffix::bleedModeFromName(activeProfile_.bleedMode, &bleedMode))
+        bleedMode = pdffix::BleedMode::Mirror;
+    bleedModeCombo_->setCurrentIndex(bleedMode == pdffix::BleedMode::ExtendEdges ? 1
+                                    : bleedMode == pdffix::BleedMode::ScaleArtwork ? 2 : 0);
+    updateBleedAmountLabel();
     QStringList mappings;
     for (const auto& [source, destination] : activeProfile_.spotMappings)
         mappings << QString::fromStdString(source) + QStringLiteral(" = ") +
@@ -1935,6 +1978,11 @@ pdffix::FixupSelection MainWindow::currentFixupSelection(bool* valid) {
     selection.blackText = fixBlackText_->isChecked();
     selection.dielines = fixDielines_->isChecked();
     selection.spotMapping = fixSpots_->isChecked();
+    selection.bleed = fixBleed_->isChecked();
+    const int mode = bleedModeCombo_->currentIndex();
+    selection.bleedMode = mode == 1 ? pdffix::BleedMode::ExtendEdges
+                          : mode == 2 ? pdffix::BleedMode::ScaleArtwork
+                                      : pdffix::BleedMode::Mirror;
     bool good = true;
     const QStringList rows = spotMappingEdit_->toPlainText().split('\n');
     for (const QString& row : rows) {
@@ -1956,6 +2004,135 @@ pdffix::FixupSelection MainWindow::currentFixupSelection(bool* valid) {
 
 void MainWindow::updateFixupReport(const pdffix::FixupReport& report) {
     fixupReportEdit_->setPlainText(QString::fromStdString(pdffix::formatFixupReport(report)));
+}
+
+void MainWindow::updateBleedAmountLabel() {
+    const double mm = activeProfile_.limits.minBleedPt * 25.4 / 72.0;
+    bleedAmountLabel_->setText(tr("Amount: %1 mm (the active profile's minimum bleed).")
+                                   .arg(mm, 0, 'f', 1));
+}
+
+void MainWindow::previewBleedInViewer() {
+    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_) {
+        QMessageBox::information(this, tr("Bleed preview"),
+                                 tr("Open a PDF and wait for current operations to finish."));
+        return;
+    }
+    const pdffix::PreflightProfile profile = activeProfile_;
+    const pdffix::BleedMode mode = currentFixupSelection().bleedMode;
+    auto* tempDir = new QTemporaryDir;
+    if (!tempDir->isValid()) {
+        QMessageBox::warning(this, tr("Bleed preview"), tr("Cannot create a temporary file."));
+        delete tempDir;
+        return;
+    }
+    const QString tempPath = tempDir->filePath(QStringLiteral("bleed-preview.pdf"));
+    pdffix::FixupCount report;
+    std::string error;
+    setCursor(Qt::WaitCursor);
+    const bool ok = pdffix::applyBleed(currentPath_.toUtf8().toStdString(),
+                                       tempPath.toUtf8().toStdString(), profile, mode,
+                                       &report, &error);
+    unsetCursor();
+    if (!ok) {
+        QMessageBox::warning(this, tr("Bleed preview failed"), QString::fromStdString(error));
+        delete tempDir;
+        return;
+    }
+
+    // The dialog owns the temporary directory: closing it deletes the PDF.
+    auto* dialog = new QDialog(this);
+    dialog->setWindowTitle(tr("Bleed preview — %1").arg(
+        QString::fromStdString(pdffix::bleedModeName(mode))));
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &QDialog::destroyed, this, [tempDir]() { delete tempDir; });
+    auto* layout = new QVBoxLayout(dialog);
+
+    pdffix::PdfSeparationEngine* engine = new pdffix::PdfSeparationEngine();
+    const std::string loaded = tempPath.toUtf8().toStdString();
+    QString header = tr("Temporary preview of %1 — the file is deleted when this window "
+                        "closes. %2")
+                         .arg(QFileInfo(currentPath_).fileName(),
+                              QString::fromStdString(pdffix::bleedVerificationNote(mode)));
+    if (!engine->loadDocument(loaded, &error)) {
+        delete engine;
+        QMessageBox::warning(this, tr("Bleed preview failed"),
+                             tr("The temporary preview could not be re-opened: %1")
+                                 .arg(QString::fromStdString(error)));
+        delete dialog;
+        delete tempDir;
+        return;
+    }
+    const int pages = engine->pageCount();
+    pdffix::BleedPlan plan;
+    std::string planError;
+    const bool planned = pdffix::planBleed(currentPath_.toUtf8().toStdString(), profile, mode,
+                                           &plan, &planError);
+    QStringList pageLabels;
+    for (int i = 0; i < pages; ++i) {
+        QString entry = tr("Page %1").arg(i + 1);
+        if (planned && i < static_cast<int>(plan.pages.size())) {
+            const auto& decision = plan.pages[static_cast<size_t>(i)];
+            entry += decision.fix ? tr(" — bleed added")
+                                  : tr(" — skipped: %1")
+                                        .arg(QString::fromStdString(decision.reason));
+        }
+        pageLabels << entry;
+    }
+    auto* pageCombo = new QComboBox(dialog);
+    pageCombo->addItems(pageLabels);
+    auto* imageLabel = new QLabel(dialog);
+    imageLabel->setAlignment(Qt::AlignCenter);
+    imageLabel->setMinimumSize(680, 520);
+    auto* headerLabel = new QLabel(header, dialog);
+    headerLabel->setWordWrap(true);
+    layout->addWidget(headerLabel);
+    layout->addWidget(pageCombo);
+    layout->addWidget(imageLabel, 1);
+
+    const auto render = [engine, imageLabel, dialog](int page) {
+        pdffix::PageSeparation separation;
+        std::string renderError;
+        if (!engine->extractPage(page, 900, &separation, &renderError)) {
+            imageLabel->setText(tr("Render failed: %1")
+                                    .arg(QString::fromStdString(renderError)));
+            return;
+        }
+        QImage image(separation.widthPx, separation.heightPx, QImage::Format_RGBA8888);
+        const auto styles = pdffix::makePlateStyles(
+            separation, std::vector<pdffix::PlateState>(separation.planes.size()));
+        if (!pdffix::compositeRgba(separation, styles, pdffix::CompositeOptions{},
+                                   image.bits(),
+                                   static_cast<size_t>(image.bytesPerLine()))) {
+            imageLabel->setText(tr("Composite failed."));
+            return;
+        }
+        // TrimBox and BleedBox overlays, in the same spirit as the Phase 2 view.
+        pdffix::PageGeometry geometry;
+        if (engine->pageGeometry(page, &geometry, &renderError) && geometry.available) {
+            QPainter painter(&image);
+            const double px = static_cast<double>(separation.widthPx) / separation.pageWidthPt;
+            painter.setPen(QPen(QColor(0xd5, 0x2a, 0x1e), 2));
+            painter.drawRect(QRectF(geometry.trim[0] * px, geometry.trim[1] * px,
+                                    (geometry.trim[2] - geometry.trim[0]) * px,
+                                    (geometry.trim[3] - geometry.trim[1]) * px));
+            QPen bleedPen(QColor(0x1e, 0x90, 0xff), 2, Qt::DashLine);
+            painter.setPen(bleedPen);
+            painter.drawRect(QRectF(geometry.bleed[0] * px, geometry.bleed[1] * px,
+                                    (geometry.bleed[2] - geometry.bleed[0]) * px,
+                                    (geometry.bleed[3] - geometry.bleed[1]) * px));
+            painter.end();
+        }
+        imageLabel->setPixmap(QPixmap::fromImage(image).scaled(
+            imageLabel->width(), imageLabel->height(), Qt::KeepAspectRatio,
+            Qt::SmoothTransformation));
+    };
+    connect(pageCombo, &QComboBox::currentIndexChanged, this,
+            [render](int index) { render(index); });
+    connect(dialog, &QDialog::finished, this, [engine](void) { delete engine; });
+    dialog->resize(760, 700);
+    dialog->show();
+    render(0);
 }
 
 void MainWindow::previewDocumentFixups() {

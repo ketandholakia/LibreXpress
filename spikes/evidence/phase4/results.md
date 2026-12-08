@@ -125,3 +125,133 @@ rotated fixture does not exercise bleed-missing or spot plates; "scale artwork"
 and "extend edge colors" variants, bleed-amount profiles, fix-up UI, batch
 behavior — Part B/C, not started. The spike's rewritten PDFs were not validated
 by any PDF/X checker.
+
+---
+
+# Phase 4 Part B - the bleed fix-up (core) and Part C - the UI
+
+Commits: core `ab92b18` ("Add the automatic-bleed fix-up with mirror, extend
+and scale modes"), UI + this evidence in the following commit. Part B extends
+the Phase 3 fix-up machinery: `FixupSelection.bleed` + `BleedMode`, a "bleed"
+entry in the preview report, `applyFixups` chaining, and a per-page
+fix-or-skip plan with exact user-facing reasons. The rewrite is the Part A
+spike method hardened (unique page-local /XObject resource name; shared forms
+are referenced, never edited; the old borrowed-pointer drop of the page
+contents - the intermittent dangling `/Contents` found during verification -
+was fixed before the feature was committed).
+
+## Fixtures and verdicts
+
+Purpose-built fixtures from `testdata/generate_phase4_fixups.py`
+(LibreOffice python -I); expected results documented in the module docstring.
+Mode amounts are the Label flexo profile minimum (3 mm = 8.503937 pt).
+
+| fixture | mode | verdict (CLI `apply-bleed`, `partb_cases.log` / `partb_skips.log`) |
+|---|---|---|
+| bleed_fix_mirror_spot.pdf | mirror | **fixed**: page 1 FIX, report "will fix 1 pages, fixed 1 ... Verified."; inside-trim SpotBlue 0.000000%; raw strips (no inset): bottomLeft/bottom/left 0.00-0.44%, right/top/corners 5.88-11.42% (the known raster-grid artifact column, excluded by the verification's 1 px trim-side inset); re-plan skips ("BleedBox already extends about 3.0 mm ...") |
+| bleed_fix_overprint_edge.pdf | mirror | **fixed**: inside-trim 0.000000%; mirrored overprint object keeps op=1 (unit-checked); strips as above |
+| bleed_fix_transparency_edge.pdf | mirror | **fixed**: inside-trim 0.000000%; strips as above; ca 0.5 preserved |
+| bleed_fix_rotated_edge.pdf | mirror | **fixed**: /Rotate 90 kept, raw TrimBox [35 47 375 284] unchanged; inside-trim 0.000000%; raw strips 0-0.62% (the rotated render's trim lines land differently, so no artifact column); re-plan skips |
+| bleed_mixed_2page.pdf | mirror | **fixed + skipped**: page 1 FIX, page 2 SKIP "Page 2: no TrimBox; a trim cannot be inferred"; report shows both |
+| bleed_fix_flat_edges.pdf | extend | **fixed**: strips filled with the detected flat color (0.1/0.8/0.2/0 -> plate values 26/204/51/0 +/-1, unit-checked uniform); inside-trim 0.000000% |
+| bleed_fix_single_bg_rect.pdf | scale | **fixed**: the single background covers the bleed box after scaling (geometric verification); report says "trim content is scaled by design and was not plate-compared" |
+| bleed_fix_single_bg_image.pdf | scale | **fixed**: same with a full-page image background |
+| bleed_skip_spot_edge.pdf | extend | **skipped**: "extend-edges needs one flat process color along every edge (the artwork along the left edge is the spot color \"SpotBlue\"; ... bottom ... right ... top)" |
+| bleed_skip_gradient_edge.pdf | extend | **skipped**: "... the artwork along the left edge is not one flat color; ..." (all four edges) |
+| bleed_skip_bg_plus_fg.pdf | scale | **skipped**: "scale artwork needs exactly one painted background and nothing else on the page; this page has 2 painted objects" |
+| bleed_skip_no_trim.pdf | all | **skipped**: "no TrimBox; a trim cannot be inferred" |
+| bleed_skip_already.pdf | all | **skipped**: "the BleedBox already extends about 3.0 mm beyond the trim and no artwork is missing bleed" |
+| bleed_skip_partial.pdf | all | **skipped**: "artwork already extends 1.0 pt past the right trim edge; adding bleed would double it" |
+| bleed_skip_annots.pdf | all | **skipped**: "the page has annotations; they are not part of the page content and would be clipped or misplaced by the new boxes" |
+| bleed_skip_pagegroup.pdf | all | **skipped**: "the page has a page-level transparency group; wrapping the content could change its compositing" |
+
+All 16 fixtures load and scan cleanly (the generator had three reference
+bugs - a missing `>>`, unbracketed box arrays reused in a content stream, and
+self-referencing Separation arrays - each caught by the dump tool and fixed).
+
+## Verification behavior (what applyBleed re-checks after writing)
+
+Re-opened output, per fixed page: raw TrimBox byte-equal, raw BleedBox =
+TrimBox +/- amount (+/-0.02 pt), CropBox = MediaBox, MediaBox enclosing the bleed
+box, rotation unchanged, spot names equal, preflight bleed-missing and
+bleed-box-small gone; mirror/extend additionally inside-trim plate compare
+exactly 0% (worst plane reported on failure); mirror additionally the eight
+mirrored strips vs the flipped inside strips (1 px trim-side inset on both
+rects, per-pixel tolerance 2/255, <=2% differing pixels - the inset removes the
+trim-line raster-grid artifact column of ~5.88%, the tolerance absorbs
+sub-pixel antialiasing of exactly mirrored glyph edges, measured 0.38-0.66%);
+extend additionally each filled strip uniform and within +/-1/255 of the
+detected color; scale geometrically (exactly one painted object covering the
+bleed box). Skipped pages must keep their boxes unchanged. Any failure:
+nothing is published, the temporary is removed, and the error names the page
+and reason. Re-planning a fixed output skips it ("already ... bleed").
+
+## Part C - UI
+
+Fix-ups tab gains the bleed section: "Add bleed (whole document)" (profile
+key `bleed`), the mode combo (Mirror edges / Extend edge colors / Scale
+artwork, persisted as the profile's `bleedMode`, JSON round-trip unit-tested),
+an amount label from the profile (3.0 mm), the existing dry-run "Preview all
+pages" (per-page counts and skip reasons), "Preview bleed result in a
+viewer..." - writes the verified result to a temporary file, shows every page
+with TrimBox (red) and BleedBox (blue dashed) overlays and per-page
+fixed/skipped labels, deletes the temporary when the dialog closes - Save As
+through the existing "Save fixed PDF as..." (new file only, re-opened and
+re-checked, copyable report).
+
+## GUI screenshots (`partb-gui/`)
+
+- `partb-preview-mixed.png`: dry-run preview of the mixed document - "bleed:
+  will fix 1 pages, fixed 0, skipped 1" with the Page 2 no-TrimBox reason.
+- `partb-viewer-mixed-b7s.png`: the viewer preview dialog - page combo
+  ("Page 1 - bleed added"), temporary-file notice, verification note, the
+  rendered result with the bleed border, red TrimBox, blue dashed BleedBox.
+- `partb-saved-save.png`: the report after GUI Save As - "will fix 1 pages,
+  fixed 1, skipped 1. Verified. Re-opened the output: boxes re-read, 0%
+  inside-trim plates, every mirrored strip equals the flipped inside strip,
+  preflight clean, spot names unchanged." Output kept as
+  `partb-gui/save-output.pdf`.
+- `partb-preview-annots.png`: a fully skipped document with the exact
+  annotations reason.
+- `partb-viewer-rotated-b7s.png`: the rotated fixture in the viewer dialog -
+  mirrored artwork correct under /Rotate 90 with both box overlays.
+
+Captured from the real Qt window via pywinauto + screen grabs (the dialog is
+a real QWidget window; pywinauto's window enumeration does not list it, so
+the evidence grabs are full-screen with the dialog in the foreground).
+
+## Gate (exact)
+
+- `cmd /c "D:\ketan\github\pdffix_desktop\build.bat"` -> exit 0; CTest
+  `1/1 Test #1: core_test ... Passed`, `100% tests passed out of 1`
+  (repeated 6x during the flakiness investigation, all green after the fix).
+- `original PDFs checked=30 mismatches=0` (SHA-256 vs
+  `phase2_hashes_before.csv`).
+- Regression: Label flexo report of every PDF in `testdata/` built from a
+  clean worktree at the pre-Part-B commit (`bde02aa`) vs the Part B build -
+  1349 report lines before and after; `partb_regression_diff.txt` has no
+  content differences (its +/- pairs are identical text; the only hunks are
+  file-path separators from the worktree directory name).
+- Unit tests: `testBleedFixups` (all modes end to end, 8 skip reasons, guard
+  rails, re-plan skip, temporary cleanup, profile round-trip) plus the
+  existing 16 coverage scenarios from Part A's rule.
+
+## NOT verified / not done
+
+- The verification numbers are MuPDF-render based; no external renderer or
+  PDF/X validator checked the outputs.
+- Strip tolerances (2/255 per pixel, <=2% differing pixels) are calibrated on
+  the fixtures' text antialiasing, not on a statistical sample of real jobs.
+- Extend mode fills the four bleed strips but not the corners (per spec);
+  corner handling for die shapes is not implemented.
+- Scale mode assumes a uniform scale is acceptable (aspect preserved); the
+  trim content change is by design and only geometrically verified.
+- Annotations, page-level transparency groups, truncated scans and oversized
+  amounts are skipped, not handled - each with its explicit reason.
+- The GUI viewer preview renders at 900 px width; hairline-level details of
+  the bleed area are not examined there.
+- No GUI automation of the profile editor dialog (bleedMode round-trip is
+  covered by unit tests; the combo state is visible in the screenshots).
+- Multi-page documents where verification fails mid-document: verified page
+  by page during the same run, but no per-page partial publish is attempted -
+  any failing page aborts the whole Save As by design.
