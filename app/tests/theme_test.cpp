@@ -23,7 +23,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSpinBox>
-#include <QTabWidget>
+#include <QDockWidget>
 #include <QTimer>
 #include <QTreeWidget>
 
@@ -407,7 +407,15 @@ int main(int argc, char** argv) {
         auto* view = window.findChild<PageView*>(QStringLiteral("pageView"));
         auto* inks = window.findChild<QTreeWidget*>(QStringLiteral("separationsTree"));
         auto* findings = window.findChild<QTreeWidget*>(QStringLiteral("findingsTree"));
-        auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("toolTabs"));
+        auto* wm = window.workspaceManager();
+        auto showPanel = [wm](int index) {
+            if (!wm) return;
+            const QList<QDockWidget*> docks = wm->docks();
+            if (index >= 0 && index < docks.size() && docks[index]) {
+                docks[index]->show();
+                docks[index]->raise();
+            }
+        };
         auto* pageSpin = window.findChild<QSpinBox*>(QStringLiteral("pageSpin"));
         auto* themeLight = window.findChild<QAction*>(QStringLiteral("actionThemeLight"));
         auto* themeDark = window.findChild<QAction*>(QStringLiteral("actionThemeDark"));
@@ -423,11 +431,11 @@ int main(int argc, char** argv) {
         auto* after = window.findChild<QAction*>(QStringLiteral("actionAfter"));
         auto* rules = window.findChild<QListWidget*>(QStringLiteral("rulesList"));
 
-        CHECK(view && inks && findings && tabs && pageSpin &&
+        CHECK(view && inks && findings && wm && pageSpin &&
               themeLight && themeDark && themeSystem &&
               canvasNeutral && canvasDark && canvasLight && canvasWhite && canvasCustom && canvasTheme &&
               convertSpots && before && after && rules);
-        if (!view || !inks || !findings || !tabs || !pageSpin || !themeLight || !themeDark || !themeSystem ||
+        if (!view || !inks || !findings || !wm || !pageSpin || !themeLight || !themeDark || !themeSystem ||
             !canvasNeutral || !canvasDark || !canvasLight || !canvasWhite || !canvasCustom || !canvasTheme ||
             !convertSpots || !before || !after || !rules) {
             return 1;
@@ -547,7 +555,7 @@ int main(int argc, char** argv) {
                 if (isDark) themeDark->trigger();
                 else themeLight->trigger();
                 settle(180);
-                tabs->setCurrentIndex(0);
+                showPanel(0);
                 settle(100);
                 grabIn(sub, &window, QStringLiteral("after_preview.png"));
             }
@@ -573,19 +581,19 @@ int main(int argc, char** argv) {
                 else themeLight->trigger();
                 settle(180);
 
-                tabs->setCurrentIndex(0);
+                showPanel(0);
                 settle(100);
                 grabIn(sub, &window, QStringLiteral("panel_separations.png"));
 
-                tabs->setCurrentIndex(1);
+                showPanel(1);
                 settle(100);
                 grabIn(sub, &window, QStringLiteral("panel_objects.png"));
 
-                tabs->setCurrentIndex(2);
+                showPanel(2);
                 settle(100);
                 grabIn(sub, &window, QStringLiteral("panel_preflight.png"));
 
-                tabs->setCurrentIndex(3);
+                showPanel(3);
                 settle(100);
                 grabIn(sub, &window, QStringLiteral("panel_fixups.png"));
 
@@ -601,7 +609,7 @@ int main(int argc, char** argv) {
                 captureDialogFromButton(&window, QStringLiteral("Edit profile..."),
                                         dir.filePath(QStringLiteral("dialog_profile_editor.png")));
             }
-            tabs->setCurrentIndex(0);
+            showPanel(0);
         }
 
         // Verify overlay semantic colors stay independent of theme.

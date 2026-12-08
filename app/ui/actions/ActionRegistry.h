@@ -44,6 +44,23 @@ inline constexpr const char* kViewToolbarIconsOnly = "view.toolbarIconsOnly";
 inline constexpr const char* kViewToolbarIconsAndText = "view.toolbarIconsAndText";
 inline constexpr const char* kViewToolbarCompact = "view.toolbarCompact";
 
+inline constexpr const char* kWorkspaceDefault = "workspace.default";
+inline constexpr const char* kWorkspaceInspect = "workspace.inspect";
+inline constexpr const char* kWorkspaceFixups = "workspace.fixups";
+inline constexpr const char* kWorkspaceFocus = "workspace.focus";
+inline constexpr const char* kWorkspaceRestorePrevious = "workspace.restorePrevious";
+inline constexpr const char* kWorkspaceSaveLayout = "workspace.saveLayout";
+inline constexpr const char* kWorkspaceRestoreLayout = "workspace.restoreLayout";
+inline constexpr const char* kWorkspaceReset = "workspace.reset";
+
+inline constexpr const char* kPanelsSeparations = "panels.separations";
+inline constexpr const char* kPanelsObjects = "panels.objects";
+inline constexpr const char* kPanelsPreflight = "panels.preflight";
+inline constexpr const char* kPanelsFixups = "panels.fixups";
+inline constexpr const char* kViewCanvasFocus = "view.canvasFocus";
+
+inline constexpr const char* kHelpShortcuts = "help.shortcuts";
+
 inline constexpr const char* kSelectSameFill = "select.sameFill";
 inline constexpr const char* kSelectSameStroke = "select.sameStroke";
 inline constexpr const char* kSelectClear = "select.clear";

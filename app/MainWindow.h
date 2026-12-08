@@ -31,6 +31,7 @@
 #include "ui/panels/PreflightPanel.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/widgets/ToolbarGroup.h"
+#include "ui/workspace/WorkspaceManager.h"
 
 class PageView;
 class QAction;
@@ -67,8 +68,10 @@ public:
     void openPath(const QString& path);
 
     const librexpress::ui::ActionRegistry* actionRegistry() const { return actionRegistry_; }
+    librexpress::ui::WorkspaceManager* workspaceManager() const { return workspaceManager_; }
     librexpress::ui::ToolbarDisplayMode toolbarDisplayMode() const { return toolbarMode_; }
     void setToolbarDisplayMode(librexpress::ui::ToolbarDisplayMode mode, bool persist = true);
+    void ensureWorkspaceAccessible();
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -181,6 +184,8 @@ private:
     void syncThemeMenuChecks();
     void syncCanvasMenuChecks();
     void syncToolbarModeMenuChecks();
+    void syncWorkspaceMenuChecks();
+    void syncPanelActions();
     void chooseCustomCanvasColor();
     void restyleSeverityItems();
     std::shared_ptr<const pdffix::CmykDisplayTransform> cmykDisplay_;
@@ -205,6 +210,21 @@ private:
     QAction* toolbarIconsAndTextAction_ = nullptr;
     QAction* toolbarCompactAction_ = nullptr;
     QAction* editProfileAction_ = nullptr;
+    QAction* workspaceDefaultAction_ = nullptr;
+    QAction* workspaceInspectAction_ = nullptr;
+    QAction* workspaceFixupsAction_ = nullptr;
+    QAction* workspaceFocusAction_ = nullptr;
+    QAction* workspaceRestorePrevAction_ = nullptr;
+    QAction* workspaceSaveLayoutAction_ = nullptr;
+    QAction* workspaceRestoreLayoutAction_ = nullptr;
+    QAction* workspaceResetAction_ = nullptr;
+    QAction* panelSeparationsAction_ = nullptr;
+    QAction* panelObjectsAction_ = nullptr;
+    QAction* panelPreflightAction_ = nullptr;
+    QAction* panelFixupsAction_ = nullptr;
+    QAction* canvasFocusAction_ = nullptr;
+    QAction* shortcutsHelpAction_ = nullptr;
+    QList<QAction*> panelToggleActions_;
 
     // --- live preview of pending edits ------------------------------------------
     // The original file and engine_ are never touched. Pending rules / fix-ups are applied
@@ -318,7 +338,8 @@ private:
     librexpress::ui::StatusInfoBar* statusInfoBar_ = nullptr;
     librexpress::ui::ObjectsPanel* objectsPanel_ = nullptr;
     librexpress::ui::FixupsPanel* fixupsPanel_ = nullptr;
-    QTabWidget* leftTabs_ = nullptr;
+    librexpress::ui::WorkspaceManager* workspaceManager_ = nullptr;
+    QList<QDockWidget*> toolDocks_;
     // Overlay toggles owned by OverlaysSection; non-owning mirrors used by refreshOverlays().
     QCheckBox* boxChecks_[5] = {};
     QCheckBox* safeCheck_ = nullptr;

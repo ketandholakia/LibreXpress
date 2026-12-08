@@ -15,6 +15,8 @@
 #include "ui/widgets/StatusInfoBar.h"
 #include "ui/widgets/ToolbarGroup.h"
 #include "ui/widgets/ZoomControl.h"
+#include "ui/workspace/ScreenGeometryUtils.h"
+#include "ui/workspace/WorkspaceManager.h"
 
 #include "Bleed.h"
 #include "PageView.h"
@@ -102,8 +104,29 @@ MainWindow::MainWindow() {
     setAcceptDrops(true);
     buildUi();
     QSettings settings;
-    restoreGeometry(settings.value("window/geometry").toByteArray());
-    restoreState(settings.value("window/stateV2").toByteArray());
+    const QByteArray savedGeometry = settings.value("window/geometry").toByteArray();
+    if (!savedGeometry.isEmpty()) restoreGeometry(savedGeometry);
+    // Dock topology: stateV3 only. Legacy stateV2 is preserved untouched; its single
+    // Tools-dock topology is incompatible with independent docks, so it is not applied.
+    bool workspaceRestored = false;
+    {
+        QSettings s;
+        const QByteArray v3 = s.value(QString::fromLatin1(
+                                          librexpress::ui::WorkspaceManager::kStateV3Key))
+                                  .toByteArray();
+        const int version = s.value(QString::fromLatin1(
+                                        librexpress::ui::WorkspaceManager::kSchemaVersionKey), 0)
+                                .toInt();
+        if (librexpress::ui::WorkspaceManager::validateStateV3(v3, version)) {
+            workspaceRestored = restoreState(v3);
+        }
+    }
+    if (!workspaceRestored && workspaceManager_) {
+        workspaceManager_->applyPreset(librexpress::ui::WorkspacePreset::Default);
+    }
+    if (workspaceManager_) workspaceManager_->ensureDocksAccessible();
+    syncPanelActions();
+    syncWorkspaceMenuChecks();
     const QString profilePath = settings.value("preflight/profilePath").toString();
     if (!profilePath.isEmpty() && QFileInfo::exists(profilePath)) {
         std::string error;
@@ -169,7 +192,18 @@ MainWindow::~MainWindow() {
     detailWatcher_.waitForFinished();
     QSettings settings;
     settings.setValue("window/geometry", saveGeometry());
-    settings.setValue("window/stateV2", saveState());
+    // stateV3 dock topology; legacy stateV2 remains untouched for downgrade safety.
+    settings.setValue(QString::fromLatin1(librexpress::ui::WorkspaceManager::kStateV3Key),
+                      saveState());
+    settings.setValue(QString::fromLatin1(librexpress::ui::WorkspaceManager::kSchemaVersionKey),
+                      librexpress::ui::WorkspaceManager::kSchemaVersion);
+    if (workspaceManager_) {
+        settings.setValue(
+            QString::fromLatin1(librexpress::ui::WorkspaceManager::kActivePresetKey),
+            librexpress::ui::WorkspaceManager::presetId(
+                workspaceManager_->inFocusMode() ? workspaceManager_->activePreset()
+                                                 : workspaceManager_->activePreset()));
+    }
     settings.setValue("preflight/profileName", QString::fromStdString(activeProfile_.name));
     settings.setValue("preflight/profilePath", activeProfilePath_);
 }
@@ -222,6 +256,15 @@ void MainWindow::buildUi() {
         tr("Fit width"), tr("Scale the current page horizontally across the workspace"),
     });
     connect(fitWidthAction, &QAction::triggered, view_, &PageView::fitToWidth);
+
+    canvasFocusAction_ = reg({
+        acts::kViewCanvasFocus, tr("Focus &canvas"), tr("Canvas"), QString(),
+        QKeySequence(Qt::Key_F11),
+        tr("Move keyboard focus to the document canvas"),
+        tr("Focus document canvas"),
+        tr("Return keyboard focus to the page view"),
+    });
+    connect(canvasFocusAction_, &QAction::triggered, view_, qOverload<>(&QWidget::setFocus));
 
     QAction* actualAction = reg({
         acts::kViewActual, tr("&Actual pixels"), tr("1:1"), QStringLiteral("scan-search"),
@@ -542,6 +585,129 @@ void MainWindow::buildUi() {
                                                  QStringLiteral("actionToolbarCompact"),
                                                  ToolbarDisplayMode::Compact);
 
+    // --- Workspace submenu & panel visibility -----------------------------
+    QMenu* workspaceMenu = viewMenu->addMenu(tr("&Workspace"));
+    workspaceMenu->setObjectName(QStringLiteral("workspaceMenu"));
+    auto* workspaceGroup = new QActionGroup(this);
+    workspaceGroup->setExclusive(true);
+    auto addWorkspaceAction = [&](const char* id, const QString& label, const QString& objName,
+                                  librexpress::ui::WorkspacePreset preset, QKeySequence shortcut) {
+        QAction* action = reg({
+            QLatin1String(id), label, QString(), QString(), shortcut,
+            tr("Switch to the %1 workspace layout").arg(label).remove('&'), QString(), QString(),
+            objName, true, false, true, false,
+        });
+        workspaceMenu->addAction(action);
+        workspaceGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, preset]() {
+            if (workspaceManager_) workspaceManager_->applyPreset(preset);
+            syncWorkspaceMenuChecks();
+        });
+        return action;
+    };
+    workspaceDefaultAction_ =
+        addWorkspaceAction(acts::kWorkspaceDefault, tr("&Default"), QStringLiteral("actionWorkspaceDefault"),
+                           librexpress::ui::WorkspacePreset::Default, QKeySequence());
+    workspaceInspectAction_ =
+        addWorkspaceAction(acts::kWorkspaceInspect, tr("&Inspect"), QStringLiteral("actionWorkspaceInspect"),
+                           librexpress::ui::WorkspacePreset::Inspect, QKeySequence());
+    workspaceFixupsAction_ =
+        addWorkspaceAction(acts::kWorkspaceFixups, tr("Fix-&ups"), QStringLiteral("actionWorkspaceFixups"),
+                           librexpress::ui::WorkspacePreset::Fixups, QKeySequence());
+    workspaceFocusAction_ =
+        addWorkspaceAction(acts::kWorkspaceFocus, tr("&Focus"), QStringLiteral("actionWorkspaceFocus"),
+                           librexpress::ui::WorkspacePreset::Focus, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F11));
+
+    workspaceRestorePrevAction_ = reg({
+        acts::kWorkspaceRestorePrevious, tr("&Restore previous workspace"), QString(), QString(),
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F12),
+        tr("Leave Focus mode and restore the previous arrangement"), tr("Restore previous workspace"),
+        tr("Restore the workspace arrangement used before Focus mode"),
+    });
+    workspaceRestorePrevAction_->setEnabled(false);
+    workspaceMenu->addAction(workspaceRestorePrevAction_);
+    connect(workspaceRestorePrevAction_, &QAction::triggered, this, [this]() {
+        if (workspaceManager_) {
+            workspaceManager_->restorePrevious();
+            syncWorkspaceMenuChecks();
+        }
+    });
+
+    workspaceMenu->addSeparator();
+    workspaceSaveLayoutAction_ = reg({
+        acts::kWorkspaceSaveLayout, tr("&Save current layout"), QString(), QString(), QKeySequence(),
+        tr("Save the current panel arrangement as the startup layout"),
+        tr("Save current layout"), tr("Persist the current dock arrangement"),
+    });
+    workspaceMenu->addAction(workspaceSaveLayoutAction_);
+    connect(workspaceSaveLayoutAction_, &QAction::triggered, this, [this]() {
+        if (!workspaceManager_) return;
+        QString error;
+        if (workspaceManager_->saveCurrentLayout(&error)) {
+            showStatusMessage(tr("Workspace layout saved."), 4000);
+        } else if (!error.isEmpty()) {
+            showStatusMessage(error, 6000);
+        }
+    });
+
+    workspaceRestoreLayoutAction_ = reg({
+        acts::kWorkspaceRestoreLayout, tr("Rest&ore saved layout"), QString(), QString(),
+        QKeySequence(), tr("Restore the previously saved panel arrangement"),
+        tr("Restore saved layout"), tr("Apply the persisted dock arrangement"),
+    });
+    workspaceMenu->addAction(workspaceRestoreLayoutAction_);
+    connect(workspaceRestoreLayoutAction_, &QAction::triggered, this, [this]() {
+        if (!workspaceManager_) return;
+        QString error;
+        if (!workspaceManager_->restorePersisted(&error) && !error.isEmpty()) {
+            showStatusMessage(error, 8000);
+        }
+        syncWorkspaceMenuChecks();
+    });
+
+    workspaceResetAction_ = reg({
+        acts::kWorkspaceReset, tr("Reset la&yout"), QString(), QString(), QKeySequence(),
+        tr("Reset panels to the Default workspace layout"),
+        tr("Reset layout"), tr("Clear the saved layout and apply the Default workspace"),
+    });
+    workspaceMenu->addAction(workspaceResetAction_);
+    connect(workspaceResetAction_, &QAction::triggered, this, [this]() {
+        if (!workspaceManager_) return;
+        workspaceManager_->resetLayout();
+        syncWorkspaceMenuChecks();
+        showStatusMessage(tr("Workspace layout reset to Default."), 4000);
+    });
+
+    workspaceMenu->addSeparator();
+    QMenu* panelsMenu = workspaceMenu->addMenu(tr("&Panels"));
+    panelsMenu->setObjectName(QStringLiteral("panelsMenu"));
+    if (panelSeparationsAction_) panelsMenu->addAction(panelSeparationsAction_);
+    if (panelObjectsAction_) panelsMenu->addAction(panelObjectsAction_);
+    if (panelPreflightAction_) panelsMenu->addAction(panelPreflightAction_);
+    if (panelFixupsAction_) panelsMenu->addAction(panelFixupsAction_);
+    if (canvasFocusAction_) {
+        viewMenu->addSeparator();
+        viewMenu->addAction(canvasFocusAction_);
+    }
+
+    if (workspaceManager_) {
+        connect(workspaceManager_, &librexpress::ui::WorkspaceManager::presetApplied, this,
+                [this](librexpress::ui::WorkspacePreset preset) {
+                    if (workspaceRestorePrevAction_) {
+                        workspaceRestorePrevAction_->setEnabled(
+                            workspaceManager_ && workspaceManager_->inFocusMode());
+                    }
+                    syncWorkspaceMenuChecks();
+                    if (preset == librexpress::ui::WorkspacePreset::Focus) {
+                        showStatusMessage(
+                            tr("Focus workspace: press Ctrl+Shift+F12 to restore the previous layout."),
+                            6000);
+                    }
+                });
+    }
+
+    syncWorkspaceMenuChecks();
+
     QMenu* helpMenu = menuBar()->addMenu(tr("&Help"));
     helpMenu->addAction(aboutAction);
     helpMenu->addAction(aboutQtAction);
@@ -675,9 +841,7 @@ void MainWindow::buildUi() {
         setToolbarDisplayMode(ok ? savedMode : ToolbarDisplayMode::IconsAndText, false);
     }
 
-    // --- tabbed left panel -----------------------------------------------
-    leftTabs_ = new QTabWidget(this);
-    leftTabs_->setObjectName(QStringLiteral("toolTabs"));
+    // --- extracted tool panels (hosted in independent QDockWidgets below) -
 
     // Separations panel + overlays section (extracted components).
     separationsPanel_ = new librexpress::ui::SeparationsPanel(this);
@@ -703,7 +867,6 @@ void MainWindow::buildUi() {
             &MainWindow::editPageBoxesRequested);
     separationsPanel_->setEmptyStateVisible(true);
     separationsPanel_->setActionsEnabled(false);
-    leftTabs_->addTab(separationsPanel_, tr("Separations"));
 
     // --- Preflight panel (extracted component) ---------------------------
     preflightPanel_ = new librexpress::ui::PreflightPanel(this);
@@ -732,7 +895,6 @@ void MainWindow::buildUi() {
     });
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::tacHighlightChanged, this,
             [this]() { recomposite(); });
-    leftTabs_->addTab(preflightPanel_, tr("Preflight"));
 
     // --- Objects panel (extracted component) -----------------------------
     objectsPanel_ = new librexpress::ui::ObjectsPanel(this);
@@ -746,7 +908,6 @@ void MainWindow::buildUi() {
             [this]() { selectSame(pdffix::ColorRole::Stroke); });
     connect(objectsPanel_, &librexpress::ui::ObjectsPanel::clearSelectionRequested, this,
             &MainWindow::clearSelection);
-    leftTabs_->insertTab(1, objectsPanel_, tr("Objects"));
     // --- Fix-ups panel (extracted component) -----------------------------
     fixupsPanel_ = new librexpress::ui::FixupsPanel(this);
     auto invalidateFixupPreview = [this]() {
@@ -807,12 +968,62 @@ void MainWindow::buildUi() {
             &MainWindow::clearRules);
     connect(fixupsPanel_, &librexpress::ui::FixupsPanel::saveReplacementsRequested, this,
             &MainWindow::saveWithReplacements);
-    leftTabs_->addTab(fixupsPanel_, tr("Fix-ups"));
-    QDockWidget* leftDock = new QDockWidget(tr("Tools"), this);
-    leftDock->setObjectName(QStringLiteral("toolsDockV2"));
-    leftDock->setWidget(leftTabs_);
-    leftDock->setMinimumWidth(260);
-    addDockWidget(Qt::LeftDockWidgetArea, leftDock);
+    // --- independent dockable tool panels ---------------------------------
+    workspaceManager_ = new librexpress::ui::WorkspaceManager(this, this);
+
+    auto makeToolDock = [&](const QString& objName, const QString& title, QWidget* contents,
+                            const char* panelActionId, const QString& accDesc,
+                            QKeySequence::StandardKey shortcutKey, QKeySequence customShortcut,
+                            QAction** outAction) {
+        auto* dock = new QDockWidget(title, this);
+        dock->setObjectName(objName);
+        dock->setWidget(contents);
+        dock->setMinimumWidth(260);
+        dock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+        dock->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable |
+                          QDockWidget::DockWidgetFloatable);
+        addDockWidget(Qt::LeftDockWidgetArea, dock);
+        toolDocks_.append(dock);
+        workspaceManager_->registerDock(dock);
+
+        QAction* action = reg({
+            QLatin1String(panelActionId), tr("Show %1").arg(title).remove('&'), QString(),
+            QString(), shortcutKey, accDesc, title,
+            tr("Show or hide the %1 panel").arg(title),
+            objName, true, true, true, false,
+        });
+        if (shortcutKey == QKeySequence::UnknownKey && !customShortcut.isEmpty()) {
+            action->setShortcut(customShortcut);
+        }
+        connect(action, &QAction::toggled, dock, &QDockWidget::setVisible);
+        connect(dock, &QDockWidget::visibilityChanged, this, [this, action](bool visible) {
+            QSignalBlocker b(action);
+            action->setChecked(visible);
+        });
+        *outAction = action;
+        panelToggleActions_.append(action);
+        return dock;
+    };
+
+    QKeySequence sepShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_1);
+    QKeySequence objShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_2);
+    QKeySequence preflightShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_3);
+    QKeySequence fixupsShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_4);
+
+    makeToolDock(QStringLiteral("dockSeparations"), tr("Separations"), separationsPanel_,
+                 acts::kPanelsSeparations,
+                 tr("Show or hide the Separations panel with page overlays"),
+                 QKeySequence::UnknownKey, sepShortcut, &panelSeparationsAction_);
+    makeToolDock(QStringLiteral("dockObjects"), tr("Objects"), objectsPanel_,
+                 acts::kPanelsObjects, tr("Show or hide the Objects inspection panel"),
+                 QKeySequence::UnknownKey, objShortcut, &panelObjectsAction_);
+    makeToolDock(QStringLiteral("dockPreflight"), tr("Preflight"), preflightPanel_,
+                 acts::kPanelsPreflight, tr("Show or hide the Preflight panel"),
+                 QKeySequence::UnknownKey, preflightShortcut, &panelPreflightAction_);
+    makeToolDock(QStringLiteral("dockFixups"), tr("Fix-ups"), fixupsPanel_,
+                 acts::kPanelsFixups, tr("Show or hide the Fix-ups panel"),
+                 QKeySequence::UnknownKey, fixupsShortcut, &panelFixupsAction_);
+    syncPanelActions();
 
     // --- status bar (reusable StatusInfoBar + embedded ZoomControl) -----
     statusInfoBar_ = new librexpress::ui::StatusInfoBar(this);
@@ -3269,6 +3480,46 @@ void MainWindow::syncToolbarModeMenuChecks() {
     sync(toolbarIconsOnlyAction_, ToolbarDisplayMode::IconsOnly);
     sync(toolbarIconsAndTextAction_, ToolbarDisplayMode::IconsAndText);
     sync(toolbarCompactAction_, ToolbarDisplayMode::Compact);
+}
+
+void MainWindow::ensureWorkspaceAccessible() {
+    if (workspaceManager_) workspaceManager_->ensureDocksAccessible();
+}
+
+void MainWindow::syncWorkspaceMenuChecks() {
+    using librexpress::ui::WorkspaceManager;
+    using librexpress::ui::WorkspacePreset;
+    if (!workspaceManager_) return;
+    WorkspacePreset active = workspaceManager_->activePreset();
+    if (workspaceManager_->inFocusMode()) active = WorkspacePreset::Focus;
+    auto sync = [&](QAction* action, WorkspacePreset preset) {
+        if (!action) return;
+        QSignalBlocker b(action);
+        action->setChecked(active == preset);
+    };
+    sync(workspaceDefaultAction_, WorkspacePreset::Default);
+    sync(workspaceInspectAction_, WorkspacePreset::Inspect);
+    sync(workspaceFixupsAction_, WorkspacePreset::Fixups);
+    sync(workspaceFocusAction_, WorkspacePreset::Focus);
+    if (workspaceRestorePrevAction_) {
+        workspaceRestorePrevAction_->setEnabled(workspaceManager_->inFocusMode());
+    }
+}
+
+void MainWindow::syncPanelActions() {
+    auto sync = [&](QAction* action, QDockWidget* dock) {
+        if (!action || !dock) return;
+        QSignalBlocker b(action);
+        action->setChecked(dock->isVisible());
+    };
+    sync(panelSeparationsAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockSeparations")) : nullptr);
+    sync(panelObjectsAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockObjects")) : nullptr);
+    sync(panelPreflightAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockPreflight")) : nullptr);
+    sync(panelFixupsAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockFixups")) : nullptr);
 }
 
 void MainWindow::chooseCustomCanvasColor() {

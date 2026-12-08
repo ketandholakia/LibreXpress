@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDockWidget>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QImage>
@@ -18,7 +19,6 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
-#include <QTabWidget>
 #include <QTreeWidget>
 
 #include <cmath>
@@ -171,7 +171,11 @@ int main(int argc, char** argv) {
         window.resize(1500, 900);
         window.show();
 
-        auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("toolTabs"));
+        const QList<QDockWidget*> toolDocks = window.findChildren<QDockWidget*>();
+        int dockCount = 0;
+        for (QDockWidget* d : toolDocks) {
+            if (d->objectName().startsWith(QStringLiteral("dock"))) ++dockCount;
+        }
         auto* view = window.findChild<PageView*>(QStringLiteral("pageView"));
         auto* inks = window.findChild<QTreeWidget*>(QStringLiteral("separationsTree"));
         auto* sepsPanel = window.findChild<SeparationsPanel*>();
@@ -185,12 +189,11 @@ int main(int argc, char** argv) {
         auto* findings = window.findChild<QTreeWidget*>(QStringLiteral("findingsTree"));
         auto* pageSpin = window.findChild<QSpinBox*>(QStringLiteral("pageSpin"));
         auto* raster = window.findChild<QComboBox*>(QStringLiteral("rasterWidth"));
-        CHECK(tabs && view && inks && before && after && live && hairlines && rules && convertSpots &&
-              summary && findings && pageSpin && raster);
-        if (!(tabs && view && inks && before && after && live && hairlines && rules && convertSpots &&
-              summary && findings && pageSpin && raster))
+        CHECK(dockCount == 4 && view && inks && before && after && live && hairlines && rules &&
+              convertSpots && summary && findings && pageSpin && raster);
+        if (!(dockCount == 4 && view && inks && before && after && live && hairlines && rules &&
+              convertSpots && summary && findings && pageSpin && raster))
             return 1;
-        CHECK(tabs->count() >= 4);
 
         // Empty window: nothing to show, controls that need a page are inert.
         CHECK(!view->hasImage());
@@ -428,13 +431,18 @@ int main(int argc, char** argv) {
             CHECK(!view->wireframe() && view->outlines().isEmpty());
         }
 
-        // === 8. Every tab can be shown; every plain check box toggles without side effects =====
+        // === 8. Every tool dock can be shown; every plain check box toggles without side effects =
         window.openPath(kData + QStringLiteral("/cmyk_spot_test.pdf"));
         CHECK(waitFor([&] { return inks->topLevelItemCount() == 6; }, 30000));
-        for (int i = 0; i < tabs->count(); ++i) {
-            tabs->setCurrentIndex(i);
+        const char* dockNames[4] = {"dockSeparations", "dockObjects", "dockPreflight", "dockFixups"};
+        for (int i = 0; i < 4; ++i) {
+            QDockWidget* dock = window.findChild<QDockWidget*>(QLatin1String(dockNames[i]));
+            CHECK(dock != nullptr);
+            if (!dock) continue;
+            dock->show();
+            dock->raise();
             QApplication::processEvents();
-            CHECK(tabs->currentWidget() && tabs->currentWidget()->isVisible());
+            CHECK(dock->isVisible() && dock->widget() && dock->widget()->isVisible());
             grab(&window, QStringLiteral("tab%1").arg(i));
         }
         settle(1500);  // let live-preview jobs started by earlier edits finish before the toggle sweep

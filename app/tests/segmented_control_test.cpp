@@ -38,6 +38,7 @@
 #include "ui/theme/ThemeManager.h"
 #include "ui/widgets/SegmentedControl.h"
 #include "ui/widgets/ToolbarGroup.h"
+#include "ui/workspace/WorkspaceManager.h"
 
 namespace {
 
@@ -182,7 +183,9 @@ void testActionRegistryUniqueness() {
 }
 
 void testStateV2BackwardCompatibility() {
-    // Simulate a legacy stateV2 saved when QToolBar had no objectName (only toolsDockV2 named).
+    // Simulate a legacy stateV2 saved when the app used a single "toolsDockV2" Tools dock.
+    // The modern app must preserve the stateV2 settings value untouched and safely fall back
+    // to the Default workspace with all four independent docks accessible.
     QByteArray legacyState;
     {
         QMainWindow legacy;
@@ -198,17 +201,33 @@ void testStateV2BackwardCompatibility() {
 
     QSettings settings;
     settings.setValue("window/stateV2", legacyState);
+    // No stateV3: MainWindow must NOT apply the incompatible legacy topology.
+    settings.remove(QString::fromLatin1(
+        librexpress::ui::WorkspaceManager::kStateV3Key));
     settings.sync();
+    CHECK(settings.value("window/stateV2").toByteArray() == legacyState);
 
-    // Restoring into modern MainWindow (with objectName="mainToolBar") keeps dock & toolbar valid.
     MainWindow win;
-    auto* dock = win.findChild<QDockWidget*>(QStringLiteral("toolsDockV2"));
+    win.resize(1400, 860);
+    win.show();
+    QApplication::processEvents();
+    // Legacy toolsDockV2 is intentionally gone (independent docks replaced it)...
+    CHECK(win.findChild<QDockWidget*>(QStringLiteral("toolsDockV2")) == nullptr);
+    // ...but the toolbar is still valid and all four tool docks exist and are visible.
     auto* bar = win.findChild<QToolBar*>(QStringLiteral("mainToolBar"));
-    CHECK(dock != nullptr && bar != nullptr);
-    if (dock && bar) {
-        CHECK(win.dockWidgetArea(dock) == Qt::LeftDockWidgetArea);
-        CHECK(win.toolBarArea(bar) == Qt::TopToolBarArea);
+    CHECK(bar != nullptr);
+    if (bar) CHECK(win.toolBarArea(bar) == Qt::TopToolBarArea);
+    if (auto* wm = win.workspaceManager()) {
+        CHECK(wm->docks().size() == 4);
+        bool anyVisible = false;
+        for (QDockWidget* d : wm->docks()) {
+            anyVisible = anyVisible || (d && d->isVisible());
+            CHECK(d != nullptr);
+        }
+        CHECK(anyVisible);
     }
+    // stateV2 must still be present after construction (never deleted).
+    CHECK(QSettings().value("window/stateV2").toByteArray() == legacyState);
 }
 
 }  // namespace

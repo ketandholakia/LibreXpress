@@ -27,7 +27,7 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QSettings>
-#include <QTabWidget>
+#include <QDockWidget>
 #include <QToolButton>
 #include <QTreeWidget>
 
@@ -425,8 +425,16 @@ int main(int argc, char** argv) {
         window.show();
         settle(150);
 
-        auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("toolTabs"));
-        auto* dock = window.findChild<QDockWidget*>(QStringLiteral("toolsDockV2"));
+        auto* wm = window.workspaceManager();
+        auto showPanel = [wm](int index) {
+            if (!wm) return;
+            const QList<QDockWidget*> docks = wm->docks();
+            if (index >= 0 && index < docks.size() && docks[index]) {
+                docks[index]->show();
+                docks[index]->raise();
+            }
+        };
+        auto* dock = window.findChild<QDockWidget*>(QStringLiteral("dockSeparations"));
         auto* view = window.findChild<PageView*>(QStringLiteral("pageView"));
         auto* seps = window.findChild<SeparationsPanel*>();
         auto* objs = window.findChild<ObjectsPanel*>();
@@ -436,10 +444,10 @@ int main(int argc, char** argv) {
         auto* convertSpots = window.findChild<QAction*>(QStringLiteral("actionConvertSpots"));
         auto* beforeAct = window.findChild<QAction*>(QStringLiteral("actionBefore"));
         auto* afterAct = window.findChild<QAction*>(QStringLiteral("actionAfter"));
-        CHECK(tabs && dock && view && seps && objs && preflight && fixups && inks &&
-              convertSpots && beforeAct && afterAct);
-        if (!tabs || !dock || !view || !seps || !objs || !preflight || !fixups || !inks ||
-            !convertSpots || !beforeAct || !afterAct) {
+        CHECK(dock && wm && wm->docks().size() == 4 && view && seps && objs && preflight &&
+              fixups && inks && convertSpots && beforeAct && afterAct);
+        if (!dock || !wm || wm->docks().size() != 4 || !view || !seps || !objs || !preflight ||
+            !fixups || !inks || !convertSpots || !beforeAct || !afterAct) {
             return 1;
         }
 
@@ -459,7 +467,7 @@ int main(int argc, char** argv) {
             for (bool isDark : {false, true}) {
                 const QString sub = isDark ? QStringLiteral("phase3-dark") : QStringLiteral("phase3-light");
                 theme.setThemeMode(isDark ? ThemeMode::Dark : ThemeMode::Light, false);
-                tabs->setCurrentIndex(0);
+                showPanel(0);
                 settle(120);
                 grabWin(sub, QStringLiteral("no_document.png"));
             }
@@ -486,7 +494,7 @@ int main(int argc, char** argv) {
             auto* ov = seps->overlaysSection();
             for (int i = 0; i < 5; ++i) ov->setBoxChecked(i, true);
             ov->setSafeMarginChecked(true);
-            tabs->setCurrentIndex(0);
+            showPanel(0);
             for (bool isDark : {false, true}) {
                 const QString sub = isDark ? QStringLiteral("phase3-dark") : QStringLiteral("phase3-light");
                 theme.setThemeMode(isDark ? ThemeMode::Dark : ThemeMode::Light, false);
@@ -509,7 +517,7 @@ int main(int argc, char** argv) {
                 theme.setThemeMode(isDark ? ThemeMode::Dark : ThemeMode::Light, false);
 
                 // Separations with process & spot inks.
-                tabs->setCurrentIndex(0);
+                showPanel(0);
                 settle(120);
                 grabWin(sub, QStringLiteral("separations_process_spot.png"));
 
@@ -534,7 +542,7 @@ int main(int argc, char** argv) {
                 settle(80);
 
                 // Objects: Under cursor + Multiple selected objects.
-                tabs->setCurrentIndex(1);
+                showPanel(1);
                 objs->setHoverText(
                     QStringLiteral("Path  Fill: Spot \"PANTONE 485 C\" 100%  (~CMYK 0/91/76/0)\n"
                                    "Bounds: 40.0 x 40.0 mm  Overprint: off"));
@@ -552,7 +560,7 @@ int main(int argc, char** argv) {
                 // Preflight: Findings + Settings.
                 emit objs->clearSelectionRequested();
                 settle(60);
-                tabs->setCurrentIndex(2);
+                showPanel(2);
                 preflight->limitsSection()->setExpanded(false, false);
                 settle(120);
                 grabWin(sub, QStringLiteral("preflight_findings.png"));
@@ -563,13 +571,13 @@ int main(int argc, char** argv) {
                 // Fix-ups sections.
                 emit objs->clearSelectionRequested();
                 settle(60);
-                tabs->setCurrentIndex(3);
+                showPanel(3);
                 settle(120);
                 grabWin(sub, QStringLiteral("fixups_sections.png"));
             }
 
             // Pending Before/After preview in Fix-ups tab (Light & Dark).
-            tabs->setCurrentIndex(3);
+            showPanel(3);
             convertSpots->trigger();
             afterAct->trigger();
             CHECK(waitFor([&] { return window.windowTitle().contains("PREVIEW") && inks->topLevelItemCount() == 4; }, 60000));

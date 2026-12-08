@@ -172,6 +172,10 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/ZoomControl.cpp
         app/ui/widgets/StatusInfoBar.h
         app/ui/widgets/StatusInfoBar.cpp
+        app/ui/workspace/WorkspaceManager.h
+        app/ui/workspace/WorkspaceManager.cpp
+        app/ui/workspace/ScreenGeometryUtils.h
+        app/ui/workspace/ScreenGeometryUtils.cpp
         app/ui/panels/OverlaysSection.h
         app/ui/panels/OverlaysSection.cpp
         app/ui/panels/SeparationsPanel.h
