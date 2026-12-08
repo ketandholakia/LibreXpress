@@ -132,7 +132,7 @@ void PageView::paintEvent(QPaintEvent*) {
     painter.fillRect(rect(), QColor(0x2b, 0x2d, 0x31));
     if (image_.isNull()) {
         painter.setPen(QColor(0x9a, 0x9d, 0xa3));
-        painter.drawText(rect(), Qt::AlignCenter, tr("Open a PDF (Ctrl+O) or drop it here"));
+        painter.drawText(rect(), Qt::AlignCenter, tr("Open a PDF (Ctrl+O), double-click here, or drop it here"));
         return;
     }
 
@@ -211,6 +211,14 @@ void PageView::mousePressEvent(QMouseEvent* event) {
         pressPos_ = event->pos();
         setCursor(Qt::ClosedHandCursor);
     }
+}
+
+void PageView::mouseDoubleClickEvent(QMouseEvent* event) {
+    if (image_.isNull() && event->button() == Qt::LeftButton) {
+        emit emptyDoubleClicked();
+        return;
+    }
+    QWidget::mouseDoubleClickEvent(event);
 }
 
 void PageView::mouseMoveEvent(QMouseEvent* event) {

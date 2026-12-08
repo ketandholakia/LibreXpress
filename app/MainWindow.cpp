@@ -689,6 +689,7 @@ void MainWindow::buildUi() {
     statusBar()->addPermanentWidget(zoomLabel_);
     setReadout(tr("No document"));
 
+    connect(view_, &PageView::emptyDoubleClicked, this, &MainWindow::chooseFile);
     connect(view_, &PageView::hoverPoint, this, &MainWindow::onHoverPoint);
     connect(view_, &PageView::clickedPoint, this, &MainWindow::onClickedPoint);
     connect(view_, &PageView::zoomChanged, this, [this](double s) {

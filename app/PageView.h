@@ -64,6 +64,8 @@ signals:
     /** The view was zoomed, panned or resized (use it to refresh detail after a pause). */
     void viewChanged();
     void zoomChanged(double scale);
+    /** Double-click on the empty view (no page shown): the host opens a file dialog. */
+    void emptyDoubleClicked();
     /** A click (press and release without dragging) on the page, in image pixels (fractional). */
     void clickedPoint(const QPointF& imagePos, Qt::KeyboardModifiers modifiers);
 
@@ -71,6 +73,7 @@ protected:
     void paintEvent(QPaintEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
