@@ -3,8 +3,11 @@
 #include "AboutDialog.h"
 #include "ui/actions/ActionRegistry.h"
 #include "ui/icons/IconProvider.h"
+#include "ui/panels/OverlaysSection.h"
+#include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/widgets/InkRowDelegate.h"
 #include "ui/widgets/SegmentedControl.h"
 #include "ui/widgets/ToolbarGroup.h"
 
@@ -73,11 +76,6 @@
 namespace {
 
 enum Column { kColInk = 0, kColSolo = 1, kColCoverage = 2 };
-
-QColor swatchColor(const pdffix::RgbF& rgb) {
-    return QColor::fromRgbF(rgb.r, rgb.g, rgb.b);
-}
-
 constexpr int kSeverityRole = Qt::UserRole + 2;
 
 QColor severityColor(pdffix::Severity severity) {
@@ -650,51 +648,32 @@ void MainWindow::buildUi() {
     // --- tabbed left panel -----------------------------------------------
     leftTabs_ = new QTabWidget(this);
     leftTabs_->setObjectName(QStringLiteral("toolTabs"));
-    QWidget* separationsPanel = new QWidget(leftTabs_);
-    auto* separationsLayout = new QVBoxLayout(separationsPanel);
-    channels_ = new QTreeWidget(separationsPanel);
-    channels_->setObjectName(QStringLiteral("separationsTree"));
-    channels_->setColumnCount(3);
-    channels_->setHeaderLabels({tr("Ink"), tr("Solo"), tr("Coverage")});
-    channels_->setRootIsDecorated(false);
-    channels_->setUniformRowHeights(true);
-    channels_->header()->setStretchLastSection(false);
-    channels_->header()->setSectionResizeMode(kColInk, QHeaderView::Stretch);
-    channels_->header()->setSectionResizeMode(kColSolo, QHeaderView::ResizeToContents);
-    channels_->header()->setSectionResizeMode(kColCoverage, QHeaderView::ResizeToContents);
-    connect(channels_, &QTreeWidget::itemChanged, this, &MainWindow::onChannelItemChanged);
-    separationsLayout->addWidget(channels_, 1);
-    auto* overlayGroup = new QWidget(separationsPanel);
-    auto* overlayLayout = new QVBoxLayout(overlayGroup);
-    overlayLayout->setContentsMargins(0, 0, 0, 0);
-    overlayLayout->addWidget(new QLabel(tr("Page overlays"), overlayGroup));
-    const QStringList boxNames = {tr("MediaBox"), tr("CropBox"), tr("BleedBox"),
-                                  tr("TrimBox"), tr("ArtBox")};
-    auto* boxRows = new QHBoxLayout();
+
+    // Separations panel + overlays section (extracted components).
+    separationsPanel_ = new librexpress::ui::SeparationsPanel(this);
+    overlays_ = separationsPanel_->overlaysSection();
     for (int i = 0; i < 5; ++i) {
-        boxChecks_[i] = new QCheckBox(boxNames[i].left(1), overlayGroup);
-        boxChecks_[i]->setObjectName(QStringLiteral("box%1").arg(QStringList{"Media", "Crop", "Bleed", "Trim", "Art"}[i]));
-        boxChecks_[i]->setToolTip(boxNames[i] + tr(" (use Fit to window to see boxes outside CropBox)"));
-        boxChecks_[i]->setChecked(i == 3);
-        boxRows->addWidget(boxChecks_[i]);
-        connect(boxChecks_[i], &QCheckBox::toggled, this, &MainWindow::refreshOverlays);
+        boxChecks_[i] = overlays_->findChild<QCheckBox*>(
+            QStringLiteral("box%1").arg(QStringList{"Media", "Crop", "Bleed", "Trim", "Art"}[i]));
     }
-    overlayLayout->addLayout(boxRows);
-    safeCheck_ = new QCheckBox(tr("Safe margin"), overlayGroup);
-    safeCheck_->setObjectName(QStringLiteral("safeMargin"));
-    dielineCheck_ = new QCheckBox(tr("Highlight die-line spot"), overlayGroup);
-    dielineCheck_->setObjectName(QStringLiteral("dielineHighlight"));
-    wireframeCheck_ = new QCheckBox(tr("Wireframe (no fills or images)"), overlayGroup);
-    wireframeCheck_->setObjectName(QStringLiteral("wireframe"));
-    for (QCheckBox* check : {safeCheck_, dielineCheck_, wireframeCheck_}) {
-        overlayLayout->addWidget(check);
-        connect(check, &QCheckBox::toggled, this, &MainWindow::refreshOverlays);
-    }
-    auto* editBoxes = new QPushButton(tr("Edit page boxes..."), overlayGroup);
-    overlayLayout->addWidget(editBoxes);
-    connect(editBoxes, &QPushButton::clicked, this, &MainWindow::editPageBoxes);
-    separationsLayout->addWidget(overlayGroup);
-    leftTabs_->addTab(separationsPanel, tr("Separations"));
+    safeCheck_ = overlays_->findChild<QCheckBox*>(QStringLiteral("safeMargin"));
+    dielineCheck_ = overlays_->findChild<QCheckBox*>(QStringLiteral("dielineHighlight"));
+    wireframeCheck_ = overlays_->findChild<QCheckBox*>(QStringLiteral("wireframe"));
+    connect(separationsPanel_, &librexpress::ui::SeparationsPanel::visibilityToggled, this,
+            &MainWindow::onPanelVisibilityToggled);
+    connect(separationsPanel_, &librexpress::ui::SeparationsPanel::soloToggled, this,
+            &MainWindow::onPanelSoloToggled);
+    connect(separationsPanel_, &librexpress::ui::SeparationsPanel::showAllRequested, this,
+            &MainWindow::onPanelShowAll);
+    connect(separationsPanel_, &librexpress::ui::SeparationsPanel::hideAllRequested, this,
+            &MainWindow::onPanelHideAll);
+    connect(overlays_, &librexpress::ui::OverlaysSection::overlayToggled, this,
+            &MainWindow::refreshOverlays);
+    connect(overlays_, &librexpress::ui::OverlaysSection::editPageBoxesRequested, this,
+            &MainWindow::editPageBoxesRequested);
+    separationsPanel_->setEmptyStateVisible(true);
+    separationsPanel_->setActionsEnabled(false);
+    leftTabs_->addTab(separationsPanel_, tr("Separations"));
 
     // --- preflight dock (TAC) -------------------------------------------
     QWidget* tacPanel = new QWidget(this);
@@ -1208,21 +1187,20 @@ void MainWindow::rebuildChannelTree() {
         planeSignature_ = signature;
         states_.assign(page_.planes.size(), pdffix::PlateState{});
     }
+    applyInkRowsToPanel();
+}
 
-    updatingTree_ = true;
-    channels_->clear();
+void MainWindow::applyInkRowsToPanel() {
+    QVector<librexpress::ui::InkRowData> rows;
+    rows.reserve(static_cast<int>(page_.planes.size()));
     for (size_t i = 0; i < page_.planes.size(); ++i) {
         const pdffix::InkPlane& plane = page_.planes[i];
-
-        auto* item = new QTreeWidgetItem(channels_);
-        item->setText(kColInk, QString::fromStdString(plane.name));
-        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        item->setCheckState(kColInk, states_[i].visible ? Qt::Checked : Qt::Unchecked);
-        item->setCheckState(kColSolo, states_[i].solo ? Qt::Checked : Qt::Unchecked);
-        item->setText(kColCoverage, QStringLiteral("%1%").arg(plane.coveragePercent, 0, 'f', 1));
-        item->setTextAlignment(kColCoverage, Qt::AlignRight | Qt::AlignVCenter);
-
-        QPixmap swatch(14, 14);
+        librexpress::ui::InkRowData row;
+        row.name = QString::fromStdString(plane.name);
+        row.coveragePercent = QStringLiteral("%1").arg(plane.coveragePercent, 0, 'f', 1);
+        row.isSpot = plane.kind == pdffix::kInkSpot;
+        row.visible = i < states_.size() && states_[i].visible;
+        row.solo = i < states_.size() && states_[i].solo;
         pdffix::RgbF shown = plane.rgb;
         if (cmykDisplay_ && i < 4 && plane.kind != pdffix::kInkSpot) {
             float ink[4] = {0.f, 0.f, 0.f, 0.f};
@@ -1231,27 +1209,37 @@ void MainWindow::rebuildChannelTree() {
             cmykDisplay_->toRgb(ink[0], ink[1], ink[2], ink[3], rgb);
             shown = pdffix::RgbF{rgb[0], rgb[1], rgb[2]};
         }
-        swatch.fill(swatchColor(shown));
-        item->setIcon(kColInk, QIcon(swatch));
-        item->setData(kColInk, Qt::UserRole, static_cast<int>(i));
+        QImage swatchImage(14, 14, QImage::Format_ARGB32_Premultiplied);
+        swatchImage.fill(QColor::fromRgbF(shown.r, shown.g, shown.b));
+        row.swatch = QPixmap::fromImage(swatchImage);
+        rows.append(row);
     }
-    updatingTree_ = false;
+    separationsPanel_->setInks(rows);
+    separationsPanel_->setEmptyStateVisible(page_.planes.empty());
+    separationsPanel_->setActionsEnabled(!page_.planes.empty());
 }
 
-void MainWindow::readStatesFromTree() {
-    for (int row = 0; row < channels_->topLevelItemCount(); ++row) {
-        QTreeWidgetItem* item = channels_->topLevelItem(row);
-        const size_t index = static_cast<size_t>(item->data(kColInk, Qt::UserRole).toInt());
-        if (index >= states_.size()) continue;
-        states_[index].visible = item->checkState(kColInk) == Qt::Checked;
-        states_[index].solo = item->checkState(kColSolo) == Qt::Checked;
-    }
+void MainWindow::onPanelVisibilityToggled(int row, bool visible) {
+    if (row < 0 || row >= static_cast<int>(states_.size())) return;
+    states_[static_cast<size_t>(row)].visible = visible;
+    recomposite();
 }
 
-void MainWindow::onChannelItemChanged(QTreeWidgetItem*, int column) {
-    if (updatingTree_) return;
-    if (column != kColInk && column != kColSolo) return;
-    readStatesFromTree();
+void MainWindow::onPanelSoloToggled(int row, bool solo) {
+    if (row < 0 || row >= static_cast<int>(states_.size())) return;
+    states_[static_cast<size_t>(row)].solo = solo;
+    recomposite();
+}
+
+void MainWindow::onPanelShowAll() {
+    for (auto& state : states_) state.visible = true;
+    applyInkRowsToPanel();
+    recomposite();
+}
+
+void MainWindow::onPanelHideAll() {
+    for (auto& state : states_) state.visible = false;
+    applyInkRowsToPanel();
     recomposite();
 }
 
@@ -1678,17 +1666,17 @@ void MainWindow::refreshOverlays() {
                                   oc::kTrimBox, oc::kArtBox};
         const QString labels[5] = {tr("Media"), tr("Crop"), tr("Bleed"), tr("Trim"), tr("Art")};
         for (int i = 0; i < 5; ++i) {
-            if (present[i] && boxChecks_[i]->isChecked())
+            if (present[i] && boxChecks_[i] && boxChecks_[i]->isChecked())
                 overlays.append({imageRect(boxes[i]), colors[i], labels[i], Qt::SolidLine});
         }
-        if (safeCheck_->isChecked() && geometry_.hasTrim) {
+        if (safeCheck_ && safeCheck_->isChecked() && geometry_.hasTrim) {
             const float d = activeProfile_.limits.minSafeMarginPt;
             float safe[4] = {};
             if (pdffix::insetPageBox(geometry_.trim, d, safe))
                 overlays.append({imageRect(safe), oc::kSafeMargin, tr("Safe margin"), Qt::DashLine});
         }
     }
-    if (dielineCheck_->isChecked()) {
+    if (dielineCheck_ && dielineCheck_->isChecked()) {
         auto normalize = [](const std::string& text) {
             std::string key;
             for (unsigned char c : text)
@@ -1713,7 +1701,7 @@ void MainWindow::refreshOverlays() {
     }
     view_->setOverlays(overlays);
     QList<PageView::Outline> outlines;
-    if (wireframeCheck_->isChecked()) {
+    if (wireframeCheck_ && wireframeCheck_->isChecked()) {
         for (const auto& object : objects_.objects) {
             if (object.kind == pdffix::ObjKind::Image || object.kind == pdffix::ObjKind::ImageMask)
                 continue;
@@ -1737,8 +1725,10 @@ void MainWindow::refreshOverlays() {
             outlines.append({path, color});
         }
     }
-    view_->setWireframe(wireframeCheck_->isChecked(), outlines);
+    view_->setWireframe(wireframeCheck_ && wireframeCheck_->isChecked(), outlines);
 }
+
+void MainWindow::editPageBoxesRequested() { editPageBoxes(); }
 
 void MainWindow::editPageBoxes() {
     if (busy_ || !havePage_ || !haveGeometry_ || !geometry_.available) {

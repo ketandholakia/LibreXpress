@@ -164,6 +164,12 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/SectionHeader.h
         app/ui/widgets/CollapsibleSection.h
         app/ui/widgets/CollapsibleSection.cpp
+        app/ui/widgets/InkRowDelegate.h
+        app/ui/widgets/InkRowDelegate.cpp
+        app/ui/panels/OverlaysSection.h
+        app/ui/panels/OverlaysSection.cpp
+        app/ui/panels/SeparationsPanel.h
+        app/ui/panels/SeparationsPanel.cpp
         app/resources/librexpress.qrc
         app/PageView.h
         app/PageView.cpp

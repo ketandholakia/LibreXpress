@@ -27,8 +27,14 @@
 
 #include "MainWindow.h"
 #include "PageView.h"
+#include "ui/panels/SeparationsPanel.h"
+#include "ui/widgets/InkRowDelegate.h"
 
 namespace {
+
+using librexpress::ui::InkRowData;
+using librexpress::ui::InkRowDelegate;
+using librexpress::ui::SeparationsPanel;
 
 int g_failures = 0;
 #define CHECK(cond)                                                              \
@@ -81,6 +87,11 @@ QTreeWidgetItem* row(QTreeWidget* tree, const QString& name) {
     for (int i = 0; i < tree->topLevelItemCount(); ++i)
         if (tree->topLevelItem(i)->text(0) == name) return tree->topLevelItem(i);
     return nullptr;
+}
+
+InkRowData inkRow(QTreeWidgetItem* item) {
+    const QVariant v = item ? item->data(0, InkRowDelegate::kRowDataRole) : QVariant();
+    return v.canConvert<InkRowData>() ? v.value<InkRowData>() : InkRowData{};
 }
 
 const PageView::OverlayRect* overlayNamed(PageView* view, const QString& label) {
@@ -163,6 +174,7 @@ int main(int argc, char** argv) {
         auto* tabs = window.findChild<QTabWidget*>(QStringLiteral("toolTabs"));
         auto* view = window.findChild<PageView*>(QStringLiteral("pageView"));
         auto* inks = window.findChild<QTreeWidget*>(QStringLiteral("separationsTree"));
+        auto* sepsPanel = window.findChild<SeparationsPanel*>();
         auto* before = window.findChild<QAction*>(QStringLiteral("actionBefore"));
         auto* after = window.findChild<QAction*>(QStringLiteral("actionAfter"));
         auto* live = window.findChild<QAction*>(QStringLiteral("actionLive"));
@@ -195,11 +207,14 @@ int main(int argc, char** argv) {
         const double expectedCoverage[6] = {6.4, 5.7, 4.3, 4.7, 1.4, 3.1};  // % of the page, from the engine
         for (int i = 0; i < 6 && i < inks->topLevelItemCount(); ++i) {
             auto* item = inks->topLevelItem(i);
+            const InkRowData data = inkRow(item);
             CHECK_MSG(item->text(0) == expectedNames[i], qPrintable(item->text(0)));
-            CHECK_MSG(near(item->text(2).remove('%').toDouble(), expectedCoverage[i], 0.4), qPrintable(item->text(2)));
-            CHECK(item->checkState(0) == Qt::Checked);   // visible
-            CHECK(item->checkState(1) == Qt::Unchecked);  // not soloed
-            CHECK(!item->icon(0).isNull());               // colour swatch
+            CHECK_MSG(near(data.coveragePercent.toDouble(), expectedCoverage[i], 0.4),
+                      qPrintable(data.coveragePercent));
+            CHECK(data.visible);            // visible
+            CHECK(!data.solo);              // not soloed
+            CHECK(!data.swatch.isNull());   // profile-derived colour swatch
+            CHECK(!data.isSpot || i >= 4);  // spots flagged only on the PANTONE rows
         }
         CHECK(pageSpin->minimum() == 1 && pageSpin->maximum() == 1 && !pageSpin->isEnabled());
         grab(&window, QStringLiteral("separations"));
@@ -209,34 +224,37 @@ int main(int argc, char** argv) {
         auto* cyan = row(inks, "Cyan");
         auto* magenta = row(inks, "Magenta");
         CHECK(cyan && magenta);
-        if (cyan && magenta) {
-            cyan->setCheckState(0, Qt::Unchecked);
+        if (cyan && magenta && sepsPanel) {
+            sepsPanel->setRowVisible(cyan->data(0, Qt::UserRole).toInt(), false);
             settle(100);
             const uint64_t noCyan = viewHash(view);
             CHECK(noCyan != original);
-            cyan->setCheckState(0, Qt::Checked);
+            sepsPanel->setRowVisible(cyan->data(0, Qt::UserRole).toInt(), true);
             settle(100);
             CHECK(viewHash(view) == original);
 
-            magenta->setCheckState(1, Qt::Checked);  // solo magenta
+            sepsPanel->setRowSolo(magenta->data(0, Qt::UserRole).toInt(), true);
             settle(100);
             const uint64_t solo = viewHash(view);
             CHECK(solo != original && solo != noCyan);
-            magenta->setCheckState(1, Qt::Unchecked);
+            sepsPanel->setRowSolo(magenta->data(0, Qt::UserRole).toInt(), false);
             settle(100);
             CHECK(viewHash(view) == original);
         }
 
         // === 3. Raster width keeps the user's plate choices and the plate list ==================
-        if (cyan) cyan->setCheckState(0, Qt::Unchecked);
-        raster->setCurrentIndex(0);  // 1600 px
-        settle(1500);
-        CHECK(inks->topLevelItemCount() == 6);
-        CHECK(row(inks, "Cyan") && row(inks, "Cyan")->checkState(0) == Qt::Unchecked);
-        if (row(inks, "Cyan")) row(inks, "Cyan")->setCheckState(0, Qt::Checked);
-        raster->setCurrentIndex(1);  // back to 2400 px
-        settle(1500);
-        CHECK(inks->topLevelItemCount() == 6);
+        if (cyan && sepsPanel) {
+            sepsPanel->setRowVisible(cyan->data(0, Qt::UserRole).toInt(), false);
+            raster->setCurrentIndex(0);  // 1600 px
+            settle(1500);
+            CHECK(inks->topLevelItemCount() == 6);
+            auto* cyanAfter = row(inks, "Cyan");
+            CHECK(cyanAfter && !inkRow(cyanAfter).visible);
+            if (cyanAfter) sepsPanel->setRowVisible(cyanAfter->data(0, Qt::UserRole).toInt(), true);
+            raster->setCurrentIndex(1);  // back to 2400 px
+            settle(1500);
+            CHECK(inks->topLevelItemCount() == 6);
+        }
 
         // === 4. Preflight panel reports on the page ============================================
         CHECK_MSG(summary->text().startsWith("Page 1:") && summary->text().contains("error"), qPrintable(summary->text()));

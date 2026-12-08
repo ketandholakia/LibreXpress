@@ -25,6 +25,8 @@
 #include "PageBoxes.h"
 #include "TextOutline.h"
 #include "Fixups.h"
+#include "ui/panels/OverlaysSection.h"
+#include "ui/panels/SeparationsPanel.h"
 #include "ui/widgets/ToolbarGroup.h"
 
 class PageView;
@@ -46,7 +48,9 @@ class QTabWidget;
 
 namespace librexpress::ui {
 class ActionRegistry;
+class OverlaysSection;
 class SegmentedControl;
+class SeparationsPanel;
 }  // namespace librexpress::ui
 
 class MainWindow : public QMainWindow {
@@ -69,7 +73,6 @@ protected:
 private slots:
     void chooseFile();
     void onHoverPoint(const QPointF& imagePos);
-    void onChannelItemChanged(QTreeWidgetItem* item, int column);
     void onRenderFinished();
     void recomposite(bool resetView = false);
     void onClickedPoint(const QPointF& imagePos, Qt::KeyboardModifiers modifiers);
@@ -129,7 +132,11 @@ private:
     void buildUi();
     void renderCurrentPage();
     void rebuildChannelTree();
-    void readStatesFromTree();
+    void applyInkRowsToPanel();
+    void onPanelVisibilityToggled(int row, bool visible);
+    void onPanelSoloToggled(int row, bool solo);
+    void onPanelShowAll();
+    void onPanelHideAll();
     void setReadout(const QString& text);
     void rebuildColorTable();
     void runPreflightChecks();
@@ -149,6 +156,7 @@ private:
     void applyProfileToControls();
     void refreshOverlays();
     void editPageBoxes();
+    void editPageBoxesRequested();
     void refreshRuleList();
     void addRule(const pdffix::ReplaceRule& rule);
     void addReplaceRuleFor(const pdffix::ObjColor& source);
@@ -296,7 +304,8 @@ private:
     std::vector<pdffix::ReplaceRule> rules_;
 
     PageView* view_ = nullptr;
-    QTreeWidget* channels_ = nullptr;
+    librexpress::ui::SeparationsPanel* separationsPanel_ = nullptr;
+    librexpress::ui::OverlaysSection* overlays_ = nullptr;
     QSpinBox* pageSpin_ = nullptr;
     QLabel* pageCountLabel_ = nullptr;
     QComboBox* resolutionCombo_ = nullptr;
@@ -328,6 +337,7 @@ private:
     QPlainTextEdit* spotMappingEdit_ = nullptr;
     QPlainTextEdit* fixupReportEdit_ = nullptr;
     QTabWidget* leftTabs_ = nullptr;
+    // Overlay toggles owned by OverlaysSection; non-owning mirrors used by refreshOverlays().
     QCheckBox* boxChecks_[5] = {};
     QCheckBox* safeCheck_ = nullptr;
     QCheckBox* dielineCheck_ = nullptr;
