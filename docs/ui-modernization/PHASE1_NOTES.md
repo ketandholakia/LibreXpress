@@ -83,6 +83,22 @@ broadcasts. Verify live OS tracking manually on Windows as follows:
 6. Close and relaunch LibreXpress; confirm both **View → Theme** and **View → Canvas background**
    preferences persisted across restart.
 
+### Recorded verification results (2026-12-08)
+
+- **Visual review (completed):** All 18 Light and Dark screenshots under
+  `testdata/ui_baseline/phase1-light/` and `testdata/ui_baseline/phase1-dark/` were visually
+  inspected. Two initial defects (suppressed spin-box step arrows under QSS and tight `QTabBar`
+  focus ring) were fixed in `LibreXpressStyle` and re-verified on regenerated Light/Dark screenshots
+  before Phase 1 completion.
+- **Live Windows desktop verification (completed):** Confirmed host Windows registry
+  `HKCU\...\Themes\Personalize\AppsUseLightTheme = 0x1` (Light). Launched
+  `build\LibreXpress.exe --no-splash testdata\cmyk_spot_test.pdf` on the live Windows QPA plugin;
+  verified clean startup in `System` mode matching the host Light theme, presence of the `View`
+  menu, and clean exit (`code 0`). Live OS-toggle registry modification was intentionally not
+  scripted against the host desktop; live `QStyleHints::colorSchemeChanged` signal handling is
+  verified automatically in `theme_test`, and interactive OS toggling remains covered by steps
+  1–6 above.
+
 ## Known issues preserved outside Phase 1 scope
 
 - Spot display colors continue to use the existing alternate-color RGB conversion path (no engine changes).
