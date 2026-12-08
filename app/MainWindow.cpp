@@ -152,6 +152,7 @@ MainWindow::~MainWindow() {
 
 void MainWindow::buildUi() {
     view_ = new PageView(this);
+    view_->setObjectName(QStringLiteral("pageView"));
     setCentralWidget(view_);
 
     // --- menu / toolbar ------------------------------------------------
@@ -200,6 +201,7 @@ void MainWindow::buildUi() {
     connect(replaceAction, &QAction::triggered, this, &MainWindow::replaceReferenceColor);
 
     QAction* convertSpotsAction = new QAction(tr("Convert &all spot colors to CMYK"), this);
+    convertSpotsAction->setObjectName(QStringLiteral("actionConvertSpots"));
     connect(convertSpotsAction, &QAction::triggered, this, &MainWindow::convertAllSpotsToCmyk);
 
     QAction* saveAction = new QAction(tr("Save with replacements &as..."), this);
@@ -312,6 +314,7 @@ void MainWindow::buildUi() {
 
     bar->addWidget(new QLabel(tr(" Page "), this));
     pageSpin_ = new QSpinBox(this);
+    pageSpin_->setObjectName(QStringLiteral("pageSpin"));
     pageSpin_->setRange(1, 1);
     pageSpin_->setEnabled(false);
     bar->addWidget(pageSpin_);
@@ -329,6 +332,7 @@ void MainWindow::buildUi() {
     bar->addSeparator();
     bar->addWidget(new QLabel(tr(" Raster width "), this));
     resolutionCombo_ = new QComboBox(this);
+    resolutionCombo_->setObjectName(QStringLiteral("rasterWidth"));
     for (int px : {1600, 2400, 3200, 4096}) {
         resolutionCombo_->addItem(tr("%1 px").arg(px), px);
     }
@@ -341,6 +345,7 @@ void MainWindow::buildUi() {
     bar->addSeparator();
     bar->addWidget(new QLabel(tr(" Profile "), this));
     profileCombo_ = new QComboBox(this);
+    profileCombo_->setObjectName(QStringLiteral("profileCombo"));
     for (const auto& profile : pdffix::builtInProfiles())
         profileCombo_->addItem(QString::fromStdString(profile.name), QString::fromStdString(profile.name));
     profileCombo_->insertSeparator(profileCombo_->count());
@@ -378,6 +383,7 @@ void MainWindow::buildUi() {
     auto* boxRows = new QHBoxLayout();
     for (int i = 0; i < 5; ++i) {
         boxChecks_[i] = new QCheckBox(boxNames[i].left(1), overlayGroup);
+        boxChecks_[i]->setObjectName(QStringLiteral("box%1").arg(QStringList{"Media", "Crop", "Bleed", "Trim", "Art"}[i]));
         boxChecks_[i]->setToolTip(boxNames[i] + tr(" (use Fit to window to see boxes outside CropBox)"));
         boxChecks_[i]->setChecked(i == 3);
         boxRows->addWidget(boxChecks_[i]);
@@ -385,8 +391,11 @@ void MainWindow::buildUi() {
     }
     overlayLayout->addLayout(boxRows);
     safeCheck_ = new QCheckBox(tr("Safe margin"), overlayGroup);
+    safeCheck_->setObjectName(QStringLiteral("safeMargin"));
     dielineCheck_ = new QCheckBox(tr("Highlight die-line spot"), overlayGroup);
+    dielineCheck_->setObjectName(QStringLiteral("dielineHighlight"));
     wireframeCheck_ = new QCheckBox(tr("Wireframe (no fills or images)"), overlayGroup);
+    wireframeCheck_->setObjectName(QStringLiteral("wireframe"));
     for (QCheckBox* check : {safeCheck_, dielineCheck_, wireframeCheck_}) {
         overlayLayout->addWidget(check);
         connect(check, &QCheckBox::toggled, this, &MainWindow::refreshOverlays);
@@ -401,6 +410,7 @@ void MainWindow::buildUi() {
     QWidget* tacPanel = new QWidget(this);
     QVBoxLayout* tacLayout = new QVBoxLayout(tacPanel);
     tacCheck_ = new QCheckBox(tr("Highlight total ink above limit"), tacPanel);
+    tacCheck_->setObjectName(QStringLiteral("tacHighlight"));
     tacSpin_ = new QDoubleSpinBox(tacPanel);
     tacSpin_->setRange(100.0, 400.0);
     tacSpin_->setSingleStep(5.0);
@@ -463,10 +473,12 @@ void MainWindow::buildUi() {
     tacLayout->addWidget(rgbCheck_);
 
     summaryLabel_ = new QLabel(tr("Open a PDF to run the checks."), tacPanel);
+    summaryLabel_->setObjectName(QStringLiteral("preflightSummary"));
     summaryLabel_->setWordWrap(true);
     tacLayout->addWidget(summaryLabel_);
 
     findingsTree_ = new QTreeWidget(tacPanel);
+    findingsTree_->setObjectName(QStringLiteral("findingsTree"));
     findingsTree_->setHeaderHidden(true);
     findingsTree_->setRootIsDecorated(false);
     findingsTree_->setTextElideMode(Qt::ElideNone);
@@ -518,6 +530,7 @@ void MainWindow::buildUi() {
     QWidget* objectPanel = new QWidget(this);
     QVBoxLayout* objectLayout = new QVBoxLayout(objectPanel);
     hoverInfo_ = new QLabel(objectPanel);
+    hoverInfo_->setObjectName(QStringLiteral("hoverInfo"));
     hoverInfo_->setWordWrap(true);
     hoverInfo_->setTextFormat(Qt::PlainText);
     hoverInfo_->setMinimumHeight(48);
@@ -531,6 +544,7 @@ void MainWindow::buildUi() {
 
     // --- colors on the Objects tab ----------------------------------------
     colorsTree_ = new QTreeWidget(objectPanel);
+    colorsTree_->setObjectName(QStringLiteral("colorsTree"));
     colorsTree_->setColumnCount(3);
     colorsTree_->setHeaderLabels({tr("Color"), tr("Fill"), tr("Stroke")});
     colorsTree_->setRootIsDecorated(false);
@@ -642,6 +656,7 @@ void MainWindow::buildUi() {
             });
     rulesLayout->addWidget(new QLabel(tr("Legacy colour-replacement rules (separate Save As):"), rulesPanel));
     rulesList_ = new QListWidget(rulesPanel);
+    rulesList_->setObjectName(QStringLiteral("rulesList"));
     rulesList_->setWordWrap(true);
     rulesList_->setToolTip(tr("Rules are applied top to bottom; the first matching rule wins."));
     allPagesCheck_ = new QCheckBox(tr("Apply to all pages"), rulesPanel);

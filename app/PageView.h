@@ -51,6 +51,11 @@ public:
     void clearDetail();
     bool hasDetail() const { return !detail_.isNull(); }
 
+    // Read-only views of the overlay state (used by the regression tests).
+    const QList<OverlayRect>& overlays() const { return overlays_; }
+    bool wireframe() const { return wireframe_; }
+    const QList<Outline>& outlines() const { return outlines_; }
+
     /** The part of the base image currently visible in the widget (image pixels, clipped to the image). */
     QRectF visibleImageRect() const;
 

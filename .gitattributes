@@ -1,1 +1,3 @@
 *.pdf binary
+*.icc binary
+*.icm binary
