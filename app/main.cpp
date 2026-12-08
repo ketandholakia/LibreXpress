@@ -1,9 +1,24 @@
 #include <QApplication>
+#include <QColor>
 #include <QCommandLineParser>
+#include <QElapsedTimer>
+#include <QPixmap>
+#include <QScreen>
 #include <QSettings>
+#include <QSplashScreen>
+#include <QTimer>
+
+#include <algorithm>
+#include <memory>
 
 #include "MainWindow.h"
 #include "SettingsMigration.h"
+#include "SplashScreen.h"
+
+namespace {
+// The splash stays up at least this long so it does not just flash on a fast start.
+constexpr int kMinSplashMs = 1000;
+}  // namespace
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -20,8 +35,26 @@ int main(int argc, char* argv[]) {
     QCommandLineParser parser;
     parser.setApplicationDescription("LibreXpress - PDF separation inspector and prepress fix-up tool");
     parser.addHelpOption();
+    QCommandLineOption noSplash("no-splash", "Do not show the splash screen.");
+    parser.addOption(noSplash);
     parser.addPositionalArgument("file", "PDF file to open.");
     parser.process(app);
+
+    // Show the splash before the main window is built (that is the slow part of starting up).
+    QElapsedTimer splashClock;
+    std::unique_ptr<QSplashScreen> splash;
+    if (!parser.isSet(noSplash)) {
+        const qreal dpr = app.primaryScreen() ? app.primaryScreen()->devicePixelRatio() : 1.0;
+        const QImage image = librexpress::buildSplashImage(dpr);
+        if (!image.isNull()) {
+            splash = std::make_unique<QSplashScreen>(QPixmap::fromImage(image));
+            splash->showMessage(QStringLiteral("Starting LibreXpress…"),
+                                Qt::AlignBottom | Qt::AlignHCenter, QColor(90, 90, 90));
+            splash->show();
+            splashClock.start();
+            app.processEvents();  // paint it now, before the window is constructed
+        }
+    }
 
     MainWindow window;
     window.resize(1500, 880);
@@ -30,6 +63,13 @@ int main(int argc, char* argv[]) {
     const QStringList args = parser.positionalArguments();
     if (!args.isEmpty()) {
         window.openPath(args.first());
+    }
+
+    if (splash) {
+        // Close the splash once the minimum time has passed; the window is already visible.
+        const int remaining = std::max(0, kMinSplashMs - int(splashClock.elapsed()));
+        QSplashScreen* raw = splash.get();
+        QTimer::singleShot(remaining, raw, [raw, &window] { raw->finish(&window); });
     }
     return app.exec();
 }

@@ -1,10 +1,13 @@
 #include "MainWindow.h"
 
+#include "AboutDialog.h"
+
 #include "Bleed.h"
 #include "PageView.h"
 #include "PreflightReport.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QColor>
 #include <QCheckBox>
 #include <QComboBox>
@@ -182,6 +185,16 @@ void MainWindow::buildUi() {
     QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
     viewMenu->addAction(fitAction);
     viewMenu->addAction(actualAction);
+
+    QMenu* helpMenu = menuBar()->addMenu(tr("&Help"));
+    QAction* aboutAction = helpMenu->addAction(tr("&About LibreXpress..."));
+    connect(aboutAction, &QAction::triggered, this, [this] {
+        librexpress::AboutDialog dialog(QString::fromLatin1(pdffix::PdfSeparationEngine::mupdfVersion()), this);
+        dialog.exec();
+    });
+    // Qt's own About box carries the LGPL attribution for the Qt libraries.
+    QAction* aboutQtAction = helpMenu->addAction(tr("About &Qt..."));
+    connect(aboutQtAction, &QAction::triggered, qApp, &QApplication::aboutQt);
 
     QToolBar* bar = addToolBar(tr("Main"));
     bar->setMovable(false);

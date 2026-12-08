@@ -125,6 +125,8 @@ endif()
 if(PDFFIX_BUILD_APP)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Concurrent PrintSupport)
     qt_standard_project_setup()
+    # qt_standard_project_setup() enables AUTOMOC and AUTOUIC but not AUTORCC; the logo and license are .qrc resources.
+    set(CMAKE_AUTORCC ON)
 
     qt_add_executable(LibreXpress WIN32
         app/main.cpp
@@ -132,6 +134,13 @@ if(PDFFIX_BUILD_APP)
         app/MainWindow.cpp
         app/SettingsMigration.h
         app/SettingsMigration.cpp
+        app/SplashScreen.h
+        app/SplashScreen.cpp
+        app/AboutInfo.h
+        app/AboutInfo.cpp
+        app/AboutDialog.h
+        app/AboutDialog.cpp
+        app/resources/librexpress.qrc
         app/PageView.h
         app/PageView.cpp
     )
@@ -149,6 +158,26 @@ if(PDFFIX_BUILD_APP)
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET settings_migration_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:settings_migration_test>")
+        endif()
+
+        # The splash image is built with QImage/QPainter only, so the test needs no display.
+        # About dialog data (credits list, HTML, embedded AGPL text); needs no display.
+        qt_add_executable(about_info_test app/tests/about_info_test.cpp
+            app/AboutInfo.h app/AboutInfo.cpp app/resources/librexpress.qrc)
+        target_link_libraries(about_info_test PRIVATE Qt6::Core)
+        add_test(NAME about_info_test COMMAND about_info_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET about_info_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:about_info_test>")
+        endif()
+
+        qt_add_executable(splash_test app/tests/splash_test.cpp
+            app/SplashScreen.h app/SplashScreen.cpp app/resources/librexpress.qrc)
+        target_link_libraries(splash_test PRIVATE Qt6::Gui)
+        add_test(NAME splash_test COMMAND splash_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET splash_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:splash_test>")
         endif()
     endif()
 

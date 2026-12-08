@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/librexpress">
+        <file>LibreXpress_logo.png</file>
+        <file alias="LICENSE.txt">../../LICENSE</file>
+    </qresource>
+</RCC>

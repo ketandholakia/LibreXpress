@@ -101,6 +101,9 @@ public:
     /** True when the build was linked against a real libmupdf. */
     static bool isMupdfLinked();
 
+    /** MuPDF version string (for example "1.28.0"), or "" when built without libmupdf. */
+    static const char* mupdfVersion();
+
     /**
      * Opens (and holds) a document. On failure returns false and fills `error`.
      * A previously open document is closed first.

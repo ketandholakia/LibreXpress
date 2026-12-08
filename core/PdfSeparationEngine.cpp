@@ -200,6 +200,14 @@ bool PdfSeparationEngine::isMupdfLinked() {
 #endif
 }
 
+const char* PdfSeparationEngine::mupdfVersion() {
+#if PDFFIX_HAVE_MUPDF
+    return FZ_VERSION;
+#else
+    return "";
+#endif
+}
+
 void PdfSeparationEngine::closeDocumentLocked() {
 #if PDFFIX_HAVE_MUPDF
     auto* ctx = static_cast<fz_context*>(ctx_);
