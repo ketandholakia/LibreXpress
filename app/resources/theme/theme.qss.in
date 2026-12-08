@@ -458,3 +458,116 @@ QLabel#aboutLogoCard {
     border-radius: @radiusMd@px;
     padding: 12px;
 }
+
+/* --- Phase 3 panel sections, badges, empty states & scroll areas -------- */
+
+QScrollArea[lxPanelScroll="true"] {
+    background-color: transparent;
+    border: none;
+}
+
+QWidget[lxPanelScrollContent="true"] {
+    background-color: @window@;
+}
+
+QLabel[lxSectionTitle="true"] {
+    color: @text@;
+    font-weight: 600;
+}
+
+QLabel[lxSectionBadge="true"] {
+    background-color: @surfaceAlt@;
+    color: @textMuted@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 1px 6px;
+}
+
+QLabel[lxPanelMuted="true"] {
+    color: @textMuted@;
+}
+
+QLabel[lxPanelEmptyState="true"] {
+    background-color: @surface@;
+    color: @textMuted@;
+    border: 1px dashed @border@;
+    border-radius: @radiusMd@px;
+    padding: 14px 12px;
+}
+
+QLabel[lxInfoCard="true"] {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 6px 8px;
+}
+
+QWidget[lxCollapsibleHeader="true"] {
+    background-color: @surfaceAlt@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+}
+
+QToolButton[lxCollapsibleToggle="true"] {
+    background-color: transparent;
+    color: @text@;
+    border: none;
+    font-weight: 600;
+    padding: 3px 4px;
+    text-align: left;
+}
+
+QToolButton[lxCollapsibleToggle="true"]:hover {
+    background-color: @hoverBg@;
+    border-radius: @radiusSm@px;
+}
+
+QToolButton[lxCollapsibleToggle="true"]:checked {
+    background-color: transparent;
+    color: @text@;
+    border: none;
+}
+
+QToolButton[lxCollapsibleToggle="true"]:checked:hover {
+    background-color: @hoverBg@;
+}
+
+QToolButton[lxFilterChip="true"] {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 2px 6px;
+}
+
+QToolButton[lxFilterChip="true"]:hover {
+    background-color: @hoverBg@;
+    border-color: @borderStrong@;
+}
+
+QToolButton[lxFilterChip="true"]:checked {
+    background-color: @selectionBg@;
+    color: @selectionText@;
+    border-color: @accent@;
+    font-weight: 600;
+}
+
+QToolButton[lxPanelAction="true"] {
+    background-color: @surface@;
+    color: @text@;
+    border: 1px solid @border@;
+    border-radius: @radiusSm@px;
+    padding: 2px 6px;
+}
+
+QToolButton[lxPanelAction="true"]:hover {
+    background-color: @hoverBg@;
+    border-color: @accent@;
+}
+
+QToolButton[lxPanelAction="true"]:disabled {
+    background-color: @disabledBg@;
+    color: @textDisabled@;
+    border-color: @disabledBorder@;
+}

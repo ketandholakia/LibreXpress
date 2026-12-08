@@ -16,9 +16,16 @@ via Qt Resource System (`app/resources/librexpress.qrc`) with zero runtime netwo
 |---|---:|---|
 | `LICENSE` | 880 | `1e7290b35280a048667bbf0ebabac1c7fd52a75300e8b2946ac165715997f2bc` |
 | `blend.svg` | 276 | `0f76939b2becaa51186fa3ecdfed8d734c8fb4e18d04bde0024b472af91ce9fc` |
+| `chevron-down.svg` | 236 | `66ea878e72ed3488bb3b464c39dfdccee8d1f78e560dccea40e5e12da0e87e87` |
+| `chevron-right.svg` | 237 | `2758143d7b2434e4aa7307dfd34405c87909ff4052f21b5f3f40d45224b4f19b` |
+| `circle-alert.svg` | 332 | `ce3e98b7a03b78c0071131df42466e4e1ff5187fccad30e739ec9ce951cf685a` |
 | `circle-x.svg` | 293 | `bcd8788901e6f29e1b231a81ba5e707d083d06cb4848a28f29407fab4f8e0b64` |
 | `columns-2.svg` | 285 | `bddf3348a9c82d111a060d118299c90755b1ae8411bd16ea1d5ddb83c5f98a27` |
+| `copy.svg` | 339 | `ea80e566c7a12628a447cb53179b19aea4f60b9143e2becd0d0f20bf260e5718` |
+| `download.svg` | 348 | `21ee20839a201a74e612aafe7eaaf56f6ddc095c74aa5fcbb252c51f74a7535c` |
 | `eye.svg` | 360 | `5bf90197dd7629cad64a2e48d1186a71559deb6121207d10e3dc5b19ebaffdcf` |
+| `eye-off.svg` | 504 | `774bcd975c5de781a4ee778c76e5591bcdeb409955f7054847e7e6003da0a520` |
+| `focus.svg` | 401 | `d52fde05ccbd7bf629e05daeb8eadf824c85333aeca78e674db01493bc8b1f10` |
 | `folder-open.svg` | 401 | `ee57452b40e71df310214091dd9da1941a397c83197b8ff8d7ae66dd4242578b` |
 | `info.svg` | 294 | `bc977a64eb96f3e9c1041ffd09a3fceb70e3e65c02b571f76064062ed31f3cb9` |
 | `layers.svg` | 510 | `ce16d0a955e3581cda17f6b2fd5c5bc2034b405f9cecc31c8ebb8495b4afc1bb` |
@@ -35,5 +42,7 @@ via Qt Resource System (`app/resources/librexpress.qrc`) with zero runtime netwo
 | `scan-search.svg` | 431 | `a2919e740bb122bb737542119c1d3c1042bcd62c79d702804553cc95ac768e1e` |
 | `sliders-horizontal.svg` | 583 | `4a6b5404724a439227964670bf9eb71bcebd98384178441e50093f2620169b1a` |
 | `sun.svg` | 485 | `a3955c8b0425fcc5c9ba12d2bdd77fe53b2cd5dd05e7742a56f342e996fb2ef8` |
+| `trash-2.svg` | 420 | `e63698acf757d3043fcb4a9ea6ffceff9dd84708707eafc879c86b34a6ff2786` |
+| `triangle-alert.svg` | 345 | `4866f38b5560d410f21e3226413e0b77997b6dfbb6931fadfe0a0d5aef9ffeb4` |
 | `type.svg` | 334 | `83cd0f418b9cbfec9601cb886d76aa080027b1a47a076eab6948aa50ba1ac6c2` |
 | `zap.svg` | 379 | `6dd11565c1b7dfd277840499505ec96c2cc9201aa2a003beacb25225602b6831` |

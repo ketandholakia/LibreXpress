@@ -161,6 +161,9 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/SegmentedControl.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
+        app/ui/widgets/SectionHeader.h
+        app/ui/widgets/CollapsibleSection.h
+        app/ui/widgets/CollapsibleSection.cpp
         app/resources/librexpress.qrc
         app/PageView.h
         app/PageView.cpp

@@ -4,9 +4,16 @@
         <file alias="LICENSE.txt">../../LICENSE</file>
         <file>theme/theme.qss.in</file>
         <file>icons/lucide/blend.svg</file>
+        <file>icons/lucide/chevron-down.svg</file>
+        <file>icons/lucide/chevron-right.svg</file>
+        <file>icons/lucide/circle-alert.svg</file>
         <file>icons/lucide/circle-x.svg</file>
         <file>icons/lucide/columns-2.svg</file>
+        <file>icons/lucide/copy.svg</file>
+        <file>icons/lucide/download.svg</file>
         <file>icons/lucide/eye.svg</file>
+        <file>icons/lucide/eye-off.svg</file>
+        <file>icons/lucide/focus.svg</file>
         <file>icons/lucide/folder-open.svg</file>
         <file>icons/lucide/info.svg</file>
         <file>icons/lucide/layers.svg</file>
@@ -23,6 +30,8 @@
         <file>icons/lucide/scan-search.svg</file>
         <file>icons/lucide/sliders-horizontal.svg</file>
         <file>icons/lucide/sun.svg</file>
+        <file>icons/lucide/trash-2.svg</file>
+        <file>icons/lucide/triangle-alert.svg</file>
         <file>icons/lucide/type.svg</file>
         <file>icons/lucide/zap.svg</file>
     </qresource>

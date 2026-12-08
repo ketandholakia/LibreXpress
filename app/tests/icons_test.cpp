@@ -95,7 +95,12 @@ int main(int argc, char** argv) {
         QStringLiteral("type"),               QStringLiteral("save"),
         QStringLiteral("sun"),                QStringLiteral("moon"),
         QStringLiteral("monitor"),            QStringLiteral("info"),
-        QStringLiteral("eye"),                QStringLiteral("layers"),
+        QStringLiteral("eye"),                QStringLiteral("eye-off"),
+        QStringLiteral("layers"),             QStringLiteral("chevron-down"),
+        QStringLiteral("chevron-right"),      QStringLiteral("focus"),
+        QStringLiteral("circle-alert"),       QStringLiteral("triangle-alert"),
+        QStringLiteral("copy"),               QStringLiteral("download"),
+        QStringLiteral("trash-2"),
     };
     const QStringList discovered = IconProvider::availableIcons();
     CHECK(discovered.size() >= requiredIcons.size());
