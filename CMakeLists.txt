@@ -153,6 +153,14 @@ if(PDFFIX_BUILD_APP)
         app/ui/theme/LibreXpressStyle.cpp
         app/ui/theme/ThemeManager.h
         app/ui/theme/ThemeManager.cpp
+        app/ui/icons/IconProvider.h
+        app/ui/icons/IconProvider.cpp
+        app/ui/actions/ActionRegistry.h
+        app/ui/actions/ActionRegistry.cpp
+        app/ui/widgets/SegmentedControl.h
+        app/ui/widgets/SegmentedControl.cpp
+        app/ui/widgets/ToolbarGroup.h
+        app/ui/widgets/ToolbarGroup.cpp
         app/resources/librexpress.qrc
         app/PageView.h
         app/PageView.cpp
@@ -221,6 +229,30 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:theme_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:theme_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:theme_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Phase 2 SVG icon provider, theme recoloring, HiDPI rendering and cache tests.
+        qt_add_executable(icons_test app/tests/icons_test.cpp)
+        target_link_libraries(icons_test PRIVATE librexpress_app)
+        add_test(NAME icons_test COMMAND icons_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET icons_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:icons_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:icons_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:icons_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Phase 2 SegmentedControl, ActionRegistry, toolbar modes and Before/After/Live tests.
+        qt_add_executable(segmented_control_test app/tests/segmented_control_test.cpp)
+        target_link_libraries(segmented_control_test PRIVATE librexpress_app)
+        target_compile_definitions(segmented_control_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME segmented_control_test COMMAND segmented_control_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET segmented_control_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:segmented_control_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:segmented_control_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:segmented_control_test>/platforms/qoffscreen.dll")
         endif()
     endif()
 

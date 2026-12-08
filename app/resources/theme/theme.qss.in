@@ -96,7 +96,16 @@ QToolButton {
     color: @text@;
     border: 1px solid transparent;
     border-radius: @radiusSm@px;
-    padding: 3px 7px;
+    padding: 3px 6px;
+}
+
+QToolButton[lxCompact="true"] {
+    padding: 2px 4px;
+}
+
+QLabel[lxToolbarCaption="true"] {
+    color: @textMuted@;
+    padding: 0px 2px;
 }
 
 QToolButton:hover {

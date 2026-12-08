@@ -227,9 +227,9 @@ void checkNoInlineStylesheets() {
 }
 
 void captureDialogFromButton(QWidget* root, const QString& buttonText, const QString& savePath) {
-    QPushButton* target = nullptr;
-    for (auto* b : root->findChildren<QPushButton*>()) {
-        if (b->text() == buttonText) {
+    QAbstractButton* target = nullptr;
+    for (auto* b : root->findChildren<QAbstractButton*>()) {
+        if (b->text() == buttonText || b->accessibleName() == buttonText) {
             target = b;
             break;
         }

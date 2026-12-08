@@ -3,5 +3,27 @@
         <file>LibreXpress_logo.png</file>
         <file alias="LICENSE.txt">../../LICENSE</file>
         <file>theme/theme.qss.in</file>
+        <file>icons/lucide/blend.svg</file>
+        <file>icons/lucide/circle-x.svg</file>
+        <file>icons/lucide/columns-2.svg</file>
+        <file>icons/lucide/eye.svg</file>
+        <file>icons/lucide/folder-open.svg</file>
+        <file>icons/lucide/info.svg</file>
+        <file>icons/lucide/layers.svg</file>
+        <file>icons/lucide/log-out.svg</file>
+        <file>icons/lucide/maximize.svg</file>
+        <file>icons/lucide/maximize-2.svg</file>
+        <file>icons/lucide/monitor.svg</file>
+        <file>icons/lucide/moon.svg</file>
+        <file>icons/lucide/paint-bucket.svg</file>
+        <file>icons/lucide/palette.svg</file>
+        <file>icons/lucide/pen-tool.svg</file>
+        <file>icons/lucide/save.svg</file>
+        <file>icons/lucide/scan.svg</file>
+        <file>icons/lucide/scan-search.svg</file>
+        <file>icons/lucide/sliders-horizontal.svg</file>
+        <file>icons/lucide/sun.svg</file>
+        <file>icons/lucide/type.svg</file>
+        <file>icons/lucide/zap.svg</file>
     </qresource>
 </RCC>

@@ -1,0 +1,119 @@
+#pragma once
+
+#include <QAction>
+#include <QHash>
+#include <QKeySequence>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+class QWidget;
+
+namespace librexpress::ui {
+
+namespace actions {
+
+inline constexpr const char* kFileOpen = "file.open";
+inline constexpr const char* kFileQuit = "file.quit";
+
+inline constexpr const char* kViewFit = "view.fit";
+inline constexpr const char* kViewActual = "view.actual";
+inline constexpr const char* kViewBefore = "view.before";
+inline constexpr const char* kViewAfter = "view.after";
+inline constexpr const char* kViewLivePreview = "view.livePreview";
+inline constexpr const char* kViewToggleBeforeAfter = "view.toggleBeforeAfter";
+inline constexpr const char* kViewCmykProfile = "view.cmykProfile";
+inline constexpr const char* kViewSimpleCmyk = "view.simpleCmyk";
+
+inline constexpr const char* kViewThemeLight = "view.themeLight";
+inline constexpr const char* kViewThemeDark = "view.themeDark";
+inline constexpr const char* kViewThemeSystem = "view.themeSystem";
+
+inline constexpr const char* kViewCanvasNeutral = "view.canvasNeutral";
+inline constexpr const char* kViewCanvasDark = "view.canvasDark";
+inline constexpr const char* kViewCanvasLight = "view.canvasLight";
+inline constexpr const char* kViewCanvasWhite = "view.canvasWhite";
+inline constexpr const char* kViewCanvasCustom = "view.canvasCustom";
+inline constexpr const char* kViewCanvasTheme = "view.canvasTheme";
+
+inline constexpr const char* kViewToolbarIconsOnly = "view.toolbarIconsOnly";
+inline constexpr const char* kViewToolbarIconsAndText = "view.toolbarIconsAndText";
+inline constexpr const char* kViewToolbarCompact = "view.toolbarCompact";
+
+inline constexpr const char* kSelectSameFill = "select.sameFill";
+inline constexpr const char* kSelectSameStroke = "select.sameStroke";
+inline constexpr const char* kSelectClear = "select.clear";
+
+inline constexpr const char* kEditReplaceColor = "edit.replaceColor";
+inline constexpr const char* kEditConvertSpots = "edit.convertSpots";
+inline constexpr const char* kEditTextToOutlines = "edit.textToOutlines";
+inline constexpr const char* kEditSaveReplacements = "edit.saveReplacements";
+
+inline constexpr const char* kPreflightEditProfile = "preflight.editProfile";
+
+inline constexpr const char* kHelpAbout = "help.about";
+inline constexpr const char* kHelpAboutQt = "help.aboutQt";
+
+}  // namespace actions
+
+struct ActionSpec {
+    QString id;
+    QString text;
+    QString iconText;
+    QString iconName;
+    QKeySequence shortcut;
+    QString toolTip;
+    QString accessibleName;
+    QString accessibleDescription;
+    QString objectName;
+    bool checkable = false;
+    bool checked = false;
+    bool enabled = true;
+    bool keepLabelVisible = false;
+};
+
+/**
+ * Centralized registry of application QActions shared across menus and toolbars.
+ *
+ * Guarantees unique action IDs, consistent icons/shortcuts/tooltips/accessibility
+ * metadata, and single-source-of-truth QAction instances without absorbing PDF
+ * processing or orchestration logic from MainWindow.
+ */
+class ActionRegistry : public QObject {
+    Q_OBJECT
+public:
+    static constexpr const char* kPropActionId = "lxActionId";
+    static constexpr const char* kPropAccessibleName = "lxAccessibleName";
+    static constexpr const char* kPropAccessibleDescription = "lxAccessibleDescription";
+    static constexpr const char* kPropKeepLabelVisible = "lxKeepLabelVisible";
+
+    explicit ActionRegistry(QObject* parent = nullptr);
+
+    /**
+     * Registers a new QAction under `spec.id`. Returns nullptr if `spec.id` is empty
+     * or already registered (duplicate IDs are rejected).
+     */
+    QAction* registerAction(const ActionSpec& spec);
+
+    QAction* action(const QString& id) const;
+    const ActionSpec* spec(const QString& id) const;
+    bool contains(const QString& id) const;
+    int count() const { return actions_.size(); }
+
+    QStringList allIds() const { return order_; }
+    QList<QAction*> allActions() const;
+
+    /** Returns any non-empty keyboard shortcuts shared by more than one registered action. */
+    QStringList conflictingShortcuts() const;
+
+    /** Applies the action's registered accessible name/description to a widget (e.g. QToolButton). */
+    static void applyAccessibility(QWidget* target, const QAction* action);
+
+private:
+    QStringList order_;
+    QHash<QString, QAction*> actions_;
+    QHash<QString, ActionSpec> specs_;
+};
+
+}  // namespace librexpress::ui

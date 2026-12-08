@@ -47,6 +47,14 @@ texts). They are linked into the program through the MuPDF static libraries list
 - Do not use Qt modules that are available only under the GPL or a commercial license unless you
   have checked that they fit.
 
+## Lucide Icons - ISC (portions from Feather under MIT)
+
+- Used for embedded toolbar and menu SVG icons (`app/resources/icons/lucide/`, pinned to upstream
+  tag `0.469.0`, commit `ea0ac2f92b073b82ef851e11d6d179a9a419e640`).
+- License: ISC License (portions Copyright (c) Cole Bemis 2013–2022 as part of Feather under MIT;
+  all other Copyright (c) Lucide Contributors 2022). Compatible with AGPL-3.0-or-later.
+- Full license text: `app/resources/icons/lucide/LICENSE` and https://lucide.dev/license.
+
 ## Windows runtime files copied by windeployqt
 
 `windeployqt` can also copy `vc_redist.x64.exe`, `opengl32sw.dll`, `d3dcompiler_47.dll`,

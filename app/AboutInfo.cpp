@@ -11,6 +11,8 @@ QList<Credit> thirdPartyCredits() {
          "AGPL-3.0-or-later", "https://mupdf.com", false},
         {"Qt 6", "User interface (Widgets, Concurrent, PrintSupport, Core, Gui, Network, Svg)",
          "LGPL-3.0", "https://www.qt.io", false},
+        {"Lucide Icons", "Embedded toolbar and menu SVG icons (v0.469.0)",
+         "ISC (portions MIT)", "https://lucide.dev", false},
         {"zxing-cpp", "Barcode decoding and encoding", "Apache-2.0",
          "https://github.com/zxing-cpp/zxing-cpp", true},
         {"zint", "Barcode symbol encoder", "BSD-style (relicensed from GPL)", "https://zint.org.uk", true},

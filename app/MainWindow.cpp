@@ -1,8 +1,12 @@
 #include "MainWindow.h"
 
 #include "AboutDialog.h"
+#include "ui/actions/ActionRegistry.h"
+#include "ui/icons/IconProvider.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/widgets/SegmentedControl.h"
+#include "ui/widgets/ToolbarGroup.h"
 
 #include "Bleed.h"
 #include "PageView.h"
@@ -173,117 +177,149 @@ void MainWindow::buildUi() {
     view_->setCanvasBackground(librexpress::ui::ThemeManager::instance().resolvedCanvasColor());
     setCentralWidget(view_);
 
-    // --- menu / toolbar ------------------------------------------------
-    QAction* openAction = new QAction(tr("&Open..."), this);
-    openAction->setShortcut(QKeySequence::Open);
+    // --- centralized action registry -----------------------------------
+    using librexpress::ui::ActionRegistry;
+    using librexpress::ui::ActionSpec;
+    using librexpress::ui::CanvasBackgroundMode;
+    using librexpress::ui::IconProvider;
+    using librexpress::ui::SegmentedControl;
+    using librexpress::ui::ThemeManager;
+    using librexpress::ui::ThemeMode;
+    using librexpress::ui::ToolbarDisplayMode;
+    using librexpress::ui::ToolbarGroup;
+    namespace acts = librexpress::ui::actions;
+
+    actionRegistry_ = new ActionRegistry(this);
+    auto reg = [&](ActionSpec spec) { return actionRegistry_->registerAction(spec); };
+
+    QAction* openAction = reg({
+        acts::kFileOpen, tr("&Open..."), tr("Open"), QStringLiteral("folder-open"),
+        QKeySequence::Open, tr("Open a PDF document"), tr("Open PDF"),
+        tr("Choose a PDF file to inspect and prepare for press"),
+    });
     connect(openAction, &QAction::triggered, this, &MainWindow::chooseFile);
 
-    QAction* quitAction = new QAction(tr("&Quit"), this);
-    quitAction->setShortcut(QKeySequence::Quit);
+    QAction* quitAction = reg({
+        acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
+        QKeySequence::Quit, tr("Quit LibreXpress"), tr("Quit"),
+        tr("Close the application window"),
+    });
     connect(quitAction, &QAction::triggered, this, &QWidget::close);
 
-    QAction* fitAction = new QAction(tr("&Fit to window"), this);
-    fitAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
+    QAction* fitAction = reg({
+        acts::kViewFit, tr("&Fit to window"), tr("Fit"), QStringLiteral("maximize-2"),
+        QKeySequence(Qt::CTRL | Qt::Key_0), tr("Fit the entire page in the viewport"),
+        tr("Fit to window"), tr("Scale the current page to fit inside the workspace"),
+    });
     connect(fitAction, &QAction::triggered, view_, &PageView::fitToWindow);
 
-    QAction* actualAction = new QAction(tr("&Actual pixels"), this);
-    actualAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_1));
+    QAction* actualAction = reg({
+        acts::kViewActual, tr("&Actual pixels"), tr("1:1"), QStringLiteral("scan-search"),
+        QKeySequence(Qt::CTRL | Qt::Key_1), tr("Display the base raster at 100% actual pixels"),
+        tr("Actual pixels"), tr("Reset zoom to 100% raster pixel scale"),
+    });
     connect(actualAction, &QAction::triggered, view_, &PageView::actualSize);
 
-    QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
-    fileMenu->addAction(openAction);
-    fileMenu->addSeparator();
-    fileMenu->addAction(quitAction);
-    QAction* sameFillAction = new QAction(tr("Same &fill color"), this);
-    sameFillAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F));
+    QAction* sameFillAction = reg({
+        acts::kSelectSameFill, tr("Same &fill color"), tr("Fill"), QStringLiteral("paint-bucket"),
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F),
+        tr("Select all objects matching the reference object's fill color"),
+        tr("Select same fill color"),
+        tr("Select every object on the page with a matching fill color"),
+    });
     connect(sameFillAction, &QAction::triggered, this,
             [this]() { selectSame(pdffix::ColorRole::Fill); });
 
-    QAction* sameStrokeAction = new QAction(tr("Same &stroke color"), this);
-    sameStrokeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
+    QAction* sameStrokeAction = reg({
+        acts::kSelectSameStroke, tr("Same &stroke color"), tr("Stroke"), QStringLiteral("pen-tool"),
+        QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S),
+        tr("Select all objects matching the reference object's stroke color"),
+        tr("Select same stroke color"),
+        tr("Select every object on the page with a matching stroke color"),
+    });
     connect(sameStrokeAction, &QAction::triggered, this,
             [this]() { selectSame(pdffix::ColorRole::Stroke); });
 
-    QAction* clearAction = new QAction(tr("&Clear selection"), this);
-    clearAction->setShortcut(QKeySequence(Qt::Key_Escape));
+    QAction* clearAction = reg({
+        acts::kSelectClear, tr("&Clear selection"), tr("Clear"), QStringLiteral("circle-x"),
+        QKeySequence(Qt::Key_Escape), tr("Clear the current object selection"),
+        tr("Clear selection"), tr("Deselect all currently selected objects"),
+    });
     connect(clearAction, &QAction::triggered, this, &MainWindow::clearSelection);
 
-    QMenu* selectMenu = menuBar()->addMenu(tr("&Select"));
-    selectMenu->addAction(sameFillAction);
-    selectMenu->addAction(sameStrokeAction);
-    selectMenu->addSeparator();
-    selectMenu->addAction(clearAction);
-
-    QAction* replaceAction = new QAction(tr("&Replace color..."), this);
-    replaceAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
+    QAction* replaceAction = reg({
+        acts::kEditReplaceColor, tr("&Replace color..."), tr("Replace"), QStringLiteral("palette"),
+        QKeySequence(Qt::CTRL | Qt::Key_R), tr("Create a color replacement rule for the selected object"),
+        tr("Replace color"), tr("Replace the selected object's color across the page or document"),
+    });
     connect(replaceAction, &QAction::triggered, this, &MainWindow::replaceReferenceColor);
 
-    QAction* convertSpotsAction = new QAction(tr("Convert &all spot colors to CMYK"), this);
-    convertSpotsAction->setObjectName(QStringLiteral("actionConvertSpots"));
+    QAction* convertSpotsAction = reg({
+        acts::kEditConvertSpots, tr("Convert &all spot colors to CMYK"), tr("Spots to CMYK"),
+        QStringLiteral("blend"), QKeySequence(),
+        tr("Add a rule converting all spot inks to process CMYK"),
+        tr("Convert all spot colors to CMYK"),
+        tr("Convert every spot ink on the document to its CMYK alternate"),
+        QStringLiteral("actionConvertSpots"),
+    });
     connect(convertSpotsAction, &QAction::triggered, this, &MainWindow::convertAllSpotsToCmyk);
 
-    QAction* saveAction = new QAction(tr("Save with replacements &as..."), this);
-    saveAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A));
+    QAction* outlineAction = reg({
+        acts::kEditTextToOutlines, tr("Convert &text to outlines..."), tr("Outline text"),
+        QStringLiteral("type"), QKeySequence(),
+        tr("Convert document text to vector outlines in a new PDF"),
+        tr("Convert text to outlines"),
+        tr("Write a new PDF with text converted to filled paths"),
+    });
+    connect(outlineAction, &QAction::triggered, this, &MainWindow::convertTextToOutlines);
+
+    QAction* saveAction = reg({
+        acts::kEditSaveReplacements, tr("Save with replacements &as..."), tr("Save as"),
+        QStringLiteral("save"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A),
+        tr("Save a new PDF with color replacement rules applied"),
+        tr("Save with replacements as"),
+        tr("Write a new PDF applying pending color replacements without altering the original"),
+    });
     connect(saveAction, &QAction::triggered, this, &MainWindow::saveWithReplacements);
 
-    QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
-    editMenu->addAction(replaceAction);
-    editMenu->addAction(convertSpotsAction);
-    QAction* outlineAction = new QAction(tr("Convert &text to outlines..."), this);
-    connect(outlineAction, &QAction::triggered, this, &MainWindow::convertTextToOutlines);
-    editMenu->addAction(outlineAction);
-    editMenu->addSeparator();
-    editMenu->addAction(saveAction);
-
-    QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
-    viewMenu->addAction(fitAction);
-    viewMenu->addAction(actualAction);
-
-    QMenu* helpMenu = menuBar()->addMenu(tr("&Help"));
-    QAction* aboutAction = helpMenu->addAction(tr("&About LibreXpress..."));
-    connect(aboutAction, &QAction::triggered, this, [this] {
-        librexpress::AboutDialog dialog(QString::fromLatin1(pdffix::PdfSeparationEngine::mupdfVersion()), this);
-        dialog.exec();
+    // Before / After view of pending edits (mutually exclusive) + independent Live Preview toggle.
+    beforeAction_ = reg({
+        acts::kViewBefore, tr("Before"), tr("Before"), QString(), QKeySequence(),
+        tr("Show the original file."), tr("Before (original)"),
+        tr("Display the unmodified original PDF page"),
+        QStringLiteral("actionBefore"), true, true, true, true,
     });
-    // Qt's own About box carries the LGPL attribution for the Qt libraries.
-    QAction* aboutQtAction = helpMenu->addAction(tr("About &Qt..."));
-    connect(aboutQtAction, &QAction::triggered, qApp, &QApplication::aboutQt);
-
-    QToolBar* bar = addToolBar(tr("Main"));
-    bar->setMovable(false);
-    bar->addAction(openAction);
-    bar->addSeparator();
-    bar->addAction(fitAction);
-    bar->addAction(actualAction);
-    bar->addSeparator();
-    bar->addAction(sameFillAction);
-    bar->addAction(sameStrokeAction);
-    bar->addAction(clearAction);
-    bar->addSeparator();
-
-    // Before / After view of the pending edits (the original file is never changed).
-    beforeAction_ = new QAction(tr("Before"), this);
-    beforeAction_->setObjectName(QStringLiteral("actionBefore"));
-    beforeAction_->setCheckable(true);
-    beforeAction_->setChecked(true);
-    beforeAction_->setToolTip(tr("Show the original file."));
-    afterAction_ = new QAction(tr("After"), this);
-    afterAction_->setObjectName(QStringLiteral("actionAfter"));
-    afterAction_->setCheckable(true);
-    afterAction_->setEnabled(false);
-    afterAction_->setToolTip(tr("Show the page with all pending rules and fix-ups applied "
-                                "(a temporary preview; nothing is saved)."));
+    afterAction_ = reg({
+        acts::kViewAfter, tr("After"), tr("After"), QString(), QKeySequence(),
+        tr("Show the page with all pending rules and fix-ups applied "
+           "(a temporary preview; nothing is saved)."),
+        tr("After (preview)"),
+        tr("Display the temporary preview with pending rules and fix-ups applied"),
+        QStringLiteral("actionAfter"), true, false, false, true,
+    });
     auto* viewGroup = new QActionGroup(this);
+    viewGroup->setExclusive(true);
     viewGroup->addAction(beforeAction_);
     viewGroup->addAction(afterAction_);
-    liveAction_ = new QAction(tr("Live preview"), this);
-    liveAction_->setObjectName(QStringLiteral("actionLive"));
-    liveAction_->setCheckable(true);
-    liveAction_->setChecked(QSettings().value("view/livePreview", true).toBool());
-    liveAction_->setToolTip(tr("Update the After view automatically after every change. "
-                               "Turn off for very large files."));
-    QAction* toggleViewAction = new QAction(tr("Toggle &before / after"), this);
-    toggleViewAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+
+    liveAction_ = reg({
+        acts::kViewLivePreview, tr("Live preview"), tr("Live"), QStringLiteral("zap"),
+        QKeySequence(),
+        tr("Update the After view automatically after every change. "
+           "Turn off for very large files."),
+        tr("Live preview"),
+        tr("Toggle automatic background updates for the After preview"),
+        QStringLiteral("actionLive"), true, QSettings().value("view/livePreview", true).toBool(),
+        true, true,
+    });
+
+    QAction* toggleViewAction = reg({
+        acts::kViewToggleBeforeAfter, tr("Toggle &before / after"), tr("Toggle"),
+        QStringLiteral("columns-2"), QKeySequence(Qt::CTRL | Qt::Key_B),
+        tr("Switch between the original Before view and the After preview"),
+        tr("Toggle before and after"),
+        tr("Toggle between original PDF and pending-edits preview"),
+    });
     connect(toggleViewAction, &QAction::triggered, this, [this]() {
         if (showingPreview_) {
             beforeAction_->trigger();
@@ -301,93 +337,245 @@ void MainWindow::buildUi() {
         QSettings().setValue("view/livePreview", on);
         if (on) schedulePreview();
     });
+
+    QAction* cmykProfileAction = reg({
+        acts::kViewCmykProfile, tr("CMYK display &profile..."), tr("CMYK profile"),
+        QStringLiteral("palette"), QKeySequence(),
+        tr("Soft-proof C, M, Y and K through an ICC profile such as "
+           "ISO Coated v2 300%, so on-screen colours match prepress software."),
+        tr("Choose CMYK display profile"),
+        tr("Select an ICC profile for CMYK process plate soft-proofing"),
+    });
+    connect(cmykProfileAction, &QAction::triggered, this, &MainWindow::chooseCmykProfile);
+
+    simpleCmykAction_ = reg({
+        acts::kViewSimpleCmyk, tr("&Simple CMYK display (no profile)"), tr("Simple CMYK"),
+        QString(), QKeySequence(),
+        tr("Use simple analytic CMYK-to-RGB conversion without an ICC profile"),
+        tr("Simple CMYK display"),
+        tr("Disable ICC soft-proofing for process plates"),
+        QString(), true, false, true, false,
+    });
+    connect(simpleCmykAction_, &QAction::toggled, this, &MainWindow::useSimpleCmykDisplay);
+
+    editProfileAction_ = reg({
+        acts::kPreflightEditProfile, tr("Edit profile..."), tr("Edit"),
+        QStringLiteral("sliders-horizontal"), QKeySequence(),
+        tr("Edit the active preflight profile thresholds, spot names and rules"),
+        tr("Edit preflight profile"),
+        tr("Open the preflight profile editor dialog"),
+        QStringLiteral("actionEditProfile"),
+    });
+    connect(editProfileAction_, &QAction::triggered, this, &MainWindow::editProfile);
+
+    QAction* aboutAction = reg({
+        acts::kHelpAbout, tr("&About LibreXpress..."), tr("About"), QStringLiteral("info"),
+        QKeySequence(), tr("Show application information, third-party credits and license"),
+        tr("About LibreXpress"), tr("Open the About LibreXpress dialog"),
+    });
+    connect(aboutAction, &QAction::triggered, this, [this] {
+        librexpress::AboutDialog dialog(QString::fromLatin1(pdffix::PdfSeparationEngine::mupdfVersion()), this);
+        dialog.exec();
+    });
+
+    // Qt's own About box carries the LGPL attribution for the Qt libraries.
+    QAction* aboutQtAction = reg({
+        acts::kHelpAboutQt, tr("About &Qt..."), tr("About Qt"), QString(), QKeySequence(),
+        tr("Show information about the Qt framework"), tr("About Qt"),
+        tr("Open the Qt framework attribution dialog"),
+    });
+    connect(aboutQtAction, &QAction::triggered, qApp, &QApplication::aboutQt);
+
+    // --- menus (reusing registry QActions) -----------------------------
+    QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
+    fileMenu->addAction(openAction);
+    fileMenu->addSeparator();
+    fileMenu->addAction(quitAction);
+
+    QMenu* selectMenu = menuBar()->addMenu(tr("&Select"));
+    selectMenu->addAction(sameFillAction);
+    selectMenu->addAction(sameStrokeAction);
+    selectMenu->addSeparator();
+    selectMenu->addAction(clearAction);
+
+    QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
+    editMenu->addAction(replaceAction);
+    editMenu->addAction(convertSpotsAction);
+    editMenu->addAction(outlineAction);
+    editMenu->addSeparator();
+    editMenu->addAction(saveAction);
+
+    QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
+    viewMenu->addAction(fitAction);
+    viewMenu->addAction(actualAction);
     viewMenu->addSeparator();
     viewMenu->addAction(beforeAction_);
     viewMenu->addAction(afterAction_);
     viewMenu->addAction(liveAction_);
     viewMenu->addAction(toggleViewAction);
     viewMenu->addSeparator();
-    QAction* cmykProfileAction = viewMenu->addAction(tr("CMYK display &profile..."));
-    cmykProfileAction->setToolTip(tr("Soft-proof C, M, Y and K through an ICC profile such as "
-                                     "ISO Coated v2 300%, so on-screen colours match prepress "
-                                     "software."));
-    connect(cmykProfileAction, &QAction::triggered, this, &MainWindow::chooseCmykProfile);
-    simpleCmykAction_ = viewMenu->addAction(tr("&Simple CMYK display (no profile)"));
-    simpleCmykAction_->setCheckable(true);
-    connect(simpleCmykAction_, &QAction::toggled, this, &MainWindow::useSimpleCmykDisplay);
-
+    viewMenu->addAction(cmykProfileAction);
+    viewMenu->addAction(simpleCmykAction_);
     viewMenu->addSeparator();
-    {
-        using librexpress::ui::CanvasBackgroundMode;
-        using librexpress::ui::ThemeManager;
-        using librexpress::ui::ThemeMode;
 
-        QMenu* themeMenu = viewMenu->addMenu(tr("&Theme"));
-        themeMenu->setObjectName(QStringLiteral("themeMenu"));
-        auto* themeGroup = new QActionGroup(this);
-        themeGroup->setExclusive(true);
-        auto addThemeAction = [&](const QString& label, const QString& objName, ThemeMode mode) {
-            QAction* action = themeMenu->addAction(label);
-            action->setObjectName(objName);
-            action->setCheckable(true);
-            themeGroup->addAction(action);
-            connect(action, &QAction::triggered, this, [mode]() {
-                ThemeManager::instance().setThemeMode(mode);
+    // Theme submenu
+    QMenu* themeMenu = viewMenu->addMenu(tr("&Theme"));
+    themeMenu->setObjectName(QStringLiteral("themeMenu"));
+    auto* themeGroup = new QActionGroup(this);
+    themeGroup->setExclusive(true);
+    auto addThemeAction = [&](const char* id, const QString& label, const QString& iconName,
+                              const QString& objName, ThemeMode mode) {
+        QAction* action = reg({
+            QLatin1String(id), label, QString(), iconName, QKeySequence(),
+            tr("Switch application theme to %1").arg(label).remove('&'), QString(), QString(),
+            objName, true, false, true, false,
+        });
+        themeMenu->addAction(action);
+        themeGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [mode]() {
+            ThemeManager::instance().setThemeMode(mode);
+        });
+        return action;
+    };
+    themeLightAction_ = addThemeAction(acts::kViewThemeLight, tr("&Light"), QStringLiteral("sun"),
+                                       QStringLiteral("actionThemeLight"), ThemeMode::Light);
+    themeDarkAction_ = addThemeAction(acts::kViewThemeDark, tr("&Dark"), QStringLiteral("moon"),
+                                      QStringLiteral("actionThemeDark"), ThemeMode::Dark);
+    themeSystemAction_ = addThemeAction(acts::kViewThemeSystem, tr("&System"), QStringLiteral("monitor"),
+                                        QStringLiteral("actionThemeSystem"), ThemeMode::System);
+    syncThemeMenuChecks();
+
+    // Canvas background submenu
+    QMenu* canvasMenu = viewMenu->addMenu(tr("&Canvas background"));
+    canvasMenu->setObjectName(QStringLiteral("canvasMenu"));
+    auto* canvasGroup = new QActionGroup(this);
+    canvasGroup->setExclusive(true);
+    auto addCanvasAction = [&](const char* id, const QString& label, const QString& objName,
+                               CanvasBackgroundMode mode) {
+        QAction* action = reg({
+            QLatin1String(id), label, QString(), QString(), QKeySequence(),
+            tr("Set workspace canvas surround to %1").arg(label).remove('&'), QString(), QString(),
+            objName, true, false, true, false,
+        });
+        canvasMenu->addAction(action);
+        canvasGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [mode]() {
+            ThemeManager::instance().setCanvasMode(mode);
+        });
+        return action;
+    };
+    canvasNeutralAction_ = addCanvasAction(acts::kViewCanvasNeutral, tr("&Neutral gray"),
+                                           QStringLiteral("actionCanvasNeutral"), CanvasBackgroundMode::NeutralGray);
+    canvasDarkAction_ = addCanvasAction(acts::kViewCanvasDark, tr("&Dark gray"),
+                                        QStringLiteral("actionCanvasDark"), CanvasBackgroundMode::DarkGray);
+    canvasLightAction_ = addCanvasAction(acts::kViewCanvasLight, tr("&Light gray"),
+                                         QStringLiteral("actionCanvasLight"), CanvasBackgroundMode::LightGray);
+    canvasWhiteAction_ = addCanvasAction(acts::kViewCanvasWhite, tr("&White"),
+                                         QStringLiteral("actionCanvasWhite"), CanvasBackgroundMode::White);
+    canvasCustomAction_ = reg({
+        acts::kViewCanvasCustom, tr("&Custom color..."), QString(), QStringLiteral("palette"),
+        QKeySequence(), tr("Choose a custom canvas surround color"), tr("Custom canvas color"),
+        tr("Select a custom color for the workspace surround"),
+        QStringLiteral("actionCanvasCustom"), true, false, true, false,
+    });
+    canvasMenu->addAction(canvasCustomAction_);
+    canvasGroup->addAction(canvasCustomAction_);
+    connect(canvasCustomAction_, &QAction::triggered, this, &MainWindow::chooseCustomCanvasColor);
+    canvasThemeAction_ = addCanvasAction(acts::kViewCanvasTheme, tr("&Follow application theme"),
+                                         QStringLiteral("actionCanvasTheme"), CanvasBackgroundMode::FollowTheme);
+    syncCanvasMenuChecks();
+
+    // Toolbar display mode submenu (shared with toolbar context menu)
+    toolbarModeMenu_ = viewMenu->addMenu(tr("Tool&bar"));
+    toolbarModeMenu_->setObjectName(QStringLiteral("toolbarModeMenu"));
+    auto* toolbarModeGroup = new QActionGroup(this);
+    toolbarModeGroup->setExclusive(true);
+    auto addToolbarModeAction = [&](const char* id, const QString& label, const QString& objName,
+                                    ToolbarDisplayMode mode) {
+        QAction* action = reg({
+            QLatin1String(id), label, QString(), QString(), QKeySequence(),
+            tr("Display toolbar using %1 style").arg(label).remove('&'), QString(), QString(),
+            objName, true, false, true, false,
+        });
+        toolbarModeMenu_->addAction(action);
+        toolbarModeGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, mode]() {
+            setToolbarDisplayMode(mode, true);
+        });
+        return action;
+    };
+    toolbarIconsOnlyAction_ = addToolbarModeAction(acts::kViewToolbarIconsOnly, tr("&Icons only"),
+                                                   QStringLiteral("actionToolbarIconsOnly"),
+                                                   ToolbarDisplayMode::IconsOnly);
+    toolbarIconsAndTextAction_ = addToolbarModeAction(acts::kViewToolbarIconsAndText, tr("Icons and &text"),
+                                                      QStringLiteral("actionToolbarIconsAndText"),
+                                                      ToolbarDisplayMode::IconsAndText);
+    toolbarCompactAction_ = addToolbarModeAction(acts::kViewToolbarCompact, tr("&Compact"),
+                                                 QStringLiteral("actionToolbarCompact"),
+                                                 ToolbarDisplayMode::Compact);
+
+    QMenu* helpMenu = menuBar()->addMenu(tr("&Help"));
+    helpMenu->addAction(aboutAction);
+    helpMenu->addAction(aboutQtAction);
+
+    connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
+            [this](librexpress::ui::ResolvedTheme, ThemeMode) {
+                syncThemeMenuChecks();
+                restyleSeverityItems();
             });
-            return action;
-        };
-        themeLightAction_ = addThemeAction(tr("&Light"), QStringLiteral("actionThemeLight"), ThemeMode::Light);
-        themeDarkAction_ = addThemeAction(tr("&Dark"), QStringLiteral("actionThemeDark"), ThemeMode::Dark);
-        themeSystemAction_ = addThemeAction(tr("&System"), QStringLiteral("actionThemeSystem"), ThemeMode::System);
-        syncThemeMenuChecks();
-
-        QMenu* canvasMenu = viewMenu->addMenu(tr("&Canvas background"));
-        canvasMenu->setObjectName(QStringLiteral("canvasMenu"));
-        auto* canvasGroup = new QActionGroup(this);
-        canvasGroup->setExclusive(true);
-        auto addCanvasAction = [&](const QString& label, const QString& objName, CanvasBackgroundMode mode) {
-            QAction* action = canvasMenu->addAction(label);
-            action->setObjectName(objName);
-            action->setCheckable(true);
-            canvasGroup->addAction(action);
-            connect(action, &QAction::triggered, this, [mode]() {
-                ThemeManager::instance().setCanvasMode(mode);
+    connect(&ThemeManager::instance(), &ThemeManager::canvasBackgroundChanged, this,
+            [this](const QColor& color, CanvasBackgroundMode) {
+                if (view_) view_->setCanvasBackground(color);
+                syncCanvasMenuChecks();
             });
-            return action;
-        };
-        canvasNeutralAction_ =
-            addCanvasAction(tr("&Neutral gray"), QStringLiteral("actionCanvasNeutral"), CanvasBackgroundMode::NeutralGray);
-        canvasDarkAction_ =
-            addCanvasAction(tr("&Dark gray"), QStringLiteral("actionCanvasDark"), CanvasBackgroundMode::DarkGray);
-        canvasLightAction_ =
-            addCanvasAction(tr("&Light gray"), QStringLiteral("actionCanvasLight"), CanvasBackgroundMode::LightGray);
-        canvasWhiteAction_ =
-            addCanvasAction(tr("&White"), QStringLiteral("actionCanvasWhite"), CanvasBackgroundMode::White);
-        canvasCustomAction_ = canvasMenu->addAction(tr("&Custom color..."));
-        canvasCustomAction_->setObjectName(QStringLiteral("actionCanvasCustom"));
-        canvasCustomAction_->setCheckable(true);
-        canvasGroup->addAction(canvasCustomAction_);
-        connect(canvasCustomAction_, &QAction::triggered, this, &MainWindow::chooseCustomCanvasColor);
-        canvasThemeAction_ = addCanvasAction(tr("&Follow application theme"), QStringLiteral("actionCanvasTheme"),
-                                             CanvasBackgroundMode::FollowTheme);
-        syncCanvasMenuChecks();
+    connect(&IconProvider::instance(), &IconProvider::iconsInvalidated, this, [this]() {
+        if (mainToolBar_) mainToolBar_->update();
+        if (menuBar()) menuBar()->update();
+    });
 
-        connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
-                [this](librexpress::ui::ResolvedTheme, ThemeMode) {
-                    syncThemeMenuChecks();
-                    restyleSeverityItems();
-                });
-        connect(&ThemeManager::instance(), &ThemeManager::canvasBackgroundChanged, this,
-                [this](const QColor& color, CanvasBackgroundMode) {
-                    if (view_) view_->setCanvasBackground(color);
-                    syncCanvasMenuChecks();
-                });
-    }
-    bar->addWidget(new QLabel(tr(" View "), this));
-    bar->addAction(beforeAction_);
-    bar->addAction(afterAction_);
-    bar->addAction(liveAction_);
-    bar->addSeparator();
+    // --- grouped modern toolbar ----------------------------------------
+    mainToolBar_ = addToolBar(tr("Main"));
+    mainToolBar_->setObjectName(QStringLiteral("mainToolBar"));
+    mainToolBar_->setMovable(false);
+    mainToolBar_->setFloatable(false);
+    mainToolBar_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(mainToolBar_, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        if (toolbarModeMenu_) toolbarModeMenu_->exec(mainToolBar_->mapToGlobal(pos));
+    });
+
+    auto addGroup = [&](const QString& title, const QString& objName) {
+        auto* group = new ToolbarGroup(title, mainToolBar_);
+        group->setObjectName(objName);
+        if (!toolbarGroups_.isEmpty()) mainToolBar_->addSeparator();
+        mainToolBar_->addWidget(group);
+        toolbarGroups_.append(group);
+        return group;
+    };
+
+    // 1. File
+    auto* fileGroup = addGroup(tr("File"), QStringLiteral("toolbarGroupFile"));
+    fileGroup->addAction(openAction);
+
+    // 2. Navigation
+    auto* navGroup = addGroup(tr("Navigation"), QStringLiteral("toolbarGroupNavigation"));
+    navGroup->addAction(fitAction);
+    navGroup->addAction(actualAction);
+
+    // 3. Selection
+    auto* selectGroup = addGroup(tr("Selection"), QStringLiteral("toolbarGroupSelection"));
+    selectGroup->addAction(sameFillAction);
+    selectGroup->addAction(sameStrokeAction);
+    selectGroup->addAction(clearAction);
+
+    // 4. Comparison: mutually exclusive Before/After segmented control + independent Live toggle
+    auto* compareGroup = addGroup(tr("Comparison"), QStringLiteral("toolbarGroupComparison"));
+    compareSegment_ = new SegmentedControl(compareGroup);
+    compareSegment_->setObjectName(QStringLiteral("compareSegmentedControl"));
+    compareSegment_->setAccessibleName(tr("Before and After comparison"));
+    compareSegment_->addAction(beforeAction_);
+    compareSegment_->addAction(afterAction_);
+    compareGroup->addWidget(compareSegment_);
+    compareGroup->addAction(liveAction_, true);  // Always keep Live label visible
 
     previewTimer_.setSingleShot(true);
     previewTimer_.setInterval(500);
@@ -398,16 +586,19 @@ void MainWindow::buildUi() {
     connect(&previewWatcher_, &QFutureWatcher<PreviewResult>::finished, this,
             [this]() { onPreviewFinished(); });
 
-    bar->addWidget(new QLabel(tr(" Page "), this));
-    pageSpin_ = new QSpinBox(this);
+    // 5. Raster settings: Page navigation & raster width (always labelled)
+    auto* rasterGroup = addGroup(tr("Raster settings"), QStringLiteral("toolbarGroupRaster"));
+    pageSpin_ = new QSpinBox(rasterGroup);
     pageSpin_->setObjectName(QStringLiteral("pageSpin"));
     pageSpin_->setAccessibleName(tr("Page number"));
     pageSpin_->setToolTip(tr("Current page number"));
     pageSpin_->setRange(1, 1);
     pageSpin_->setEnabled(false);
-    bar->addWidget(pageSpin_);
-    pageCountLabel_ = new QLabel(tr(" / 0 "), this);
-    bar->addWidget(pageCountLabel_);
+    rasterGroup->addCaption(tr("Page"), pageSpin_);
+    rasterGroup->addWidget(pageSpin_);
+    pageCountLabel_ = new QLabel(tr("/ 0"), rasterGroup);
+    pageCountLabel_->setProperty("lxToolbarCaption", true);
+    rasterGroup->addWidget(pageCountLabel_);
     // Changing the page re-renders; valueChanged fires on every spin click, and
     // renderCurrentPage() coalesces requests made while a render is running.
     connect(pageSpin_, &QSpinBox::valueChanged, this, [this](int value) {
@@ -417,33 +608,44 @@ void MainWindow::buildUi() {
         renderCurrentPage();
     });
 
-    bar->addSeparator();
-    bar->addWidget(new QLabel(tr(" Raster width "), this));
-    resolutionCombo_ = new QComboBox(this);
+    resolutionCombo_ = new QComboBox(rasterGroup);
     resolutionCombo_->setObjectName(QStringLiteral("rasterWidth"));
+    resolutionCombo_->setAccessibleName(tr("Raster width"));
+    resolutionCombo_->setToolTip(tr("Base rasterization width in pixels"));
     for (int px : {1600, 2400, 3200, 4096}) {
         resolutionCombo_->addItem(tr("%1 px").arg(px), px);
     }
     resolutionCombo_->setCurrentIndex(1);
-    bar->addWidget(resolutionCombo_);
+    rasterGroup->addCaption(tr("Raster"), resolutionCombo_);
+    rasterGroup->addWidget(resolutionCombo_);
     connect(resolutionCombo_, &QComboBox::currentIndexChanged, this, [this](int) {
         pendingResetView_ = false;
         renderCurrentPage();
     });
-    bar->addSeparator();
-    bar->addWidget(new QLabel(tr(" Profile "), this));
-    profileCombo_ = new QComboBox(this);
+
+    // 6. Preflight profile: Profile selector + Edit profile action (always labelled)
+    auto* profileGroup = addGroup(tr("Preflight profile"), QStringLiteral("toolbarGroupProfile"));
+    profileCombo_ = new QComboBox(profileGroup);
     profileCombo_->setObjectName(QStringLiteral("profileCombo"));
+    profileCombo_->setAccessibleName(tr("Preflight profile"));
+    profileCombo_->setToolTip(tr("Active preflight profile"));
     for (const auto& profile : pdffix::builtInProfiles())
         profileCombo_->addItem(QString::fromStdString(profile.name), QString::fromStdString(profile.name));
     profileCombo_->insertSeparator(profileCombo_->count());
     profileCombo_->addItem(tr("Load profile..."), QStringLiteral("@load"));
     profileCombo_->addItem(tr("Save profile as..."), QStringLiteral("@save"));
-    bar->addWidget(profileCombo_);
-    editProfileButton_ = new QPushButton(tr("Edit profile..."), this);
-    bar->addWidget(editProfileButton_);
+    profileGroup->addCaption(tr("Profile"), profileCombo_);
+    profileGroup->addWidget(profileCombo_);
+    profileGroup->addAction(editProfileAction_);
     connect(profileCombo_, &QComboBox::currentIndexChanged, this, &MainWindow::selectProfile);
-    connect(editProfileButton_, &QPushButton::clicked, this, &MainWindow::editProfile);
+
+    // Load saved toolbar display mode (invalid/missing falls back safely to IconsAndText).
+    {
+        bool ok = false;
+        const ToolbarDisplayMode savedMode = ToolbarGroup::toolbarModeFromString(
+            QSettings().value(QString::fromLatin1(ToolbarGroup::kToolbarModeKey)).toString(), &ok);
+        setToolbarDisplayMode(ok ? savedMode : ToolbarDisplayMode::IconsAndText, false);
+    }
 
     // --- tabbed left panel -----------------------------------------------
     leftTabs_ = new QTabWidget(this);
@@ -870,7 +1072,7 @@ void MainWindow::openPath(const QString& path) {
     pageSpin_->setValue(1);
     pageSpin_->setEnabled(pageCount_ > 1);
     pageSpin_->blockSignals(false);
-    pageCountLabel_->setText(tr(" / %1 ").arg(pageCount_));
+    pageCountLabel_->setText(tr("/ %1").arg(pageCount_));
 
     updateViewTitle();
     pendingResetView_ = true;
@@ -3159,6 +3361,30 @@ void MainWindow::syncCanvasMenuChecks() {
     sync(canvasWhiteAction_, CanvasBackgroundMode::White);
     sync(canvasCustomAction_, CanvasBackgroundMode::Custom);
     sync(canvasThemeAction_, CanvasBackgroundMode::FollowTheme);
+}
+
+void MainWindow::setToolbarDisplayMode(librexpress::ui::ToolbarDisplayMode mode, bool persist) {
+    toolbarMode_ = mode;
+    if (persist) {
+        QSettings().setValue(QString::fromLatin1(librexpress::ui::ToolbarGroup::kToolbarModeKey),
+                             librexpress::ui::ToolbarGroup::toolbarModeToString(mode));
+    }
+    for (librexpress::ui::ToolbarGroup* group : toolbarGroups_) {
+        if (group) group->setDisplayMode(mode);
+    }
+    syncToolbarModeMenuChecks();
+}
+
+void MainWindow::syncToolbarModeMenuChecks() {
+    using librexpress::ui::ToolbarDisplayMode;
+    auto sync = [&](QAction* action, ToolbarDisplayMode target) {
+        if (!action) return;
+        QSignalBlocker b(action);
+        action->setChecked(toolbarMode_ == target);
+    };
+    sync(toolbarIconsOnlyAction_, ToolbarDisplayMode::IconsOnly);
+    sync(toolbarIconsAndTextAction_, ToolbarDisplayMode::IconsAndText);
+    sync(toolbarCompactAction_, ToolbarDisplayMode::Compact);
 }
 
 void MainWindow::chooseCustomCanvasColor() {

@@ -25,6 +25,7 @@
 #include "PageBoxes.h"
 #include "TextOutline.h"
 #include "Fixups.h"
+#include "ui/widgets/ToolbarGroup.h"
 
 class PageView;
 class QAction;
@@ -34,12 +35,19 @@ class QDialog;
 class QDoubleSpinBox;
 class QLabel;
 class QListWidget;
+class QMenu;
 class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
+class QToolBar;
 class QTreeWidget;
 class QTreeWidgetItem;
 class QTabWidget;
+
+namespace librexpress::ui {
+class ActionRegistry;
+class SegmentedControl;
+}  // namespace librexpress::ui
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -49,6 +57,10 @@ public:
 
     /** Opens a PDF and renders its first page. Safe to call from main(). */
     void openPath(const QString& path);
+
+    const librexpress::ui::ActionRegistry* actionRegistry() const { return actionRegistry_; }
+    librexpress::ui::ToolbarDisplayMode toolbarDisplayMode() const { return toolbarMode_; }
+    void setToolbarDisplayMode(librexpress::ui::ToolbarDisplayMode mode, bool persist = true);
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -154,10 +166,17 @@ private:
     void updateCmykLabel();
     void syncThemeMenuChecks();
     void syncCanvasMenuChecks();
+    void syncToolbarModeMenuChecks();
     void chooseCustomCanvasColor();
     void restyleSeverityItems();
     std::shared_ptr<const pdffix::CmykDisplayTransform> cmykDisplay_;
     QString cmykProfilePath_;
+    librexpress::ui::ActionRegistry* actionRegistry_ = nullptr;
+    QToolBar* mainToolBar_ = nullptr;
+    QMenu* toolbarModeMenu_ = nullptr;
+    QList<librexpress::ui::ToolbarGroup*> toolbarGroups_;
+    librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
+    librexpress::ui::ToolbarDisplayMode toolbarMode_ = librexpress::ui::ToolbarDisplayMode::IconsAndText;
     QAction* simpleCmykAction_ = nullptr;
     QLabel* cmykLabel_ = nullptr;
     QAction* themeLightAction_ = nullptr;
@@ -169,6 +188,10 @@ private:
     QAction* canvasWhiteAction_ = nullptr;
     QAction* canvasCustomAction_ = nullptr;
     QAction* canvasThemeAction_ = nullptr;
+    QAction* toolbarIconsOnlyAction_ = nullptr;
+    QAction* toolbarIconsAndTextAction_ = nullptr;
+    QAction* toolbarCompactAction_ = nullptr;
+    QAction* editProfileAction_ = nullptr;
 
     // --- live preview of pending edits ------------------------------------------
     // The original file and engine_ are never touched. Pending rules / fix-ups are applied
@@ -304,7 +327,6 @@ private:
     QLabel* bleedAmountLabel_ = nullptr;
     QPlainTextEdit* spotMappingEdit_ = nullptr;
     QPlainTextEdit* fixupReportEdit_ = nullptr;
-    QPushButton* editProfileButton_ = nullptr;
     QTabWidget* leftTabs_ = nullptr;
     QCheckBox* boxChecks_[5] = {};
     QCheckBox* safeCheck_ = nullptr;

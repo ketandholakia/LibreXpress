@@ -28,8 +28,10 @@ int main() {
     // The two components that decide LibreXpress's own license must be credited.
     const Credit* mupdf = find("MuPDF");
     const Credit* qt = find("Qt");
+    const Credit* lucide = find("Lucide");
     CHECK(mupdf && mupdf->license.contains("AGPL") && !mupdf->bundledInMuPdf);
     CHECK(qt && qt->license.contains("LGPL"));
+    CHECK(lucide && lucide->license.contains("ISC") && !lucide->bundledInMuPdf);
     CHECK(find("zxing-cpp") && find("zxing-cpp")->bundledInMuPdf);
     CHECK(find("HarfBuzz") && find("FreeType") && find("Little CMS") && find("Tesseract") &&
           find("Leptonica") && find("zint"));
