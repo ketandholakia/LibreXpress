@@ -719,128 +719,67 @@ void MainWindow::buildUi() {
     connect(objectsPanel_, &librexpress::ui::ObjectsPanel::clearSelectionRequested, this,
             &MainWindow::clearSelection);
     leftTabs_->insertTab(1, objectsPanel_, tr("Objects"));
-    // --- document-wide fix-ups, followed by legacy colour replacements -------
-    QWidget* rulesPanel = new QWidget(this);
-    QVBoxLayout* rulesLayout = new QVBoxLayout(rulesPanel);
-    auto* fixupScope = new QLabel(tr("Document-wide fix-ups — applies to all pages."), rulesPanel);
-    fixupScope->setWordWrap(true);
-    rulesLayout->addWidget(fixupScope);
-    fixHairlines_ = new QCheckBox(tr("Thicken hairlines to the profile minimum"), rulesPanel);
-    fixHairlines_->setObjectName(QStringLiteral("fixHairlines"));
-    fixBlackText_ = new QCheckBox(tr("Overprint 100% K text"), rulesPanel);
-    fixDielines_ = new QCheckBox(tr("Overprint technical die-line spots"), rulesPanel);
-    fixSpots_ = new QCheckBox(tr("Apply explicit spot name mappings"), rulesPanel);
-    for (auto* box : {fixHairlines_, fixBlackText_, fixDielines_, fixSpots_})
-        rulesLayout->addWidget(box);
-    spotMappingEdit_ = new QPlainTextEdit(rulesPanel);
-    spotMappingEdit_->setPlaceholderText(tr("One mapping per line: source spot = destination spot"));
-    spotMappingEdit_->setMaximumHeight(65);
-    spotMappingEdit_->setToolTip(tr("Enter exact source and destination names. No automatic spot matching."));
-    rulesLayout->addWidget(spotMappingEdit_);
-    // --- automatic bleed ------------------------------------------------------
-    fixBleed_ = new QCheckBox(tr("Add bleed (whole document)"), rulesPanel);
-    fixBleed_->setToolTip(tr("Mirrors or extends the edge artwork into the bleed area. "
-                             "The amount comes from the active profile's minimum bleed."));
-    rulesLayout->addWidget(fixBleed_);
-    auto* bleedModeRow = new QHBoxLayout();
-    bleedModeRow->addWidget(new QLabel(tr("Mode:"), rulesPanel));
-    bleedModeCombo_ = new QComboBox(rulesPanel);
-    bleedModeCombo_->addItem(tr("Mirror edges"));
-    bleedModeCombo_->addItem(tr("Extend edge colors"));
-    bleedModeCombo_->addItem(tr("Scale artwork (changes the trim content)"));
-    bleedModeRow->addWidget(bleedModeCombo_, 1);
-    rulesLayout->addLayout(bleedModeRow);
-    bleedAmountLabel_ = new QLabel(rulesPanel);
-    bleedAmountLabel_->setWordWrap(true);
-    rulesLayout->addWidget(bleedAmountLabel_);
-    auto* fixupButtons = new QHBoxLayout();
-    auto* previewFixupsButton = new QPushButton(tr("Preview all pages"), rulesPanel);
-    auto* saveFixupsButton = new QPushButton(tr("Save fixed PDF as..."), rulesPanel);
-    fixupButtons->addWidget(previewFixupsButton);
-    fixupButtons->addWidget(saveFixupsButton);
-    rulesLayout->addLayout(fixupButtons);
-    auto* bleedPreviewButton =
-        new QPushButton(tr("Preview bleed result in a viewer..."), rulesPanel);
-    bleedPreviewButton->setToolTip(tr("Writes the bleed result to a temporary file, shows it "
-                                      "with the TrimBox and BleedBox overlays, and deletes the "
-                                      "temporary file when the window closes."));
-    rulesLayout->addWidget(bleedPreviewButton);
-    connect(bleedPreviewButton, &QPushButton::clicked, this, &MainWindow::previewBleedInViewer);
-    fixupReportEdit_ = new QPlainTextEdit(rulesPanel);
-    fixupReportEdit_->setReadOnly(true);
-    fixupReportEdit_->setPlaceholderText(tr("Preview counts, skipped items and verification will appear here."));
-    rulesLayout->addWidget(fixupReportEdit_, 1);
-    auto* copyFixupsButton = new QPushButton(tr("Copy fix-up report"), rulesPanel);
-    rulesLayout->addWidget(copyFixupsButton);
-    connect(previewFixupsButton, &QPushButton::clicked, this, &MainWindow::previewDocumentFixups);
-    connect(saveFixupsButton, &QPushButton::clicked, this, &MainWindow::saveDocumentFixups);
-    connect(copyFixupsButton, &QPushButton::clicked, this, [this]() {
-        QGuiApplication::clipboard()->setText(fixupReportEdit_->toPlainText());
-    });
+    // --- Fix-ups panel (extracted component) -----------------------------
+    fixupsPanel_ = new librexpress::ui::FixupsPanel(this);
     auto invalidateFixupPreview = [this]() {
-        if (!syncingProfileControls_) fixupReportEdit_->clear();
+        if (!syncingProfileControls_) fixupsPanel_->clearReport();
+        if (fixupsPanel_->fixupChecks().bleed || fixupsPanel_->spotMappingText().isEmpty()) {
+            fixupsPanel_->setPendingPreviewIndicator(false);
+        }
         schedulePreview();
     };
-    for (auto* box : {fixHairlines_, fixBlackText_, fixDielines_, fixSpots_}) {
-        connect(box, &QCheckBox::toggled, this, [this, box, invalidateFixupPreview](bool checked) {
-            if (!syncingProfileControls_) {
-                const char* key = box == fixHairlines_ ? "hairline" :
-                                  box == fixBlackText_ ? "black-text-overprint" :
-                                  box == fixDielines_ ? "dieline-overprint" : "spot-mapping";
-                activeProfile_.fixups[key] = checked;
-            }
-            invalidateFixupPreview();
-        });
-    }
-    connect(spotMappingEdit_, &QPlainTextEdit::textChanged, this, [this, invalidateFixupPreview]() {
-        if (!syncingProfileControls_) {
-            bool valid = false;
-            const auto selection = currentFixupSelection(&valid);
-            if (valid) activeProfile_.spotMappings = selection.spotNames;
-        }
-        invalidateFixupPreview();
-    });
-    connect(fixBleed_, &QCheckBox::toggled, this, [this, invalidateFixupPreview](bool checked) {
-        if (!syncingProfileControls_) activeProfile_.fixups["bleed"] = checked;
-        invalidateFixupPreview();
-    });
-    connect(bleedModeCombo_, &QComboBox::currentIndexChanged, this,
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::fixupCheckToggled, this,
+            [this, invalidateFixupPreview]() {
+                if (!syncingProfileControls_) {
+                    const auto checks = fixupsPanel_->fixupChecks();
+                    activeProfile_.fixups["hairline"] = checks.hairlines;
+                    activeProfile_.fixups["black-text-overprint"] = checks.blackText;
+                    activeProfile_.fixups["dieline-overprint"] = checks.dielines;
+                    activeProfile_.fixups["spot-mapping"] = checks.spotMapping;
+                }
+                invalidateFixupPreview();
+            });
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::spotMappingChanged, this,
+            [this, invalidateFixupPreview]() {
+                if (!syncingProfileControls_) {
+                    bool valid = false;
+                    const auto selection = currentFixupSelection(&valid);
+                    if (valid) activeProfile_.spotMappings = selection.spotNames;
+                }
+                invalidateFixupPreview();
+            });
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::bleedToggled, this,
+            [this, invalidateFixupPreview]() {
+                if (!syncingProfileControls_) {
+                    activeProfile_.fixups["bleed"] = fixupsPanel_->fixupChecks().bleed;
+                }
+                invalidateFixupPreview();
+            });
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::bleedModeChanged, this,
             [this, invalidateFixupPreview](int index) {
                 if (syncingProfileControls_) return;
                 const char* name = index == 1 ? "extend" : index == 2 ? "scale" : "mirror";
                 activeProfile_.bleedMode = name;
                 invalidateFixupPreview();
             });
-    rulesLayout->addWidget(new QLabel(tr("Legacy colour-replacement rules (separate Save As):"), rulesPanel));
-    rulesList_ = new QListWidget(rulesPanel);
-    rulesList_->setObjectName(QStringLiteral("rulesList"));
-    rulesList_->setWordWrap(true);
-    rulesList_->setToolTip(tr("Rules are applied top to bottom; the first matching rule wins."));
-    allPagesCheck_ = new QCheckBox(tr("Apply to all pages"), rulesPanel);
-    allPagesCheck_->setChecked(true);
-    QPushButton* removeRuleButton = new QPushButton(tr("Remove"), rulesPanel);
-    QPushButton* clearRulesButton = new QPushButton(tr("Clear"), rulesPanel);
-    QPushButton* saveButton = new QPushButton(tr("Save as..."), rulesPanel);
-    saveButton->setToolTip(tr("Writes a new PDF. The original file is never modified."));
-    QHBoxLayout* ruleButtons = new QHBoxLayout();
-    ruleButtons->addWidget(removeRuleButton);
-    ruleButtons->addWidget(clearRulesButton);
-    ruleButtons->addStretch(1);
-    ruleButtons->addWidget(saveButton);
-    QLabel* rulesHint = new QLabel(
-        tr("Replacements change every use of a color (fills and strokes), not single objects."),
-        rulesPanel);
-    rulesHint->setWordWrap(true);
-    rulesLayout->addWidget(rulesList_, 1);
-    rulesLayout->addWidget(allPagesCheck_);
-    rulesLayout->addLayout(ruleButtons);
-    rulesLayout->addWidget(rulesHint);
-    connect(allPagesCheck_, &QCheckBox::toggled, this, [this]() { schedulePreview(); });
-    connect(removeRuleButton, &QPushButton::clicked, this, &MainWindow::removeSelectedRule);
-    connect(clearRulesButton, &QPushButton::clicked, this, &MainWindow::clearRules);
-    connect(saveButton, &QPushButton::clicked, this, &MainWindow::saveWithReplacements);
-
-    leftTabs_->addTab(rulesPanel, tr("Fix-ups"));
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::allPagesToggled, this,
+            [this]() { schedulePreview(); });
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::previewAllPagesRequested, this,
+            &MainWindow::previewDocumentFixups);
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::saveFixedPdfRequested, this,
+            &MainWindow::saveDocumentFixups);
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::previewBleedInViewerRequested, this,
+            &MainWindow::previewBleedInViewer);
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::copyReportRequested, this, [this]() {
+        QGuiApplication::clipboard()->setText(fixupsPanel_->reportText());
+    });
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::removeRuleRequested, this,
+            &MainWindow::removeSelectedRule);
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::clearRulesRequested, this,
+            &MainWindow::clearRules);
+    connect(fixupsPanel_, &librexpress::ui::FixupsPanel::saveReplacementsRequested, this,
+            &MainWindow::saveWithReplacements);
+    leftTabs_->addTab(fixupsPanel_, tr("Fix-ups"));
     QDockWidget* leftDock = new QDockWidget(tr("Tools"), this);
     leftDock->setObjectName(QStringLiteral("toolsDockV2"));
     leftDock->setWidget(leftTabs_);
@@ -1514,23 +1453,25 @@ void MainWindow::applyProfileToControls() {
     limData.minBleedMm = limits.minBleedPt * 25.4 / 72.0;
     limData.flagRgb = limits.flagRgb;
     preflightPanel_->setLimits(limData);
-    fixHairlines_->setChecked(activeProfile_.fixups["hairline"]);
-    fixBlackText_->setChecked(activeProfile_.fixups["black-text-overprint"]);
-    fixDielines_->setChecked(activeProfile_.fixups["dieline-overprint"]);
-    fixSpots_->setChecked(activeProfile_.fixups["spot-mapping"]);
-    fixBleed_->setChecked(activeProfile_.fixups["bleed"]);
+    librexpress::ui::FixupsPanel::FixupCheckState checks;
+    checks.hairlines = activeProfile_.fixups["hairline"];
+    checks.blackText = activeProfile_.fixups["black-text-overprint"];
+    checks.dielines = activeProfile_.fixups["dieline-overprint"];
+    checks.spotMapping = activeProfile_.fixups["spot-mapping"];
+    checks.bleed = activeProfile_.fixups["bleed"];
+    fixupsPanel_->setFixupChecks(checks);
     pdffix::BleedMode bleedMode = pdffix::BleedMode::Mirror;
     if (!pdffix::bleedModeFromName(activeProfile_.bleedMode, &bleedMode))
         bleedMode = pdffix::BleedMode::Mirror;
-    bleedModeCombo_->setCurrentIndex(bleedMode == pdffix::BleedMode::ExtendEdges ? 1
+    fixupsPanel_->setBleedModeIndex(bleedMode == pdffix::BleedMode::ExtendEdges ? 1
                                     : bleedMode == pdffix::BleedMode::ScaleArtwork ? 2 : 0);
     updateBleedAmountLabel();
     QStringList mappings;
     for (const auto& [source, destination] : activeProfile_.spotMappings)
         mappings << QString::fromStdString(source) + QStringLiteral(" = ") +
                     QString::fromStdString(destination);
-    spotMappingEdit_->setPlainText(mappings.join('\n'));
-    fixupReportEdit_->clear();
+    fixupsPanel_->setSpotMappingText(mappings.join('\n'));
+    fixupsPanel_->clearReport();
     syncingProfileControls_ = false;
     docReports_.clear();
     runPreflightChecks();
@@ -2298,17 +2239,18 @@ bool isSpotColor(const pdffix::ObjColor& c) {
 
 pdffix::FixupSelection MainWindow::currentFixupSelection(bool* valid) {
     pdffix::FixupSelection selection;
-    selection.hairlines = fixHairlines_->isChecked();
-    selection.blackText = fixBlackText_->isChecked();
-    selection.dielines = fixDielines_->isChecked();
-    selection.spotMapping = fixSpots_->isChecked();
-    selection.bleed = fixBleed_->isChecked();
-    const int mode = bleedModeCombo_->currentIndex();
+    const auto checks = fixupsPanel_->fixupChecks();
+    selection.hairlines = checks.hairlines;
+    selection.blackText = checks.blackText;
+    selection.dielines = checks.dielines;
+    selection.spotMapping = checks.spotMapping;
+    selection.bleed = checks.bleed;
+    const int mode = fixupsPanel_->bleedModeIndex();
     selection.bleedMode = mode == 1 ? pdffix::BleedMode::ExtendEdges
                           : mode == 2 ? pdffix::BleedMode::ScaleArtwork
                                       : pdffix::BleedMode::Mirror;
     bool good = true;
-    const QStringList rows = spotMappingEdit_->toPlainText().split('\n');
+    const QStringList rows = fixupsPanel_->spotMappingText().split('\n');
     for (const QString& row : rows) {
         if (row.trimmed().isEmpty()) continue;
         const int equals = row.indexOf('=');
@@ -2327,13 +2269,13 @@ pdffix::FixupSelection MainWindow::currentFixupSelection(bool* valid) {
 }
 
 void MainWindow::updateFixupReport(const pdffix::FixupReport& report) {
-    fixupReportEdit_->setPlainText(QString::fromStdString(pdffix::formatFixupReport(report)));
+    fixupsPanel_->setReportText(QString::fromStdString(pdffix::formatFixupReport(report)));
 }
 
 void MainWindow::updateBleedAmountLabel() {
     const double mm = activeProfile_.limits.minBleedPt * 25.4 / 72.0;
-    bleedAmountLabel_->setText(tr("Amount: %1 mm (the active profile's minimum bleed).")
-                                   .arg(mm, 0, 'f', 1));
+    fixupsPanel_->setBleedAmountText(
+        tr("Amount: %1 mm (the active profile's minimum bleed).").arg(mm, 0, 'f', 1));
 }
 
 void MainWindow::previewBleedInViewer() {
@@ -2523,10 +2465,11 @@ void MainWindow::saveDocumentFixups() {
 }
 
 void MainWindow::refreshRuleList() {
-    rulesList_->clear();
+    QStringList lines;
     for (const pdffix::ReplaceRule& rule : rules_) {
-        rulesList_->addItem(QString::fromStdString(pdffix::describeRule(rule)));
+        lines << QString::fromStdString(pdffix::describeRule(rule));
     }
+    fixupsPanel_->setRuleLines(lines);
     schedulePreview();
 }
 
@@ -2667,7 +2610,7 @@ void MainWindow::showColorsContextMenuAt(int colorIndex, const QPoint& globalPos
 }
 
 void MainWindow::removeSelectedRule() {
-    const int row = rulesList_->currentRow();
+    const int row = fixupsPanel_->currentRuleRow();
     if (row < 0 || row >= static_cast<int>(rules_.size())) return;
     rules_.erase(rules_.begin() + row);
     refreshRuleList();
@@ -2715,7 +2658,7 @@ void MainWindow::saveWithReplacements() {
     const std::string in = currentPath_.toUtf8().toStdString();
     const std::string out = outPath.toUtf8().toStdString();
     const std::vector<pdffix::ReplaceRule> rules = rules_;
-    const int pageIndex = allPagesCheck_->isChecked() ? -1 : pageIndex_;
+    const int pageIndex = fixupsPanel_->applyToAllPages() ? -1 : pageIndex_;
 
     replaceWatcher_.setFuture(QtConcurrent::run([in, out, rules, pageIndex, outPath]() {
         ReplaceResult result;
@@ -2870,8 +2813,10 @@ void MainWindow::onReplaceFinished() {
 // ---------------------------------------------------------------------------
 
 bool MainWindow::hasPendingChanges() const {
-    return !rules_.empty() || fixHairlines_->isChecked() || fixBlackText_->isChecked() ||
-           fixDielines_->isChecked() || fixSpots_->isChecked() || fixBleed_->isChecked();
+    if (!fixupsPanel_) return !rules_.empty();
+    const auto checks = fixupsPanel_->fixupChecks();
+    return !rules_.empty() || checks.hairlines || checks.blackText || checks.dielines ||
+           checks.spotMapping || checks.bleed;
 }
 
 pdffix::PdfSeparationEngine* MainWindow::activeEngine() {
@@ -2995,7 +2940,7 @@ void MainWindow::startPreview(bool switchToAfter) {
     const int counter = ++previewCounter_;
     const std::string input = currentPath_.toUtf8().toStdString();
     const std::vector<pdffix::ReplaceRule> rules = rules_;
-    const int ruleScope = allPagesCheck_->isChecked() ? -1 : pageIndex_;
+    const int ruleScope = fixupsPanel_->applyToAllPages() ? -1 : pageIndex_;
     const pdffix::PreflightProfile profile = activeProfile_;
 
     previewWatcher_.setFuture(QtConcurrent::run(

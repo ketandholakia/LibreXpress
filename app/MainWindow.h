@@ -25,6 +25,7 @@
 #include "PageBoxes.h"
 #include "TextOutline.h"
 #include "Fixups.h"
+#include "ui/panels/FixupsPanel.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
 #include "ui/panels/PreflightPanel.h"
@@ -317,17 +318,7 @@ private:
     QLabel* zoomLabel_ = nullptr;
     QLabel* infoLabel_ = nullptr;
     librexpress::ui::ObjectsPanel* objectsPanel_ = nullptr;
-    QListWidget* rulesList_ = nullptr;
-    QCheckBox* allPagesCheck_ = nullptr;
-    QCheckBox* fixHairlines_ = nullptr;
-    QCheckBox* fixBlackText_ = nullptr;
-    QCheckBox* fixDielines_ = nullptr;
-    QCheckBox* fixSpots_ = nullptr;
-    QCheckBox* fixBleed_ = nullptr;
-    QComboBox* bleedModeCombo_ = nullptr;
-    QLabel* bleedAmountLabel_ = nullptr;
-    QPlainTextEdit* spotMappingEdit_ = nullptr;
-    QPlainTextEdit* fixupReportEdit_ = nullptr;
+    librexpress::ui::FixupsPanel* fixupsPanel_ = nullptr;
     QTabWidget* leftTabs_ = nullptr;
     // Overlay toggles owned by OverlaysSection; non-owning mirrors used by refreshOverlays().
     QCheckBox* boxChecks_[5] = {};
