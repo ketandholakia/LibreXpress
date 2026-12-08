@@ -269,6 +269,19 @@ if(PDFFIX_BUILD_APP)
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:segmented_control_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:segmented_control_test>/platforms/qoffscreen.dll")
         endif()
+
+        # Phase 3 extracted panels, layout widths (260-400 px), accessibility and integration tests.
+        qt_add_executable(panels_test app/tests/panels_test.cpp)
+        target_link_libraries(panels_test PRIVATE librexpress_app)
+        target_compile_definitions(panels_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME panels_test COMMAND panels_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET panels_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:panels_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:panels_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:panels_test>/platforms/qoffscreen.dll")
+        endif()
     endif()
 
     # Copy the Qt runtime next to the exe so it starts by double-click.

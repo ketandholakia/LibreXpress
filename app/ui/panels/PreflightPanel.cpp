@@ -47,7 +47,7 @@ PreflightPanel::PreflightPanel(QWidget* parent) : QWidget(parent) {
     rootLayout->setSpacing(t.spaceSm);
 
     // --- 1. Limits & TAC (collapsible) --------------------------------------
-    limitsSection_ = new CollapsibleSection(tr("Limits & TAC"), QStringLiteral("preflightLimits"),
+    limitsSection_ = new CollapsibleSection(tr("Limits && TAC"), QStringLiteral("preflightLimits"),
                                             true, this);
     auto* limitsLayout = limitsSection_->contentLayout();
 

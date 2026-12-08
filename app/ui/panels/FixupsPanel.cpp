@@ -6,11 +6,13 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QVBoxLayout>
 
 namespace librexpress::ui {
@@ -18,18 +20,33 @@ namespace librexpress::ui {
 FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     setMinimumWidth(220);
 
-    auto* rootLayout = new QVBoxLayout(this);
+    auto* outerLayout = new QVBoxLayout(this);
+    outerLayout->setContentsMargins(0, 0, 0, 0);
+    outerLayout->setSpacing(0);
+
+    auto* scroll = new QScrollArea(this);
+    scroll->setProperty("lxPanelScroll", true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    outerLayout->addWidget(scroll);
+
+    auto* content = new QWidget(scroll);
+    content->setProperty("lxPanelScrollContent", true);
+    scroll->setWidget(content);
+
+    auto* rootLayout = new QVBoxLayout(content);
     const auto& t = ThemeManager::instance().tokens();
     rootLayout->setContentsMargins(8, 8, 8, 8);
     rootLayout->setSpacing(t.spaceSm);
 
-    auto* scope = new QLabel(tr("Document-wide fix-ups — applies to all pages."), this);
+    auto* scope = new QLabel(tr("Document-wide fix-ups — applies to all pages."), content);
     scope->setProperty("lxPanelMuted", true);
     scope->setWordWrap(true);
     rootLayout->addWidget(scope);
 
     // === 1. Fix-ups ==========================================================
-    fixupsSection_ = new CollapsibleSection(tr("Fix-ups"), QStringLiteral("fixups"), true, this);
+    fixupsSection_ = new CollapsibleSection(tr("Fix-ups"), QStringLiteral("fixups"), true, content);
     auto* fixupsLayout = fixupsSection_->contentLayout();
     fixHairlines_ = new QCheckBox(tr("Thicken hairlines to the profile minimum"), fixupsSection_);
     fixHairlines_->setObjectName(QStringLiteral("fixHairlines"));
@@ -57,7 +74,7 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     rootLayout->addWidget(fixupsSection_);
 
     // === 2. Bleed ============================================================
-    bleedSection_ = new CollapsibleSection(tr("Bleed"), QStringLiteral("fixupsBleed"), true, this);
+    bleedSection_ = new CollapsibleSection(tr("Bleed"), QStringLiteral("fixupsBleed"), true, content);
     auto* bleedLayout = bleedSection_->contentLayout();
     fixBleed_ = new QCheckBox(tr("Add bleed (whole document)"), bleedSection_);
     fixBleed_->setToolTip(tr("Mirrors or extends the edge artwork into the bleed area. "
@@ -80,18 +97,15 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     bleedAmountLabel_->setWordWrap(true);
     bleedAmountLabel_->hide();
     bleedLayout->addWidget(bleedAmountLabel_);
-    auto* fixupButtons = new QHBoxLayout();
-    fixupButtons->setSpacing(4);
     previewFixupsButton_ = new QPushButton(tr("Preview all pages"), bleedSection_);
     previewFixupsButton_->setToolTip(
         tr("Count candidate and skipped objects on every page without writing a file"));
     saveFixupsButton_ = new QPushButton(tr("Save fixed PDF as..."), bleedSection_);
     saveFixupsButton_->setToolTip(
         tr("Write a new PDF applying the selected fix-ups; the original is never modified"));
-    fixupButtons->addWidget(previewFixupsButton_);
-    fixupButtons->addWidget(saveFixupsButton_);
-    bleedLayout->addLayout(fixupButtons);
-    bleedPreviewButton_ = new QPushButton(tr("Preview bleed result in a viewer..."), bleedSection_);
+    bleedLayout->addWidget(previewFixupsButton_);
+    bleedLayout->addWidget(saveFixupsButton_);
+    bleedPreviewButton_ = new QPushButton(tr("Preview bleed in viewer..."), bleedSection_);
     bleedPreviewButton_->setToolTip(tr("Writes the bleed result to a temporary file, shows it "
                                        "with the TrimBox and BleedBox overlays, and deletes the "
                                        "temporary file when the window closes."));
@@ -107,15 +121,17 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     rootLayout->addWidget(bleedSection_);
 
     // === 3. Report ===========================================================
-    reportSection_ = new CollapsibleSection(tr("Report"), QStringLiteral("fixupsReport"), true, this);
+    reportSection_ = new CollapsibleSection(tr("Report"), QStringLiteral("fixupsReport"), true, content);
     auto* reportLayout = reportSection_->contentLayout();
     fixupReportEdit_ = new QPlainTextEdit(reportSection_);
     fixupReportEdit_->setObjectName(QStringLiteral("fixupReportEdit"));
     fixupReportEdit_->setReadOnly(true);
+    fixupReportEdit_->setMinimumHeight(64);
+    fixupReportEdit_->setMaximumHeight(110);
     fixupReportEdit_->setPlaceholderText(
         tr("Preview counts, skipped items and verification will appear here."));
     fixupReportEdit_->setAccessibleName(tr("Fix-up preview report"));
-    reportLayout->addWidget(fixupReportEdit_, 1);
+    reportLayout->addWidget(fixupReportEdit_);
     copyFixupsButton_ = new QPushButton(IconProvider::instance().icon(QStringLiteral("copy")),
                                         tr("Copy fix-up report"), reportSection_);
     reportLayout->addWidget(copyFixupsButton_);
@@ -124,7 +140,7 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
 
     // === 4. Legacy replacement rules =========================================
     legacySection_ = new CollapsibleSection(tr("Legacy colour-replacement rules"),
-                                            QStringLiteral("fixupsLegacy"), true, this);
+                                            QStringLiteral("fixupsLegacy"), true, content);
     auto* legacyLayout = legacySection_->contentLayout();
     auto* legacyHint = new QLabel(tr("Separate Save As — rules apply top to bottom; the first "
                                      "matching rule wins."), legacySection_);
@@ -134,26 +150,25 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     rulesList_ = new QListWidget(legacySection_);
     rulesList_->setObjectName(QStringLiteral("rulesList"));
     rulesList_->setWordWrap(true);
+    rulesList_->setMinimumHeight(60);
+    rulesList_->setMaximumHeight(110);
     rulesList_->setToolTip(tr("Rules are applied top to bottom; the first matching rule wins."));
     rulesList_->setAccessibleName(tr("Colour replacement rules"));
-    legacyLayout->addWidget(rulesList_, 1);
+    legacyLayout->addWidget(rulesList_);
     allPagesCheck_ = new QCheckBox(tr("Apply to all pages"), legacySection_);
     allPagesCheck_->setChecked(true);
     legacyLayout->addWidget(allPagesCheck_);
     auto* ruleButtons = new QHBoxLayout();
     ruleButtons->setSpacing(4);
-    removeRuleButton_ = new QPushButton(IconProvider::instance().icon(QStringLiteral("trash-2")),
-                                        tr("Remove"), legacySection_);
+    removeRuleButton_ = new QPushButton(tr("Remove"), legacySection_);
     removeRuleButton_->setToolTip(tr("Remove the selected replacement rule"));
     clearRulesButton_ = new QPushButton(tr("Clear"), legacySection_);
     clearRulesButton_->setToolTip(tr("Remove every replacement rule"));
-    saveButton_ = new QPushButton(IconProvider::instance().icon(QStringLiteral("save")),
-                                  tr("Save as..."), legacySection_);
+    saveButton_ = new QPushButton(tr("Save as..."), legacySection_);
     saveButton_->setToolTip(tr("Writes a new PDF. The original file is never modified."));
-    ruleButtons->addWidget(removeRuleButton_);
-    ruleButtons->addWidget(clearRulesButton_);
-    ruleButtons->addStretch(1);
-    ruleButtons->addWidget(saveButton_);
+    ruleButtons->addWidget(removeRuleButton_, 1);
+    ruleButtons->addWidget(clearRulesButton_, 1);
+    ruleButtons->addWidget(saveButton_, 1);
     legacyLayout->addLayout(ruleButtons);
     auto* rulesHint = new QLabel(
         tr("Replacements change every use of a color (fills and strokes), not single objects."),

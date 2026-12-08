@@ -88,7 +88,7 @@ SeparationsPanel::SeparationsPanel(QWidget* parent) : QWidget(parent) {
     emptyLabel_->setProperty("lxPanelEmptyState", true);
     emptyLabel_->setWordWrap(true);
     emptyLabel_->setAlignment(Qt::AlignCenter);
-    rootLayout->addWidget(emptyLabel_);
+    rootLayout->addWidget(emptyLabel_, 1);
 
     overlaysSection_ = new OverlaysSection(this);
     rootLayout->addWidget(overlaysSection_);
@@ -110,6 +110,9 @@ SeparationsPanel::SeparationsPanel(QWidget* parent) : QWidget(parent) {
 
     connect(&IconProvider::instance(), &IconProvider::iconsInvalidated, this,
             [this]() { inkTree_->viewport()->update(); });
+
+    setEmptyStateVisible(true);
+    setActionsEnabled(false);
 }
 
 bool SeparationsPanel::eventFilter(QObject* watched, QEvent* event) {

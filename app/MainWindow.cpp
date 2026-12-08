@@ -783,7 +783,7 @@ void MainWindow::buildUi() {
     QDockWidget* leftDock = new QDockWidget(tr("Tools"), this);
     leftDock->setObjectName(QStringLiteral("toolsDockV2"));
     leftDock->setWidget(leftTabs_);
-    leftDock->setMinimumWidth(330);
+    leftDock->setMinimumWidth(260);
     addDockWidget(Qt::LeftDockWidgetArea, leftDock);
 
     // --- status bar ----------------------------------------------------
@@ -2881,6 +2881,7 @@ void MainWindow::schedulePreview() {
     if (currentPath_.isEmpty()) return;
     const bool pending = hasPendingChanges();
     afterAction_->setEnabled(pending);
+    if (fixupsPanel_) fixupsPanel_->setPendingPreviewIndicator(pending);
     if (!pending) {
         // Nothing to show: drop the preview and go back to the original.
         previewTimer_.stop();
