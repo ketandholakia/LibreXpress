@@ -229,7 +229,13 @@ void checkNoInlineStylesheets() {
 void captureDialogFromButton(QWidget* root, const QString& buttonText, const QString& savePath) {
     QAbstractButton* target = nullptr;
     for (auto* b : root->findChildren<QAbstractButton*>()) {
-        if (b->text() == buttonText || b->accessibleName() == buttonText) {
+        const QString text = b->text();
+        const QString acc = b->accessibleName();
+        // Match on the full label, a mnemonic-stripped toolbar caption, or the accessible name
+        // (tool buttons in icon modes expose short iconText captions such as "Edit").
+        if (text == buttonText || acc == buttonText ||
+            (!text.isEmpty() && buttonText.contains(text, Qt::CaseInsensitive)) ||
+            (!acc.isEmpty() && buttonText.contains(acc, Qt::CaseInsensitive))) {
             target = b;
             break;
         }
