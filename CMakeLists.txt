@@ -76,6 +76,8 @@ add_library(pdffix_core STATIC
     core/PlateRegionCompare.cpp
     core/Fixups.cpp
     core/Bleed.cpp
+    core/ImageGeometry.cpp
+    core/ImageInspection.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
@@ -112,6 +114,12 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(render_golden_test PRIVATE pdffix_core)
     target_compile_definitions(render_golden_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME render_golden_test COMMAND render_golden_test)
+
+    # Phase 7 image inspection: data model, stable geometry, fixtures, cancellation (Qt-free).
+    add_executable(image_inspection_test core/tests/image_inspection_test.cpp)
+    target_link_libraries(image_inspection_test PRIVATE pdffix_core)
+    target_compile_definitions(image_inspection_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME image_inspection_test COMMAND image_inspection_test)
     if(PDFFIX_HAVE_MUPDF)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
