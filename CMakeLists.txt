@@ -78,6 +78,7 @@ add_library(pdffix_core STATIC
     core/Bleed.cpp
     core/ImageGeometry.cpp
     core/ImageInspection.cpp
+    core/Cancellation.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC

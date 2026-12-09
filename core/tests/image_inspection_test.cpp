@@ -10,9 +10,15 @@
 //   fixture     geometry against the analytic expectations of testdata/phase7_images.pdf
 //   manifest    SHA-256 of the committed fixtures (testdata/phase7_fixtures.sha256)
 //   mupdf       every fixture page scans through the unchanged production scanner, repeated open/close
+//   cancel      cancellation primitives, page-job runner, generation staleness, and a bounded experimental
+//               multi-page scan workflow over real fixtures (same thread and cross-thread)
 //
 // Expected values never come from the code under test.
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <stdexcept>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -25,6 +31,7 @@
 
 #include <mupdf/fitz.h>
 
+#include "Cancellation.h"
 #include "ImageGeometry.h"
 #include "ImageInspection.h"
 #include "ObjectModel.h"
@@ -590,7 +597,7 @@ void testMupdf() {
 
 }  // namespace
 
-void runCancellationTests();  // defined below when the cancellation foundation is present
+void runCancellationTests();
 
 int main() {
     std::printf("image_inspection_test\n");
@@ -608,4 +615,274 @@ int main() {
     return g_failures == 0 ? 0 : 1;
 }
 
-void runCancellationTests() {}
+
+// =============================================================================================
+// Cancellation (Phase 7.1 foundation). Production integration and latency are Phase 7.4.
+// =============================================================================================
+namespace {
+
+std::vector<int> range(int n) {
+    std::vector<int> v;
+    for (int i = 0; i < n; ++i) v.push_back(i);
+    return v;
+}
+
+/** Prefix of Scanned pages, then only NotScanned (no page scanned after the first unscanned one). */
+bool scannedPrefixThenNotScanned(const PagedJobReport& r, int* scannedOut) {
+    int scanned = 0;
+    bool tail = false;
+    for (PageScanState s : r.pageStates) {
+        if (s == PageScanState::Scanned) {
+            if (tail) return false;
+            ++scanned;
+        } else if (s == PageScanState::NotScanned || s == PageScanState::Cancelled) {
+            tail = true;
+        } else {
+            return false;
+        }
+    }
+    *scannedOut = scanned;
+    return true;
+}
+
+/** Hash of a rendered page: every ink plane's pixels. */
+std::string renderHash(PdfSeparationEngine& engine, int page) {
+    PageSeparation sep;
+    std::string err;
+    if (!engine.extractPage(page, 300, &sep, &err)) return "render failed: " + err;
+    fz_sha256 st;
+    unsigned char digest[32];
+    fz_sha256_init(&st);
+    for (const InkPlane& p : sep.planes) fz_sha256_update(&st, p.pixels.data(), p.pixels.size());
+    fz_sha256_final(&st, digest);
+    char hex[65];
+    for (int i = 0; i < 32; ++i) std::snprintf(hex + 2 * i, 3, "%02x", digest[i]);
+    return std::to_string(sep.widthPx) + "x" + std::to_string(sep.heightPx) + ":" + hex;
+}
+
+std::string objectsSignature(PdfSeparationEngine& engine, int page) {
+    PageObjects po;
+    std::string err;
+    if (!engine.scanObjects(page, &po, &err)) return "scan failed";
+    std::string s = std::to_string(po.objects.size());
+    for (const auto& o : po.objects) {
+        char b[128];
+        std::snprintf(b, sizeof b, "|%d:%d:%.3f,%.3f,%.3f,%.3f:%.4f,%.4f", o.id, int(o.kind), o.x0, o.y0, o.x1, o.y1,
+                      o.imagePpiX, o.imagePpiY);
+        s += b;
+    }
+    return s;
+}
+
+/**
+ * Bounded EXPERIMENTAL workflow for 7.1 only: one page step = the unchanged production scanObjects();
+ * every image PageObject becomes a Selectable observation with no identity (the 7.2 adapter does not
+ * exist yet: origin Unknown, IdentityDisabled) and no placement geometry (PageObject carries no CTM).
+ * Data are staged per page and only merged when the page completes, as the production job must.
+ */
+struct ExperimentalInventoryJob {
+    PdfSeparationEngine* engine = nullptr;
+    ImageInventory staged;
+    std::atomic<int> pagesDone{0};
+    int cancelAfterPage = -1;              // same-thread cancellation point (-1 = never)
+    CancellationSource* source = nullptr;
+    int midPageCancelAt = -1;              // page whose step observes cancellation half-way
+    int throwOnPage = -1;
+    std::chrono::milliseconds perPageDelay{0};
+    std::atomic<bool>* requested = nullptr;  // set by the controller right after requestCancel()
+    std::atomic<int> startsAfterRequest{0};
+
+    PageStepResult step(int page, const CancellationToken& token, std::string* error) {
+        if (requested && requested->load()) ++startsAfterRequest;
+        if (page == throwOnPage) throw std::runtime_error("synthetic step failure");
+        PageObjects po;
+        if (!engine->scanObjects(page, &po, error)) return PageStepResult::Failed;
+        std::vector<ImageObservation> pageObs;  // staged: discarded unless the page completes
+        int ordinal = 0;
+        for (const auto& o : po.objects) {
+            if (o.kind != ObjKind::Image && o.kind != ObjKind::ImageMask) continue;
+            ImageObservation ob;
+            ob.pageIndex = page;
+            ob.paintOrdinal = ordinal++;
+            ob.disposition = ObservationDisposition::Selectable;
+            ob.objectId = o.id;
+            ob.clippedBounds = BoundsPt{o.x0, o.y0, o.x1, o.y1};
+            ob.origin = ImageOrigin::Unknown;
+            ob.formPath = Meta<std::vector<int>>::unavailable(MetaReason::IdentityDisabled);
+            pageObs.push_back(std::move(ob));
+            if (page == midPageCancelAt && ordinal == 1) {
+                if (source) source->requestCancel();
+            }
+            if (token.isCancellationRequested() && page == midPageCancelAt) return PageStepResult::Cancelled;  // mid-page checkpoint
+        }
+        if (perPageDelay.count()) std::this_thread::sleep_for(perPageDelay);
+        for (auto& ob : pageObs) staged.observations.push_back(std::move(ob));
+        ++pagesDone;
+        if (page == cancelAfterPage && source) source->requestCancel();
+        return PageStepResult::Completed;
+    }
+};
+
+}  // namespace
+
+void runCancellationTests() {
+    section("cancel");
+    // --- primitives -------------------------------------------------------------------------
+    {
+        CancellationToken never;
+        check(!never.canBeCancelled() && !never.isCancellationRequested(), "default token never cancels");
+        CancellationSource src;
+        CancellationToken t = src.token(), copy = t;
+        check(t.canBeCancelled() && !t.isCancellationRequested(), "fresh token not cancelled");
+        src.requestCancel();
+        src.requestCancel();  // idempotent
+        check(t.isCancellationRequested() && copy.isCancellationRequested() && src.isCancellationRequested(),
+              "cancel reaches every copy");
+        GenerationCounter gen;
+        const DocumentGeneration g1 = gen.current();
+        check(isCurrent(gen, g1), "result of the current generation is accepted");
+        const DocumentGeneration g2 = gen.bump();
+        check(g2 == g1 + 1 && !isCurrent(gen, g1) && isCurrent(gen, g2), "a bump makes older results stale");
+    }
+    // --- runner semantics without MuPDF --------------------------------------------------------
+    {
+        int calls = 0, cleanups = 0;
+        auto ok = [&](int, const CancellationToken&, std::string*) { ++calls; return PageStepResult::Completed; };
+        auto r = runPagedJob(range(5), CancellationToken(), 3, ok, [&] { ++cleanups; });
+        check(r.status == InventoryStatus::Complete && calls == 5 && cleanups == 1 && r.cleanupRan && r.checkpoints == 5 &&
+              r.generation == 3, "uncancelled job completes, cleanup once");
+        CancellationSource src;
+        src.requestCancel();
+        calls = cleanups = 0;
+        auto pre = runPagedJob(range(5), src.token(), 3, ok, [&] { ++cleanups; });
+        int scanned = -1;
+        check(pre.status == InventoryStatus::Cancelled && calls == 0 && cleanups == 1 && pre.pagesStarted == 0 &&
+              scannedPrefixThenNotScanned(pre, &scanned) && scanned == 0, "cancelled before start: no step runs");
+        calls = cleanups = 0;
+        auto thrower = [&](int p, const CancellationToken&, std::string* e) {
+            ++calls;
+            if (p == 2) throw std::runtime_error("boom");
+            if (p == 3) { *e = "bad page"; return PageStepResult::Failed; }
+            return PageStepResult::Completed;
+        };
+        auto f = runPagedJob(range(5), CancellationToken(), 3, thrower, [&] { ++cleanups; throw 1; });
+        check(f.status == InventoryStatus::CompleteWithFailures && calls == 5 && cleanups == 1 && f.cleanupThrew &&
+              f.pageStates[2] == PageScanState::Failed && f.pageErrors[2].find("boom") != std::string::npos &&
+              f.pageStates[3] == PageScanState::Failed && f.pageErrors[3] == "bad page",
+              "exceptions and failures are per page; a throwing cleanup is contained");
+        auto empty = runPagedJob({}, CancellationToken(), 1, ok);
+        check(empty.status == InventoryStatus::Complete && empty.cleanupRan, "empty job");
+        auto nostep = runPagedJob(range(2), CancellationToken(), 1, PageStep());
+        check(nostep.status == InventoryStatus::CompleteWithFailures, "missing step fails pages, does not crash");
+    }
+    // --- bounded experimental multi-page workflow over real fixtures --------------------------
+    PdfSeparationEngine engine;
+    std::string err;
+    check(engine.loadDocument(dataPath("preflight_big.pdf"), &err), "open preflight_big.pdf: " + err);
+    const int pages = engine.pageCount();
+    check(pages == 150, "150 pages");
+    const std::string renderBefore = renderHash(engine, 0), objectsBefore = objectsSignature(engine, 0);
+
+    {   // same-thread cancellation after page 9 of 150
+        CancellationSource src;
+        ExperimentalInventoryJob job;
+        job.engine = &engine;
+        job.source = &src;
+        job.cancelAfterPage = 9;
+        int cleanups = 0;
+        auto r = runPagedJob(range(pages), src.token(), 11,
+                             [&](int p, const CancellationToken& t, std::string* e) { return job.step(p, t, e); },
+                             [&] { ++cleanups; });
+        int scanned = -1;
+        check(r.status == InventoryStatus::Cancelled && cleanups == 1, "cancelled job: status Cancelled, cleanup once");
+        check(scannedPrefixThenNotScanned(r, &scanned) && scanned == 10 && r.pagesStarted == 10,
+              "exactly pages 0..9 scanned, the checkpoint before page 10 stopped the job (got " + std::to_string(scanned) + ")");
+        finalizeInventory(&job.staged, r);
+        check(!job.staged.isComplete(), "cancelled inventory is never complete");
+        const auto problems = validateInventory(job.staged);
+        check(problems.empty(), "finalized cancelled inventory is valid");
+        std::printf("   same-thread: cancel requested on page 9, %d/%d pages scanned, %d checkpoints\n", scanned, pages, r.checkpoints);
+    }
+    {   // mid-page cancellation on the image fixture: the interrupted page's staged data are discarded
+        PdfSeparationEngine img;
+        check(img.loadDocument(dataPath("phase7_images.pdf"), &err), "open phase7_images.pdf");
+        CancellationSource src;
+        ExperimentalInventoryJob job;
+        job.engine = &img;
+        job.source = &src;
+        job.midPageCancelAt = 1;  // page 1 has 9 image placements
+        auto r = runPagedJob(range(img.pageCount()), src.token(), 12,
+                             [&](int p, const CancellationToken& t, std::string* e) { return job.step(p, t, e); });
+        check(r.status == InventoryStatus::Cancelled && r.pageStates[0] == PageScanState::Scanned &&
+              r.pageStates[1] == PageScanState::Cancelled && r.pageStates[2] == PageScanState::NotScanned,
+              "mid-page cancellation marks that page Cancelled and stops");
+        finalizeInventory(&job.staged, r);
+        bool page1 = false;
+        for (const auto& o : job.staged.observations) page1 = page1 || o.pageIndex == 1;
+        check(!page1 && validateInventory(job.staged).empty() && !job.staged.isComplete(),
+              "no observation from the interrupted page survives; result valid and incomplete");
+        check(job.staged.observations.size() == 5, "page 0 contributes its 5 observations");
+        img.closeDocument();
+        check(job.staged.observations.size() == 5 && job.staged.observations[0].objectId.has_value(),
+              "results are plain data and remain usable after the document is closed");
+    }
+    {   // failures and exceptions inside the workflow
+        ExperimentalInventoryJob job;
+        job.engine = &engine;
+        job.throwOnPage = 3;
+        auto r = runPagedJob(range(6), CancellationToken(), 13,
+                             [&](int p, const CancellationToken& t, std::string* e) { return job.step(p, t, e); });
+        check(r.status == InventoryStatus::CompleteWithFailures && r.pageStates[3] == PageScanState::Failed,
+              "a throwing page is Failed, the job continues");
+        finalizeInventory(&job.staged, r);
+        check(!job.staged.isComplete() && validateInventory(job.staged).empty(), "failed page: not complete, valid");
+    }
+    {   // cross-thread cancellation: worker scans, controller cancels once 5 pages are done
+        CancellationSource src;
+        ExperimentalInventoryJob job;
+        job.engine = &engine;
+        job.perPageDelay = std::chrono::milliseconds(2);
+        PagedJobReport r;
+        std::atomic<int> doneAtCancel{-1};
+        std::atomic<bool> requested{false};
+        job.requested = &requested;
+        std::thread worker([&] {
+            r = runPagedJob(range(pages), src.token(), 14,
+                            [&](int p, const CancellationToken& t, std::string* e) { return job.step(p, t, e); });
+        });
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+        while (job.pagesDone.load() < 5 && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        doneAtCancel = job.pagesDone.load();
+        src.requestCancel();
+        requested = true;
+        worker.join();
+        int scanned = -1;
+        const bool shape = scannedPrefixThenNotScanned(r, &scanned);
+        check(shape && r.status == InventoryStatus::Cancelled, "cross-thread: Cancelled with a clean scanned prefix");
+        // Timing-independent invariant: because every page passes a checkpoint first, at most ONE step (the one
+        // whose checkpoint ran just before the request) can begin after requestCancel() returned.
+        check(job.startsAfterRequest.load() <= 1,
+              "at most one page step starts after the request (got " + std::to_string(job.startsAfterRequest.load()) + ")");
+        check(scanned >= doneAtCancel, "pages completed before the request are kept");
+        finalizeInventory(&job.staged, r);
+        check(validateInventory(job.staged).empty() && !job.staged.isComplete(), "cross-thread result valid, incomplete");
+        std::printf("   cross-thread: cancel requested after %d pages, %d pages scanned, %d step(s) began after the request "
+                    "(page-granular; latency NOT measured)\n",
+                    doneAtCancel.load(), scanned, job.startsAfterRequest.load());
+    }
+    {   // stale result rejected after a generation bump (document replaced while the job ran)
+        GenerationCounter gen;
+        const DocumentGeneration at = gen.current();
+        ExperimentalInventoryJob job;
+        job.engine = &engine;
+        auto r = runPagedJob(range(3), CancellationToken(), at,
+                             [&](int p, const CancellationToken& t, std::string* e) { return job.step(p, t, e); });
+        gen.bump();
+        check(r.status == InventoryStatus::Complete && !isCurrent(gen, r.generation), "completed but stale result is rejected");
+    }
+    // Neither cancelled nor completed jobs changed the document or its rendering.
+    check(renderHash(engine, 0) == renderBefore, "page 0 renders identically after the cancelled jobs");
+    check(objectsSignature(engine, 0) == objectsBefore, "page 0 scans identically after the cancelled jobs");
+    engine.closeDocument();
+}
