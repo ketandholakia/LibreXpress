@@ -185,9 +185,66 @@ struct ImageObservation {
     std::optional<int> objectId;            // PageObject::id, ONLY when disposition == Selectable
     std::optional<BoundsPt> clippedBounds;  // the PageObject's clipped AABB, only when Selectable
     std::optional<std::string> resourceKey; // nullopt when identity is unavailable
+    /** Why resourceKey is absent (Phase 7.2). Never None for an observation without a key. */
+    MetaReason identityReason = MetaReason::NotReadYet;
     ImageOrigin origin = ImageOrigin::Unknown;
     Meta<std::vector<int>> formPath;        // enclosing form xrefs, outermost first
     ImagePlacement placement;
+};
+
+// ---------------------------------------------------------------------------------------------
+// Per-page scan output (Phase 7.2)
+// ---------------------------------------------------------------------------------------------
+
+/** How much image detail a page scan collects. The default keeps the existing lightweight scan unchanged. */
+enum class ImageDetail {
+    None,      // PageObjects only (existing behaviour; no observation bookkeeping, no hooks)
+    Geometry,  // + one observation per observed image paint: placement geometry, disposition, optional object id
+    Identity,  // + resource identity and form path from the operator adapter (falls back to Geometry: Option C)
+};
+const char* imageDetailName(ImageDetail d);
+
+struct ScanOptions {
+    ImageDetail imageDetail = ImageDetail::None;
+};
+
+/** Trust level of the resource identities in one page result. */
+enum class IdentityStatus {
+    NotRequested,  // ImageDetail::Geometry (or None)
+    Verified,      // adapter attached, self-test passed, no adapter failure on this page
+    Disabled,      // Option C: self-test failed or MuPDF version unsupported; no keys
+    Degraded,      // adapter failure during this page: every key removed, never partially trusted
+};
+const char* identityStatusName(IdentityStatus s);
+
+/** Adapter counters for one page (also filled, mostly zero, for Geometry scans). */
+struct IdentityDiagnostics {
+    int imageOperators = 0;           // wrapped Do (image) + BI invocations
+    int formOperators = 0;            // wrapped Do (form) invocations, incl. annotation appearances
+    int processorsAttached = 0;
+    int processorsDetached = 0;
+    int callbacks = 0;                // device image callbacks seen by the adapter
+    int pointerMatched = 0;           // ... attributed to the innermost operator by fz_image pointer
+    int maskClipCallbacks = 0;        // clip_image_mask of an operator image's own mask (no observation)
+    int unattributed = 0;             // no pending operator, or pointer mismatch (Type 3 glyphs, unknown paths)
+    int operatorsWithoutCallback = 0; // e.g. hidden by optional content, or failed
+    int operatorsWithSeveralCallbacks = 0;
+    int unscopedInline = 0;           // inline images in a container the adapter cannot name (pattern, soft mask)
+    int unresolvedXObjects = 0;       // Do image whose resource could not be resolved to an indirect object
+    int registryMisses = 0;
+    bool adapterFailed = false;
+    std::string failure;              // first adapter failure, if any
+};
+
+struct PageImageScan {
+    int pageIndex = -1;
+    ImageDetail detail = ImageDetail::None;
+    IdentityStatus identity = IdentityStatus::NotRequested;
+    std::string identityNote;          // one line: why Disabled/Degraded, or the qualification when unqualified
+    bool observationsComplete = true;  // false if bookkeeping failed (an observation may be missing)
+    std::vector<ImageResource> resources;        // one per key observed on this page
+    std::vector<ImageObservation> observations;  // paint order
+    IdentityDiagnostics diagnostics;
 };
 
 // ---------------------------------------------------------------------------------------------

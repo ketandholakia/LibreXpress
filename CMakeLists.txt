@@ -80,6 +80,7 @@ add_library(pdffix_core STATIC
     core/ImageInspection.cpp
     core/Cancellation.cpp
     core/PreflightLimitEdit.cpp
+    core/ImageIdentityAdapter.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
@@ -126,6 +127,11 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(scanner_equivalence_test PRIVATE pdffix_core)
     target_compile_definitions(scanner_equivalence_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME scanner_equivalence_test COMMAND scanner_equivalence_test)
+    # Phase 7.2 production image identity adapter: hooks, self-test, Option C, failure paths, concurrency.
+    add_executable(image_identity_test core/tests/image_identity_test.cpp)
+    target_link_libraries(image_identity_test PRIVATE pdffix_core)
+    target_compile_definitions(image_identity_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME image_identity_test COMMAND image_identity_test)
     if(PDFFIX_HAVE_MUPDF)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")

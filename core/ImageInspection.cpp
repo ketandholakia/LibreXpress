@@ -189,6 +189,25 @@ void checkMeta(const Meta<T>& m, const std::string& what, std::vector<std::strin
 
 }  // namespace
 
+const char* imageDetailName(ImageDetail d) {
+    switch (d) {
+        case ImageDetail::None: return "None";
+        case ImageDetail::Geometry: return "Geometry";
+        case ImageDetail::Identity: return "Identity";
+    }
+    return "?";
+}
+
+const char* identityStatusName(IdentityStatus s) {
+    switch (s) {
+        case IdentityStatus::NotRequested: return "NotRequested";
+        case IdentityStatus::Verified: return "Verified";
+        case IdentityStatus::Disabled: return "Disabled";
+        case IdentityStatus::Degraded: return "Degraded";
+    }
+    return "?";
+}
+
 std::vector<std::string> validateInventory(const ImageInventory& inv) {
     std::vector<std::string> out;
     if (inv.pageStates.size() != inv.requestedPages.size()) out.push_back("pageStates/requestedPages size mismatch");
@@ -271,6 +290,8 @@ std::vector<std::string> validateInventory(const ImageInventory& inv) {
             else if (pk->origin != o.origin) out.push_back(at + "origin does not match key");
             if (!keys.count(*o.resourceKey)) out.push_back(at + "resource key not in inventory");
         }
+        if (!o.resourceKey && o.identityReason == MetaReason::None)
+            out.push_back(at + "no resource key but identityReason None (missing key must say why)");
         checkMeta(o.formPath, at + "formPath", &out);
     }
     return out;
