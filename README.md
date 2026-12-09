@@ -3,6 +3,14 @@
 Desktop port of the pdffix separation viewer. The C++ engine from the Android app
 (`PdfSeparationEngine`, `ColorManagement`) is reused unchanged in `core/`, without JNI.
 
+![LibreXpress](testdata/ui_baseline/phase6-light/loaded_document.png)
+
+The interface is fully themeable (Light / Dark / System), with independent tool panels, workspace
+presets and a full keyboard-shortcut reference — see the [user guide](docs/USER_GUIDE.md) and the
+[UI modernization summary](docs/ui-modernization/UI_MODERNIZATION_SUMMARY.md). Light and Dark
+release-candidate screenshots live under `testdata/ui_baseline/phase6-light/` and
+`phase6-dark/`.
+
 ```
 core/                         Qt-free library
   PdfSeparationEngine.*       MuPDF rasteriser, one plane per ink (from the Android app)
@@ -167,7 +175,8 @@ build\LibreXpress.exe
 `--config Release` to the build command.) The post-build step runs `windeployqt`, so the
 exe starts by double-click.
 
-Run the core tests with `ctest --test-dir build`.
+Run the complete suite (14 targets covering the engine, rendering goldens, themes, icons,
+panels, workspaces, screen geometry and accessibility) with `ctest --test-dir build`.
 
 ### Optional: LittleCMS
 
