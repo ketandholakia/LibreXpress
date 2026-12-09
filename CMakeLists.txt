@@ -184,6 +184,9 @@ if(PDFFIX_BUILD_TESTS)
         # Phase 7.4 inventory job performance (not a CTest target).
         add_executable(phase7_4_perf spikes/phase7_4_perf.cpp)
         target_link_libraries(phase7_4_perf PRIVATE pdffix_core psapi)
+        # Phase 7.5 preflight finding baseline capture/comparison (not a CTest target).
+        add_executable(phase7_5_preflight_baseline spikes/phase7_5_preflight_baseline.cpp)
+        target_link_libraries(phase7_5_preflight_baseline PRIVATE pdffix_core)
         add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
     endif()
