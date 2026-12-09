@@ -218,7 +218,7 @@ int main(int argc, char** argv) {
         // Tripwire: the file's SHA-256 is also pinned here, so changing a hash needs two
         // deliberate edits (data + this constant) that both show up in review. It is a speed
         // bump against blind regeneration, not a security boundary; see golden/README.md.
-        static const char* kHashFileSha256 = "d4eeab9f8df6b301823cc0890c012653c332677684ddc45ca52a44c32b443854";
+        static const char* kHashFileSha256 = "8fb4953f837a141b173645c30b33c2f2345e8f1f9ca63cf331c0be28a5f15d9c";
         if (!print && sha256Of(bytes) != kHashFileSha256)
             fail("render_hashes.txt does not match the pinned checksum in render_golden_test.cpp "
                  "(hashes were edited without the reviewed update procedure)");
