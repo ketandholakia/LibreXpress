@@ -5,6 +5,7 @@
 #include <QWidget>
 
 #include "Preflight.h"
+#include "PreflightLimitEdit.h"
 
 class QCheckBox;
 class QDoubleSpinBox;
@@ -55,9 +56,15 @@ public:
     struct LimitsData {
         double maxTacPercent = 300.0;
         double minLineWidthPt = 0.25;
-        int minImagePpi = 300;
+        // Three independent image-resolution limits (Phase 7.1: no single control may overwrite the others).
+        int minColorImagePpi = 300;
+        int minGrayImagePpi = 300;
+        int minBitmapImagePpi = 600;
         double minBleedMm = 3.0;
         bool flagRgb = true;
+
+        /** The value of one field in profile units (bleed converted from mm to points). */
+        double profileValue(pdffix::PreflightLimitField field) const;
     };
 
     explicit PreflightPanel(QWidget* parent = nullptr);
@@ -87,7 +94,10 @@ public:
     CollapsibleSection* limitsSection() const { return limitsSection_; }
 
 signals:
+    /** Emitted after any user edit of a limit (kept for listeners that only need "something changed"). */
     void limitsChanged();
+    /** Emitted first, for the single limit the user edited. Not emitted by setLimits(). */
+    void limitEdited(pdffix::PreflightLimitField field);
     void tacHighlightChanged();
     void findingActivated(int findingIndex);
     void copyReportRequested();
@@ -113,7 +123,9 @@ private:
     QDoubleSpinBox* tacSpin_ = nullptr;
     QDoubleSpinBox* toleranceSpin_ = nullptr;
     QDoubleSpinBox* lineSpin_ = nullptr;
-    QSpinBox* ppiSpin_ = nullptr;
+    QSpinBox* colorPpiSpin_ = nullptr;
+    QSpinBox* grayPpiSpin_ = nullptr;
+    QSpinBox* bitmapPpiSpin_ = nullptr;
     QDoubleSpinBox* bleedSpin_ = nullptr;
     QCheckBox* rgbCheck_ = nullptr;
 

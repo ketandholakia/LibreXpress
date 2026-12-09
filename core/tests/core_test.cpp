@@ -17,6 +17,7 @@
 #include "PlateCompositor.h"
 #include "Preflight.h"
 #include "PreflightProfile.h"
+#include "PreflightLimitEdit.h"
 #include "PreflightReport.h"
 #include "PageBoxes.h"
 #include "TextOutline.h"
@@ -1305,6 +1306,63 @@ static const FixupCount* fixupOf(const FixupReport& report, const char* name) {
     for (const auto& fix : report.fixes) if (fix.name == name) return &fix;
     return nullptr;
 }
+// Phase 7.1 regression: one panel edit changes exactly one profile parameter. Before the fix, any
+// panel edit (TAC, line width, bleed, RGB, PPI) rewrote the colour AND gray image limits from one value.
+static void testPreflightLimitEditIndependence() {
+    using F = PreflightLimitField;
+    PreflightProfile base = labelFlexoProfile();
+    base.limits.minColorImagePpi = 300.f;  // three deliberately different thresholds
+    base.limits.minGrayImagePpi = 200.f;
+    base.limits.minBitmapImagePpi = 1200.f;
+    base.limits.minImagePpi = 300.f;
+    struct Edit { F field; double value; };
+    const Edit unrelated[] = {{F::MaxTacPercent, 260.0}, {F::MinLineWidthPt, 0.3}, {F::MinBleedPt, 9.0}, {F::FlagRgb, 0.0}};
+    for (const Edit& e : unrelated) {
+        PreflightLimits l = base.limits;
+        CHECK(applyLimitEdit(&l, e.field, e.value));
+        CHECK(l.minColorImagePpi == 300.f && l.minGrayImagePpi == 200.f && l.minBitmapImagePpi == 1200.f &&
+              l.minImagePpi == 300.f);
+        PreflightLimits expect = base.limits;
+        if (e.field == F::MaxTacPercent) expect.maxTacPercent = 260.f;
+        if (e.field == F::MinLineWidthPt) expect.minLineWidthPt = 0.3f;
+        if (e.field == F::MinBleedPt) expect.minBleedPt = 9.f;
+        if (e.field == F::FlagRgb) expect.flagRgb = false;
+        CHECK(sameLimits(l, expect));
+    }
+    {   PreflightLimits l = base.limits;  // each PPI limit is editable on its own
+        CHECK(applyLimitEdit(&l, F::MinGrayImagePpi, 250.0));
+        CHECK(l.minColorImagePpi == 300.f && l.minGrayImagePpi == 250.f && l.minBitmapImagePpi == 1200.f);
+        CHECK(applyLimitEdit(&l, F::MinBitmapImagePpi, 800.0));
+        CHECK(l.minColorImagePpi == 300.f && l.minGrayImagePpi == 250.f && l.minBitmapImagePpi == 800.f);
+        CHECK(applyLimitEdit(&l, F::MinColorImagePpi, 350.0));
+        CHECK(l.minColorImagePpi == 350.f && l.minGrayImagePpi == 250.f && l.minBitmapImagePpi == 800.f &&
+              l.minImagePpi == 350.f);  // legacy single limit follows colour, as in the Limits dialog
+    }
+    {   PreflightLimits l = base.limits;
+        CHECK(!applyLimitEdit(&l, F::MinGrayImagePpi, std::nan("")) && sameLimits(l, base.limits));
+        CHECK(!applyLimitEdit(nullptr, F::MinGrayImagePpi, 1.0));
+    }
+    // Profile JSON keeps all three values through save/load, before and after an unrelated edit.
+    const std::string path = (std::filesystem::temp_directory_path() / "pdffix_ppi_limits_test.json").string();
+    std::string error;
+    PreflightProfile edited = base;
+    CHECK(applyLimitEdit(&edited.limits, F::MaxTacPercent, 250.0));
+    for (const PreflightProfile* p : {&base, &edited}) {
+        std::error_code gone;
+        std::filesystem::remove(path, gone);  // the saver refuses to overwrite by design
+        CHECK(savePreflightProfile(*p, path, &error));
+        PreflightProfile back;
+        CHECK(loadPreflightProfile(path, &back, &error));
+        CHECK(back.limits.minColorImagePpi == p->limits.minColorImagePpi &&
+              back.limits.minGrayImagePpi == p->limits.minGrayImagePpi &&
+              back.limits.minBitmapImagePpi == p->limits.minBitmapImagePpi &&
+              back.limits.minImagePpi == p->limits.minImagePpi &&
+              back.limits.maxTacPercent == p->limits.maxTacPercent);
+    }
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+}
+
 static void testFixups() {
     const std::string data = PDFFIX_TESTDATA_DIR;
     PreflightProfile profile = labelFlexoProfile();
@@ -2141,6 +2199,7 @@ int main(int argc, char** argv) {
     testLazyReverseRaster();
     testSpotUnusedFixture();
     testPageBoxes();
+    testPreflightLimitEditIndependence();
     testFixups();
     testBleedFixups();
 #endif

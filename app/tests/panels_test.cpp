@@ -15,6 +15,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QDir>
 #include <QDockWidget>
 #include <QElapsedTimer>
@@ -342,11 +344,55 @@ void testPreflightPanelUnit() {
     QObject::connect(&panel, &PreflightPanel::exportReportRequested, [&]() { ++expCalls; });
 
     // Programmatic setLimits must NOT emit spurious limitsChanged signals.
+    QVector<pdffix::PreflightLimitField> edited;
+    QObject::connect(&panel, &PreflightPanel::limitEdited,
+                     [&](pdffix::PreflightLimitField f) { edited.push_back(f); });
     PreflightPanel::LimitsData lim = panel.limits();
     lim.maxTacPercent = 280.0;
+    lim.minColorImagePpi = 300;  // three deliberately different image-resolution limits
+    lim.minGrayImagePpi = 200;
+    lim.minBitmapImagePpi = 1200;
     panel.setLimits(lim);
-    CHECK(limitSignals == 0);
+    CHECK(limitSignals == 0 && edited.isEmpty());
     CHECK(panel.tacThresholdPercent() == 280.0);
+    CHECK(panel.limits().minColorImagePpi == 300 && panel.limits().minGrayImagePpi == 200 &&
+          panel.limits().minBitmapImagePpi == 1200);
+
+    // Phase 7.1 regression: every control reports only its own field, and editing an unrelated
+    // limit leaves the three image-resolution limits exactly as they were.
+    auto spinNamed = [&](const QString& accessible) -> QAbstractSpinBox* {
+        for (QAbstractSpinBox* s : panel.findChildren<QAbstractSpinBox*>())
+            if (s->accessibleName() == accessible) return s;
+        return nullptr;
+    };
+    auto* colorSpin = qobject_cast<QSpinBox*>(spinNamed(QStringLiteral("Minimum color image resolution")));
+    auto* graySpin = qobject_cast<QSpinBox*>(spinNamed(QStringLiteral("Minimum grayscale image resolution")));
+    auto* bitmapSpin = qobject_cast<QSpinBox*>(spinNamed(QStringLiteral("Minimum 1-bit image resolution")));
+    auto* tacSpinW = qobject_cast<QDoubleSpinBox*>(spinNamed(QStringLiteral("Total ink coverage limit")));
+    auto* lineSpinW = qobject_cast<QDoubleSpinBox*>(spinNamed(QStringLiteral("Minimum line width")));
+    auto* bleedSpinW = qobject_cast<QDoubleSpinBox*>(spinNamed(QStringLiteral("Minimum bleed")));
+    CHECK(colorSpin && graySpin && bitmapSpin && tacSpinW && lineSpinW && bleedSpinW);
+    if (colorSpin && graySpin && bitmapSpin && tacSpinW && lineSpinW && bleedSpinW) {
+        using F = pdffix::PreflightLimitField;
+        auto ppiUnchanged = [&](int c, int g, int b) {
+            const auto l = panel.limits();
+            return l.minColorImagePpi == c && l.minGrayImagePpi == g && l.minBitmapImagePpi == b;
+        };
+        tacSpinW->setValue(260.0);
+        CHECK(edited == QVector<F>{F::MaxTacPercent} && ppiUnchanged(300, 200, 1200));
+        lineSpinW->setValue(0.3);
+        bleedSpinW->setValue(5.0);
+        CHECK(edited == (QVector<F>{F::MaxTacPercent, F::MinLineWidthPt, F::MinBleedPt}) && ppiUnchanged(300, 200, 1200));
+        edited.clear();
+        graySpin->setValue(250);
+        CHECK(edited == QVector<F>{F::MinGrayImagePpi} && ppiUnchanged(300, 250, 1200));
+        bitmapSpin->setValue(800);
+        colorSpin->setValue(350);
+        CHECK(edited == (QVector<F>{F::MinGrayImagePpi, F::MinBitmapImagePpi, F::MinColorImagePpi}) &&
+              ppiUnchanged(350, 250, 800));
+        CHECK(limitSignals == 6);  // the coarse signal still fires once per user edit
+        CHECK(panel.limits().profileValue(F::MinBleedPt) == 5.0 * 72.0 / 25.4);
+    }
 
     verifyResponsiveWidths(&panel, "PreflightPanel");
 }

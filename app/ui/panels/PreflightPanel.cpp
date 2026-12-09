@@ -92,14 +92,26 @@ PreflightPanel::PreflightPanel(QWidget* parent) : QWidget(parent) {
     lineSpin_->setToolTip(tr("Minimum stroke width in points (0 pt hairlines always fail)"));
     form->addRow(tr("Min line width"), lineSpin_);
 
-    ppiSpin_ = new QSpinBox(limitsSection_);
-    ppiSpin_->setRange(10, 1200);
-    ppiSpin_->setSingleStep(10);
-    ppiSpin_->setValue(300);
-    ppiSpin_->setSuffix(QStringLiteral(" ppi"));
-    ppiSpin_->setAccessibleName(tr("Minimum image resolution"));
-    ppiSpin_->setToolTip(tr("Minimum effective image resolution in pixels per inch"));
-    form->addRow(tr("Min resolution"), ppiSpin_);
+    // One control per existing profile threshold; the range matches the full Limits dialog.
+    auto makePpiSpin = [this](int value, const QString& accessibleName, const QString& tip) {
+        auto* spin = new QSpinBox(limitsSection_);
+        spin->setRange(10, 2400);
+        spin->setSingleStep(10);
+        spin->setValue(value);
+        spin->setSuffix(QStringLiteral(" ppi"));
+        spin->setAccessibleName(accessibleName);
+        spin->setToolTip(tip);
+        return spin;
+    };
+    colorPpiSpin_ = makePpiSpin(300, tr("Minimum color image resolution"),
+                                tr("Minimum effective resolution of color images, in pixels per inch"));
+    grayPpiSpin_ = makePpiSpin(300, tr("Minimum grayscale image resolution"),
+                               tr("Minimum effective resolution of grayscale images, in pixels per inch"));
+    bitmapPpiSpin_ = makePpiSpin(600, tr("Minimum 1-bit image resolution"),
+                                 tr("Minimum effective resolution of 1-bit (bitmap) images, in pixels per inch"));
+    form->addRow(tr("Color images"), colorPpiSpin_);
+    form->addRow(tr("Gray images"), grayPpiSpin_);
+    form->addRow(tr("1-bit images"), bitmapPpiSpin_);
 
     bleedSpin_ = new QDoubleSpinBox(limitsSection_);
     bleedSpin_->setRange(0.0, 20.0);
@@ -198,19 +210,26 @@ PreflightPanel::PreflightPanel(QWidget* parent) : QWidget(parent) {
     rootLayout->addWidget(allPagesButton_);
 
     // --- Signal wiring ------------------------------------------------------
-    auto emitLimits = [this]() {
-        if (!syncing_) emit limitsChanged();
+    // Each control reports exactly which limit the user edited (Phase 7.1 fix: a change to one
+    // setting must never rewrite another, in particular the three independent image-resolution limits).
+    using Field = pdffix::PreflightLimitField;
+    auto emitEdited = [this](Field field) {
+        if (syncing_) return;
+        emit limitEdited(field);
+        emit limitsChanged();
     };
-    connect(lineSpin_, &QDoubleSpinBox::valueChanged, this, emitLimits);
-    connect(ppiSpin_, &QSpinBox::valueChanged, this, emitLimits);
-    connect(rgbCheck_, &QCheckBox::toggled, this, emitLimits);
-    connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, [this]() {
+    connect(lineSpin_, &QDoubleSpinBox::valueChanged, this, [emitEdited]() { emitEdited(Field::MinLineWidthPt); });
+    connect(colorPpiSpin_, &QSpinBox::valueChanged, this, [emitEdited]() { emitEdited(Field::MinColorImagePpi); });
+    connect(grayPpiSpin_, &QSpinBox::valueChanged, this, [emitEdited]() { emitEdited(Field::MinGrayImagePpi); });
+    connect(bitmapPpiSpin_, &QSpinBox::valueChanged, this, [emitEdited]() { emitEdited(Field::MinBitmapImagePpi); });
+    connect(rgbCheck_, &QCheckBox::toggled, this, [emitEdited]() { emitEdited(Field::FlagRgb); });
+    connect(tacSpin_, &QDoubleSpinBox::valueChanged, this, [this, emitEdited]() {
         if (!syncing_) {
-            emit limitsChanged();
+            emitEdited(Field::MaxTacPercent);
             if (tacCheck_->isChecked()) emit tacHighlightChanged();
         }
     });
-    connect(bleedSpin_, &QDoubleSpinBox::valueChanged, this, emitLimits);
+    connect(bleedSpin_, &QDoubleSpinBox::valueChanged, this, [emitEdited]() { emitEdited(Field::MinBleedPt); });
     connect(tacCheck_, &QCheckBox::toggled, this, [this](bool) { emit tacHighlightChanged(); });
 
     connect(findingsTree_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem* item, int) {
@@ -232,7 +251,9 @@ void PreflightPanel::setLimits(const LimitsData& limits) {
     syncing_ = true;
     tacSpin_->setValue(limits.maxTacPercent);
     lineSpin_->setValue(limits.minLineWidthPt);
-    ppiSpin_->setValue(limits.minImagePpi);
+    colorPpiSpin_->setValue(limits.minColorImagePpi);
+    grayPpiSpin_->setValue(limits.minGrayImagePpi);
+    bitmapPpiSpin_->setValue(limits.minBitmapImagePpi);
     rgbCheck_->setChecked(limits.flagRgb);
     bleedSpin_->setValue(limits.minBleedMm);
     syncing_ = false;
@@ -242,10 +263,26 @@ PreflightPanel::LimitsData PreflightPanel::limits() const {
     LimitsData out;
     out.maxTacPercent = tacSpin_->value();
     out.minLineWidthPt = lineSpin_->value();
-    out.minImagePpi = ppiSpin_->value();
+    out.minColorImagePpi = colorPpiSpin_->value();
+    out.minGrayImagePpi = grayPpiSpin_->value();
+    out.minBitmapImagePpi = bitmapPpiSpin_->value();
     out.minBleedMm = bleedSpin_->value();
     out.flagRgb = rgbCheck_->isChecked();
     return out;
+}
+
+double PreflightPanel::LimitsData::profileValue(pdffix::PreflightLimitField field) const {
+    using Field = pdffix::PreflightLimitField;
+    switch (field) {
+        case Field::MaxTacPercent: return maxTacPercent;
+        case Field::MinLineWidthPt: return minLineWidthPt;
+        case Field::MinColorImagePpi: return minColorImagePpi;
+        case Field::MinGrayImagePpi: return minGrayImagePpi;
+        case Field::MinBitmapImagePpi: return minBitmapImagePpi;
+        case Field::MinBleedPt: return minBleedMm * 72.0 / 25.4;
+        case Field::FlagRgb: return flagRgb ? 1.0 : 0.0;
+    }
+    return 0.0;
 }
 
 bool PreflightPanel::isTacHighlightEnabled() const { return tacCheck_->isChecked(); }

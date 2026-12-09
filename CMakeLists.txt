@@ -79,6 +79,7 @@ add_library(pdffix_core STATIC
     core/ImageGeometry.cpp
     core/ImageInspection.cpp
     core/Cancellation.cpp
+    core/PreflightLimitEdit.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC

@@ -893,19 +893,16 @@ void MainWindow::buildUi() {
             &MainWindow::exportReport);
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::findingActivated, this,
             &MainWindow::onFindingActivatedIndex);
-    connect(preflightPanel_, &librexpress::ui::PreflightPanel::limitsChanged, this, [this]() {
-        if (syncingProfileControls_) return;
-        docReports_.clear();
-        const auto lim = preflightPanel_->limits();
-        activeProfile_.limits.maxTacPercent = static_cast<float>(lim.maxTacPercent);
-        activeProfile_.limits.minLineWidthPt = static_cast<float>(lim.minLineWidthPt);
-        activeProfile_.limits.minColorImagePpi = static_cast<float>(lim.minImagePpi);
-        activeProfile_.limits.minGrayImagePpi = static_cast<float>(lim.minImagePpi);
-        activeProfile_.limits.minImagePpi = static_cast<float>(lim.minImagePpi);
-        activeProfile_.limits.flagRgb = lim.flagRgb;
-        activeProfile_.limits.minBleedPt = static_cast<float>(lim.minBleedMm * 72.0 / 25.4);
-        runPreflightChecks();
-    });
+    // Only the limit the user edited is written to the profile (Phase 7.1 fix: the former handler
+    // rewrote every limit, flattening independent colour / gray / 1-bit thresholds).
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::limitEdited, this,
+            [this](pdffix::PreflightLimitField field) {
+                if (syncingProfileControls_) return;
+                docReports_.clear();
+                pdffix::applyLimitEdit(&activeProfile_.limits, field,
+                                       preflightPanel_->limits().profileValue(field));
+                runPreflightChecks();
+            });
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::tacHighlightChanged, this,
             [this]() { recomposite(); });
 
@@ -1753,7 +1750,9 @@ void MainWindow::applyProfileToControls() {
     librexpress::ui::PreflightPanel::LimitsData limData;
     limData.maxTacPercent = limits.maxTacPercent;
     limData.minLineWidthPt = limits.minLineWidthPt;
-    limData.minImagePpi = static_cast<int>(std::lround(limits.minColorImagePpi));
+    limData.minColorImagePpi = static_cast<int>(std::lround(limits.minColorImagePpi));
+    limData.minGrayImagePpi = static_cast<int>(std::lround(limits.minGrayImagePpi));
+    limData.minBitmapImagePpi = static_cast<int>(std::lround(limits.minBitmapImagePpi));
     limData.minBleedMm = limits.minBleedPt * 25.4 / 72.0;
     limData.flagRgb = limits.flagRgb;
     preflightPanel_->setLimits(limData);
