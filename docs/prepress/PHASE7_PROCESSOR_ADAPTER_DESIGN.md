@@ -1,6 +1,10 @@
 # Phase 7 — Option A production processor adapter: design (Phase 7.1 deliverable, NOT implemented)
 
-Status: design for review. **No production scanner change exists yet**; implementation is Phase 7.2
+Status: **implemented in Phase 7.2** (`core/ImageIdentityAdapter.{h,cpp}`, `ObjectScanner` `ScanOptions::imageDetail`);
+see `PHASE7_2_NOTES.md` for what was built, deviations and evidence. Implementation deviations from this design: frame
+depth is the resource-stack depth *at* the push hook (MuPDF links the node first); the registry-miss fallback is taken
+only from page runs (operator tables depend on the device); inline images in unscoped containers get no key.
+Original status line: design for review; implementation was Phase 7.2
 (see the roadmap in `PHASE7_IMAGE_INSPECTION_PLAN.md` §0B). Evidence: `spikes/evidence/phase7/results.md`,
 `spikes/phase7_scanner_exp.cpp` (spike; it uses a `thread_local` state pointer as a simplification that this
 design removes).
