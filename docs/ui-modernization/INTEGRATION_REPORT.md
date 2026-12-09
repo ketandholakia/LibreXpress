@@ -1,9 +1,10 @@
 # Integration report — ui-modern + phase5-images-barcodes
 
 Controlled integration executed 2026-12-09 on the dedicated branch
-`integration/ui-features` in the dedicated worktree `D:\ketan\github\pdffix_integration`.
-`main`, `live-preview`, `ui-modern` and `phase5-images-barcodes` were not modified; nothing was
-pushed, tagged or published.
+`integration/ui-features` in the dedicated worktree `D:\ketan\github\pdffix_integration`,
+followed by final verification and the authorized **main promotion** (see §10–§12):
+`main` was fast-forwarded from `a943941` to `2780378`. Nothing was pushed, tagged or
+published.
 
 ## 1. Verified starting state
 
@@ -154,3 +155,83 @@ excluded.
 `main` has no unique commits, so both are equivalent). Then integrate
 `phase5-images-barcodes` work into `main` via the same already-merged content. Complete the
 pending manual QA and resolve the ICC redistribution question before any public release.
+
+## 10. Fresh-checkout verification (final gate before promotion)
+
+A detached worktree `D:\ketan\github\pdffix_cleancheck` was created at the finalized tip
+`2780378` and verified **with no fixture copying and no build-artifact reuse**:
+
+- **`.gitattributes` LF rule under `core.autocrlf=true` confirmed on a fresh checkout**:
+  `testdata/golden/render_hashes.txt` checked out LF-only with SHA-256 `d4eeab9f…` matching
+  the pin in `render_golden_test.cpp`.
+- `build.bat` (configure + build + ctest): **exit 0**. One transient infrastructure flake
+  occurred on the first attempt — two parallel `windeployqt` post-build steps raced writing
+  `Qt6Core.dll` — resolved by re-running `build.bat` (ninja resumes); no branch change.
+- **14/14 CTest targets passed**, including `render_golden_test` with all **23 rendering
+  golden hashes unchanged** (plus the pinned hash-file SHA-256 check at checkout).
+- **`preflight_big.pdf` was generated automatically** by `core_test` at test time (file
+  absent at checkout; created in place; identical SHA-256 `12dbad64…` to the integration
+  worktree's regeneration — deterministic across worktrees).
+- **Generator properties confirmed**: deterministic (delete + rerun → byte-identical file);
+  does **not** mask invalid existing fixtures (a deliberately corrupted fixture fails loudly
+  at `loadDocument`, exit 1; deleting it lets regeneration self-heal and the test pass).
+- **MuPDF cleanup probe** (standalone, temporary): the generator's
+  try/always/catch + context-drop pattern was exercised on the success path, on an
+  injected mid-generation throw, and on a save-failure path — all unwound cleanly, and the
+  context remained usable afterwards (this class of failure had been found and fixed
+  earlier: dropping `fz_context` inside `fz_always` freed the still-active exception frame).
+- **Application launch**: `build\LibreXpress.exe --no-splash testdata\cmyk_spot_test.pdf`
+  opened the document (window title `cmyk_spot_test.pdf - LibreXpress`), closed gracefully,
+  exit 0.
+
+## 11. Promotion of `main`
+
+- Pre-promotion checks: `main` at `a943941` verified as an **ancestor** of `2780378`
+  (`git merge-base --is-ancestor`); `main` was **not checked out in any worktree** (its
+  worktree absence means a ref update cannot conflict with the `pdffix_desktop` worktree,
+  which sits on `phase5-images-barcodes` and keeps its uncommitted changes untouched).
+- Update performed with **fast-forward-only semantics** via `git fetch . integration/ui-features:main`
+  (a non-fast-forward would have been refused; no merge commit, no rebase, no force).
+- Result: `main a943941..2780378` — **`main` now points exactly at the verified
+  integration commit**.
+
+## 12. Post-promotion verification on `main`
+
+Detached worktree `D:\ketan\github\pdffix_mainverify` at `main` (`2780378`):
+
+- Standard `build.bat` completed with **exit 0**. Two aborted attempts during the first
+  full-parallel run were diagnosed as **environmental, not code**: (a) parallel `/LTCG`
+  links of the MuPDF-static executables died silently on a memory-constrained machine —
+  completed by resuming `cmake --build build -j 2` (ninja resumes; `build.bat` itself is
+  unchanged); (b) the full test suite initially reported `core_test` failing with
+  `0xc0000409` — root-caused via a debugger stack to `std::filesystem::temp_directory_path()`
+  in the Fixups test throwing *Access denied* because the driving shell exported
+  `TEMP=C:\Windows\TEMP` (not user-writable). With a user-writable `TEMP` the identical
+  binary passes. Both quirks are recorded in `DEVSETUP.md`.
+- **Full CTest suite: 14/14 passed** (`settings_migration_test` and the workspace tests
+  among them, confirming settings/workspace migration remains operational);
+  `render_golden_test` passed with all **23 golden hashes unchanged**.
+- **Application launch**: `cmyk_spot_test.pdf` and the multi-page `bleed_mixed_2page.pdf`
+  both opened (window titles confirmed), graceful close, exit 0.
+- **Windows distribution staged** (`scripts\package_windows.bat`): 27 files, exactly one
+  executable (`LibreXpress.exe`), **no test executables or spike probes**, **zero
+  `.icc`/`.icm` files** (ICC redistribution question still unresolved, assets stay
+  excluded), license notices + README present.
+- **Package verified outside the source tree**: copied to `%TEMP%`, launched with a
+  minimal `PATH` (`System32;Windows`) opening the multi-page `bleed_mixed_2page.pdf`,
+  graceful close, exit 0.
+
+## 13. Final state
+
+| Ref | Commit |
+|---|---|
+| `main` | `2780378` (promoted; verified production build + full suite) |
+| `integration/ui-features` | `2780378` + documentation-only commits (this update) |
+| `ui-modern` | `57fea9f` (unchanged) |
+| `phase5-images-barcodes` | `c6b3765` (unchanged, its worktree untouched) |
+| `live-preview` | `af3de16` (unchanged) |
+
+The promoted `main` commit is the verified code baseline; commits added to
+`integration/ui-features` after the promotion are documentation-only (this report,
+`DEVSETUP.md` environment notes). Release blockers are unchanged (ICC fixture rights,
+Qt source offer, AGPL obligations; real-desktop QA pending) — no push, no tag, no release.

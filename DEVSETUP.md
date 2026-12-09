@@ -129,6 +129,26 @@ Verified on this machine:
   `build.bat` sets `PATH` to `C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem`
   before calling vcvars. If you call vcvars manually from a long environment, do the
   same.
+- **`LNK1327: failure during running rc.exe` at the ninja link step** happens when the
+  pip-cmake Python `Scripts` directory (`...\MacroVix\tools\python-3.13.16-x64\Scripts`)
+  is prepended to `PATH` *after* vcvars — something there shadows a DLL that `rc.exe`
+  loads during the manifest embed (reproduced 3/3 with, 0/3 without). `build.bat` does
+  it right: minimal `PATH` first, vcvars, and the tool paths are already absolute in the
+  CMake cache, so don't add `Scripts` to `PATH` in build wrappers; call
+  `cmake.exe`/`ninja.exe`/`ctest.exe` by full path instead. Verified 2026-12-09.
+- **CTest requires a user-writable `%TEMP%`.** `core_test` stages Fixups outputs under
+  `std::filesystem::temp_directory_path()`. When a build/test is driven from a shell
+  whose `TEMP` resolves to a restricted directory (for example a sandboxed shell where
+  `TEMP` maps to `C:\Windows\TEMP`), `testFixups` aborts with `0xc0000409`
+  (`directory_iterator: Access is denied.`). Set `TEMP`/`TMP` to a user-writable
+  directory before running ctest in such environments. Verified 2026-12-09.
+- **Parallel LTCG links can die silently on a memory-constrained machine.** The MuPDF
+  static libraries are built with `/GL`, so every link restarts under `/LTCG` and spikes
+  several GB of commit memory; with ninja's default parallelism several such links run
+  concurrently. On a machine with little free RAM the links can fail with
+  `0x40010004`/`0xFFFFFFFF` and no diagnostics. Recovery: re-run
+  `cmake --build build -j 2` (ninja resumes; no build.bat or code changes needed), then
+  run the ctest step of `build.bat`. Verified 2026-12-09.
 - **No `/MT` vs `/MD` mismatch.** All MuPDF Release x64 objects used by the app are
   `/MD`, matching Qt and the final link. There is no `LNK2038`.
 - **CMake 4.5 prints a CMP0156 deprecation warning** from Qt 6.8's CMake helpers.
