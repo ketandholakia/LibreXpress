@@ -120,6 +120,16 @@ int main(int argc, char** argv) {
     CHECK(!IconProvider::hasIcon(QStringLiteral("definitely-not-an-icon")));
     CHECK(icons.icon(QStringLiteral("definitely-not-an-icon")).isNull());
 
+    // Embedded application icon: multi-size ICO loads through the resource system and the
+    // ICO codec renders the requested sizes.
+    const QIcon appIcon(QStringLiteral(":/librexpress/LibreXpress.ico"));
+    CHECK_MSG(!appIcon.isNull(), "embedded application icon");
+    CHECK_MSG(!appIcon.availableSizes().isEmpty(), "application icon has raster sizes");
+    CHECK_MSG(appIcon.pixmap(256).width() == 256, "application icon renders 256 px");
+    CHECK_MSG(appIcon.pixmap(16).width() == 16, "application icon renders 16 px");
+    QApplication::setWindowIcon(appIcon);
+    CHECK_MSG(!QApplication::windowIcon().isNull(), "window icon round-trip");
+
     // === 2. Light and Dark theme recoloring across all 4 states =============================
     icons.clearCache();
     CHECK(icons.cacheSize() == 0);

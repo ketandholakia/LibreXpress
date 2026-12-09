@@ -2,6 +2,7 @@
 #include <QColor>
 #include <QCommandLineParser>
 #include <QElapsedTimer>
+#include <QIcon>
 #include <QPixmap>
 #include <QScreen>
 #include <QSettings>
@@ -25,6 +26,8 @@ int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     QApplication::setApplicationName("LibreXpress");
     QApplication::setOrganizationName("LibreXpress");
+    // Embedded multi-size icon: window chrome, taskbar, dialogs and floating docks.
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/librexpress/LibreXpress.ico")));
 
     // Settings used to live under pdffix/pdffix_desktop; import them once.
     {

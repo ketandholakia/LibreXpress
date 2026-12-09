@@ -1,6 +1,7 @@
 <RCC>
     <qresource prefix="/librexpress">
         <file>LibreXpress_logo.png</file>
+        <file>LibreXpress.ico</file>
         <file alias="LICENSE.txt">../../LICENSE</file>
         <file>theme/theme.qss.in</file>
         <file>icons/lucide/blend.svg</file>

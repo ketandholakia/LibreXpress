@@ -1,0 +1,5 @@
+// Windows executable resource: embeds the application icon so Explorer, the
+// taskbar and window chrome show it without running the application.
+#define IDI_ICON1 101
+
+IDI_ICON1 ICON "LibreXpress.ico"

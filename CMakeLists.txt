@@ -195,7 +195,7 @@ if(PDFFIX_BUILD_APP)
     target_include_directories(librexpress_app PUBLIC app)
     target_link_libraries(librexpress_app PUBLIC pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport Qt6::Svg)
 
-    qt_add_executable(LibreXpress WIN32 app/main.cpp)
+    qt_add_executable(LibreXpress WIN32 app/main.cpp app/resources/librexpress.rc)
     target_link_libraries(LibreXpress PRIVATE librexpress_app)
 
     if(WIN32)
