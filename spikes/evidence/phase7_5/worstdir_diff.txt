@@ -1,0 +1,36 @@
+950a951
+> phase7_5_shear.pdf,Label flexo,1,WARN,low-res-image,0,1 color image is below 300 ppi (lowest 229 ppi)
+953a955
+> phase7_5_shear.pdf,Offset,1,WARN,low-res-image,0,1 color image is below 300 ppi (lowest 229 ppi)
+959a962
+> phase7_5_shear.pdf,Custom 300-200-1200,1,WARN,low-res-image,0,1 color image is below 300 ppi (lowest 229 ppi)
+963c966
+< phase7_5_shear.pdf,Custom strict,1,WARN,low-res-image,0;1;2,3 color images are below 450 ppi (lowest 300 ppi)
+---
+> phase7_5_shear.pdf,Custom strict,1,WARN,low-res-image,0;1;2,3 color images are below 450 ppi (lowest 229 ppi)
+966a970
+> phase7_5_shear.pdf,Legacy-250,1,WARN,low-res-image,0,1 image is below 250 ppi (lowest 229 ppi)
+979c983
+< phase7_images.pdf,Label flexo,3,WARN,low-res-image,0;1,2 color images are below 300 ppi (lowest 153 ppi)
+---
+> phase7_images.pdf,Label flexo,3,WARN,low-res-image,0;1,2 color images are below 300 ppi (lowest 137 ppi)
+1057c1061
+< phase7_images.pdf,Offset,3,WARN,low-res-image,0;1,2 color images are below 300 ppi (lowest 153 ppi)
+---
+> phase7_images.pdf,Offset,3,WARN,low-res-image,0;1,2 color images are below 300 ppi (lowest 137 ppi)
+1135c1139
+< phase7_images.pdf,Digital,3,WARN,low-res-image,1,1 color image is below 200 ppi (lowest 153 ppi)
+---
+> phase7_images.pdf,Digital,3,WARN,low-res-image,1,1 color image is below 200 ppi (lowest 137 ppi)
+1213c1217
+< phase7_images.pdf,Custom 300-200-1200,3,WARN,low-res-image,0;1,2 color images are below 300 ppi (lowest 153 ppi)
+---
+> phase7_images.pdf,Custom 300-200-1200,3,WARN,low-res-image,0;1,2 color images are below 300 ppi (lowest 137 ppi)
+1291c1295
+< phase7_images.pdf,Custom strict,3,WARN,low-res-image,0;1,2 color images are below 450 ppi (lowest 153 ppi)
+---
+> phase7_images.pdf,Custom strict,3,WARN,low-res-image,0;1,2 color images are below 450 ppi (lowest 137 ppi)
+1368c1372
+< phase7_images.pdf,Legacy-250,3,WARN,low-res-image,0;1,2 images are below 250 ppi (lowest 153 ppi)
+---
+> phase7_images.pdf,Legacy-250,3,WARN,low-res-image,0;1,2 images are below 250 ppi (lowest 137 ppi)

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -159,6 +160,18 @@ float colorTacPercent(const ObjColor& c) {
 
 namespace {
 
+// Phase 7.5 optional rules (decisions D3/D4, plan section 7). Unlike the established rules, a
+// rule listed here is DISABLED unless the profile map explicitly enables it: built-in profiles
+// seed it disabled, legacy JSON without the keys resolves to disabled, and the legacy
+// single-threshold limits mode never runs it.
+constexpr const char* kOptionalImageRules[] = {"image-nonuniform-scale", "image-16bit", "image-mask-low-res"};
+
+bool isOptionalImageRule(const char* code) {
+    for (const char* optional : kOptionalImageRules)
+        if (std::strcmp(code, optional) == 0) return true;
+    return false;
+}
+
 std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const PreflightLimits& limits,
                                                const PageGeometry* geometry,
                                                const std::map<std::string, PreflightRuleConfig>* rules,
@@ -168,6 +181,11 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     constexpr float kPtToMm = 25.4f / 72.f;
     std::vector<PreflightFinding> out;
     const auto enabled = [&](const char* code) {
+        if (isOptionalImageRule(code)) {
+            if (!rules) return false;
+            const auto found = rules->find(code);
+            return found != rules->end() && found->second.enabled;
+        }
         if (!rules) return true;
         const auto found = rules->find(code);
         return found == rules->end() || found->second.enabled;
@@ -177,10 +195,14 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 
     std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, lowResColorIds,
         lowResGrayIds, lowResBitmapIds, rgbImageIds, whiteOverprintIds, overprintIds, smallTextIds,
-        reverseTextIds, blackKnockoutIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds;
+        reverseTextIds, blackKnockoutIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds,
+        nonUniformIds, image16BitIds, maskLowResIds;
+    int maskUnchecked = 0;
+    float worstAnisotropy = 0.f;
+    float worstSkew = 0.f;
     float maxTac = 0.f;
     float minPpi = 1e30f;
-    float minColorPpi = 1e30f, minGrayPpi = 1e30f, minBitmapPpi = 1e30f;
+    float minColorPpi = 1e30f, minGrayPpi = 1e30f, minBitmapPpi = 1e30f, minMaskPpi = 1e30f;
     float thinnest = 1e30f;
     std::map<std::string, std::vector<int>> spotIds;  // spot name -> objects
     std::map<std::string, std::map<std::string, std::vector<int>>> normalizedSpots;
@@ -196,10 +218,15 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     // tests).
     std::map<int, const PlacementGeometry*> geomById;
     const bool useWorstDirection = preflight_testing::worstDirectionPpi() && images != nullptr;
+    std::map<std::string, const ImageResource*> resByKey;
     if (images) {
         for (const ImageObservation& o : images->observations)
             if (o.objectId) geomById[*o.objectId] = &o.placement.geometry;
+        for (const ImageResource& r : images->resources) resByKey[r.key] = &r;
     }
+    const bool maskRuleEnabled = enabled("image-mask-low-res");
+    const bool nonUniformEnabled = enabled("image-nonuniform-scale");
+    const bool rule16Enabled = enabled("image-16bit");
 
     auto addSpot = [&](const ObjColor& c, const PageObject& o, bool isFill) {
         if (!isSpot(c)) return;
@@ -308,6 +335,67 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 (o.imageIccBased && (o.imageColorSpaceKind == ColorSpaceKind::Rgb ||
                                      o.imageColorSpaceKind == ColorSpaceKind::Lab)))
                 indexedIccIds.push_back(o.id);
+
+            // --- Phase 7.5 optional rules (all disabled by default; decisions D3/D4) ---
+            if (rule16Enabled && o.imageBitsPerComponent == 16) image16BitIds.push_back(o.id);
+            const auto observed = images ? geomById.find(o.id) : geomById.end();
+            if (nonUniformEnabled && observed != geomById.end()) {
+                const PlacementGeometry& pg = *observed->second;
+                // Plan section 7 thresholds: anisotropy > 1.02 or |skew| > 0.5 degrees.
+                // Invalid/Collapsed placements carry no axisRatio/skew and are never reported.
+                const bool skewed = pg.skewDeg && std::fabs(*pg.skewDeg) > 0.5;
+                const bool stretched = pg.axisRatio && *pg.axisRatio > 1.02;
+                if (skewed || stretched) {
+                    nonUniformIds.push_back(o.id);
+                    if (pg.axisRatio)
+                        worstAnisotropy = std::max(worstAnisotropy, static_cast<float>(*pg.axisRatio));
+                    if (pg.skewDeg) worstSkew = std::max(worstSkew, static_cast<float>(std::fabs(*pg.skewDeg)));
+                }
+            }
+            if (maskRuleEnabled && observed != geomById.end()) {
+                // D4: separately sampled soft/explicit masks are checked against the BASE
+                // image's threshold, from the verified mask pixel dimensions and the base
+                // placement's transform (computePlacementGeometry with the mask dimensions:
+                // the same verified method, no second implementation). Colour-key masks are
+                // not sampled bitmaps; stencils ARE the image and are covered by the 1-bit
+                // rule; JPX SMaskInData alpha lives in the codestream (Unsupported).
+                // Unknown/unavailable dimensions produce NO finding (never a fictional
+                // low-resolution value); XObject placements whose metadata is unavailable
+                // are counted for the single diagnostic emitted below.
+                const auto foundObs = std::find_if(
+                    images->observations.begin(), images->observations.end(),
+                    [&](const ImageObservation& cand) { return cand.objectId && *cand.objectId == o.id; });
+                if (foundObs != images->observations.end() && foundObs->resourceKey &&
+                    foundObs->resourceKey->rfind("x", 0) == 0) {
+                    const auto res = resByKey.find(*foundObs->resourceKey);
+                    if (res != resByKey.end()) {
+                        const ImageResource& r = *res->second;
+                        const bool sampledMask = r.mask.isKnown() &&
+                                                 (r.mask.value() == MaskKind::SoftMask || r.mask.value() == MaskKind::ExplicitMask);
+                        const bool maskDimsKnown = sampledMask && r.maskWidthPx.isKnown() &&
+                                                   r.maskHeightPx.isKnown();
+                        if (maskDimsKnown) {
+                            const PlacementGeometry maskGeom = computePlacementGeometry(
+                                foundObs->placement.geometry.ctm, r.maskWidthPx.value(), r.maskHeightPx.value());
+                            const float threshold = o.imageBitsPerComponent == 1 ? limits.minBitmapImagePpi
+                                                  : gray ? limits.minGrayImagePpi
+                                                         : limits.minColorImagePpi;
+                            if (maskGeom.ppiMin && *maskGeom.ppiMin < static_cast<double>(threshold)) {
+                                maskLowResIds.push_back(o.id);
+                                minMaskPpi = std::min(minMaskPpi, static_cast<float>(*maskGeom.ppiMin));
+                            }
+                        } else if ((r.mask.isKnown() &&
+                                    (r.mask.value() == MaskKind::SoftMask || r.mask.value() == MaskKind::ExplicitMask)) ||
+                                   r.mask.state() == MetaState::Unavailable) {
+                            // A sampled mask whose dimensions could not be read, or metadata
+                            // that is unavailable outright. Deliberately NOT counted: colour
+                            // keys (not bitmaps), stencils (checked as the image itself),
+                            // SMaskInData (Unsupported), ConfirmedAbsent (no mask).
+                            ++maskUnchecked;
+                        }
+                    }
+                }
+            }
         }
 
         // --- overprint ---
@@ -419,6 +507,26 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             plural(lowResBitmapIds.size(), "1-bit image is", "1-bit images are") +
                 fmt(" below %.0f ppi", limits.minBitmapImagePpi) + fmt(" (lowest %.0f ppi)", minBitmapPpi),
             lowResBitmapIds);
+    if (!nonUniformIds.empty())
+        add(Severity::Info, "image-nonuniform-scale",
+            plural(nonUniformIds.size(), "image is", "images are") +
+                fmt(" placed non-uniformly (anisotropy up to %.2f", worstAnisotropy) +
+                (worstSkew > 0.f ? fmt(", skew up to %.1f deg)", worstSkew) : std::string("")) + ")",
+            nonUniformIds);
+    if (!image16BitIds.empty())
+        add(Severity::Info, "image-16bit",
+            plural(image16BitIds.size(), "image uses", "images use") + " 16 bits per component",
+            image16BitIds);
+    if (!maskLowResIds.empty())
+        add(Severity::Warning, "image-mask-low-res",
+            plural(maskLowResIds.size(), "image mask is", "image masks are") +
+                " below its image's resolution threshold" +
+                fmt(" (lowest %.0f ppi)", minMaskPpi),
+            maskLowResIds);
+    if (maskUnchecked > 0)
+        add(Severity::Info, "image-mask-low-res",
+            plural(static_cast<size_t>(maskUnchecked), "image could not be", "images could not be") +
+                " mask-checked: mask metadata unavailable", {});
     if (!hairlineIds.empty()) {
         add(Severity::Warning, "hairline",
             plural(hairlineIds.size(), "stroke is", "strokes are") +
@@ -697,8 +805,19 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             const bool bitmapOn = bitmap == profile.rules.end() || bitmap->second.enabled;
             needImageGeometry = colorOn || grayOn || bitmapOn;
         }
+        // The mask rule additionally needs the declared resource metadata (mask dimensions):
+        // Metadata mode includes everything Geometry provides, so it supersedes it.
+        bool needImageMetadata = false;
+        {
+            const auto maskRule = profile.rules.find("image-mask-low-res");
+            needImageMetadata = maskRule != profile.rules.end() && maskRule->second.enabled;
+        }
         PageImageScan images;
-        if (needImageGeometry) {
+        if (needImageMetadata) {
+            ScanOptions options;
+            options.imageDetail = ImageDetail::Metadata;
+            report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
+        } else if (needImageGeometry) {
             ScanOptions options;
             options.imageDetail = ImageDetail::Geometry;
             report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
@@ -730,7 +849,8 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
             if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
-                                            haveRaster ? &raster : nullptr, needImageGeometry ? &images : nullptr);
+                                            haveRaster ? &raster : nullptr,
+                                            needImageGeometry || needImageMetadata ? &images : nullptr);
             mark("rules");
         }
         reports.push_back(std::move(report));

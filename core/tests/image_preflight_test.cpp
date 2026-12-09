@@ -16,6 +16,7 @@
 // Expected values are computed by hand from the analytic PPI formulas (72 w / |U| etc.) or taken
 // from the Phase 7.5 pre-change baseline, never from the code under test.
 #include <cstdio>
+#include <filesystem>
 #include <map>
 #include <string>
 #include <vector>
@@ -340,6 +341,296 @@ int main() {
         check(lowResOn >= lowResOff, "document run: worst-direction findings are a superset (stricter, never fewer)");
         check(lowResOn - lowResOff <= 6, "the sheared-fixture difference stays small (observed "
                                              + std::to_string(lowResOn - lowResOff) + ")");
+    }
+
+    section("profiles");
+    {
+        // Stage D regression: the 7.1 independent thresholds survive JSON round trips, unrelated
+        // limit edits, and legacy (single-threshold) profiles.
+        PreflightProfile p = labelFlexoProfile();
+        p.name = "RoundTrip 300-200-1200";
+        p.limits.minColorImagePpi = 300.f;
+        p.limits.minGrayImagePpi = 200.f;
+        p.limits.minBitmapImagePpi = 1200.f;
+        const std::string path = dataPath("") + "phase7_5_roundtrip_profile.json";
+        std::string err;
+        check(savePreflightProfile(p, path, &err), "save the independent-threshold profile");
+        PreflightProfile loaded;
+        check(loadPreflightProfile(path, &loaded, &err), "load it back");
+        check(loaded.limits.minColorImagePpi == 300.f && loaded.limits.minGrayImagePpi == 200.f &&
+                  loaded.limits.minBitmapImagePpi == 1200.f,
+              "colour 300 / gray 200 / 1-bit 1200 survive the round trip");
+        check(loaded.limits.minImagePpi == p.limits.minImagePpi,
+              "the legacy single threshold is carried unchanged alongside the per-kind ones");
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+
+        // Unrelated limit changes never touch the PPI values (the 7.1 flattening defect).
+        PreflightProfile edited = labelFlexoProfile();
+        edited.limits.minColorImagePpi = 350.f;
+        edited.limits.minGrayImagePpi = 250.f;
+        edited.limits.minBitmapImagePpi = 800.f;
+        edited.limits.maxTacPercent = 280.f;     // unrelated edit
+        edited.limits.minBleedPt = 5.f;          // unrelated edit
+        edited.limits.minPositiveTextPt = 6.f;   // unrelated edit
+        check(edited.limits.minColorImagePpi == 350.f && edited.limits.minGrayImagePpi == 250.f &&
+                  edited.limits.minBitmapImagePpi == 800.f,
+              "editing unrelated limits leaves the three PPI thresholds untouched");
+        const std::string path2 = dataPath("") + "phase7_5_roundtrip_profile2.json";
+        check(savePreflightProfile(edited, path2, &err), "save the edited profile");
+        PreflightProfile loaded2;
+        check(loadPreflightProfile(path2, &loaded2, &err), "load the edited profile");
+        check(loaded2.limits.minColorImagePpi == 350.f && loaded2.limits.minGrayImagePpi == 250.f &&
+                  loaded2.limits.minBitmapImagePpi == 800.f && loaded2.limits.maxTacPercent == 280.f,
+              "edited PPI values and the unrelated edits round-trip together");
+        std::error_code ec2;
+        std::filesystem::remove(path2, ec2);
+
+        // Legacy profile JSON (no per-kind thresholds): missing fields keep profile defaults and
+        // the built-in profiles keep their documented values.
+        PreflightProfile flexo = labelFlexoProfile();
+        check(flexo.limits.minColorImagePpi == 300.f && flexo.limits.minGrayImagePpi == 300.f &&
+                  flexo.limits.minBitmapImagePpi == 600.f,
+              "Label flexo keeps 300/300/600 (documented built-in values)");
+        PreflightProfile offset = offsetProfile();
+        check(offset.limits.minBitmapImagePpi == 600.f, "Offset keeps its 600 ppi 1-bit threshold");
+        PreflightProfile digital = digitalProfile();
+        check(digital.limits.minColorImagePpi == 200.f && digital.limits.minGrayImagePpi == 200.f &&
+                  digital.limits.minBitmapImagePpi == 200.f,
+              "Digital keeps 200/200/200 (documented built-in values)");
+    }
+
+    section("optional_rules");
+    {
+        // Stage E: image-16bit and image-nonuniform-scale. Disabled by default (decision D3):
+        // seeded disabled in every built-in profile, disabled when absent, never run in legacy
+        // limits mode.
+        PreflightProfile seeded = labelFlexoProfile();
+        check(seeded.rules.at("image-16bit").enabled == false &&
+                  seeded.rules.at("image-nonuniform-scale").enabled == false &&
+                  seeded.rules.at("image-mask-low-res").enabled == false,
+              "built-in profiles seed all three optional rules DISABLED (decision D3)");
+
+        PageObjects page;
+        PageObject wide = imageObject(0, 300.f, 300.f);
+        wide.imageBitsPerComponent = 16;
+        page.objects.push_back(wide);
+        PageObject stretched = imageObject(1, 600.f, 300.f);  // anisotropy 2, above all thresholds
+        page.objects.push_back(stretched);
+
+        // Legacy limits mode never runs optional rules.
+        PreflightLimits legacy;
+        legacy.flagRgb = false;
+        check(runPreflight(page, legacy).empty(), "legacy limits mode: optional rules do not run");
+
+        // Disabled by default in profile mode too.
+        PreflightProfile profile = testProfile();
+        check(runPreflight(page, profile).empty(), "optional rules disabled: no findings");
+
+        // image-16bit enabled fires on the 16-bpc image only.
+        profile.rules["image-16bit"] = {true, Severity::Info};
+        std::vector<PreflightFinding> f = runPreflight(page, profile);
+        check(f.size() == 1 && f[0].code == "image-16bit" && f[0].severity == Severity::Info &&
+                  f[0].objectIds == std::vector<int>{0},
+              "image-16bit enabled: Info finding for the 16-bpc image only");
+
+        // image-nonuniform-scale enabled: anisotropy and skew both fire; a uniform placement
+        // and an invalid geometry do not (no fictional shape values).
+        profile = testProfile();
+        profile.rules["image-nonuniform-scale"] = {true, Severity::Info};
+        const double stretchedCtm[6] = {12.0, 0.0, 0.0, 24.0, 0.0, 0.0};  // ppiU=600, ppiV=300
+        const double shearCtm[6] = {23.0, 0.0, 23.0 * 0.8660254037844386, 23.0 * 0.5, 0.0, 0.0};
+        const double uprightCtm[6] = {24.0, 0.0, 0.0, 24.0, 0.0, 0.0};
+        const double invalidCtm[6] = {0.0, 0.0, 0.0, 24.0, 0.0, 0.0};
+        PageImageScan images;
+        images.observations.push_back(observationFor(0, shearCtm, 100, 100));
+        images.observations.push_back(observationFor(1, stretchedCtm, 100, 100));
+        f = runPreflight(page, profile, nullptr, nullptr, &images);
+        check(f.size() == 1 && f[0].code == "image-nonuniform-scale" &&
+                  f[0].objectIds == std::vector<int>{0, 1},
+              "non-uniform-scale enabled: both the skewed and the anisotropic placement fire");
+        check(f[0].message.find("anisotropy up to 2.00") != std::string::npos,
+              "the message reports the worst anisotropy");
+
+        PageObjects uprightPage;
+        uprightPage.objects.push_back(imageObject(0, 300.f, 300.f));
+        PageImageScan uprightImages;
+        uprightImages.observations.push_back(observationFor(0, uprightCtm, 100, 100));
+        check(runPreflight(uprightPage, profile, nullptr, nullptr, &uprightImages).empty(),
+              "a uniformly placed image does not fire");
+        PageImageScan invalidImages;
+        invalidImages.observations.push_back(observationFor(0, invalidCtm, 100, 100));
+        check(runPreflight(uprightPage, profile, nullptr, nullptr, &invalidImages).empty(),
+              "invalid geometry never fires the shape rule (no fictional values)");
+
+        // A 90-degree rotation is uniform: must not fire (mirrors the D2 rotation guarantee).
+        const double rotatedCtm[6] = {0.0, 24.0, -24.0, 0.0, 0.0, 0.0};
+        PageImageScan rotatedImages;
+        rotatedImages.observations.push_back(observationFor(0, rotatedCtm, 100, 100));
+        check(runPreflight(uprightPage, profile, nullptr, nullptr, &rotatedImages).empty(),
+              "a 90-degree rotated placement does not fire");
+    }
+
+    section("mask_rule");
+    {
+        // Stage F: image-mask-low-res (D4). Evaluated from verified mask pixel dimensions and
+        // the base placement transform; five-state metadata decides evaluability.
+        const double maskCtm[6] = {24, 0, 0, 24, 0, 0};  // 100 px over 24 pt = 300 ppi
+        PageImageScan images;
+        PageObjects page;
+
+        // x10: 100x100 RGB placed at 300 ppi (24 pt); its soft mask is 50x50 -> 150 ppi < 300.
+        PageObject a = imageObject(0, 300.f, 300.f);
+        page.objects.push_back(a);
+        ImageResource r10;
+        r10.key = "x10";
+        r10.origin = ImageOrigin::XObject;
+        r10.xref = 10;
+        r10.widthPx = Meta<int>::known(100);
+        r10.heightPx = Meta<int>::known(100);
+        r10.mask = Meta<MaskKind>::known(MaskKind::SoftMask);
+        r10.maskWidthPx = Meta<int>::known(50);
+        r10.maskHeightPx = Meta<int>::known(50);
+        images.resources.push_back(r10);
+        images.observations.push_back(observationFor(0, maskCtm, 100, 100));
+        images.observations.back().resourceKey = std::string("x10");
+
+        // x11: colour-key mask — not a sampled bitmap; never evaluated, never "unchecked".
+        PageObject b = imageObject(1, 300.f, 300.f);
+        page.objects.push_back(b);
+        ImageResource r11;
+        r11.key = "x11";
+        r11.origin = ImageOrigin::XObject;
+        r11.xref = 11;
+        r11.widthPx = Meta<int>::known(100);
+        r11.heightPx = Meta<int>::known(100);
+        r11.mask = Meta<MaskKind>::known(MaskKind::ColorKey);
+        images.resources.push_back(r11);
+        images.observations.push_back(observationFor(1, maskCtm, 100, 100));
+        images.observations.back().resourceKey = std::string("x11");
+
+        // x12: a soft mask whose dimensions could not be read -> counted for the diagnostic.
+        PageObject c = imageObject(2, 300.f, 300.f);
+        page.objects.push_back(c);
+        ImageResource r12;
+        r12.key = "x12";
+        r12.origin = ImageOrigin::XObject;
+        r12.xref = 12;
+        r12.widthPx = Meta<int>::known(100);
+        r12.heightPx = Meta<int>::known(100);
+        r12.mask = Meta<MaskKind>::known(MaskKind::SoftMask);
+        r12.maskWidthPx = Meta<int>::unavailable(MetaReason::ResourceUnresolved);
+        r12.maskHeightPx = Meta<int>::unavailable(MetaReason::ResourceUnresolved);
+        images.resources.push_back(r12);
+        images.observations.push_back(observationFor(2, maskCtm, 100, 100));
+        images.observations.back().resourceKey = std::string("x12");
+
+        // x13: no mask at all (read and absent) -> nothing.
+        PageObject d = imageObject(3, 300.f, 300.f);
+        page.objects.push_back(d);
+        ImageResource r13;
+        r13.key = "x13";
+        r13.origin = ImageOrigin::XObject;
+        r13.xref = 13;
+        r13.widthPx = Meta<int>::known(100);
+        r13.heightPx = Meta<int>::known(100);
+        r13.mask = Meta<MaskKind>::absent();
+        images.resources.push_back(r13);
+        images.observations.push_back(observationFor(3, maskCtm, 100, 100));
+        images.observations.back().resourceKey = std::string("x13");
+
+        PreflightProfile profile = testProfile();
+        check(runPreflight(page, profile, nullptr, nullptr, &images).empty(),
+              "mask rule disabled by default: no findings");
+
+        profile.rules["image-mask-low-res"] = {true, Severity::Warning};
+        std::vector<PreflightFinding> f = runPreflight(page, profile, nullptr, nullptr, &images);
+        int warnings = 0, diagnostics = 0;
+        const PreflightFinding* warning = nullptr;
+        for (const PreflightFinding& x : f) {
+            if (x.code == "image-mask-low-res" && x.severity == Severity::Warning && !x.objectIds.empty()) {
+                ++warnings;
+                warning = &x;
+            }
+            if (x.code == "image-mask-low-res" && x.objectIds.empty()) ++diagnostics;
+        }
+        check(warnings == 1 && warning && warning->objectIds == std::vector<int>{0},
+              "exactly one mask finding: the 50x50 soft mask at 150 ppi under the 300 ppi colour threshold");
+        check(warning && warning->message.find("150 ppi") != std::string::npos,
+              "the mask finding reports the analytic mask resolution (150 ppi = 72*50/24)");
+        check(diagnostics == 1, "exactly one diagnostic for the unreadable mask dimensions (x12)");
+        check(f.size() == 2, "colour-key and mask-free images produced nothing");
+
+        // Gray threshold: the same 150-ppi mask fires under a 200 ppi gray base too.
+        page.objects[0].imageColorSpaceKind = ColorSpaceKind::Gray;
+        page.objects[0].imageColorspace = "DeviceGray";
+        f = runPreflight(page, profile, nullptr, nullptr, &images);
+        warnings = 0;
+        for (const PreflightFinding& x : f)
+            if (x.code == "image-mask-low-res" && !x.objectIds.empty()) ++warnings;
+        check(warnings == 1, "the mask is judged against the BASE image's threshold (gray 200 also catches 150)");
+        page.objects[0].imageColorSpaceKind = ColorSpaceKind::Rgb;
+        page.objects[0].imageColorspace = "DeviceRGB";
+
+        // Inline observations (key i:...) are skipped entirely: no finding, no diagnostic.
+        PageImageScan inlineOnly;
+        PageObject e = imageObject(0, 300.f, 300.f);
+        inlineOnly.resources.clear();
+        inlineOnly.observations.push_back(observationFor(0, maskCtm, 100, 100));
+        inlineOnly.observations.back().resourceKey = std::string("i:p0:0");
+        PageObjects inlinePage;
+        inlinePage.objects.push_back(e);
+        check(runPreflight(inlinePage, profile, nullptr, nullptr, &inlineOnly).empty(),
+              "inline-image observations are outside the mask rule (documented scope)");
+
+        // Fixture-level: phase7_metadata.pdf carries soft masks with their own dimensions
+        // (deliberately different from the base image). With the rule enabled the evaluator
+        // produces mask findings from the verified metadata; disabled it produces none.
+        PdfSeparationEngine engine;
+        std::string err;
+        check(engine.loadDocument(dataPath("phase7_metadata.pdf"), &err), "open the metadata fixture");
+        bool foundSoftMaskPage = false;
+        PreflightProfile maskOn = testProfile();
+        maskOn.rules["image-mask-low-res"] = {true, Severity::Warning};
+        PreflightProfile maskOff = testProfile();
+        for (int p = 0; p < engine.pageCount() && !foundSoftMaskPage; ++p) {
+            PageObjects objects;
+            PageImageScan scan;
+            ScanOptions options;
+            options.imageDetail = ImageDetail::Metadata;
+            if (!engine.scanObjects(p, options, &objects, &scan, &err)) continue;
+            bool hasSampledMask = false;
+            for (const ImageResource& r : scan.resources)
+                if (r.mask.isKnown() &&
+                    (r.mask.value() == MaskKind::SoftMask || r.mask.value() == MaskKind::ExplicitMask) &&
+                    r.maskWidthPx.isKnown())
+                    hasSampledMask = true;
+            if (!hasSampledMask) continue;
+            foundSoftMaskPage = true;
+            const std::vector<PreflightFinding> on = runPreflight(objects, maskOn, nullptr, nullptr, &scan);
+            const std::vector<PreflightFinding> off = runPreflight(objects, maskOff, nullptr, nullptr, &scan);
+            int maskWarnings = 0, diagnostics = 0;
+            for (const PreflightFinding& x : on) {
+                if (x.code == "image-mask-low-res" && !x.objectIds.empty()) ++maskWarnings;
+                if (x.code == "image-mask-low-res" && x.objectIds.empty()) ++diagnostics;
+            }
+            bool offHasMask = false;
+            for (const PreflightFinding& x : off)
+                if (x.code == "image-mask-low-res") offHasMask = true;
+            check(offHasMask == false, "metadata fixture, rule disabled: no mask findings");
+            check(maskWarnings + diagnostics > 0,
+                  "metadata fixture page " + std::to_string(p) + ": rule enabled evaluates its sampled masks");
+            // The non-mask findings are identical in both configurations.
+            auto withoutMasks = [](const std::vector<PreflightFinding>& all) {
+                std::vector<PreflightFinding> out;
+                for (const PreflightFinding& x : all)
+                    if (x.code != "image-mask-low-res") out.push_back(x);
+                return describe(out);
+            };
+            check(withoutMasks(on) == withoutMasks(off),
+                  "enabling the mask rule changes ONLY mask findings on the fixture page");
+        }
+        check(foundSoftMaskPage, "the metadata fixture contains a sampled-mask page");
     }
 
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

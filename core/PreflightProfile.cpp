@@ -296,6 +296,11 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
         {"transparency-used", {true, Severity::Warning}},
         {"spot-unused", {true, Severity::Info}},
         {"incomplete-scan", {true, Severity::Warning}},
+        // Phase 7.5 optional image rules (decisions D3/D4): DISABLED by default in every
+        // built-in profile; legacy JSON without these keys resolves to the same disabled state.
+        {"image-nonuniform-scale", {false, Severity::Info}},
+        {"image-16bit", {false, Severity::Info}},
+        {"image-mask-low-res", {false, Severity::Warning}},
     };
     p.dielineSpotNames = {"DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut",
                           "Thru Cut", "Crease", "Varnish", "White", "Foil", "Emboss"};

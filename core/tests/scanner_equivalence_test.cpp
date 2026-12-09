@@ -73,6 +73,7 @@ std::vector<fs::path> inputSet() {
         const std::string name = e.path().filename().string();
         if (name == "phase7_perf_images.pdf") continue;  // git-ignored timing fixture
         if (name == "phase7_metadata.pdf") continue;     // Phase 7.3 fixture: compared separately, the 63-file baseline stays untouched
+        if (name == "phase7_5_shear.pdf") continue;      // Phase 7.5 fixture: compared separately, the 63-file baseline stays untouched
         if (name.find(".out.") != std::string::npos || name.find("_recolored") != std::string::npos) continue;
         files.push_back(e.path());
     }
@@ -329,6 +330,30 @@ int checkBaseline(ImageDetail detail) {
 
 /** Phase 7.3 fixture (58 pages of malformed and unusual images): every mode must produce PageObjects identical to
  *  the plain scan, page by page. It is not in the 63-file baseline on purpose. */
+/** Phase 7.5 fixture (one page, three placements of one reused image): every mode must produce
+ *  PageObjects identical to the plain scan. It is not in the 63-file baseline on purpose. */
+void checkShearFixture() {
+    const fs::path p = fs::path(PDFFIX_TESTDATA_DIR) / "phase7_5_shear.pdf";
+    const FileRecord ref = scanFile(p, nullptr, ImageDetail::None);
+    check(!ref.openFailed && ref.pages.size() == 1, "phase7_5_shear.pdf opens with 1 page");
+    long probes = 0;
+    for (ImageDetail d : {ImageDetail::Geometry, ImageDetail::Identity, ImageDetail::Metadata}) {
+        g_mode = ModeStats();
+        const FileRecord got = scanFile(p, nullptr, d);
+        probes += g_mode.hitProbes;
+        check(got.pages.size() == ref.pages.size(), "phase7_5_shear.pdf: page count");
+        int same = 0;
+        for (size_t i = 0; i < std::min(got.pages.size(), ref.pages.size()); ++i)
+            same += got.pages[i].ok == ref.pages[i].ok && got.pages[i].objects == ref.pages[i].objects &&
+                    got.pages[i].digest == ref.pages[i].digest;
+        check(same == static_cast<int>(ref.pages.size()), std::string("phase7_5_shear.pdf [") + imageDetailName(d) +
+                                                              "]: PageObjects identical to the plain scan on every page (" +
+                                                              std::to_string(same) + "/" + std::to_string(ref.pages.size()) + ")");
+    }
+    std::printf("-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, %ld hit probes\n",
+                probes);
+}
+
 void checkMetadataFixture() {
     const fs::path p = fs::path(PDFFIX_TESTDATA_DIR) / "phase7_metadata.pdf";
     const FileRecord ref = scanFile(p, nullptr, ImageDetail::None);
@@ -365,6 +390,7 @@ int main(int argc, char** argv) {
         for (const auto& kv : g_mode.dispositions) std::printf(" %s=%ld", kv.first.c_str(), kv.second);
         std::printf("\n");
     }
+    checkShearFixture();
     checkMetadataFixture();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
