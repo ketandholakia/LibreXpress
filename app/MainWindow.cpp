@@ -20,6 +20,7 @@
 #include "ui/workspace/WorkspaceManager.h"
 
 #include "Bleed.h"
+#include "ImageInventoryController.h"
 #include "PageView.h"
 #include "PreflightReport.h"
 
@@ -184,6 +185,8 @@ MainWindow::MainWindow() {
 }
 
 MainWindow::~MainWindow() {
+    // The inventory worker uses engine_; cancel and join it before anything goes away.
+    if (imageInventoryController_) imageInventoryController_->cancelAndWait();
     // A render in flight uses engine_; wait for it before the members go away.
     watcher_.waitForFinished();
     previewTimer_.stop();
@@ -226,6 +229,9 @@ void MainWindow::buildUi() {
     using librexpress::ui::ToolbarDisplayMode;
     using librexpress::ui::ToolbarGroup;
     namespace acts = librexpress::ui::actions;
+
+    // Phase 7.4: inventory backend foundation. No UI consumes it yet (Images dock = 7.6).
+    imageInventoryController_ = new ImageInventoryController(&engine_, &inventoryGeneration_, this);
 
     actionRegistry_ = new ActionRegistry(this);
     auto reg = [&](ActionSpec spec) { return actionRegistry_->registerAction(spec); };
@@ -1140,6 +1146,7 @@ void MainWindow::openPath(const QString& path) {
         return;
     }
 
+    inventoryGeneration_.bump();  // plan amendment 7: any running inventory scan is now stale
     currentPath_ = path;
     librexpress::ui::EmptyState::recordRecentFile(path);
     if (auto* empty = view_->emptyState()) {

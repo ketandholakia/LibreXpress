@@ -83,6 +83,7 @@ add_library(pdffix_core STATIC
     core/ImageIdentityAdapter.cpp
     core/ImageMetadataReader.cpp
     core/MupdfContext.cpp
+    core/ImageInventory.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
@@ -139,6 +140,11 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(image_metadata_test PRIVATE pdffix_core)
     target_compile_definitions(image_metadata_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME image_metadata_test COMMAND image_metadata_test)
+    # Phase 7.4 document-wide image inventory: aggregation, job, session, cancellation, JPX gate.
+    add_executable(image_inventory_test core/tests/image_inventory_test.cpp)
+    target_link_libraries(image_inventory_test PRIVATE pdffix_core)
+    target_compile_definitions(image_inventory_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME image_inventory_test COMMAND image_inventory_test)
     if(PDFFIX_HAVE_MUPDF)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
@@ -174,7 +180,11 @@ if(PDFFIX_BUILD_TESTS)
         # every scenario runs in its own child process with a timeout).
         add_executable(phase7_4_jpx_repro spikes/phase7_4_jpx_repro.cpp)
         target_link_libraries(phase7_4_jpx_repro PRIVATE pdffix_core)
-        target_link_options(phase7_4_jpx_repro PRIVATE "/MAP")        add_executable(fixup_probe core/tests/fixup_probe.cpp)
+        target_link_options(phase7_4_jpx_repro PRIVATE "/MAP")
+        # Phase 7.4 inventory job performance (not a CTest target).
+        add_executable(phase7_4_perf spikes/phase7_4_perf.cpp)
+        target_link_libraries(phase7_4_perf PRIVATE pdffix_core psapi)
+        add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
     endif()
 endif()
@@ -188,6 +198,8 @@ if(PDFFIX_BUILD_APP)
 
     # All UI code lives in an object library so the executable and the UI tests share it.
     add_library(librexpress_app OBJECT
+        app/ImageInventoryController.h
+        app/ImageInventoryController.cpp
         app/MainWindow.h
         app/MainWindow.cpp
         app/SettingsMigration.h

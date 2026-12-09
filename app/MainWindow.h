@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 
+#include "Cancellation.h"
 #include "ColorReplace.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
@@ -33,6 +34,7 @@
 #include "ui/widgets/ToolbarGroup.h"
 #include "ui/workspace/WorkspaceManager.h"
 
+class ImageInventoryController;
 class PageView;
 class QAction;
 class QCheckBox;
@@ -267,6 +269,12 @@ private:
     QAction* beforeAction_ = nullptr;
     QAction* afterAction_ = nullptr;
     QAction* liveAction_ = nullptr;
+
+    // Phase 7.4: document-wide image inventory foundation (the Images dock arrives in 7.6).
+    // The generation counter makes every inventory result of a replaced/closed document stale at
+    // the acceptance boundary; the controller owns the request/cancel/worker pattern.
+    pdffix::GenerationCounter inventoryGeneration_;
+    ImageInventoryController* imageInventoryController_ = nullptr;
 
     // The engine serialises its own calls, but a render holds its lock for the whole
     // rasterisation, so the UI never calls it while `busy_` is true.
