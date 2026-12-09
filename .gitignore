@@ -16,7 +16,9 @@ aqtinstall.log
 *.out.pdf
 testdata/*.out.pdf
 
-# Large generated timing fixture (regenerate with the test script)
+# Large generated timing fixture (150 pages). Not committed; core_test
+# regenerates it deterministically with MuPDF when missing, so fresh
+# checkouts need no manual fixture setup.
 testdata/preflight_big.pdf
 
 # Overlay/release archives

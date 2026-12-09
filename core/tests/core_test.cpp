@@ -23,6 +23,10 @@
 #include "SpotPlateCompare.h"
 #include "PlateRegionCompare.h"
 
+#if PDFFIX_HAVE_MUPDF
+#include <mupdf/pdf.h>
+#endif
+
 using namespace pdffix;
 
 static int g_failures = 0;
@@ -961,6 +965,70 @@ static void testPreflightExportFormats() {
 }
 
 #if PDFFIX_HAVE_MUPDF
+
+// testdata/preflight_big.pdf is a gitignored generated fixture (150 pages,
+// ~3.4 MB) that is deliberately not committed. Instead of relying on a
+// manual copy or an out-of-repo script, testLazyReverseRaster regenerates it
+// on demand with MuPDF's own PDF writer, so a fresh checkout passes with no
+// extra steps. The generator is deterministic (fixed content, reproducible
+// write mode) and draws plain black vector/text on white only: no reverse
+// text, images or transparency, which is exactly what keeps the lazy
+// rasterizer out of the picture in the assertions below.
+static bool ensurePreflightBigFixture(std::string& error) {
+    const std::string path = std::string(PDFFIX_TESTDATA_DIR) + "/preflight_big.pdf";
+    if (std::filesystem::exists(path)) return true;
+    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    if (!ctx) {
+        error = "preflight_big.pdf generation: fz_new_context failed";
+        return false;
+    }
+    pdf_document* doc = nullptr;
+    fz_font* helv = nullptr;
+    pdf_obj* resources = nullptr;
+    bool ok = false;
+    fz_var(doc);
+    fz_var(helv);
+    fz_var(resources);
+    fz_try(ctx) {
+        doc = pdf_create_document(ctx);
+        helv = fz_new_base14_font(ctx, "Helvetica");
+        if (!helv) fz_throw(ctx, FZ_ERROR_GENERIC, "base14 Helvetica unavailable");
+        pdf_obj* fontObj = pdf_add_simple_font(ctx, doc, helv, PDF_SIMPLE_ENCODING_LATIN);
+        if (!fontObj) fz_throw(ctx, FZ_ERROR_GENERIC, "pdf_add_simple_font failed");
+        pdf_obj* fonts = pdf_new_dict(ctx, doc, 1);
+        pdf_dict_puts_drop(ctx, fonts, "F1", fontObj);
+        resources = pdf_new_dict(ctx, doc, 1);
+        pdf_dict_puts_drop(ctx, resources, "Font", fonts);
+        for (int i = 0; i < 150; ++i) {
+            fz_buffer* contents = fz_new_buffer(ctx, 256);
+            fz_append_printf(ctx, contents,
+                "q 0.75 w 0 0 0 RG 72 720 m 523 720 l S 72 120 m 523 120 l S "
+                "0.5 w 36 36 523 770 re S "
+                "BT /F1 12 Tf 0 0 0 rg 72 760 Td (Preflight big fixture - page %d of 150) Tj ET Q\n",
+                i + 1);
+            pdf_obj* page = pdf_add_page(ctx, doc, fz_make_rect(0, 0, 595, 842), 0, resources, contents);
+            fz_drop_buffer(ctx, contents);
+            pdf_insert_page(ctx, doc, -1, page);
+            pdf_drop_obj(ctx, page);
+        }
+        pdf_write_options opts = pdf_default_write_options;
+        opts.reproducible = 1;
+        pdf_save_document(ctx, doc, path.c_str(), &opts);
+        ok = true;
+    }
+    fz_always(ctx) {
+        pdf_drop_obj(ctx, resources);
+        fz_drop_font(ctx, helv);
+        pdf_drop_document(ctx, doc);
+    }
+    fz_catch(ctx) error = std::string("preflight_big.pdf generation: ") + fz_caught_message(ctx);
+    // Dropping the context inside fz_always would free the still-active
+    // exception frame under fz_do_catch (use-after-free), so it happens here,
+    // after the whole try/always/catch sequence has completed.
+    fz_drop_context(ctx);
+    return ok;
+}
+
 static void testIccImageFixture() {
     PdfSeparationEngine engine;
     std::string error;
@@ -990,6 +1058,9 @@ static void testIccImageFixture() {
 static void testLazyReverseRaster() {
     PdfSeparationEngine engine;
     std::string error;
+    std::string fixtureError;
+    CHECK(ensurePreflightBigFixture(fixtureError));
+    if (!fixtureError.empty()) std::fprintf(stderr, "%s\n", fixtureError.c_str());
     CHECK(engine.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/preflight_big.pdf", &error));
     int rasterCount = 0;
     auto profile = labelFlexoProfile();

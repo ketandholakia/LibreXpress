@@ -64,18 +64,22 @@ clone/worktree would have hit this. **Fixed** by adding
 `testdata/golden/render_hashes.txt eol=lf` to `.gitattributes` and re-checking out the file —
 verified: 1012 bytes, LF-only, SHA `d4eeab9f…` matches the pin. Not a hash regeneration.
 
-**Missing generated fixture:** `testdata/preflight_big.pdf` is gitignored by policy
-("regenerate with the test script") and absent from fresh worktrees, failing
-`core_test::testLazyReverseRaster`. The generated fixture was copied from the original
-worktree into the integration worktree's `testdata/` (working-tree only; still untracked, still
-excluded from packages). The referenced regeneration script is not present in the repository —
-recorded as a known gap.
+**Missing generated fixture (resolved during final verification):**
+`testdata/preflight_big.pdf` is gitignored by policy and absent from fresh worktrees, failing
+`core_test::testLazyReverseRaster`. The previously referenced regeneration script did not exist
+in the repository. **Fixed** by teaching `core_test` to regenerate the fixture on demand with
+MuPDF's own PDF writer (`ensurePreflightBigFixture` in `core_test.cpp`): when the file is
+missing it creates the 150-page document deterministically (fixed content,
+`pdf_write_options::reproducible = 1`) and saves it to the testdata directory. Verified:
+delete + run regenerates a byte-identical file (SHA-256 `12dbad64…` both runs) and the full
+test passes with no manual copying. The `.gitignore` comment now documents this. The fixture
+remains excluded from packages.
 
 ## 5. Combined test results (integration build, `build.bat`, exit 0)
 
 | # | Target | Result |
 |---|---|---|
-| 1 | `core_test` | Passed (after fixture restore) |
+| 1 | `core_test` | Passed (fixture auto-generated when missing) |
 | 2 | `render_golden_test` | Passed — **23/23 golden hashes unchanged** |
 | 3 | `settings_migration_test` | Passed |
 | 4 | `about_info_test` | Passed |
@@ -95,17 +99,37 @@ target but no CTest test). No tests were removed; no golden hashes regenerated.
 
 ## 6. Barcode fixture verification
 
-`phase5_barcode_spike --decode testdata/phase5_barcodes.pdf <dpi>` at 300/384/600 dpi, compared
-page-by-page against `testdata/phase5_barcodes_expected.txt`
-(`evidence/compare_barcodes.py`, outputs retained under `/tmp`):
+`phase5_barcode_spike --decode testdata/phase5_barcodes.pdf <dpi>` at the tested DPI set
+300/384/600, compared page-by-page against `testdata/phase5_barcodes_expected.txt`
+(`evidence/compare_barcodes.py`; full per-page report:
+`evidence/barcode_comparison.md`). The spike is an **experimental feasibility harness** — a
+standalone development executable, not a CTest test and not represented anywhere in the
+production Qt application.
 
-- **16 pages decode the exact expected text** at 300 dpi (EAN-13 `5901234123457`, Code128
-  `PHASE5-128`, QRCode `PHASE5-QR`, DataMatrix `PHASE5-DM`), including rotated-page, spot-ink,
-  rich-black, short-quiet-zone, low-contrast and low-ppi variants.
-- **Page 15 (tiny)** decodes at **600 dpi** — the measured minimum of the tested DPIs.
-- **Pages 9 (rotated bars) and 14 (asymmetric image)** do not decode at 300/384/600 — recorded
-  decode-limit findings of the experiment (its stated purpose), not integration defects.
+**Fixture size reconciliation:** the PDF has **20 pages**; the apparent 21 comes from
+`phase5_barcodes_placement.csv`, which is 21 lines = 1 header row + 20 data rows
+(`phase5_barcodes_expected.txt` has exactly 20 entries).
+
+Results across the tested DPIs:
+
+- **15 pages decode the exact expected text already at 300 dpi** (EAN-13 `5901234123457`,
+  Code128 `PHASE5-128`, QRCode `PHASE5-QR`, DataMatrix `PHASE5-DM`), including rotated-page,
+  spot-ink, rich-black, short-quiet-zone, low-contrast and low/high-ppi raster variants.
+- **Page 15 (tiny)** decodes only at **600 dpi** — the lowest successful tested dpi for it.
+- **Pages 9 (rotated bars) and 14 (asymmetric image) do not decode at any tested DPI**
+  (300/384/600) — recorded as decode-limit findings of the experiment (its stated purpose),
+  not integration defects. No wrong-text mismatches occurred anywhere.
 - **Negative controls (17 striped-artwork, 18 blank) never decode** at any tested DPI.
+
+**Decode thresholds are reported as the lowest successful tested DPI** (the tested set is
+300/384/600; nothing below 300 was probed, so no true minimum is claimed):
+
+| Classification | Pages |
+|---|---|
+| decode-ok @300 dpi | 1–8, 10–13, 16, 19, 20 (15 pages) |
+| decode-ok, dpi-limited (600 dpi) | 15 |
+| decode-limit finding (not decoded at tested DPIs) | 9, 14 |
+| negative-control pass | 17, 18 |
 
 ## 7. Packaging verification
 
@@ -118,9 +142,8 @@ excluded.
 
 ## 8. Remaining risks and outstanding manual QA
 
-- Spike decode limits (pages 9/14 at tested DPIs) are recorded findings of the experiment.
-- The regeneration script for `testdata/preflight_big.pdf` is not in the repository — fresh
-  worktrees need the fixture copied (as done here) or the script restored.
+- Spike decode limits (pages 9/14 at tested DPIs) are recorded findings of the experiment; the
+  spike remains experimental and out of the production build's user-facing feature set.
 - Real-desktop QA (Narrator, OS theme switching, scaling, multi-monitor) remains pending, as in
   `RELEASE_QA_CHECKLIST.md`.
 - Public-release blockers unchanged (ICC fixture rights, Qt source offer, AGPL obligations).
