@@ -67,54 +67,6 @@ QString WorkspaceManager::presetTitle(WorkspacePreset preset) {
     return WorkspaceManager::tr("Default");
 }
 
-void WorkspaceManager::tabifyAllLeft(const QList<QDockWidget*>& docksInOrder) {
-    if (!window_ || docksInOrder.isEmpty()) return;
-    for (QDockWidget* d : docksInOrder) {
-        d->setFloating(false);
-        window_->addDockWidget(Qt::LeftDockWidgetArea, d);
-        d->setVisible(true);
-        d->raise();
-    }
-    // Qt keeps the first dock's tab selected; raise the first for a familiar default.
-    if (QDockWidget* first = docksInOrder.first()) first->raise();
-    for (qsizetype i = 1; i < docksInOrder.size(); ++i) {
-        window_->tabifyDockWidget(docksInOrder.first(), docksInOrder[i]);
-    }
-    docksInOrder.first()->raise();
-}
-
-void WorkspaceManager::columnLayout(const QList<QDockWidget*>& left,
-                                    const QList<QDockWidget*>& right) {
-    if (!window_) return;
-    const auto place = [this](const QList<QDockWidget*>& group, Qt::DockWidgetArea area) {
-        for (QDockWidget* d : group) {
-            d->setFloating(false);
-            window_->addDockWidget(area, d);
-            d->setVisible(true);
-            d->raise();
-        }
-        if (!group.isEmpty()) {
-            for (qsizetype i = 1; i < group.size(); ++i) {
-                window_->splitDockWidget(group.first(), group[i], Qt::Vertical);
-            }
-            for (qsizetype i = 1; i < group.size(); ++i) {
-                window_->tabifyDockWidget(group.first(), group[i]);
-                group[i]->raise();
-            }
-            group.first()->raise();
-        }
-    };
-    place(left, Qt::LeftDockWidgetArea);
-    place(right, Qt::RightDockWidgetArea);
-
-    // Give the left column roughly 45% of the central width once sizes are known.
-    const int total = std::max(0, window_->centralWidget() ? window_->centralWidget()->width() : 0);
-    const int leftW = total * 45 / 100;
-    if (leftW > 120) {
-        window_->resizeDocks({left.first()}, {leftW}, Qt::Horizontal);
-    }
-}
-
 void WorkspaceManager::applyPreset(WorkspacePreset preset) {
     if (!window_) return;
 
@@ -144,30 +96,66 @@ void WorkspaceManager::applyPreset(WorkspacePreset preset) {
     QDockWidget* fixups = dock(QStringLiteral("dockFixups"));
     if (!seps || !objects || !preflight || !fixups) return;
 
+    // Participants per preset; every other dock stays hidden.
+    QList<QDockWidget*> left;
+    QList<QDockWidget*> right;
+    QList<QDockWidget*> participants;
     switch (preset) {
         case WorkspacePreset::Default:
-            // Familiar left-side tabbed arrangement.
-            for (QDockWidget* d : all) {
-                if (d) d->setVisible(true);
-            }
-            tabifyAllLeft({seps, objects, preflight, fixups});
+            left = {seps, objects, preflight, fixups};
             break;
         case WorkspacePreset::Inspect:
-            // Separations left; Objects + Preflight tab-stacked right.
-            for (QDockWidget* d : all) {
-                if (d) d->setVisible(true);
-            }
-            columnLayout({seps}, {objects, preflight});
+            left = {seps};
+            right = {objects, preflight};
             break;
         case WorkspacePreset::Fixups:
-            // Separations left; Fix-ups + Preflight tab-stacked right.
-            for (QDockWidget* d : all) {
-                if (d) d->setVisible(true);
-            }
-            columnLayout({seps}, {fixups, preflight});
+            left = {seps};
+            right = {fixups, preflight};
             break;
         case WorkspacePreset::Focus:
-            break;  // handled above
+            break;
+    }
+    participants = left + right;
+
+    // 1. Hide everything, then re-add participating docks to their target areas while hidden
+    //    so stale tab groups dissolve and Qt's tab promotion cannot resurrect hidden docks.
+    for (QDockWidget* d : all) {
+        if (d) d->hide();
+    }
+    const auto placeArea = [this](const QList<QDockWidget*>& group, Qt::DockWidgetArea area) {
+        for (QDockWidget* d : group) {
+            if (!d) continue;
+            d->setFloating(false);
+            window_->addDockWidget(area, d);
+        }
+    };
+    placeArea(left, Qt::LeftDockWidgetArea);
+    placeArea(right, Qt::RightDockWidgetArea);
+
+    // 2. Show every participant, then tabify each column (first dock stays the active tab).
+    for (QDockWidget* d : participants) {
+        if (d) d->show();
+    }
+    const auto tabifyColumn = [this](const QList<QDockWidget*>& group) {
+        if (group.isEmpty()) return;
+        for (qsizetype i = 1; i < group.size(); ++i) {
+            window_->tabifyDockWidget(group.first(), group[i]);
+        }
+        group.first()->raise();
+    };
+    tabifyColumn(left);
+    tabifyColumn(right);
+
+    // 3. Hide non-participating docks last, after groups have settled.
+    for (QDockWidget* d : all) {
+        if (d && !participants.contains(d)) d->hide();
+    }
+
+    // 4. Give the left column roughly 45% of the central width once sizes are known.
+    const int total = std::max(0, window_->centralWidget() ? window_->centralWidget()->width() : 0);
+    const int leftW = total * 45 / 100;
+    if (leftW > 120 && !left.isEmpty()) {
+        window_->resizeDocks({left.first()}, {leftW}, Qt::Horizontal);
     }
 
     activePreset_ = preset;

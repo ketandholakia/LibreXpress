@@ -211,10 +211,11 @@ int main(int argc, char** argv) {
         settle(150);
         const QList<QDockWidget*> beforeDocks = wm->docks();
 
-        // Inspect preset: Separations left; Objects+Preflight right, visible.
+        // Inspect preset: Separations left; Objects+Preflight right, visible; Fix-ups hidden.
         wm->applyPreset(WorkspacePreset::Inspect);
         settle(120);
         CHECK(seps->isVisible() && objects->isVisible() && preflight->isVisible());
+        CHECK(!fixups->isVisible());
         CHECK(win.dockWidgetArea(seps) == Qt::LeftDockWidgetArea);
         CHECK(win.dockWidgetArea(objects) == Qt::RightDockWidgetArea);
         CHECK(wm->activePreset() == WorkspacePreset::Inspect);
