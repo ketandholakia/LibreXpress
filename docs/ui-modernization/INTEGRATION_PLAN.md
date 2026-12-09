@@ -1,13 +1,20 @@
 # Branch integration plan (read-only assessment, Phase 6)
 
 Prepared 2026-12-09 on `ui-modern` at `89800d9`+icon (`d3c3bb9`). **No merge or rebase was
-performed** — this is a read-only assessment per the Phase 6 constraints.
+performed during the Phase 6 assessment** per the Phase 6 constraints. The controlled
+integration itself was later executed on `integration/ui-features` — see
+`INTEGRATION_REPORT.md` for the executed result (divergence at execution: `ui-modern` vs `main`
+ahead 31 / behind 0; vs `live-preview` ahead 30 / behind 0; the fast-forward conclusions below
+were re-verified and held).
+
+> Recalculated commit counts in this file supersede the older counts quoted in
+> `UI_MODERNIZATION_SUMMARY.md`.
 
 ## 1. Branch topology (verified with git)
 
-| Branch | Tip | Position |
+| Branch | Tip at assessment | Position |
 |---|---|---|
-| `ui-modern` | `d3c3bb9` | 27 commits ahead of `main`; `live-preview` is its direct ancestor |
+| `ui-modern` | `d3c3bb9` | 31 commits ahead of `main`; `live-preview` is its direct ancestor |
 | `main` | `a943941` | 0 commits ahead of the merge base → **fast-forward target** |
 | `live-preview` | `af3de16` | Ancestor of `ui-modern` (0 unique commits) → **fast-forwards to `ui-modern`** |
 | `phase5-images-barcodes` | `c6b3765` (other worktree) | Merge base `5d8c9d4`; 2 unique commits; `ui-modern` has 33 unique commits |

@@ -1,3 +1,6 @@
 *.pdf binary
 *.icc binary
 *.icm binary
+# The golden-hash file's pinned SHA-256 is computed over LF bytes; force LF on
+# checkout so fresh clones/worktrees pass the render_golden_test tripwire.
+testdata/golden/render_hashes.txt eol=lf

@@ -77,6 +77,16 @@ and zero modifications to `core/`.
 - Application icon (`LibreXpress.ico`, 16–256 px) embedded as Qt window icon and Windows
   executable resource (`d3c3bb9`).
 
+## Controlled integration (post-Phase 6)
+
+`integration/ui-features` (worktree `D:\ketan\github\pdffix_integration`) merges the parallel
+`phase5-images-barcodes` work (barcode encode/decode feasibility spike + fixtures) into the
+modernized UI. No textual conflict occurred; the spike remains a standalone development
+executable and no barcode/image UI exists in the Qt application yet. Details, barcode fixture
+results and packaging verification: `INTEGRATION_REPORT.md`. Branch/commit references in
+`INTEGRATION_PLAN.md` were recalculated at integration time (ui-modern vs main: ahead 31 /
+behind 0 at assessment; 32 / 0 at the integration merge).
+
 ## Invariants held across all phases
 
 - 23/23 rendering golden hashes unchanged since Phase 0.
