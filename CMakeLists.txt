@@ -176,6 +176,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/workspace/WorkspaceManager.cpp
         app/ui/workspace/ScreenGeometryUtils.h
         app/ui/workspace/ScreenGeometryUtils.cpp
+        app/ui/dialogs/KeyboardShortcutsDialog.h
+        app/ui/dialogs/KeyboardShortcutsDialog.cpp
         app/ui/panels/OverlaysSection.h
         app/ui/panels/OverlaysSection.cpp
         app/ui/panels/SeparationsPanel.h
@@ -304,6 +306,41 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:workspace_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:workspace_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:workspace_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Phase 5 workspace layout, screen geometry and accessibility tests.
+        qt_add_executable(workspace_layout_test app/tests/workspace_layout_test.cpp)
+        target_link_libraries(workspace_layout_test PRIVATE librexpress_app)
+        target_compile_definitions(workspace_layout_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME workspace_layout_test COMMAND workspace_layout_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET workspace_layout_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:workspace_layout_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:workspace_layout_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:workspace_layout_test>/platforms/qoffscreen.dll")
+        endif()
+
+        qt_add_executable(screen_geometry_test app/tests/screen_geometry_test.cpp)
+        target_link_libraries(screen_geometry_test PRIVATE librexpress_app)
+        add_test(NAME screen_geometry_test COMMAND screen_geometry_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET screen_geometry_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:screen_geometry_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:screen_geometry_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:screen_geometry_test>/platforms/qoffscreen.dll")
+        endif()
+
+        qt_add_executable(accessibility_test app/tests/accessibility_test.cpp)
+        target_link_libraries(accessibility_test PRIVATE librexpress_app)
+        target_compile_definitions(accessibility_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME accessibility_test COMMAND accessibility_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET accessibility_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:accessibility_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:accessibility_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:accessibility_test>/platforms/qoffscreen.dll")
         endif()
     endif()
 

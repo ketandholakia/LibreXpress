@@ -2,6 +2,7 @@
 
 #include "AboutDialog.h"
 #include "ui/actions/ActionRegistry.h"
+#include "ui/dialogs/KeyboardShortcutsDialog.h"
 #include "ui/icons/IconProvider.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
@@ -709,6 +710,18 @@ void MainWindow::buildUi() {
     syncWorkspaceMenuChecks();
 
     QMenu* helpMenu = menuBar()->addMenu(tr("&Help"));
+    shortcutsHelpAction_ = reg({
+        acts::kHelpShortcuts, tr("&Keyboard shortcuts..."), tr("Shortcuts"), QString(),
+        QKeySequence(Qt::Key_F1),
+        tr("Show every registered keyboard shortcut"), tr("Keyboard shortcuts"),
+        tr("Open the keyboard shortcut reference generated from the action registry"),
+    });
+    connect(shortcutsHelpAction_, &QAction::triggered, this, [this]() {
+        if (!actionRegistry_) return;
+        librexpress::ui::KeyboardShortcutsDialog dialog(*actionRegistry_, this);
+        dialog.exec();
+    });
+    helpMenu->addAction(shortcutsHelpAction_);
     helpMenu->addAction(aboutAction);
     helpMenu->addAction(aboutQtAction);
 
@@ -1067,6 +1080,11 @@ void MainWindow::buildUi() {
         updateZoomLabel();
     });
 
+    // Tab order for primary workspace navigation: canvas -> page spin -> raster width -> profile.
+    QWidget::setTabOrder(view_, pageSpin_);
+    QWidget::setTabOrder(pageSpin_, resolutionCombo_);
+    QWidget::setTabOrder(resolutionCombo_, profileCombo_);
+
     // Detail re-render: wait until zooming / panning has paused.
     detailTimer_.setSingleShot(true);
     detailTimer_.setInterval(300);
@@ -1094,6 +1112,22 @@ void MainWindow::dropEvent(QDropEvent* event) {
     if (!urls.isEmpty() && urls.first().isLocalFile()) {
         openPath(urls.first().toLocalFile());
     }
+}
+
+void MainWindow::showEvent(QShowEvent* event) {
+    QMainWindow::showEvent(event);
+    if (!firstShowDone_) {
+        firstShowDone_ = true;
+        // Qt resolves tabified-dock visibility only once shown; make the first tool dock the
+        // active tab deterministically, then sync the panel/workspace action states.
+        if (!toolDocks_.isEmpty() && toolDocks_.first()) {
+            toolDocks_.first()->show();
+            toolDocks_.first()->raise();
+        }
+        if (workspaceManager_) workspaceManager_->ensureDocksAccessible();
+    }
+    syncPanelActions();
+    syncWorkspaceMenuChecks();
 }
 
 void MainWindow::openPath(const QString& path) {
@@ -3510,7 +3544,9 @@ void MainWindow::syncPanelActions() {
     auto sync = [&](QAction* action, QDockWidget* dock) {
         if (!action || !dock) return;
         QSignalBlocker b(action);
-        action->setChecked(dock->isVisible());
+        // isHidden() (not !isVisible()): during construction the window is not yet shown,
+        // so isVisible() is false even for docks that will be visible.
+        action->setChecked(!dock->isHidden());
     };
     sync(panelSeparationsAction_,
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockSeparations")) : nullptr);

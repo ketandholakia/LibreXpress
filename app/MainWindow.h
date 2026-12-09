@@ -76,6 +76,8 @@ public:
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    bool firstShowDone_ = false;
 
 private slots:
     void chooseFile();
