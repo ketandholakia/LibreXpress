@@ -11,6 +11,8 @@
 
 namespace librexpress::ui {
 class EmptyState;
+class HoverInfoCard;
+struct HoverCardContent;
 }  // namespace librexpress::ui
 
 /**
@@ -61,6 +63,16 @@ public:
     void setDetail(const QImage& image, const QRectF& rect);
     void clearDetail();
     bool hasDetail() const { return !detail_.isNull(); }
+
+    /**
+     * Floating inspector card next to the cursor. The host calls setHoverCardContent() from its
+     * hoverPoint handler when an object is under the cursor and clearHoverCard() when none is;
+     * the view positions it at the cursor and hides it on leave, press/drag, zoom and page change.
+     */
+    void setHoverCardContent(const librexpress::ui::HoverCardContent& content);
+    void clearHoverCard();
+    void setHoverCardEnabled(bool enabled);
+    librexpress::ui::HoverInfoCard* hoverCard() const { return hoverCard_; }
 
     // Read-only views of the overlay state (used by the regression tests).
     const QList<OverlayRect>& overlays() const { return overlays_; }
@@ -120,4 +132,6 @@ private:
     bool wireframe_ = false;
     QColor canvasBackground_;
     librexpress::ui::EmptyState* emptyState_ = nullptr;
+    librexpress::ui::HoverInfoCard* hoverCard_ = nullptr;
+    QPoint lastCursor_;  // last mouse position over the view (widget coordinates)
 };

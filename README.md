@@ -40,6 +40,10 @@ Object inspection (version 0.2):
 - **Hover** any object: the "Under cursor" panel shows its kind and its colors exactly as the PDF
   declares them, e.g. `Path  Fill: Spot "PANTONE 485 C" 100%  (~CMYK 0/91/76/0)  Stroke: CMYK 0/0/0/100 (0.50 pt)`,
   plus image color space / pixel size / ppi and an overprint flag.
+- A small **hover card** follows the cursor after a short pause and shows the same description in
+  place (kind, fill and stroke as declared, image info, overprint flag) plus the position in mm and
+  the C/M/Y/K/TAC values under the cursor. It hides when you leave the page, drag, zoom, or are over
+  no object. Turn it off or on with **View > Hover inspector** (default on, remembered between runs).
 - **Click** selects the topmost object, Ctrl+click adds/removes. Select > Same fill color
   (Ctrl+Shift+F) and Same stroke color (Ctrl+Shift+S) select every object matching the reference
   object's color, within the tolerance set in the Preflight panel (default 0.5 %).

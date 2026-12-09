@@ -3,6 +3,7 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/widgets/EmptyState.h"
+#include "ui/widgets/HoverInfoCard.h"
 
 #include <QMouseEvent>
 #include <QPainter>
@@ -34,10 +35,25 @@ PageView::PageView(QWidget* parent)
     connect(emptyState_, &librexpress::ui::EmptyState::doubleClicked, this, [this]() {
         if (image_.isNull()) emit emptyDoubleClicked();
     });
+    hoverCard_ = new librexpress::ui::HoverInfoCard(this);  // above the empty state; hidden until used
 }
+
+void PageView::setHoverCardContent(const librexpress::ui::HoverCardContent& content) {
+    // A drag-pan in progress never shows it.
+    if (panning_) {
+        hoverCard_->dismiss();
+        return;
+    }
+    hoverCard_->showFor(content, lastCursor_);
+}
+
+void PageView::clearHoverCard() { hoverCard_->dismiss(); }
+
+void PageView::setHoverCardEnabled(bool enabled) { hoverCard_->setCardEnabled(enabled); }
 
 void PageView::setImage(const QImage& image, bool resetView) {
     image_ = image;
+    hoverCard_->dismiss();
     if (emptyState_) emptyState_->setVisible(image_.isNull());
     if (resetView) {
         fitToWindow();
@@ -70,6 +86,7 @@ void PageView::resizeEvent(QResizeEvent*) {
 }
 
 void PageView::clear() {
+    hoverCard_->dismiss();
     image_ = QImage();
     detail_ = QImage();
     detailRect_ = QRectF();
@@ -263,6 +280,7 @@ void PageView::wheelEvent(QWheelEvent* event) {
     if (image_.isNull()) return;
     const double steps = event->angleDelta().y() / 120.0;
     if (steps == 0.0) return;
+    hoverCard_->dismiss();  // zooming moves the page under a resting cursor
     setScaleAround(scale_ * std::pow(1.2, steps), event->position());
     event->accept();
 }
@@ -270,6 +288,7 @@ void PageView::wheelEvent(QWheelEvent* event) {
 void PageView::mousePressEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton) {
         panning_ = true;
+        hoverCard_->dismiss();
         lastMouse_ = event->pos();
         pressPos_ = event->pos();
         setCursor(Qt::ClosedHandCursor);
@@ -285,7 +304,9 @@ void PageView::mouseDoubleClickEvent(QMouseEvent* event) {
 }
 
 void PageView::mouseMoveEvent(QMouseEvent* event) {
+    lastCursor_ = event->position().toPoint();
     if (panning_) {
+        hoverCard_->dismiss();
         offset_ += QPointF(event->pos() - lastMouse_);
         lastMouse_ = event->pos();
         update();
@@ -307,5 +328,6 @@ void PageView::mouseReleaseEvent(QMouseEvent* event) {
 }
 
 void PageView::leaveEvent(QEvent*) {
+    hoverCard_->dismiss();
     emit hoverPoint(QPointF(-1, -1));
 }

@@ -177,6 +177,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/EmptyState.cpp
         app/ui/widgets/ZoomControl.h
         app/ui/widgets/ZoomControl.cpp
+        app/ui/widgets/HoverInfoCard.h
+        app/ui/widgets/HoverInfoCard.cpp
         app/ui/widgets/StatusInfoBar.h
         app/ui/widgets/StatusInfoBar.cpp
         app/ui/workspace/WorkspaceManager.h
@@ -313,6 +315,19 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:workspace_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:workspace_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:workspace_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Floating hover inspector card: placement, delay, theme, MainWindow integration and setting.
+        qt_add_executable(hover_card_test app/tests/hover_card_test.cpp)
+        target_link_libraries(hover_card_test PRIVATE librexpress_app)
+        target_compile_definitions(hover_card_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME hover_card_test COMMAND hover_card_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET hover_card_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:hover_card_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:hover_card_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:hover_card_test>/platforms/qoffscreen.dll")
         endif()
 
         # Phase 5 workspace layout, screen geometry and accessibility tests.

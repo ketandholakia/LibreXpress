@@ -28,6 +28,7 @@ inline constexpr const char* kViewLivePreview = "view.livePreview";
 inline constexpr const char* kViewToggleBeforeAfter = "view.toggleBeforeAfter";
 inline constexpr const char* kViewCmykProfile = "view.cmykProfile";
 inline constexpr const char* kViewSimpleCmyk = "view.simpleCmyk";
+inline constexpr const char* kViewHoverInspector = "view.hoverInspector";
 
 inline constexpr const char* kViewThemeLight = "view.themeLight";
 inline constexpr const char* kViewThemeDark = "view.themeDark";

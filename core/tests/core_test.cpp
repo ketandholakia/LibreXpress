@@ -427,6 +427,27 @@ static void testDescribe() {
     o.fill = cmyk(0, 0, 0, 1);
     o.overprint = true;
     CHECK(describeObject(o) == "Path  Fill: CMYK 0/0/0/100  [overprint]");
+
+    // describeObjectParts() carries the same strings (the hover card shows them line by line).
+    const ObjectDescription parts = describeObjectParts(o);
+    CHECK(parts.header == "Path");
+    CHECK(parts.fill == "CMYK 0/0/0/100");
+    CHECK(parts.stroke.empty());
+    CHECK(parts.overprint);
+    o.stroke = cmyk(0, 0, 0, 1);
+    o.strokeWidthPt = 0.5f;
+    o.overprint = false;
+    const ObjectDescription both = describeObjectParts(o);
+    CHECK(both.stroke == "CMYK 0/0/0/100 (0.50 pt)");
+    CHECK(describeObject(o) == "Path  Fill: CMYK 0/0/0/100  Stroke: CMYK 0/0/0/100 (0.50 pt)");
+    PageObject img = pathObject(0, 0, 1, 1);
+    img.kind = ObjKind::Image;
+    img.imageColorspace = "DeviceRGB";
+    img.imageWidthPx = 100;
+    img.imageHeightPx = 50;
+    img.imagePpiX = img.imagePpiY = 300.f;
+    CHECK(describeObjectParts(img).header == "Image DeviceRGB 100x50 px, 300 ppi");
+    CHECK(describeObject(img) == describeObjectParts(img).header);
 }
 
 static void testScanWithoutDocument() {
