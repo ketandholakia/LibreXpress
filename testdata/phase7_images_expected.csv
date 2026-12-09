@@ -75,3 +75,9 @@ page,case,sub,ordinal,key,origin,filters,mask,w,h,a,b,c,d,e,f,ppiU,ppiV,ppiMin,p
 17,reuse_a,shared-S,0,x3,XObject,FlateDecode,None,20,20,30,0,0,30,20,10,48,48,48,48,900.0,1,1,0,DeviceRGB,
 18,reuse_b,shared-S,0,x3,XObject,FlateDecode,None,20,20,30,0,0,30,20,100,48,48,48,48,900.0,1,1,0,DeviceRGB,
 19,broken,corrupt-flate-data,-1,x78,XObject,FlateDecode,None,10,10,40,0,0,40,10,150,18,18,18,18,1600.0,1,?,0,DeviceRGB,undecodable image data: the paint may or may not reach the device
+19,broken,negative-width,-1,x79,XObject,,None,-5,10,20,0,0,20,10,40,,,,,,1,?,0,,"malformed image dictionary or stream: observational, must not crash"
+19,broken,missing-height,-1,x80,XObject,,None,10,0,20,0,0,20,40,40,,,,,,1,?,0,,"malformed image dictionary or stream: observational, must not crash"
+19,broken,invalid-bpc-7,-1,x81,XObject,,None,10,10,20,0,0,20,70,40,,,,,,1,?,0,,"malformed image dictionary or stream: observational, must not crash"
+19,broken,unknown-colorspace,-1,x82,XObject,,None,10,10,20,0,0,20,100,40,,,,,,1,?,0,,"malformed image dictionary or stream: observational, must not crash"
+19,broken,short-stream,-1,x83,XObject,,None,10,10,20,0,0,20,130,40,,,,,,1,?,0,,"malformed image dictionary or stream: observational, must not crash"
+19,broken,float-overflow-matrix,-1,x78,XObject,FlateDecode,None,10,10,1000000000000000000000000000000000000000,0,0,1000000000000000000000000000000000000000,0,0,7.2e-37,7.2e-37,7.2e-37,7.2e-37,1e+78,1,?,0,DeviceRGB,"matrix overflows float32 inside MuPDF: observational, must not crash"

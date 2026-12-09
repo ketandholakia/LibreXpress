@@ -1,6 +1,9 @@
-"""Phase 7.0 spike fixtures: image identity, placement geometry, masks, filters.
+"""Phase 7 image-inspection regression fixtures: image identity, placement geometry, masks, filters.
 
-Stdlib only (run with `python -I testdata/generate_phase7_images.py` from the repository root).
+Introduced by the Phase 7.0 spike, promoted to permanent regression data in Phase 7.1.
+Stdlib only: `python -I testdata/generate_phase7_images.py [--out DIR]` (default DIR = testdata/).
+Output is byte-for-byte deterministic. The committed outputs are listed with their SHA-256 in
+testdata/phase7_fixtures.sha256, which image_inspection_test verifies.
 Writes, deterministically:
 
   testdata/phase7_images.pdf           one page per case (see build_main below)
@@ -23,9 +26,10 @@ from pathlib import Path
 
 getcontext().prec = 60
 ROOT = Path(__file__).resolve().parent.parent
-OUT_PDF = ROOT / "testdata" / "phase7_images.pdf"
-OUT_CSV = ROOT / "testdata" / "phase7_images_expected.csv"
-OUT_PERF = ROOT / "testdata" / "phase7_perf_images.pdf"
+OUT_DIR = ROOT / "testdata"
+OUT_PDF = OUT_DIR / "phase7_images.pdf"
+OUT_CSV = OUT_DIR / "phase7_images_expected.csv"
+OUT_PERF = OUT_DIR / "phase7_perf_images.pdf"  # git-ignored, timing only
 
 JPEG8 = bytes.fromhex(
     "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c20242e2720222c231c1c2837292c30313434341f27393d38323c2e333432ffdb0043010909090c0b0c180d0d1832211c213232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232323232ffc00011080008000803011100021101031101ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffc4001f0100030101010101010101010000000000000102030405060708090a0bffc400b51100020102040403040705040400010277000102031104052131061241510761711322328108144291a1b1c109233352f0156272d10a162434e125f11718191a262728292a35363738393a434445464748494a535455565758595a636465666768696a737475767778797a82838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9faffda000c03010002110311003f00a3a1781beefeebf4adf179af98b87f3bdb53ffd9")
@@ -516,7 +520,32 @@ def build_main():
     pg.place("corrupt-flate-data", "Bad", bad, (40, 0, 0, 40, 10, 150), 10, 10, "FlateDecode", cb="?", cs="DeviceRGB",
              note="undecodable image data: the paint may or may not reach the device")
     pg.ops.append("q 40 0 0 40 60 150 cm /Missing Do Q")  # name absent from /Resources
-    pg.ops.append(b"q 30 0 0 30 110 150 cm\nBI /W 4 /H 4 /BPC 8 /CS /RGB ID abc\nEI Q")  # truncated inline data
+    # malformed image dictionaries (Phase 7.1): must yield Malformed/Unavailable metadata, never a crash
+    neg = pdf.stream("/Type /XObject /Subtype /Image /Width -5 /Height 10 /ColorSpace /DeviceRGB "
+                     "/BitsPerComponent 8", bytes(300))
+    noh = pdf.stream("/Type /XObject /Subtype /Image /Width 10 /ColorSpace /DeviceRGB /BitsPerComponent 8",
+                     bytes(300))
+    bpc7 = pdf.stream("/Type /XObject /Subtype /Image /Width 10 /Height 10 /ColorSpace /DeviceRGB "
+                      "/BitsPerComponent 7", bytes(300))
+    nocs = pdf.stream("/Type /XObject /Subtype /Image /Width 10 /Height 10 /ColorSpace /NoSuchSpace "
+                      "/BitsPerComponent 8", bytes(300))
+    short = image(pdf, 10, 10, bytes(17))  # 17 of the 300 sample bytes present
+    pg.xobj.update(Neg=neg, NoH=noh, Bpc7=bpc7, NoCS=nocs, Short=short)
+    for i, (sub, name, x, w, h) in enumerate((("negative-width", "Neg", neg, -5, 10),
+                                              ("missing-height", "NoH", noh, 10, 0),
+                                              ("invalid-bpc-7", "Bpc7", bpc7, 10, 10),
+                                              ("unknown-colorspace", "NoCS", nocs, 10, 10),
+                                              ("short-stream", "Short", short, 10, 10))):
+        m = (20, 0, 0, 20, 10 + 30 * i, 40)
+        pg.ops.append(f"q {' '.join(fmt(v) for v in m)} cm /{name} Do Q")
+        ROWS.append(dict(page=pg.idx, case=pg.case, sub=sub, ordinal=-1, key=f"x{x}", origin="XObject", filters="",
+                         mask="None", w=w, h=h, a=m[0], b=m[1], c=m[2], d=m[3], e=m[4], f=m[5],
+                         ppiU="", ppiV="", ppiMin="", ppiMax="", det="", userunit=1, callbacks="?", marker=0,
+                         cs="", note="malformed image dictionary or stream: observational, must not crash"))
+    # numeric overflow: 1e39 is a valid PDF number but overflows MuPDF's float matrix
+    pg.place("float-overflow-matrix", "Bad", bad, (10 ** 39, 0, 0, 10 ** 39, 0, 0), 10, 10, "FlateDecode", cb="?",
+             cs="DeviceRGB", note="matrix overflows float32 inside MuPDF: observational, must not crash")
+    pg.ops.append(b"q 30 0 0 30 110 150 cm\nBI /W 4 /H 4 /BPC 8 /CS /RGB ID abc\nEI Q")  # truncated inline data: MuPDF stops parsing this stream here, so it stays LAST
 
     for pg in P:
         pg.build()
@@ -565,6 +594,13 @@ def build_perf():
 
 
 if __name__ == "__main__":
+    import sys
+    if len(sys.argv) == 3 and sys.argv[1] == "--out":
+        OUT_DIR = Path(sys.argv[2]).resolve()
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        OUT_PDF, OUT_CSV, OUT_PERF = (OUT_DIR / q.name for q in (OUT_PDF, OUT_CSV, OUT_PERF))
+    elif len(sys.argv) != 1:
+        sys.exit("usage: generate_phase7_images.py [--out DIR]")
     build_main()
     write_csv()
     build_perf()

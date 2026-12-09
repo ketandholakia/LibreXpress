@@ -4,3 +4,7 @@
 # The golden-hash file's pinned SHA-256 is computed over LF bytes; force LF on
 # checkout so fresh clones/worktrees pass the render_golden_test tripwire.
 testdata/golden/render_hashes.txt eol=lf
+# Phase 7 regression data: testdata/phase7_fixtures.sha256 pins these bytes, so keep LF everywhere.
+testdata/phase7_images_expected.csv eol=lf
+testdata/phase7_ppi_reference.csv eol=lf
+testdata/phase7_fixtures.sha256 eol=lf
