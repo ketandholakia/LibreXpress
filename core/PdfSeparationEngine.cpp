@@ -6,6 +6,7 @@
 
 #include "ColorManagement.h"
 #include "ImageMetadataReader.h"
+#include "MupdfContext.h"
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/fitz.h>
@@ -274,7 +275,7 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
     }
 
     constexpr size_t kMupdfStoreBytes = 64u * 1024u * 1024u;
-    fz_context* ctx = fz_new_context(nullptr, nullptr, kMupdfStoreBytes);
+    fz_context* ctx = newMupdfContext(kMupdfStoreBytes);
     if (!ctx) {
         setError(error, "Cannot create the MuPDF context.");
         return false;

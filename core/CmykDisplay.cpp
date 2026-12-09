@@ -1,5 +1,7 @@
 #include "CmykDisplay.h"
 
+#include "MupdfContext.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -22,7 +24,7 @@ namespace {
 // fz_try so a MuPDF longjmp cannot skip a destructor.
 bool sampleProfile(const unsigned char* icc, size_t size, float* table, int grid, char* message,
                    size_t messageSize) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         std::snprintf(message, messageSize, "Cannot create a colour-management context.");
         return false;

@@ -82,6 +82,7 @@ add_library(pdffix_core STATIC
     core/PreflightLimitEdit.cpp
     core/ImageIdentityAdapter.cpp
     core/ImageMetadataReader.cpp
+    core/MupdfContext.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
@@ -169,7 +170,11 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(phase7_3_perf PRIVATE pdffix_core psapi)
         add_executable(phase7_3_oom_probe spikes/phase7_3_oom_probe.cpp)
         target_link_libraries(phase7_3_oom_probe PRIVATE pdffix_core)
-        add_executable(fixup_probe core/tests/fixup_probe.cpp)
+        # Phase 7.4 JPX concurrency-crash reproduction harness (driven by spikes/phase7_4_jpx_repro.py;
+        # every scenario runs in its own child process with a timeout).
+        add_executable(phase7_4_jpx_repro spikes/phase7_4_jpx_repro.cpp)
+        target_link_libraries(phase7_4_jpx_repro PRIVATE pdffix_core)
+        target_link_options(phase7_4_jpx_repro PRIVATE "/MAP")        add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
     endif()
 endif()

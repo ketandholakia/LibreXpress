@@ -1,5 +1,6 @@
 #include "Bleed.h"
 
+#include "MupdfContext.h"
 #include "PageGeometry.h"
 #include "PdfSeparationEngine.h"
 #include "PlateRegionCompare.h"
@@ -75,7 +76,7 @@ struct PageRawFacts {
 
 // Only POD locals in fz_try frames (fz_try may longjmp past destructors).
 bool readPageRawFacts(const char* path, std::vector<PageRawFacts>* facts, std::string* error) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         if (error) *error = "Cannot create MuPDF context.";
         return false;
@@ -205,7 +206,7 @@ struct RawBoxes {
 };
 
 bool readRawBoxes(const char* path, std::vector<RawBoxes>* boxes, std::string* error) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         if (error) *error = "Cannot create MuPDF context.";
         return false;
@@ -424,7 +425,7 @@ fz_buffer* allContents(fz_context* ctx, pdf_document* doc, pdf_obj* contents) {
 
 bool writeBleedInternal(const char* input, const char* output, const BleedPlan& plan,
                         std::string* error) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         if (error) *error = "Cannot create MuPDF context.";
         return false;

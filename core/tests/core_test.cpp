@@ -13,6 +13,7 @@
 #include "Fixups.h"
 #include "Bleed.h"
 #include "ObjectModel.h"
+#include "MupdfContext.h"
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
@@ -978,7 +979,7 @@ static void testPreflightExportFormats() {
 static bool ensurePreflightBigFixture(std::string& error) {
     const std::string path = std::string(PDFFIX_TESTDATA_DIR) + "/preflight_big.pdf";
     if (std::filesystem::exists(path)) return true;
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         error = "preflight_big.pdf generation: fz_new_context failed";
         return false;

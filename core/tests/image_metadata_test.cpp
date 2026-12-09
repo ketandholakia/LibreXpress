@@ -409,19 +409,19 @@ std::string pageSignature(const PageImageScan& im) {
     return s;
 }
 
-// Pages 7 and 8 of phase7_metadata.pdf carry a placeholder JPX stream. MuPDF 1.28.7 (OpenJPEG) crashes when two
-// threads fail a JPX header at the same time, with or without this phase's code (ImageDetail::None reproduces it;
-// see docs/prepress/PHASE7_3_NOTES.md). Concurrent scans therefore skip those two pages.
+// Pages 7 and 8 of phase7_metadata.pdf carry a placeholder JPX stream. MuPDF 1.28.7 crashed when two threads
+// failed a JPX header at the same time (ImageDetail::None reproduced it; root cause: process-global allocator
+// shims in load-jpx.c/harfbuzz.c guarded by locks that fz_new_context(NULL, NULL, ...) never actually shares —
+// see docs/prepress/PHASE7_4_NOTES.md and spikes/evidence/phase7_4/). Since Phase 7.4 every context is created
+// through pdffix::newMupdfContext (process-wide shared locks), so concurrent scans no longer exclude those
+// pages: this test is now the standing regression gate for that containment.
 std::vector<std::string> scanDoc(const char* file, ImageDetail d, bool concurrent = false) {
     std::vector<std::string> sigs;
     PdfSeparationEngine engine;
     std::string err;
     if (!engine.loadDocument(dataPath(file), &err)) return sigs;
     for (int p = 0; p < engine.pageCount(); ++p) {
-        if (concurrent && std::strcmp(file, kMeta) == 0 && (p == 7 || p == 8)) {
-            sigs.push_back("skipped");
-            continue;
-        }
+        (void)concurrent;  // kept for call-site compatibility: every page is scanned in every mode now
         PageObjects po;
         PageImageScan im;
         ScanOptions opt;

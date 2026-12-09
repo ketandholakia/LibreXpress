@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <chrono>
 
+#include "MupdfContext.h"
 #include "PageGeometry.h"
 #include "PdfSeparationEngine.h"
 
@@ -43,7 +44,7 @@ namespace {
 // Only POD locals in this frame: MuPDF fz_try can longjmp on error.
 bool rewrite(const char* input, const char* temp, const BoxChange* changes, size_t count,
              char* error, size_t errorSize) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         std::snprintf(error, errorSize, "Could not create a MuPDF context.");
         return false;

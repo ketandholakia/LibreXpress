@@ -1,0 +1,113 @@
+
+************* Preparing the environment for Debugger Extensions Gallery repositories **************
+   ExtensionRepository : Implicit
+   UseExperimentalFeatureForNugetShare : true
+   AllowNugetExeUpdate : true
+   NonInteractiveNuget : true
+   AllowNugetMSCredentialProviderInstall : true
+   AllowParallelInitializationOfLocalRepositories : true
+   EnableRedirectToChakraJsProvider : false
+
+   -- Configuring repositories
+      ----> Repository : LocalInstalled, Enabled: true
+      ----> Repository : UserExtensions, Enabled: true
+
+>>>>>>>>>>>>> Preparing the environment for Debugger Extensions Gallery repositories completed, duration 0.000 seconds
+
+************* Waiting for Debugger Extensions Gallery to Initialize **************
+
+>>>>>>>>>>>>> Waiting for Debugger Extensions Gallery to Initialize completed, duration 0.188 seconds
+   ----> Repository : UserExtensions, Enabled: true, Packages count: 0
+   ----> Repository : LocalInstalled, Enabled: true, Packages count: 30
+
+Microsoft (R) Windows Debugger Version 10.0.28000.2957 AMD64
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+CommandLine: build/phase7_4_jpx_repro.exe wide-engines 8 25 D:\ketan\github\pdffix_phase7\testdata C:\Users\Ketan\AppData\Local\Temp
+
+************* Path validation summary **************
+Response                         Time (ms)     Location
+Deferred                                       srv*
+Symbol search path is: srv*
+Executable search path is: 
+ModLoad: 00007ff7`b8bc0000 00007ff7`bb3b3000   image00007ff7`b8bc0000
+ModLoad: 00007ff9`6e480000 00007ff9`6e6e8000   ntdll.dll
+ModLoad: 00007ff9`6ca40000 00007ff9`6cb0b000   C:\Windows\System32\KERNEL32.DLL
+ModLoad: 00007ff9`6b970000 00007ff9`6bd71000   C:\Windows\System32\KERNELBASE.dll
+ModLoad: 00007ff9`6e120000 00007ff9`6e1dc000   C:\Windows\System32\ADVAPI32.dll
+ModLoad: 00007ff9`6dce0000 00007ff9`6dd89000   C:\Windows\System32\msvcrt.dll
+ModLoad: 00007ff9`6c900000 00007ff9`6c9a8000   C:\Windows\System32\sechost.dll
+ModLoad: 00007ff9`6c540000 00007ff9`6c658000   C:\Windows\System32\RPCRT4.dll
+ModLoad: 00007ff9`6be40000 00007ff9`6bf8c000   C:\Windows\System32\ucrtbase.dll
+ModLoad: 00007ff8`d7b10000 00007ff8`d7b99000   C:\Windows\SYSTEM32\MSVCP140.dll
+ModLoad: 00007ff9`4bba0000 00007ff9`4bbbe000   C:\Windows\SYSTEM32\VCRUNTIME140.dll
+ModLoad: 00007ff9`5bf90000 00007ff9`5bf9c000   C:\Windows\SYSTEM32\VCRUNTIME140_1.dll
+ModLoad: 00007ff9`6a2d0000 00007ff9`6a2eb000   C:\Windows\SYSTEM32\kernel.appcore.dll
+warning: openjpeg error: Bad image header box (bad size)
+warning: openjpeg error: Bad image header box (bad size)
+warning: openjpeg error: Bad image header box (bad size)
+(432c.2ab0): Access violation - code c0000005 (first chance)
+First chance exceptions are reported before any exception handling.
+This exception may be expected and handled.
+*** WARNING: Unable to verify checksum for D:\ketan\github\pdffix_phase7\build\phase7_4_jpx_repro.exe
+phase7_4_jpx_repro+0x8b22c:
+00007ff7`b8c4b22c 488b4140        mov     rax,qword ptr [rcx+40h] ds:00000000`00000040=????????????????
+0:004> cdb: Reading initial command '.symfix; .reload; sxe 0xC0000005; g; .ecxr; kv 30; qd'
+Reloading current modules
+.............
+*** WARNING: Unable to verify checksum for D:\ketan\github\pdffix_phase7\build\phase7_4_jpx_repro.exe
+
+************* Symbol Loading Error Summary **************
+Module name            Error
+phase7_4_jpx_repro     The system cannot find the file specified
+
+You can troubleshoot most symbol related issues by turning on symbol loading diagnostics (!sym noisy) and repeating the command that caused symbols to be loaded.
+You should also verify that your symbol search path (.sympath) is correct.
+syntax error: Failed to read JPX header(432c.2758): Access violation - code c0000005 (first chance)
+First chance exceptions are reported before any exception handling.
+This exception may be expected and handled.
+Unable to get exception context, HRESULT 0x8000FFFF
+Child-SP          RetAddr               : Args to Child                                                           : Call Site
+000000a7`683fbe90 00007ff7`b8f1d43d     : 00000000`00000000 00000000`00000000 00000252`8ca6be90 00000000`00000000 : phase7_4_jpx_repro+0x8b22c
+000000a7`683fbee0 00007ff7`b8e88f24     : 00000252`8ca184e0 00000000`00000000 00000252`8ca6be90 00000000`00000000 : phase7_4_jpx_repro+0x35d43d
+000000a7`683fbf10 00007ff7`b8e81704     : 00000252`8ca18250 000000a7`683fc0a0 00000000`00000001 00000000`00000000 : phase7_4_jpx_repro+0x2c8f24
+000000a7`683fbf40 00007ff7`b8ddaedd     : 00000000`00000002 000000a7`683fc0a0 00000000`00000001 00000000`00000000 : phase7_4_jpx_repro+0x2c1704
+000000a7`683fbf70 00007ff7`b8d14ba2     : 00000252`8c831d70 00000000`00000000 00000000`00000000 00000000`00000000 : phase7_4_jpx_repro+0x21aedd
+000000a7`683fbfa0 00007ff7`b8d15613     : 00000252`8ca290a0 000000a7`683fe158 00000252`8c831d70 00007ff7`b8c47215 : phase7_4_jpx_repro+0x154ba2
+000000a7`683fe0d0 00007ff7`b8c54131     : 00000252`8c831d70 00000252`8ca64070 00000000`0000307c 000000a7`683fe1ac : phase7_4_jpx_repro+0x155613
+000000a7`683fe130 00007ff7`b8ce1043     : 00000252`8c831d70 00000252`8ca29120 00000252`8c831d70 000000a7`683fe370 : phase7_4_jpx_repro+0x94131
+000000a7`683fe1e0 00007ff7`b8cdf9f5     : 00000252`8c831d70 00000252`8c97d790 00000252`8ca08010 00000252`8ca08010 : phase7_4_jpx_repro+0x121043
+000000a7`683fe270 00007ff7`b8c17efd     : 00000252`8ca08010 00000000`00000115 00000252`8ca1abf0 00007ff7`b91e3258 : phase7_4_jpx_repro+0x11f9f5
+000000a7`683fe600 00007ff7`b8c1975d     : 00000252`8c831d70 00000252`8ca4cf90 000000a7`683fe9f0 00000000`00000000 : phase7_4_jpx_repro+0x57efd
+000000a7`683fe680 00007ff7`b8c1a5d8     : 00000252`8c97d790 000000a7`683fe818 000000a7`683fe8c0 000000a7`683fe9f0 : phase7_4_jpx_repro+0x5975d
+000000a7`683fe7a0 00007ff7`b8c1ae12     : 00000252`8c831d70 00000252`8ca4cf90 000000a7`683fe9f0 00000252`8ca1b390 : phase7_4_jpx_repro+0x5a5d8
+000000a7`683fe860 00007ff7`b8c1b0a3     : 00000252`8c831d70 000000a7`683fee50 00000000`00000000 00000252`8ca07cd0 : phase7_4_jpx_repro+0x5ae12
+000000a7`683fed10 00007ff7`b8cce20a     : 00000252`8c831d70 00000252`8ca4cf90 00000252`8c97d790 00000252`8ca07d50 : phase7_4_jpx_repro+0x5b0a3
+000000a7`683fed50 00007ff7`b8cce41f     : 00000252`8c831d70 00000252`8c97d790 00000252`8ca497e0 00000252`8ca42620 : phase7_4_jpx_repro+0x10e20a
+000000a7`683fefd0 00007ff7`b8c2af90     : 00000252`8c831d70 00000252`8ca497e0 00000252`8ca42620 000000a7`683ff090 : phase7_4_jpx_repro+0x10e41f
+000000a7`683ff060 00007ff7`b8be71eb     : 00000000`00000001 00007ff7`b8c4b309 00000000`00000130 000000a7`683ff210 : phase7_4_jpx_repro+0x6af90
+000000a7`683ff0c0 00007ff7`b8be746d     : 00000252`8c831d70 00000252`8ca497e0 00000252`8ca42620 000000a7`683ff160 : phase7_4_jpx_repro+0x271eb
+000000a7`683ff130 00007ff7`b8f70e5a     : 00000252`8c831d70 000000a7`683ff290 000000a7`683ff3f0 00000000`00000000 : phase7_4_jpx_repro+0x2746d
+000000a7`683ff190 00007ff7`b8f71811     : 00000000`00000108 000000a7`683ff7a0 000000a7`683ff400 000000a7`683ff7e0 : phase7_4_jpx_repro+0x3b0e5a
+000000a7`683ff300 00007ff7`b8f63a18     : 000000a7`683ff7e0 000000a7`678ff650 000000a7`683ff8d0 00000000`00000019 : phase7_4_jpx_repro+0x3b1811
+000000a7`683ff770 00007ff7`b8f5d8ce     : 00000000`00000000 000000a7`678ff4e4 ffffffff`fffffffe 00000000`00000000 : phase7_4_jpx_repro+0x3a3a18
+000000a7`683ff950 00007ff9`6be6cd30     : 00000252`8c49a7b0 00000000`00000000 00000000`00000000 00000000`00000000 : phase7_4_jpx_repro+0x39d8ce
+000000a7`683ff980 00007ff9`6ca6dda7     : 00000000`00000000 00000000`00000000 00000000`00000000 00000000`00000000 : ucrtbase!thread_start<unsigned int (__cdecl*)(void *),1>+0x30
+
+syntax error: Failed to read JPX headerwarning: encountered syntax errors; page may not be correct
+
+warning: encountered syntax errors; page may not be correct
+000000a7`683ff9b0 00007ff9`6e4fee4c     : 00000000`00000000 00000000`00000000 000004f0`fffffb30 000004d0`fffffb30 : KERNEL32!BaseThreadInitThunk+0x17
+000000a7`683ff9e0 00000000`00000000     : 00000000`00000000 00000000`00000000 00000000`00000000 00000000`00000000 : ntdll!RtlUserThreadStart+0x2c
+quit:
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\atlmfc.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\concurrency.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\cpp_rest.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\ObjectiveC.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\stl.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Data.Json.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Devices.Geolocation.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Devices.Sensors.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Media.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\windows.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\winrt.natvis'

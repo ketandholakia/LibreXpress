@@ -1,6 +1,7 @@
 // Temporary command-line probe used while validating Fixups. Not part of the shipped app.
 #include "Fixups.h"
 #include "ObjectModel.h"
+#include "MupdfContext.h"
 #include "PdfSeparationEngine.h"
 #include "Preflight.h"
 #include "SpotPlateCompare.h"
@@ -9,7 +10,7 @@
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/pdf.h>
 static bool resave(const char* input, const char* output) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = pdffix::newMupdfContext(FZ_STORE_DEFAULT);
     pdf_document* doc = nullptr;
     bool ok = false;
     fz_var(doc);

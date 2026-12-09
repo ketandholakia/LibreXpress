@@ -24,6 +24,7 @@
 #include "ImageIdentityAdapter.h"
 #include "ImageInspection.h"
 #include "ObjectModel.h"
+#include "MupdfContext.h"
 #include "PdfSeparationEngine.h"
 #include "ScanSerialize.h"
 
@@ -54,9 +55,9 @@ void section(const char* name) {
 
 std::string dataPath(const char* name) { return std::string(PDFFIX_TESTDATA_DIR) + "/" + name; }
 
-/** A private context, as each engine has (no locks: one thread per context). */
+/** A private context, as each engine has (process-wide shared locks, like every pdffix context). */
 fz_context* newCtx() {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (ctx) {
         fz_disable_icc(ctx);
         fz_register_document_handlers(ctx);

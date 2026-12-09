@@ -11,6 +11,8 @@
 
 #include "ColorReplace.h"
 
+#include "MupdfContext.h"
+
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -164,7 +166,7 @@ void colorRewrite(fz_context* ctx, void* opaque, pdf_obj** csObj, int* n,
 /** All MuPDF work. POD locals only; the caller owns every C++ object. */
 bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc, int pageIndex,
                 int* pagesDone, char* err, size_t errCap) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         std::snprintf(err, errCap, "Cannot create the MuPDF context.");
         return false;

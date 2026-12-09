@@ -10,6 +10,7 @@
 
 #include "TextOutline.h"
 
+#include "MupdfContext.h"
 #include "PageGeometry.h"
 
 #include <algorithm>
@@ -216,7 +217,7 @@ void setReason(PageRaw* raw, const char* text) {
 /** All MuPDF work. POD locals only. */
 bool runOutline(const char* inPath, const char* outPath, int pageIndex, int includeNonEmbedded, PageRaw* raw,
                 int rawCap, int* pageCountOut, char* err, size_t errCap) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         std::snprintf(err, errCap, "Cannot create the MuPDF context.");
         return false;

@@ -1,5 +1,6 @@
 #include "Fixups.h"
 #include "Bleed.h"
+#include "MupdfContext.h"
 #include "SpotPlateCompare.h"
 #include "TextOutline.h"
 #include <algorithm>
@@ -26,7 +27,7 @@ namespace {
 bool unsupportedStreams(const std::string& path, bool* tiling, bool* type3,
                         std::string* error) {
     *tiling = *type3 = false;
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         if (error) *error = "Cannot create MuPDF context for stream safety check.";
         return false;
@@ -710,7 +711,7 @@ void recolor(fz_context* ctx, void* data, pdf_obj** cs, int*, float[FZ_MAX_COLOR
 }
 bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_t cap,
              bool dryRun = false) {
-    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) { std::snprintf(error, cap, "Cannot create MuPDF context."); return false; }
     pdf_document* doc = nullptr;
     pdf_page* page = nullptr;

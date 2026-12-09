@@ -1,0 +1,30 @@
+first Identity pass pays the one-time capability self-test:
+self-test done
+
+fixture                    pages  paints |   None ms BareMeta ms    Job ms | paint/us    res | hits/miss
+clean.pdf                      1       0 |      0.71      0.71      0.72 |      -      0 | 0/0 
+preflight_big.pdf            150       0 |      8.27      8.52      8.54 |      -      0 | 0/0 
+phase7_images.pdf             20      76 |      2.60      3.10      3.47 |  4.904     40 | 6/37 
+phase7_metadata.pdf           58      50 |      8.75      9.14     10.09 | 18.946     50 | 0/50 
+phase7_perf_images.pdf       100    5100 |     11.45     24.70     31.73 |  1.379    120 | 1980/20 
+phase7_3_high_reuse.pdf      100    5000 |     12.13     18.68     25.95 |  1.453      4 | 396/4 
+phase7_3_many_distinct.pdf   100    5000 |    104.69    134.31    191.72 | 11.482   5000 | 0/5000 
+phase7_3_no_images.pdf       100       0 |      2.35      2.42      2.48 |      -      0 | 0/0 
+
+cancellation (ImageDetail::Metadata, cancel requested while a page step runs):
+  preflight_big.pdf        cancel inside page 45 -> status Cancelled after 3.83 ms (46.0 pages started)
+  phase7_perf_images.pdf   cancel inside page 30 -> status Cancelled after 9.85 ms (31.0 pages started)
+  close during scan (cancel+join+closeDocument): worst 15.44 ms over 5 runs
+  render pass (20 barcode pages @200px): quiet 21.1 ms, while an inventory runs 26.4 ms (+25.2%)
+  many_distinct job 1: obs=5000 res=5000 private 68.7 MB (+32.2)
+  many_distinct job 2: obs=5000 res=5000 private 70.2 MB (+33.8)
+  many_distinct job 3: obs=5000 res=5000 private 69.4 MB (+32.9)
+  many_distinct job 4: obs=5000 res=5000 private 69.4 MB (+32.9)
+  many_distinct job 5: obs=5000 res=5000 private 69.4 MB (+32.9)
+  after close: private 36.8 MB
+  after 20 open/job/close rounds: private 36.9 MB
+  after 40 open/job/close rounds: private 58.2 MB
+  after 60 open/job/close rounds: private 58.6 MB
+  60 open/job/close rounds: private 36.8 -> 58.6 MB (+21.7)
+
+memory: private 57.4 MB at the end, peak working set 52.4 MB
