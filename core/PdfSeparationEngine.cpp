@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "ColorManagement.h"
+#include "ImageMetadataReader.h"
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/fitz.h>
@@ -208,6 +209,11 @@ const char* PdfSeparationEngine::mupdfVersion() {
 #endif
 }
 
+size_t PdfSeparationEngine::imageMetadataCacheEntries() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return metaCache_ ? metaCache_->byXref.size() : 0;
+}
+
 void PdfSeparationEngine::closeDocumentLocked() {
 #if PDFFIX_HAVE_MUPDF
     auto* ctx = static_cast<fz_context*>(ctx_);
@@ -215,6 +221,7 @@ void PdfSeparationEngine::closeDocumentLocked() {
         fz_drop_document(ctx, static_cast<fz_document*>(doc_));
     }
     doc_ = nullptr;
+    if (metaCache_) metaCache_->clear();  // never outlives the document it describes
     if (ctx) {
         fz_drop_context(ctx);
     }

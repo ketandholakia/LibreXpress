@@ -6,6 +6,15 @@
 
 namespace pdffix {
 
+const char* metadataStatusName(MetadataStatus s) {
+    switch (s) {
+        case MetadataStatus::NotRequested: return "NotRequested";
+        case MetadataStatus::Read: return "Read";
+        case MetadataStatus::Unavailable: return "Unavailable";
+    }
+    return "?";
+}
+
 const char* metaStateName(MetaState s) {
     switch (s) {
         case MetaState::Known: return "Known";
@@ -194,6 +203,7 @@ const char* imageDetailName(ImageDetail d) {
         case ImageDetail::None: return "None";
         case ImageDetail::Geometry: return "Geometry";
         case ImageDetail::Identity: return "Identity";
+        case ImageDetail::Metadata: return "Metadata";
     }
     return "?";
 }

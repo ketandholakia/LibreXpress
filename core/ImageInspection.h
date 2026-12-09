@@ -148,6 +148,24 @@ struct ImageResource {
     Meta<int> maskWidthPx, maskHeightPx, maskBitsPerComponent;
     Meta<bool> interpolate, decodeArray;
     Meta<std::string> renderingIntent;
+
+    // ---- Phase 7.3 (declared dictionary values; see docs/prepress/PHASE7_3_NOTES.md) --------------------------
+    /** Object generation from the cross-reference table. Known for XObjects only. */
+    Meta<int> generation;
+    /** Human-readable colour-space structure, e.g. "ICCBased(N=3, Alternate=DeviceRGB)", "Indexed(base=DeviceRGB, hival=255)". */
+    Meta<std::string> colorSpaceDetail;
+    /** Filter names exactly as written in the file (outermost first). `filterChain` holds the canonical full names. */
+    Meta<std::vector<std::string>> filterChainAsWritten;
+    /** One entry per filter: "" when it has no /DecodeParms, else "Key=value;..." of the recognised keys. */
+    Meta<std::vector<std::string>> filterParms;
+    /** /Decode values (at most 32). `decodeArray` says whether the entry exists. */
+    Meta<std::vector<double>> decodeValues;
+    /** Size of the fully decoded samples (rowBytes * height) computed from width, height, bpc and components. NOT the file size. */
+    Meta<long long> decodedBytes;
+    /** Mask description kept apart from the base image: kind specific note (e.g. colour-key array length, self reference). */
+    Meta<std::string> maskDetail;
+    /** Matte colour of a pre-multiplied soft mask is not read in 7.3: stays Unsupported when /Matte is present. */
+    Meta<bool> matte;
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -201,6 +219,7 @@ enum class ImageDetail {
     None,      // PageObjects only (existing behaviour; no observation bookkeeping, no hooks)
     Geometry,  // + one observation per observed image paint: placement geometry, disposition, optional object id
     Identity,  // + resource identity and form path from the operator adapter (falls back to Geometry: Option C)
+    Metadata,  // + declared resource metadata (Phase 7.3): needs identity; Option C -> Geometry, metadata Unavailable
 };
 const char* imageDetailName(ImageDetail d);
 
@@ -236,6 +255,24 @@ struct IdentityDiagnostics {
     std::string failure;              // first adapter failure, if any
 };
 
+/** Outcome of the metadata step of one page scan. */
+enum class MetadataStatus {
+    NotRequested,  // ImageDetail != Metadata
+    Read,          // every resource of the page was completed (individual fields may still be Unavailable/Malformed)
+    Unavailable,   // identity is not Verified: no resource can be resolved, no metadata is claimed
+};
+const char* metadataStatusName(MetadataStatus s);
+
+/** Counters of the metadata step (also useful as cache evidence). */
+struct MetadataDiagnostics {
+    int resources = 0;           // resources of this page
+    int cacheHits = 0;           // XObject resources served from the document cache
+    int cacheMisses = 0;         // XObject resources whose dictionary was read
+    int inlineResources = 0;     // inline images: facts of the painted image only, no dictionary
+    int dictionaryFailures = 0;  // dictionary missing / not an image stream / load error
+    int maskLookups = 0;         // mask dictionaries read (one hop, never followed further)
+};
+
 struct PageImageScan {
     int pageIndex = -1;
     ImageDetail detail = ImageDetail::None;
@@ -245,6 +282,8 @@ struct PageImageScan {
     std::vector<ImageResource> resources;        // one per key observed on this page
     std::vector<ImageObservation> observations;  // paint order
     IdentityDiagnostics diagnostics;
+    MetadataStatus metadata = MetadataStatus::NotRequested;
+    MetadataDiagnostics metadataDiagnostics;
 };
 
 // ---------------------------------------------------------------------------------------------

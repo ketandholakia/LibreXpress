@@ -21,6 +21,7 @@
 #include "ImageGeometry.h"
 #include "ImageIdentityAdapter.h"
 #include "ImageInspection.h"
+#include "ImageMetadataReader.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
 
@@ -33,6 +34,11 @@ namespace pdffix {
 #if !PDFFIX_HAVE_MUPDF
 
 bool PdfSeparationEngine::scanObjects(int, PageObjects*, std::string* error) {
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
+    return false;
+}
+
+bool PdfSeparationEngine::describeImageObject(int, ImageResource*, std::string* error) {
     if (error) *error = "The LibreXpress native engine was built without libmupdf.";
     return false;
 }
@@ -95,6 +101,7 @@ struct RawColor {
 
 struct RawImageInfo {
     int width, height, bpc, kind, icc, indexed;
+    int comps, imagemask, interpolate;  // Phase 7.3: painted-image facts for inline resources
     float ppiX, ppiY;
     char name[96];
 };
@@ -167,6 +174,9 @@ void fetchImageInfo(fz_context* ctx, fz_image* image, fz_matrix ctm, RawImageInf
     raw->width = image->w;
     raw->height = image->h;
     raw->bpc = image->bpc;
+    raw->comps = image->imagemask ? 1 : image->n;
+    raw->imagemask = image->imagemask ? 1 : 0;
+    raw->interpolate = image->interpolate ? 1 : 0;
     const float wPt = std::hypot(ctm.a, ctm.b);
     const float hPt = std::hypot(ctm.c, ctm.d);
     if (wPt > 0.f) raw->ppiX = static_cast<float>(image->w) / (wPt / 72.f);
@@ -698,7 +708,36 @@ struct ImageScanState {
     MetaReason noIdentityReason = MetaReason::NotReadYet;  // reason given when there is no attribution
     std::string noIdentityDetail;
     int nextOrdinal = 0;
+    bool metadata = false;  // ImageDetail::Metadata
 };
+
+/** Inline images keep no dictionary: only what the painted image proves is Known, everything else says why not. */
+void fillInlineMetadata(ImageResource* r, const RawImageInfo& raw) {
+    const MetaReason gone = MetaReason::InlineDictionaryDiscarded;
+    r->generation = Meta<int>::unavailable(MetaReason::NotApplicable, "inline images are not indirect objects");
+    r->components = Meta<int>::known(raw.comps);
+    r->colorSpaceDetail = Meta<std::string>::unavailable(gone);
+    r->filterChainAsWritten = Meta<std::vector<std::string>>::unavailable(gone);
+    r->filterParms = Meta<std::vector<std::string>>::unavailable(gone);
+    r->encoding = Meta<std::string>::unavailable(gone);
+    r->encodedBytes = Meta<long long>::unavailable(gone);
+    r->decodeArray = Meta<bool>::unavailable(gone);
+    r->decodeValues = Meta<std::vector<double>>::unavailable(gone);
+    r->renderingIntent = Meta<std::string>::unavailable(gone);
+    r->interpolate = Meta<bool>::known(raw.interpolate != 0);
+    r->decodedBytes = imgmeta::decodedImageBytes(raw.width, raw.height, raw.bpc, raw.comps);
+    if (raw.imagemask) {
+        r->mask = Meta<MaskKind>::known(MaskKind::Stencil);
+        r->maskDetail = Meta<std::string>::known("the image itself is an image mask");
+    } else {
+        // The inline-image syntax has no /Mask or /SMask key at all (PDF 32000-1 8.9.7): the absence is by definition.
+        r->mask = Meta<MaskKind>::absent();
+        r->maskDetail = Meta<std::string>::known("inline images cannot carry /Mask or /SMask");
+    }
+    const Meta<int> na = Meta<int>::unavailable(MetaReason::NotApplicable);
+    r->maskWidthPx = r->maskHeightPx = r->maskBitsPerComponent = na;
+    r->matte = Meta<bool>::unavailable(MetaReason::NotApplicable);
+}
 
 /** True while MuPDF is inside a tile container (fz_begin_tile: a pattern drawn as a repeated tile). */
 bool deviceInTile(const fz_device* dev) {
@@ -726,8 +765,10 @@ void addResource(ImageScanState* is, const ImageObservation& o, const imgid::Att
         r.colorSpaceName = Meta<std::string>::absent();  // stencil masks have no colour space
         r.colorSpaceKind = Meta<ColorSpaceKind>::absent();
     }
-    if (o.origin == ImageOrigin::Inline)
+    if (o.origin == ImageOrigin::Inline) {
         r.filterChain = Meta<std::vector<std::string>>::unavailable(MetaReason::InlineDictionaryDiscarded);
+        if (is->metadata) fillInlineMetadata(&r, raw);
+    }
     // Everything else (filters, encoding, masks, flags, sizes) is Phase 7.3: left Unavailable(NotReadYet).
     is->out->resources.push_back(std::move(r));
 }
@@ -882,6 +923,27 @@ bool captureObjColor(fz_context* ctx, fz_colorspace* cs, const float* color, Obj
     return true;
 }
 
+bool PdfSeparationEngine::describeImageObject(int xref, ImageResource* out, std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!out) {
+        if (error) *error = "Null output.";
+        return false;
+    }
+    if (!ctx_ || !doc_) {
+        if (error) *error = "No document is loaded.";
+        return false;
+    }
+    std::vector<ImageResource> one(1);
+    one[0].key = xobjectKey(xref);
+    one[0].origin = ImageOrigin::XObject;
+    one[0].xref = xref;
+    MetadataDiagnostics diag;
+    imgmeta::completeResources(static_cast<fz_context*>(ctx_), static_cast<fz_document*>(doc_), nullptr, &one, &diag);
+    *out = std::move(one[0]);
+    if (error) error->clear();
+    return true;
+}
+
 bool PdfSeparationEngine::scanObjects(int pageIndex, PageObjects* out, std::string* error) {
     return scanObjects(pageIndex, ScanOptions(), out, nullptr, error);
 }
@@ -918,7 +980,8 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
         imageState->out = &imageResult;
         imageState->pageIndex = pageIndex;
         state.img = imageState.get();
-        if (detail == ImageDetail::Identity) {
+        imageState->metadata = detail == ImageDetail::Metadata;
+        if (detail == ImageDetail::Identity || detail == ImageDetail::Metadata) {
             const imgid::Capability cap = imgid::ensureCapability(ctx);  // once per process; no fz_try here
             if (cap.state == imgid::CapabilityState::Available) {
                 adapter.reset(new imgid::AdapterState(pageIndex));
@@ -965,6 +1028,15 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
     result.pageIndex = pageIndex;
     result.pageWidthPt = widthPt;
     result.pageHeightPt = heightPt;
+    if (detail == ImageDetail::Metadata) {
+        if (imageResult.identity == IdentityStatus::Verified) {
+            if (!metaCache_) metaCache_.reset(new imgmeta::MetadataCache());
+            imgmeta::completeResources(ctx, doc, metaCache_.get(), &imageResult.resources, &imageResult.metadataDiagnostics);
+            imageResult.metadata = MetadataStatus::Read;
+        } else {
+            imageResult.metadata = MetadataStatus::Unavailable;  // no verified identity: no resource to describe
+        }
+    }
     if (state.failed) result.truncated = true;
     *out = std::move(result);
     if (images && detail != ImageDetail::None) *images = std::move(imageResult);

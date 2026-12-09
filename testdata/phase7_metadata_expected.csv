@@ -1,0 +1,61 @@
+case,page,xref,painted,gen,w,h,bpc,n,csd,filt,asw,parms,enc,len,dec,mask,mw,mh,mbpc,matte,interp,dca,dcv,intent,note
+filters-three-abbreviated,0,3,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,K:[ASCIIHexDecode|ASCII85Decode|FlateDecode],K:[AHx|A85|Fl],K:[||],K:raw,K:993,K:768,A,,,,,A,A,A,A,three generic filters written with their abbreviations; order preserved
+filters-parms-array-null-first,1,6,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,K:[ASCIIHexDecode|FlateDecode],K:[ASCIIHexDecode|FlateDecode],K:[|Predictor=1;Colors=3;Columns=16],K:raw,K:791,K:768,A,,,,,A,A,A,A,DecodeParms array with a null entry for the first filter
+filters-single-with-parms-dict,2,9,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,K:[FlateDecode],K:[FlateDecode],K:[Predictor=1;Colors=3;BitsPerComponent=8;Columns=16],K:raw,K:395,K:768,A,,,,,A,A,A,A,
+filters-hex-then-dct,3,12,1,K:0,K:8,K:8,K:8,K:3,K:DeviceRGB,K:[ASCIIHexDecode|DCTDecode],K:[AHx|DCT],K:[|],K:jpeg,K:1287,K:192,A,,,,,A,A,A,A,"DCT behind ASCIIHex: codec class jpeg, quality is never inferred"
+dct-interpolate-intent,4,15,1,K:0,K:8,K:8,K:8,K:3,K:DeviceRGB,K:[DCTDecode],K:[DCTDecode],K:[],K:jpeg,K:643,K:192,A,,,,,K:true,A,A,K:RelativeColorimetric,
+ccitt-dictionary-only,5,18,?,K:0,K:16,K:16,K:1,K:1,K:DeviceGray,K:[CCITTFaxDecode],K:[CCITTFaxDecode],K:[Columns=16;K=-1;Rows=16;BlackIs1=true],K:ccitt,K:4,K:32,A,,,,,,,,,placeholder stream: dictionary reader only; CCITT decoding is NOT tested
+jbig2-dictionary-only,6,22,?,K:0,K:16,K:16,K:1,K:1,K:DeviceGray,K:[JBIG2Decode],,K:[JBIG2Globals=obj 21],K:jbig2,K:4,K:32,A,,,,,,,,,placeholder stream: dictionary reader only; JBIG2 decoding is NOT tested
+jpx-no-colorspace-no-bpc,7,25,?,K:0,K:16,K:16,S,S,S,K:[JPXDecode],,,K:jpx,K:8,S,A,,,,,,,,,placeholder stream: JPX components/depth live in the codestream and are Unsupported
+jpx-smaskindata,8,28,?,,,,,,,,,,K:jpx,,,K:SoftMaskInData,S,S,S,,,,,,"alpha inside the JPX data: kind known, size Unsupported"
+cs-iccbased-rgb,9,32,?,K:0,K:16,K:16,K:8,K:3,"K:ICCBased(N=3, Alternate=DeviceRGB)",A,A,A,K:raw,K:768,K:768,A,,,,,A,A,A,A,the profile bytes are a placeholder; only /N and /Alternate are read (and MuPDF falls back to the alternate)
+cs-iccbased-gray,10,36,?,K:0,,,,K:1,"K:ICCBased(N=1, Alternate=DeviceGray)",,,,,,K:256,A,,,,,,,,,
+cs-devicen-2,11,40,?,K:0,,,,K:2,"K:DeviceN(n=2, alt=DeviceCMYK)",,,,,,K:512,A,,,,,,,,,
+decode-gray-1bit-inverted,12,43,1,K:0,,,K:1,K:1,K:DeviceGray,,,,,,K:32,A,,,,,,K:true,K:[1 0],,
+mask-soft-4x4-with-matte,13,47,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,A,A,A,K:raw,K:768,K:768,K:SoftMask,K:4,K:4,K:8,S,A,A,A,A,soft mask with its own size; /Matte is present and not interpreted
+mask-soft-larger-than-image,14,51,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,A,A,A,K:raw,,K:768,K:SoftMask,K:32,K:32,K:8,A,A,A,A,A,mask dimensions are independent of the base image
+mask-explicit,15,55,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,A,A,A,K:raw,,K:768,K:ExplicitMask,K:8,K:8,K:1,,A,A,A,A,
+mask-colorkey-rgb,16,58,1,K:0,K:16,K:16,K:8,K:3,K:DeviceRGB,A,A,A,K:raw,,K:768,K:ColorKey,U,U,U,,A,A,A,A,
+mask-colorkey-gray,17,61,1,,,,,K:1,,,,,,,,K:ColorKey,,,,,,,,,
+stencil-decode-interpolate,18,64,1,K:0,K:8,K:8,K:1,K:1,A,A,,,,,K:8,K:Stencil,,,,,K:true,K:true,K:[1 0],,
+generation-2,19,67,1,K:2,K:16,K:16,K:8,K:3,K:DeviceRGB,A,A,A,K:raw,,K:768,A,,,,,A,A,A,A,object written with generation 2 and referenced as 'N 2 R'
+bad-filter-non-name-entry,20,70,?,,,,,,,M,M,U,M,,,,,,,,,,,,
+bad-filter-wrong-type,21,73,?,,,,,,,M,,,M,,,,,,,,,,,,a malformed /Filter is never reported as 'no compression'
+bad-filter-17-entries,22,76,?,,,,,,,M,,,M,,,,,,,,,,,,bounded chain length (16)
+filter-unknown-name,23,79,?,,,,,,,K:[FooDecode],,,S,,,,,,,,,,,,name reported verbatim; codec class Unsupported
+filter-crypt,24,82,?,,,,,,,K:[Crypt|FlateDecode],,,S,,,,,,,,,,,,
+bad-parms-dict-for-two-filters,25,85,?,,,,,,,K:[ASCIIHexDecode|FlateDecode],,M,,,,,,,,,,,,,
+bad-parms-wrong-type,26,88,?,,,,,,,K:[FlateDecode],,M,,,,,,,,,,,,,
+mask-circular-self,27,91,?,,,,,,,,,,,,,M,,,,,,,,,/SMask refers to the image itself
+mask-circular-pair-a,28,94,?,,,,,,,,,,,,,M,,,,,,,,,"A /SMask B, B /SMask A: the mask is read one hop, the loop is reported"
+mask-circular-pair-b,29,95,?,,,,,,,,,,,,,M,,,,,,,,,
+bad-mask-smask-not-a-reference,30,100,?,,,,,,,,,,,,,M,,,,,,,,,
+bad-mask-smask-direct-dictionary,31,103,?,,,,,,,,,,,,,M,,,,,,,,,
+bad-mask-colorkey-wrong-length,32,106,?,,,,,,,,,,,,,M,,,,,,,,,RGB needs 6 entries
+bad-mask-colorkey-non-integer,33,109,?,,,,,,,,,,,,,M,,,,,,,,,
+bad-width-missing,34,112,?,,M,,,,,,,,,,U,,,,,,,,,,
+bad-width-negative,35,115,?,,M,,,,,,,,,,U,,,,,,,,,,
+bad-width-real,36,118,?,,M,,,,,,,,,,,,,,,,,,,,
+bad-bpc-missing,37,121,?,,,,M,,,,,,,,U,,,,,,,,,,
+bad-bpc-wrong-type,38,124,?,,,,M,,,,,,,,,,,,,,,,,,
+bad-bpc-7,39,127,?,,,,M,,,,,,,,U,,,,,,,,,,
+bad-no-colorspace,40,130,?,,,,,M,M,,,,,,U,,,,,,,,,,
+bad-colorspace-unresolved-name,41,133,?,,,,,M,M,,,,,,,,,,,,,,,,an image XObject cannot name a resource colour space
+bad-colorspace-pattern,42,136,?,,,,,M,M,,,,,,,,,,,,,,,,
+bad-colorspace-icc-without-N,43,140,?,,,,,M,M,,,,,,,,,,,,,,,,
+bad-colorspace-icc-N-2,44,144,?,,,,,M,M,,,,,,,,,,,,,,,,
+bad-colorspace-indexed-hival-300,45,147,?,,,,,M,M,,,,,,,,,,,,,,,,
+cycle-colorspace-indexed-base-is-itself,46,151,?,,,,,M,M,,,,,,,,,,,,,,,,recursion bounded at depth 4
+cycle-icc-alternate-is-itself,47,155,?,,,,,K:3,"K:ICCBased(N=3, Alternate=ICCBased(N=3, Alternate=ICCBased(N=3, Alternate=ICCBased(N=3, Alternate=ICCBased(N=3, Alternate=invalid)))))",,,,,,,,,,,,,,,,the alternate loop is followed to the depth bound (4 further levels) and then cut; N stays known
+bad-length-wrong-type,48,158,?,,,,,,,,,,,M,,,,,,,,,,,
+bad-length-negative,49,161,?,,,,,,,,,,,M,,,,,,,,,,,
+bad-decode-wrong-length,50,164,?,,,,,,,,,,,,,,,,,,,M,M,,
+bad-decode-non-numeric,51,167,?,,,,,,,,,,,,,,,,,,,M,M,,
+bad-decode-34-numbers,52,170,?,,,,,,,,,,,,,,,,,,,M,M,,bounded at 32 values
+bad-interpolate-wrong-type,53,173,?,,,,,,,,,,,,,,,,,,M,,,,
+bad-intent-wrong-type,54,176,?,,,,,,,,,,,,,,,,,,,,,M,
+size-overflow-int32max-squared,55,179,?,,K:2147483647,K:2147483647,,,,,,,,,M,,,,,,,,,,"product overflows 63 bits: Malformed, never computed in wrap-around"
+size-declared-10-gigabytes,56,182,?,,K:100000,K:100000,,K:1,,,,,,K:16,K:10000000000,,,,,,,,,,"huge declared size with 16 bytes of data: read as numbers only, nothing is allocated"
+length-int64-max,57,185,?,,,,,,,,,,,K:9223372036854775807,,,,,,,,,,,"declared, not verified"
+not-an-image-form,-1,188,n/a,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,describe-only: not an image stream
+not-a-stream-dictionary,-1,189,n/a,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,U,describe-only: not an image stream

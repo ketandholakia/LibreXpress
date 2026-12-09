@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -10,6 +11,10 @@ namespace pdffix {
 struct PageObjects;
 struct PageGeometry;  // see ObjectModel.h
 struct ScanOptions;   // see ImageInspection.h
+struct ImageResource;
+namespace imgmeta {
+struct MetadataCache;  // see ImageMetadataReader.h
+}
 struct PageImageScan;
 
 /** The five plate families LibreXpress understands. Mirrors `InkKind` on the Kotlin side. */
@@ -159,6 +164,16 @@ public:
     /** Page boxes (Trim / Bleed) and fonts of a PDF page. Implemented in PageGeometry.cpp. */
     bool pageGeometry(int pageIndex, PageGeometry* out, std::string* error);
 
+    /**
+     * Declared metadata of one image XObject by object number, without painting it (Phase 7.3). Works for objects that
+     * are not images or not streams: every field is then Unavailable with the reason. Never cached, never decodes
+     * pixels. Intended for tests and for the 7.4 inventory of resources that no page paints.
+     */
+    bool describeImageObject(int xref, ImageResource* out, std::string* error);
+
+    /** Number of image XObject resources whose metadata is cached for the loaded document (Phase 7.3; tests). */
+    size_t imageMetadataCacheEntries() const;
+
     static constexpr int kMaxRasterWidth = 4096;
 
 private:
@@ -179,6 +194,8 @@ private:
     void* doc_ = nullptr;  // fz_document*
     CachedRaster baseRaster_;
     CachedRaster regionRaster_;
+    /** Image resource metadata of the loaded document; cleared on load/close (Phase 7.3). Guarded by mutex_. */
+    std::unique_ptr<imgmeta::MetadataCache> metaCache_;
 };
 
 }  // namespace pdffix

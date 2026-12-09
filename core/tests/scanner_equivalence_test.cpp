@@ -72,6 +72,7 @@ std::vector<fs::path> inputSet() {
         if (e.path().extension() != ".pdf") continue;
         const std::string name = e.path().filename().string();
         if (name == "phase7_perf_images.pdf") continue;  // git-ignored timing fixture
+        if (name == "phase7_metadata.pdf") continue;     // Phase 7.3 fixture: compared separately, the 63-file baseline stays untouched
         if (name.find(".out.") != std::string::npos || name.find("_recolored") != std::string::npos) continue;
         files.push_back(e.path());
     }
@@ -145,6 +146,15 @@ void checkImages(const std::string& name, int page, ImageDetail detail, PdfSepar
     const std::string at = name + " page " + std::to_string(page) + " [" + imageDetailName(detail) + "]";
     check(im.detail == detail && im.pageIndex == page, at + ": scan header");
     if (detail == ImageDetail::Geometry) check(im.identity == IdentityStatus::NotRequested, at + ": geometry requests no identity");
+    if (detail == ImageDetail::Metadata) {
+        check(im.identity == IdentityStatus::Verified || im.identity == IdentityStatus::Degraded, at + ": identity status");
+        check((im.identity == IdentityStatus::Verified) == (im.metadata == MetadataStatus::Read), at + ": metadata Read exactly when identity is Verified");
+        check(im.identity == IdentityStatus::Verified || im.metadata == MetadataStatus::Unavailable, at + ": no metadata without identity");
+        if (im.identity == IdentityStatus::Degraded) ++g_mode.degradedPages;
+        if (im.identity == IdentityStatus::Verified) ++g_mode.verifiedPages;
+        g_mode.unattributed += im.diagnostics.unattributed;
+        for (const ImageResource& r : im.resources) check(r.origin == ImageOrigin::XObject || !r.xref, at + ": inline resources carry no object number");
+    }
     if (detail == ImageDetail::Identity) {
         check(im.identity == IdentityStatus::Verified || im.identity == IdentityStatus::Degraded, at + ": identity status");
         if (im.identity == IdentityStatus::Degraded) ++g_mode.degradedPages;
@@ -317,23 +327,45 @@ int checkBaseline(ImageDetail detail) {
     return 0;
 }
 
+/** Phase 7.3 fixture (58 pages of malformed and unusual images): every mode must produce PageObjects identical to
+ *  the plain scan, page by page. It is not in the 63-file baseline on purpose. */
+void checkMetadataFixture() {
+    const fs::path p = fs::path(PDFFIX_TESTDATA_DIR) / "phase7_metadata.pdf";
+    const FileRecord ref = scanFile(p, nullptr, ImageDetail::None);
+    check(!ref.openFailed && ref.pages.size() == 58, "phase7_metadata.pdf opens with 58 pages");
+    long probes = 0;
+    for (ImageDetail d : {ImageDetail::Geometry, ImageDetail::Identity, ImageDetail::Metadata}) {
+        g_mode = ModeStats();
+        const FileRecord got = scanFile(p, nullptr, d);
+        check(got.pages.size() == ref.pages.size(), "phase7_metadata.pdf: page count");
+        int same = 0;
+        for (size_t i = 0; i < std::min(got.pages.size(), ref.pages.size()); ++i)
+            same += got.pages[i].ok == ref.pages[i].ok && got.pages[i].objects == ref.pages[i].objects && got.pages[i].digest == ref.pages[i].digest;
+        check(same == static_cast<int>(ref.pages.size()), std::string("phase7_metadata.pdf [") + imageDetailName(d) + "]: PageObjects identical to the plain scan on every page (" +
+                                                              std::to_string(same) + "/" + std::to_string(ref.pages.size()) + ")");
+        probes += g_mode.hitProbes;
+    }
+    std::printf("-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, %ld hit probes\n", probes);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "write-baseline") == 0) return writeBaseline(argv[2]);
-    for (ImageDetail d : {ImageDetail::None, ImageDetail::Geometry, ImageDetail::Identity}) {
+    for (ImageDetail d : {ImageDetail::None, ImageDetail::Geometry, ImageDetail::Identity, ImageDetail::Metadata}) {
         g_mode = ModeStats();
         checkBaseline(d);
         if (d == ImageDetail::None) continue;
         std::printf("   observations %ld (selectable %ld, keyed %ld), hit probes %ld", g_mode.observations, g_mode.selectable,
                     g_mode.keyed, g_mode.hitProbes);
-        if (d == ImageDetail::Identity)
+        if (d == ImageDetail::Identity || d == ImageDetail::Metadata)
             std::printf(", pages verified %ld / degraded %ld, unattributed callbacks %ld", g_mode.verifiedPages,
                         g_mode.degradedPages, g_mode.unattributed);
         std::printf("\n   dispositions:");
         for (const auto& kv : g_mode.dispositions) std::printf(" %s=%ld", kv.first.c_str(), kv.second);
         std::printf("\n");
     }
+    checkMetadataFixture();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }
