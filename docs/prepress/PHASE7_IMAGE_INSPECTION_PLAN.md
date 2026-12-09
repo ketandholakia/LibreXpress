@@ -85,6 +85,7 @@ documentation only.
 10. **No silent overwrite of independent thresholds.** A single-value control must never
     rewrite limits the user configured separately. If the single control stays, it changes only
     limits equal to its previous value, or it is replaced by three controls; chosen in 7.5.
+    *(Resolved in 7.1: replaced by three controls, commit `fc3c425`.)*
 11. **Extra fixtures** (§8 additions): page `/UserUnit`; non-zero CropBox origin; near-singular
     transforms; locally scoped resource names (same name, different XObject in page vs. form);
     distinct XObjects with identical pixels; repeated inline images inside reusable forms.
@@ -618,7 +619,11 @@ Tests:
 
 ---
 
-## 12. Implementation stages (SUPERSEDED by the roadmap in §0B; kept for history)
+## 12. Implementation stages — ⚠ SUPERSEDED (historical numbering, do not use)
+
+> **Superseded by the normative roadmap in §0B.** The stage numbers below are the *original* proposal and do
+> **not** match the current stages (e.g. "7.3 scanner extension" here is **7.2** in §0B; "7.2 geometry" here was
+> delivered in **7.1**). Kept only so that review comments on the original plan remain traceable.
 
 | Stage | Content |
 |---|---|

@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QDockWidget>
 #include <QElapsedTimer>
+#include <QFormLayout>
 #include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
@@ -392,6 +393,59 @@ void testPreflightPanelUnit() {
               ppiUnchanged(350, 250, 800));
         CHECK(limitSignals == 6);  // the coarse signal still fires once per user edit
         CHECK(panel.limits().profileValue(F::MinBleedPt) == 5.0 * 72.0 / 25.4);
+
+        // Phase 7.2 stage A: layout of the limit rows (incl. the three resolution controls) in Light and Dark at
+        // the supported dock widths. Every label shows its full text, every field lies inside the panel and is at
+        // least as wide as its minimum size hint, labels never overlap fields, rows never overlap.
+        // Optional PNGs of the Limits section: set LX_PHASE7_GRAB_DIR.
+        const QString grabDir = qEnvironmentVariable("LX_PHASE7_GRAB_DIR");
+        CollapsibleSection* limitsSec = nullptr;
+        for (auto* s : panel.findChildren<CollapsibleSection*>())
+            if (s->isAncestorOf(colorSpin)) limitsSec = s;
+        CHECK(limitsSec != nullptr);
+        if (limitsSec) limitsSec->setExpanded(true, false);
+        QFormLayout* form = nullptr;
+        for (auto* f : panel.findChildren<QFormLayout*>())
+            if (f->indexOf(colorSpin) >= 0) form = f;
+        CHECK(form != nullptr);
+        auto& themeMgr = ThemeManager::instance();
+        const int signalsBefore = limitSignals;
+        for (ThemeMode m : {ThemeMode::Light, ThemeMode::Dark}) {
+            themeMgr.setThemeMode(m, false);
+            for (int w : {260, 300, 340, 400}) {
+                panel.resize(w, 900);
+                panel.show();
+                QApplication::processEvents();
+                const QString tag = QStringLiteral("%1 %2px").arg(m == ThemeMode::Light ? "Light" : "Dark").arg(w);
+                QVector<QRect> rows;
+                for (QAbstractSpinBox* s : panel.findChildren<QAbstractSpinBox*>()) {
+                    if (!s->isVisible()) continue;
+                    const QRect r(s->mapTo(&panel, QPoint(0, 0)), s->size());
+                    CHECK_MSG(r.left() >= 0 && r.right() <= panel.width(), qPrintable(tag));
+                    CHECK_MSG(s->width() >= s->minimumSizeHint().width(), qPrintable(tag));
+                    auto* l = form ? qobject_cast<QLabel*>(form->labelForField(s)) : nullptr;
+                    if (l) {
+                        const QRect lr(l->mapTo(&panel, QPoint(0, 0)), l->size());
+                        CHECK_MSG(l->width() >= l->sizeHint().width() && lr.left() >= 0,
+                                  qPrintable(tag + QStringLiteral(" label clipped: ") + l->text()));
+                        CHECK_MSG(lr.right() < r.left(), qPrintable(tag + QStringLiteral(" label/field overlap: ") + l->text()));
+                    }
+                    for (const QRect& other : rows) CHECK_MSG(!other.intersects(r), qPrintable(tag + QStringLiteral(" rows overlap")));
+                    rows.push_back(r);
+                }
+                CHECK_MSG(rows.size() >= 7, qPrintable(tag));
+                if (!grabDir.isEmpty() && limitsSec) {
+                    QDir(grabDir).mkpath(QStringLiteral("."));
+                    panel.grab(QRect(QPoint(0, 0), QSize(w, limitsSec->mapTo(&panel, QPoint(0, 0)).y() + limitsSec->height())))
+                        .save(QDir(grabDir).filePath(QStringLiteral("preflight_limits_%1_%2.png")
+                                                         .arg(m == ThemeMode::Light ? "light" : "dark").arg(w)));
+                }
+            }
+        }
+        themeMgr.setThemeMode(ThemeMode::Light, false);
+        CHECK(limitSignals == signalsBefore);  // theme / width changes emit nothing ...
+        CHECK(ppiUnchanged(350, 250, 800));    // ... and keep the independent thresholds
+        panel.resize(320, 700);
     }
 
     verifyResponsiveWidths(&panel, "PreflightPanel");
