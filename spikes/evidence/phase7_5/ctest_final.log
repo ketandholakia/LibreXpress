@@ -1,0 +1,45 @@
+Test project D:/ketan/github/pdffix_phase7/build
+      Start  1: core_test
+ 1/20 Test  #1: core_test ........................   Passed    0.76 sec
+      Start  2: render_golden_test
+ 2/20 Test  #2: render_golden_test ...............   Passed    0.57 sec
+      Start  3: image_inspection_test
+ 3/20 Test  #3: image_inspection_test ............   Passed    0.23 sec
+      Start  4: scanner_equivalence_test
+ 4/20 Test  #4: scanner_equivalence_test .........   Passed    1.44 sec
+      Start  5: image_identity_test
+ 5/20 Test  #5: image_identity_test ..............   Passed    0.60 sec
+      Start  6: image_metadata_test
+ 6/20 Test  #6: image_metadata_test ..............   Passed    0.84 sec
+      Start  7: image_inventory_test
+ 7/20 Test  #7: image_inventory_test .............   Passed    0.28 sec
+      Start  8: image_preflight_test
+ 8/20 Test  #8: image_preflight_test .............   Passed    0.03 sec
+      Start  9: settings_migration_test
+ 9/20 Test  #9: settings_migration_test ..........   Passed    0.05 sec
+      Start 10: about_info_test
+10/20 Test #10: about_info_test ..................   Passed    0.02 sec
+      Start 11: splash_test
+11/20 Test #11: splash_test ......................   Passed    0.11 sec
+      Start 12: ui_smoke_test
+12/20 Test #12: ui_smoke_test ....................   Passed   14.48 sec
+      Start 13: theme_test
+13/20 Test #13: theme_test .......................   Passed    4.87 sec
+      Start 14: icons_test
+14/20 Test #14: icons_test .......................   Passed    0.07 sec
+      Start 15: segmented_control_test
+15/20 Test #15: segmented_control_test ...........   Passed    2.73 sec
+      Start 16: panels_test
+16/20 Test #16: panels_test ......................   Passed    2.10 sec
+      Start 17: workspace_test
+17/20 Test #17: workspace_test ...................   Passed    2.08 sec
+      Start 18: workspace_layout_test
+18/20 Test #18: workspace_layout_test ............   Passed    6.34 sec
+      Start 19: screen_geometry_test
+19/20 Test #19: screen_geometry_test .............   Passed    0.03 sec
+      Start 20: accessibility_test
+20/20 Test #20: accessibility_test ...............   Passed    0.66 sec
+
+100% tests passed out of 20
+
+Total Test time (real) =  38.32 sec
