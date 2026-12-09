@@ -113,6 +113,13 @@ if(PDFFIX_BUILD_TESTS)
     target_compile_definitions(render_golden_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME render_golden_test COMMAND render_golden_test)
     if(PDFFIX_HAVE_MUPDF)
+        add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
+        target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
+        # Must match the defines libzxing was built with (platform/win32/libzxing.vcxproj); otherwise the
+        # Barcode/Result classes have a different layout here than in the library and ReadBarcodes corrupts memory.
+        target_compile_definitions(phase5_barcode_spike PRIVATE
+            ZXING_HAS_CHAR8 ZXING_USE_ZINT ZXING_EXPERIMENTAL_API ZINT_NO_PNG)
+        target_link_libraries(phase5_barcode_spike PRIVATE pdffix_core)
         add_executable(phase3_spike spikes/phase3_spike.cpp)
         target_link_libraries(phase3_spike PRIVATE pdffix_core)
         add_executable(phase4_bleed_spike spikes/phase4_bleed_spike.cpp)
