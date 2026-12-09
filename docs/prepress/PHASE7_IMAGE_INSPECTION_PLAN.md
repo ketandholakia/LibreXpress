@@ -1,7 +1,9 @@
 # Phase 7 — Production image inspection and effective resolution (PLAN, for review)
 
-Status: **plan only — not approved, nothing implemented.** Branch `phase7-image-inspection`,
-created from the stable baseline `main` = `39ed588`. Written 2026-12-09.
+Status: **approved with amendments (2026-12-09); only Phase 7.0 — the feasibility spikes — is
+authorized.** Nothing else is implemented. Branch `phase7-image-inspection`, created from the
+stable baseline `main` = `39ed588`; original plan commit `2cb2872`. Where §0A conflicts with a
+later section, **§0A wins**.
 
 This plan follows the conventions of `docs/ui-modernization/` (one notes file per phase,
 verified facts kept apart from assumptions, every stage gated on the full CTest suite and the
@@ -28,6 +30,108 @@ verified facts kept apart from assumptions, every stage gated on the full CTest 
 
 No full rebuild was run for this plan: the promotion was documentation-only, and the plan adds
 documentation only.
+
+
+---
+
+## 0A. Approved decisions and required amendments (normative)
+
+### Approved decisions
+
+| Id | Decision | Approved | Conditions |
+|---|---|---|---|
+| D1 | Accept Option C if A and B both fail | **Yes** | Unavailable identity capabilities must be documented explicitly |
+| D2 | Low-res rules use worst-direction PPI | **Yes** | Only after numerical correctness, scanner equivalence and regression impact are validated; **no production rule is changed in the 7.0 spike** |
+| D3 | New rules enabled in built-in profiles | **No** | New rules stay disabled by default |
+| D4 | `image-mask-low-res` optional warning | **Yes** | Disabled by default |
+| D5 | Fifth native dockable Images panel, shown in Inspect | **Yes** | — |
+| D6 | Dedicated Qt-free `image_inspection_test` CTest target | **Yes** | — |
+
+### Amendments
+
+1. **Singular and near-singular transforms.** Includes two *non-zero but linearly dependent*
+   columns (`U ∥ V`). Classified, never silently averaged (§5.5).
+2. **Double precision.** All placement geometry is computed in `double` from the `float`
+   matrix (the conversion is exact). No `float` intermediate, no `S² − 4D²` closed form (§5.5).
+3. **Two different ratios, never conflated.**
+   `axisRatio = max(ppiU, ppiV) / min(ppiU, ppiV)` (ratio of image-axis densities) versus
+   `distortionRatio = σ₁ / σ₂` (principal, from singular values). They are equal for
+   orthogonal placements and differ for sheared ones. Both stored; UI/rules say which one.
+4. **Explicit Unknown/Unavailable states.** `ImageOrigin ∈ {XObject, Inline, Unknown}`;
+   `MaskKind ∈ {None, Stencil, ExplicitMask, ColorKey, SoftMask, SoftMaskInData, Unknown}`.
+   Every metadata field is `Known value | Unavailable(reason)`. Reasons are an enum
+   (`NotInFile`, `InlineDictionaryDiscarded`, `ResourceUnresolved`, `DecoderDeferred`,
+   `ParseError`, `NotApplicable`).
+5. **Missing metadata ≠ confirmed absence.** `MaskKind::None` is only stored when the
+   image dictionary was actually read and has no mask entries. If the dictionary could not be
+   read the value is `Unknown`, and the UI prints "Unknown", not "None".
+6. **Three reuse counts** per resource, always shown with their scope:
+   `placementsOnCurrentPage`, `placementsInDocument`, and `placementsInDocumentIsComplete`
+   (false whenever any page is in `incompletePages`, was cancelled, or was not scanned). A
+   document total from an incomplete inventory is labelled "at least N".
+7. **Generation validation.** Every inventory/scan job carries a `DocumentGeneration` token
+   (monotonic counter owned by `MainWindow`, bumped on open, close, reload, replace and
+   before/after-preview document swaps). A result whose token differs from the current one is
+   discarded and never applied to the UI.
+8. **No stale MuPDF references.** Inventory results are plain data (no `fz_image*`,
+   `pdf_obj*`, `fz_page*` escapes the scan). Anything holding a MuPDF reference during a scan
+   (kept images, resource dictionaries) is dropped inside the same job before the engine mutex
+   is released. A job must not touch the engine after its generation is superseded; the engine
+   mutex plus a cancel flag ensure close/replace waits for or cancels an in-flight job.
+9. **Profile compatibility.** Existing profile files (`minImagePpi`, `minColorImagePpi`,
+   `minGrayImagePpi`, `minBitmapImagePpi`) load and save exactly as before. Phase 7 *investigates*
+   (7.0 report item 13) exposing separate colour / gray / 1-bit limits in the Preflight panel.
+10. **No silent overwrite of independent thresholds.** A single-value control must never
+    rewrite limits the user configured separately. If the single control stays, it changes only
+    limits equal to its previous value, or it is replaced by three controls; chosen in 7.5.
+11. **Extra fixtures** (§8 additions): page `/UserUnit`; non-zero CropBox origin; near-singular
+    transforms; locally scoped resource names (same name, different XObject in page vs. form);
+    distinct XObjects with identical pixels; repeated inline images inside reusable forms.
+12. **Identity validated** inside nested forms, annotation appearances, tiling patterns, Type 3
+    glyph procedures, and optional-content layers (visible and hidden).
+13. **The full placement CTM is validated independently** — including orientation and
+    mirroring — by rendering marker-coloured corner pixels and checking where each marker
+    lands against the geometry predicted from the CTM, not by trusting the CTM's sign.
+14. **Placement geometry ≠ clipped visible bounds.** The placement parallelogram (from the CTM)
+    and the scanner's clipped AABB (`PageObject::x0..y1`) are separate fields and are never
+    substituted for one another. PPI uses placement geometry only.
+15. **23/23 golden hashes preserved**, as before.
+
+### §5.5 Numerical method (amended; supersedes the closed form in §5.2)
+
+All in `double`. Pixel→page Jacobian `J = [[p, q], [r, s]] = [[a/w, c/h], [b/w, d/h]]`.
+
+- Column norms `|U| = hypot(a,b)`, `|V| = hypot(c,d)` give `ppiU`, `ppiV` (unchanged semantics).
+- Singular values by the **stable form**:
+  `E=(p+s)/2, F=(p−s)/2, G=(r+q)/2, H=(r−q)/2, Q=hypot(E,H), R=hypot(F,G)`;
+  `σ₁ = Q + R` (no cancellation);
+  `σ₂ = |det J| / σ₁` with `det J = p·s − q·r` evaluated with an FMA-based
+  difference-of-products (`std::fma`) so near-singular `σ₂` keeps its relative accuracy.
+  (`Q − R` is **not** used: it cancels.)
+- `ppiMin = 72 / σ₁` (worst direction), `ppiMax = 72 / σ₂`.
+- Classification: `Invalid` (non-finite entry, `w`/`h` ≤ 0, or any column with `|·| = 0` and
+  area 0), `Collapsed` (`σ₂/σ₁ < 1e-9`: columns linearly dependent, image placed onto a
+  line — `ppiMin` is still valid, `ppiMax`/`distortionRatio` are reported as infinite/Unavailable,
+  placement has zero area), `NearSingular` (`σ₂/σ₁ < 1e-4`), `Normal`. Collapsed and Invalid
+  placements are listed but never raise low-resolution findings (they paint nothing visible).
+- Orthogonal fast path: when `|U·V| ≤ 1e-12·|U||V|`, `σ₁ = max(|U|/w, |V|/h)` and `σ₂ = min(|U|/w, |V|/h)` are taken from the
+  column norms directly so `ppiMin = min(ppiU, ppiV)` reproduces today's values bit-for-bit
+  at threshold boundaries.
+- Orientation/mirroring: `det(CTM)` sign in the scanner's y-down page space. Convention
+  (confirmed by 7.0 evidence): an unmirrored image has `det > 0` in the device CTM that reaches
+  `fill_image`, and the image's pixel (0,0) corner maps to `ctm·(0,0)` (MuPDF flips the PDF
+  matrix before calling the device; see the 7.0 report).
+
+**Sections superseded in part:** §5.2 formulas for `σ±`; §4 `MaskKind`/`ImageOrigin`
+(extended by amendment 4); §4 `Maybe<>` (becomes the three-state `Known/Unavailable(reason)`);
+§7 low-res messages (use worst-direction PPI only once D2's validation passes).
+
+### Phase 7.0 scope (authorized)
+
+Standalone experimental spikes S1 and S2, a numerical spike, scanner-equivalence and performance
+measurements, evidence under `spikes/evidence/phase7/`. **Not authorized yet:** production
+scanner/inventory changes, preflight rule changes, the Images panel, packaging changes.
+7.1 starts only after the 7.0 feasibility report is reviewed.
 
 ---
 
@@ -481,7 +585,7 @@ Tests:
 | 7.7 | Selection/highlight wiring in `MainWindow`; screenshots Light/Dark |
 | 7.8 | `PHASE7_NOTES.md`, user guide and developer guide updates, QA checklist rows |
 
-## 13. Decisions needed at review
+## 13. Decisions (resolved — see §0A)
 
 | Id | Question | Recommendation |
 |---|---|---|
