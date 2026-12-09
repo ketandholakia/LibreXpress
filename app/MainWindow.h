@@ -73,6 +73,10 @@ public:
     void setToolbarDisplayMode(librexpress::ui::ToolbarDisplayMode mode, bool persist = true);
     void ensureWorkspaceAccessible();
 
+    // Read-only state views used by the regression tests.
+    int selectedCountForTest() const { return static_cast<int>(selected_.size()); }
+    int findingsCountForTest() const { return static_cast<int>(findings_.size()); }
+
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;

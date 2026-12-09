@@ -8,24 +8,30 @@
 // Optional Phase 5 visual evidence capture when LX_PHASE5_GRAB_DIR is set.
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QListWidget>
 #include <QMainWindow>
+#include <QPushButton>
 #include <QSettings>
+#include <QSpinBox>
 #include <QToolBar>
 #include <QTreeWidget>
 
+#include <cmath>
 #include <cstdio>
 
 #include "MainWindow.h"
 #include "PageView.h"
 #include "ui/actions/ActionRegistry.h"
+#include "ui/dialogs/KeyboardShortcutsDialog.h"
 #include "ui/panels/FixupsPanel.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/PreflightPanel.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/widgets/StatusInfoBar.h"
 #include "ui/workspace/WorkspaceManager.h"
 
 namespace {
@@ -192,26 +198,72 @@ int main(int argc, char** argv) {
         if (!view || !inks || !seps || !objects || !preflight || !fixups) return 1;
         WorkspaceManager* wm = win.workspaceManager();
         CHECK(wm);
+        auto* preflightPanel = win.findChild<PreflightPanel*>();
+        auto* fixupsPanel = win.findChild<FixupsPanel*>();
+        auto* rasterCombo = win.findChild<QComboBox*>(QStringLiteral("rasterWidth"));
+        auto* pageSpin = win.findChild<QSpinBox*>(QStringLiteral("pageSpin"));
+        auto* convertSpots = win.findChild<QAction*>(QStringLiteral("actionConvertSpots"));
+        auto* beforeAct = win.findChild<QAction*>(QStringLiteral("actionBefore"));
+        auto* afterAct = win.findChild<QAction*>(QStringLiteral("actionAfter"));
+        auto* liveAct = win.findChild<QAction*>(QStringLiteral("actionLive"));
+        auto* profileCombo = win.findChild<QComboBox*>(QStringLiteral("profileCombo"));
+        auto* statusBar = win.findChild<StatusInfoBar*>();
+        CHECK(preflightPanel && fixupsPanel && rasterCombo && pageSpin && convertSpots &&
+              beforeAct && afterAct && liveAct && profileCombo && statusBar);
 
         win.openPath(kData + QStringLiteral("/cmyk_spot_test.pdf"));
         CHECK(waitFor([&] { return inks->topLevelItemCount() == 6 && view->hasImage(); }, 30000));
         settle(200);
 
-        // Capture document state to verify preservation across workspace switches.
-        auto* magenta = [&]() -> QTreeWidgetItem* {
-            for (int i = 0; i < inks->topLevelItemCount(); ++i) {
-                if (inks->topLevelItem(i)->text(0) == QStringLiteral("Magenta")) {
-                    return inks->topLevelItem(i);
-                }
-            }
-            return nullptr;
-        }();
-        CHECK(magenta);
-        if (magenta) magenta->setCheckState(1, Qt::Checked);  // solo Magenta
+        // --- Capture a comprehensive document/UI state snapshot ---------------------------
+        // Solo Magenta through the panel API (InkRowData state, no check-state columns).
+        auto* sepsPanel = win.findChild<SeparationsPanel*>();
+        CHECK(sepsPanel);
+        if (!sepsPanel) return 1;
+        int magentaRow = -1;
+        const QVector<InkRowData> initialRows = sepsPanel->inks();
+        for (int i = 0; i < initialRows.size(); ++i) {
+            if (initialRows[i].name == QStringLiteral("Magenta")) magentaRow = i;
+        }
+        CHECK(magentaRow >= 0);
+        sepsPanel->setRowSolo(magentaRow, true);
         settle(150);
-        const QList<QDockWidget*> beforeDocks = wm->docks();
+        CHECK(sepsPanel->inks()[magentaRow].solo && sepsPanel->inks()[magentaRow].visible);
 
-        // Inspect preset: Separations left; Objects+Preflight right, visible; Fix-ups hidden.
+        // Overlays: enable MediaBox in addition to the default TrimBox.
+        auto* sepsPanelForOverlays = win.findChild<SeparationsPanel*>();
+        CHECK(sepsPanelForOverlays);
+        if (sepsPanelForOverlays) sepsPanelForOverlays->overlaysSection()->setBoxChecked(0, true);
+        settle(80);
+        const int overlayCountBefore = view->overlays().size();
+
+        // Selection: activate the first "Colors on page" row to select multiple objects.
+        auto* objectsPanel = win.findChild<ObjectsPanel*>();
+        CHECK(objectsPanel);
+        if (objectsPanel && objectsPanel->colorCount() > 0) {
+            emit objectsPanel->colorActivated(0);
+            settle(80);
+        }
+        const qsizetype selectionBefore = win.selectedCountForTest();
+
+        // Pending rule: one conversion rule, live preview on, Before active.
+        convertSpots->trigger();
+        settle(80);
+        auto* rules = win.findChild<QListWidget*>(QStringLiteral("rulesList"));
+        CHECK(rules && rules->count() == 1);
+        CHECK(liveAct->isChecked() && beforeAct->isChecked());
+
+        const int rasterBefore = rasterCombo->currentIndex();
+        const double zoomBefore = view->zoom();
+        const int pageBefore = pageSpin->value();
+        const double tacBefore = preflightPanel->tacThresholdPercent();
+        const int findingsBefore = preflightPanel->totalFindingCount();
+        const QString proofBefore = statusBar->cmykProfileText();
+        const QString profileBefore = profileCombo->currentText();
+        const int preflightFindingsSnapshot = win.findingsCountForTest();
+        Q_UNUSED(preflightFindingsSnapshot);
+
+        // --- Preset switches must preserve every captured state value ---------------------
         wm->applyPreset(WorkspacePreset::Inspect);
         settle(120);
         CHECK(seps->isVisible() && objects->isVisible() && preflight->isVisible());
@@ -226,16 +278,31 @@ int main(int argc, char** argv) {
         CHECK(win.dockWidgetArea(fixups) == Qt::RightDockWidgetArea);
         CHECK(wm->activePreset() == WorkspacePreset::Fixups);
 
-        // Document state preserved across both switches: solo Magenta intact, 6 inks, page loaded.
+        // Full state-preservation verification across both switches.
         CHECK(inks->topLevelItemCount() == 6 && view->hasImage());
-        CHECK(magenta && magenta->checkState(1) == Qt::Checked);
+        {
+            const QVector<InkRowData> rowsNow = sepsPanel->inks();
+            CHECK(magentaRow < rowsNow.size());
+            CHECK(rowsNow[magentaRow].solo && rowsNow[magentaRow].visible);   // Solo intact
+            CHECK(rowsNow[magentaRow].coveragePercent ==
+                  initialRows[magentaRow].coveragePercent);                   // coverage intact
+        }
+        CHECK(view->overlays().size() == overlayCountBefore);               // overlays intact
+        CHECK(win.selectedCountForTest() == selectionBefore);               // selection intact
+        CHECK(rasterCombo->currentIndex() == rasterBefore);                 // raster intact
+        CHECK(std::fabs(view->zoom() - zoomBefore) < 1e-9);                 // zoom intact
+        CHECK(pageSpin->value() == pageBefore);                             // page intact
+        CHECK(std::fabs(preflightPanel->tacThresholdPercent() - tacBefore) < 1e-9);
+        CHECK(preflightPanel->totalFindingCount() == findingsBefore);       // findings intact
+        CHECK(statusBar->cmykProfileText() == proofBefore);                 // ICC proof intact
+        CHECK(profileCombo->currentText() == profileBefore);                // preflight profile
+        CHECK(rules->count() == 1);                                         // pending rule intact
+        CHECK(liveAct->isChecked() && beforeAct->isChecked());              // preview state intact
 
         // Focus preset hides everything but never writes layout settings.
         QSettings settings;
         settings.setValue(QString::fromLatin1(WorkspaceManager::kStateV3Key),
                           QByteArray("pre-focus-marker"));
-        const int generation = wm->activePreset() == WorkspacePreset::Fixups ? 0 : 0;
-        Q_UNUSED(generation);
         wm->applyPreset(WorkspacePreset::Focus);
         settle(100);
         CHECK(!seps->isVisible() && !objects->isVisible() && !preflight->isVisible() &&
@@ -243,6 +310,18 @@ int main(int argc, char** argv) {
         CHECK(wm->inFocusMode());
         CHECK(settings.value(QString::fromLatin1(WorkspaceManager::kStateV3Key)).toByteArray() ==
               QByteArray("pre-focus-marker"));  // Focus never overwrites saved layout
+        // Document state survives Focus mode too.
+        CHECK(inks->topLevelItemCount() == 6 && view->hasImage() && rules->count() == 1);
+
+        // Repeated Focus transitions stay reliable.
+        for (int i = 0; i < 4; ++i) {
+            wm->restorePrevious();
+            settle(60);
+            CHECK(!wm->inFocusMode());
+            wm->applyPreset(WorkspacePreset::Focus);
+            settle(60);
+            CHECK(wm->inFocusMode());
+        }
 
         // Restore previous returns to Fixups arrangement with docks visible again.
         wm->restorePrevious();
@@ -250,8 +329,12 @@ int main(int argc, char** argv) {
         CHECK(!wm->inFocusMode());
         CHECK(seps->isVisible() && fixups->isVisible());
         CHECK(wm->activePreset() == WorkspacePreset::Fixups);
-        CHECK(inks->topLevelItemCount() == 6 && magenta && magenta->checkState(1) == Qt::Checked);
-        Q_UNUSED(beforeDocks);
+        CHECK(inks->topLevelItemCount() == 6);
+        {
+            const QVector<InkRowData> rowsNow = sepsPanel->inks();
+            CHECK(magentaRow < rowsNow.size() && rowsNow[magentaRow].solo);
+        }
+        CHECK(rules->count() == 1);
 
         // Reset layout clears stateV3 and returns to Default.
         wm->resetLayout();
@@ -279,26 +362,135 @@ int main(int argc, char** argv) {
         CHECK(!wm->restorePersisted(&error));
         CHECK(seps->isVisible());
 
+        // Clean up the pending rule before screenshots.
+        for (auto* b : win.findChildren<QPushButton*>()) {
+            if (b->text() == QStringLiteral("Clear")) {
+                b->click();
+                break;
+            }
+        }
+        settle(100);
+
+        // --- Light and Dark preset screenshots (completes Phase 5 dark evidence) ----------
         if (!grabRoot.isEmpty()) {
             const QStringList presets = {QStringLiteral("default"), QStringLiteral("inspect"),
                                          QStringLiteral("fixups"), QStringLiteral("focus")};
             const QList<WorkspacePreset> values = {
                 WorkspacePreset::Default, WorkspacePreset::Inspect, WorkspacePreset::Fixups,
                 WorkspacePreset::Focus};
-            for (int i = 0; i < presets.size(); ++i) {
-                wm->applyPreset(values[i]);
-                settle(140);
-                QDir dir(QDir(grabRoot).filePath(QStringLiteral("phase5-light")));
+            for (bool isDark : {false, true}) {
+                const QString sub = isDark ? QStringLiteral("phase5-dark") : QStringLiteral("phase5-light");
+                theme.setThemeMode(isDark ? ThemeMode::Dark : ThemeMode::Light, false);
+                for (int i = 0; i < presets.size(); ++i) {
+                    wm->applyPreset(values[i]);
+                    settle(140);
+                    QDir dir(QDir(grabRoot).filePath(sub));
+                    dir.mkpath(QStringLiteral("."));
+                    win.grab().save(
+                        QDir(dir).filePath(QStringLiteral("workspace_%1.png").arg(presets[i])));
+                }
+                // Floating Separations panel with the active theme.
+                wm->applyPreset(WorkspacePreset::Default);
+                settle(100);
+                seps->setFloating(true);
+                seps->resize(420, 620);
+                settle(120);
+                QDir dir(QDir(grabRoot).filePath(sub));
                 dir.mkpath(QStringLiteral("."));
-                win.grab().save(QDir(dir).filePath(QStringLiteral("workspace_%1.png").arg(presets[i])));
+                seps->grab().save(QDir(dir).filePath(QStringLiteral("floating_panel.png")));
+                seps->setFloating(false);
+                win.addDockWidget(Qt::LeftDockWidgetArea, seps);
+                settle(80);
+
+                // Keyboard shortcut reference dialog with the active theme.
+                KeyboardShortcutsDialog shortcutsDialog(*win.actionRegistry(), &win);
+                shortcutsDialog.resize(640, 560);
+                shortcutsDialog.show();
+                settle(120);
+                shortcutsDialog.grab().save(
+                    QDir(dir).filePath(QStringLiteral("shortcuts_dialog.png")));
+                shortcutsDialog.close();
+                settle(60);
             }
+            theme.setThemeMode(ThemeMode::Light, false);
             wm->applyPreset(WorkspacePreset::Default);
+        }
+
+        // === Stress: repeated theme/workspace/dock/preview transitions ====================
+        {
+            QAction* sepAction = win.actionRegistry()->action(actions::kPanelsSeparations);
+            CHECK(sepAction);
+            const QList<WorkspacePreset> cycle = {
+                WorkspacePreset::Default, WorkspacePreset::Inspect, WorkspacePreset::Fixups,
+                WorkspacePreset::Focus};
+            for (int i = 0; i < 12; ++i) {
+                theme.setThemeMode(i % 2 == 0 ? ThemeMode::Light : ThemeMode::Dark, false);
+                wm->applyPreset(cycle[i % cycle.size()]);
+                settle(30);
+                if (i % 3 == 0) {
+                    seps->setFloating(!seps->isFloating());
+                    settle(30);
+                }
+                if (i % 4 == 0 && sepAction) {
+                    sepAction->setChecked(!sepAction->isChecked());
+                    settle(30);
+                }
+                QApplication::processEvents(QEventLoop::AllEvents, 10);
+            }
+            theme.setThemeMode(ThemeMode::Light, false);
+            seps->setFloating(false);
+            win.addDockWidget(Qt::LeftDockWidgetArea, seps);
+            if (sepAction) sepAction->setChecked(true);
+            wm->applyPreset(WorkspacePreset::Default);
+            settle(80);
+            // Sanity after stress: structure intact, document intact.
+            CHECK(wm->docks().size() == 4 && inks->topLevelItemCount() == 6 && view->hasImage());
+            CHECK(win.actionRegistry()->conflictingShortcuts().isEmpty());
         }
 
         settle(200);
     }
 
-    // === 3. stateV2 preservation + persistence round trip ===================================
+    // === 3. Focus-mode restart reliability ===================================================
+    // Exiting while Focus is active must not trap the user: on restart the persisted all-hidden
+    // layout restores, but ensureDocksAccessible() reopens the first tool dock.
+    {
+        QSettings().clear();
+        {
+            MainWindow win;
+            win.resize(1500, 900);
+            win.show();
+            settle(120);
+            auto* wm = win.workspaceManager();
+            CHECK(wm);
+            wm->applyPreset(WorkspacePreset::Focus);
+            settle(80);
+            CHECK(wm->inFocusMode());
+            wm->saveCurrentLayout();  // simulates closing the app while Focus is active
+        }
+        {
+            MainWindow win;
+            win.resize(1500, 900);
+            win.show();
+            settle(150);
+            auto* wm = win.workspaceManager();
+            CHECK(wm && wm->docks().size() == 4);
+            // Not trapped: at least one tool dock is visible again after restart.
+            bool anyVisible = false;
+            for (QDockWidget* d : wm->docks()) anyVisible = anyVisible || (d && d->isVisible());
+            CHECK(anyVisible);
+            // The saved layout can still be restored explicitly afterwards.
+            CHECK(wm->restorePersisted());
+            settle(80);
+            bool anyVisibleAfterRestore = false;
+            for (QDockWidget* d : wm->docks()) {
+                anyVisibleAfterRestore = anyVisibleAfterRestore || (d && d->isVisible());
+            }
+            CHECK(anyVisibleAfterRestore);
+        }
+    }
+
+    // === 4. stateV2 preservation + persistence round trip ===================================
     {
         QSettings().clear();
         QSettings settings;
