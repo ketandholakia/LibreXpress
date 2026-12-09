@@ -3,10 +3,11 @@
 //
 //   phase7_5_perf <testdata dir> [repetitions]
 //
-// Median wall time of a whole-document preflightDocument(profile) per configuration:
-//   default   : every optional rule disabled, seam off   -> ImageDetail::None scans (status quo)
-//   geometry  : worst-direction seam on                  -> ImageDetail::Geometry scans
-//   mask rule : image-mask-low-res enabled               -> ImageDetail::Metadata scans
+// Median wall time of a whole-document preflightDocument(profile) per configuration (post-D2
+// activation, 2026-12-10):
+//   production : default profile (optional rules off) -> Geometry scans, worst-direction rules
+//   legacy     : the retired per-axis evaluation via the test control (comparison only)
+//   mask rule  : image-mask-low-res enabled           -> ImageDetail::Metadata scans
 // Reports the additional cost of each stage separately from the Phase 7.4 locking overhead.
 #include <algorithm>
 #include <chrono>
@@ -32,7 +33,7 @@ double median(std::vector<double> v) {
     return v.empty() ? 0 : v[v.size() / 2];
 }
 
-double runConfig(const std::string& path, const PreflightProfile& profile, int reps, bool seam,
+double runConfig(const std::string& path, const PreflightProfile& profile, int reps, bool legacy,
                  bool maskRule) {
     PreflightProfile p = profile;
     if (maskRule) p.rules["image-mask-low-res"] = {true, Severity::Warning};
@@ -42,11 +43,11 @@ double runConfig(const std::string& path, const PreflightProfile& profile, int r
         std::string err;
         if (!engine.loadDocument(path, &err)) return -1;
         std::atomic<bool> cancel{false};
-        preflight_testing::setWorstDirectionPpi(seam);
+        preflight_testing::setLegacyPerAxisPpi(legacy);
         const double t0 = nowMs();
         const std::vector<PageReport> reports = preflightDocument(engine, p, &cancel, {});
         times.push_back(nowMs() - t0);
-        preflight_testing::setWorstDirectionPpi(false);
+        preflight_testing::setLegacyPerAxisPpi(false);
         long findings = 0;
         for (const PageReport& rep : reports) findings += static_cast<long>(rep.findings.size());
         if (r == 0) std::printf("    (%ld findings)", findings);

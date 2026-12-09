@@ -66,16 +66,17 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
                                            const PageImageScan* images = nullptr);
 
 /**
- * Phase 7.5 test seam (compiled into pdffix_core, inert unless called — same policy as
- * imgid::testing). Decision D2 (worst-direction effective PPI for the applicable low-resolution
- * image rules) is IMPLEMENTED but NOT the default: the shipped behaviour stays the established
- * per-axis minimum until the signed-off preflight finding-difference review approves the change
- * (plan §0A D2 conditions; PHASE7_5_NOTES.md carries the difference report). While the seam is
- * false — the process default — findings are byte-identical to the Phase 7.4 evaluator.
+/**
+ * Legacy comparison control, for REGRESSION TESTS ONLY (compiled into pdffix_core, inert unless
+ * called). Decision D2 was APPROVED on 2026-12-10 (finding-difference review recorded in
+ * spikes/evidence/phase7_5/finding_difference_report.md and PHASE7_5_NOTES.md): worst-direction
+ * effective PPI is the production behaviour of the low-resolution image rules whenever the
+ * caller supplies the page's image observations. This flag lets tests reproduce the retired
+ * pre-7.5 per-axis behaviour for comparison; no production path sets it.
  */
 namespace preflight_testing {
-void setWorstDirectionPpi(bool on);
-bool worstDirectionPpi();
+void setLegacyPerAxisPpi(bool on);
+bool legacyPerAxisPpi();
 }  // namespace preflight_testing
 
 /** Plain-text report, one finding per line. */

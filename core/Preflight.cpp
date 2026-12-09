@@ -131,13 +131,13 @@ std::string plural(size_t n, const char* one, const char* many) {
 
 namespace preflight_testing {
 namespace {
-std::atomic<bool>& worstDirectionFlag() {
+std::atomic<bool>& legacyPerAxisFlag() {
     static std::atomic<bool> flag{false};
     return flag;
 }
 }  // namespace
-void setWorstDirectionPpi(bool on) { worstDirectionFlag().store(on, std::memory_order_release); }
-bool worstDirectionPpi() { return worstDirectionFlag().load(std::memory_order_acquire); }
+void setLegacyPerAxisPpi(bool on) { legacyPerAxisFlag().store(on, std::memory_order_release); }
+bool legacyPerAxisPpi() { return legacyPerAxisFlag().load(std::memory_order_acquire); }
 }  // namespace preflight_testing
 
 const char* severityName(Severity severity) {
@@ -217,7 +217,13 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     // observation, so the map is unambiguous (enforced by validateInventory and the equivalence
     // tests).
     std::map<int, const PlacementGeometry*> geomById;
-    const bool useWorstDirection = preflight_testing::worstDirectionPpi() && images != nullptr;
+    // Decision D2, APPROVED 2026-12-10 (finding-difference review recorded in
+    // spikes/evidence/phase7_5/finding_difference_report.md): worst-direction evaluation is
+    // the production behaviour whenever the caller supplies the page's image observations.
+    // The retired per-axis behaviour remains available ONLY through the test control, and
+    // applies naturally to callers that pass no observations (their per-axis fields are the
+    // only data available; no fictional resolution is invented for them).
+    const bool useWorstDirection = images != nullptr && !preflight_testing::legacyPerAxisPpi();
     std::map<std::string, const ImageResource*> resByKey;
     if (images) {
         for (const ImageObservation& o : images->observations)
@@ -792,11 +798,12 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         report.pageIndex = i;
         PageObjects objects;
         auto start = Clock::now();
-        // Scan-mode selection (plan stage H): the plain scan (ImageDetail::None) is what every
-        // existing caller used. Observations are requested ONLY when an active rule needs
-        // verified placement geometry (worst-direction seam enabled) — never unconditionally.
-        bool needImageGeometry = preflight_testing::worstDirectionPpi();
-        if (needImageGeometry) {
+        // Scan-mode selection (stage H): the least expensive scan detail that supplies the
+        // active rules. The approved low-resolution rules evaluate worst-direction (D2,
+        // approved 2026-12-10), so they need verified placement geometry whenever enabled;
+        // with every image rule disabled the scan stays the inexpensive None mode.
+        bool needImageGeometry = false;
+        if (!needImageGeometry) {
             const auto color = profile.rules.find("low-res-image");
             const auto gray = profile.rules.find("low-res-image-gray");
             const auto bitmap = profile.rules.find("low-res-image-bitmap");

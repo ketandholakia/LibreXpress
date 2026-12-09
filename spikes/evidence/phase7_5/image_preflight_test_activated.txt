@@ -1,0 +1,14 @@
+image_preflight_test (Phase 7.5)
+-- seam
+-- worstdir
+-- thresholds
+-- fixture
+-- shear_fixture
+-- document
+-- profiles
+-- optional_rules
+-- mask_rule
+-- consistency
+-- production_optional_rules
+
+90 checks, 0 failures

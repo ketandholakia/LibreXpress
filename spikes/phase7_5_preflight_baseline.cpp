@@ -37,7 +37,7 @@
 #include "PreflightProfile.h"
 
 namespace pdffix::preflight_testing {
-void setWorstDirectionPpi(bool on);
+void setLegacyPerAxisPpi(bool on);
 }  // namespace preflight_testing
 
 using namespace pdffix;
@@ -92,7 +92,7 @@ std::string csvField(std::string v) {
     return out;
 }
 
-void captureDir(const std::string& dir, std::ostream& out, bool worstDir) {
+void captureDir(const std::string& dir, std::ostream& out, bool legacyMode) {
     std::vector<std::string> files;
     for (const auto& entry : std::filesystem::directory_iterator(dir))
         if (entry.is_regular_file() && entry.path().extension() == ".pdf")
@@ -110,9 +110,10 @@ void captureDir(const std::string& dir, std::ostream& out, bool worstDir) {
         }
         for (const ProfileTag& tag : profiles) {
           for (int p = 0; p < engine.pageCount(); ++p) {
-            // --worstdir: flip the decision-D2 seam for THIS page's evaluation so the diff
-            // against the pre-change baseline IS the finding-difference report (stage G).
-            pdffix::preflight_testing::setWorstDirectionPpi(worstDir);
+            // capture (production): Geometry observations accompany every page scan, exactly
+            // like the activated preflightDocument; capture-legacy forces the retired per-axis
+            // evaluation for regression comparison against the pre-activation baseline.
+            pdffix::preflight_testing::setLegacyPerAxisPpi(legacyMode);
                 PageObjects objects;
                 if (!engine.scanObjects(p, &objects, &err)) {
                     out << csvField(name) << "," << tag.tag << "," << (p + 1) << ",ERROR,," << csvField(err) << "\n";
@@ -121,15 +122,14 @@ void captureDir(const std::string& dir, std::ostream& out, bool worstDir) {
                 PageGeometry geometry;
                 const bool haveGeometry = engine.pageGeometry(p, &geometry, &err);
                 std::vector<PreflightFinding> findings;
-                if (worstDir) {
-                    // The D2 evaluation needs the page's verified placement geometry: scan with
-                    // ImageDetail::Geometry (PageObjects stay byte-identical; equivalence-gated).
+                if (!legacyMode) {
+                    // Production mirror: observations from a Geometry scan feed the evaluator.
                     PageObjects base = std::move(objects);
                     PageImageScan images;
                     ScanOptions options;
                     options.imageDetail = ImageDetail::Geometry;
                     if (!engine.scanObjects(p, options, &objects, &images, &err)) {
-                        pdffix::preflight_testing::setWorstDirectionPpi(false);
+                        pdffix::preflight_testing::setLegacyPerAxisPpi(false);
                         out << csvField(name) << "," << tag.tag << "," << (p + 1) << ",ERROR,," << csvField(err) << "\n";
                         continue;
                     }
@@ -143,7 +143,7 @@ void captureDir(const std::string& dir, std::ostream& out, bool worstDir) {
                                    ? runPreflight(objects, tag.profile.limits, haveGeometry ? &geometry : nullptr)
                                    : runPreflight(objects, tag.profile, haveGeometry ? &geometry : nullptr);
                 }
-                pdffix::preflight_testing::setWorstDirectionPpi(false);
+                pdffix::preflight_testing::setLegacyPerAxisPpi(false);
                 for (const PreflightFinding& f : findings) {
                     std::string ids;
                     std::vector<int> sorted = f.objectIds;
@@ -198,10 +198,10 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "not a directory: %s\n", dir.c_str());
         return 2;
     }
-    bool worstDir = false;
+    bool legacyMode = false;
     std::ostringstream csv;
-    if (mode == "capture-worstdir") worstDir = true;
-    captureDir(dir, csv, worstDir);
+    if (mode == "capture-legacy") legacyMode = true;
+    captureDir(dir, csv, legacyMode);
     if (mode == "capture" || mode == "capture-worstdir") {
         std::ofstream out(argv[3], std::ios::binary | std::ios::trunc);
         out << csv.str();

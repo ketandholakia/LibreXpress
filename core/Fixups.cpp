@@ -897,9 +897,15 @@ bool applyFixups(const std::string& input, const std::string& output,
             return count;
         };
         for (int page = 0; page < before.pageCount(); ++page) {
+            // Geometry observations accompany every verification scan: the approved worst-direction
+            // evaluation (decision D2) then applies EQUALLY to the before and after sides, so the
+            // comparison stays consistent while using the production preflight semantics.
             PageObjects oldObjects, newObjects;
-            if (!before.scanObjects(page, &oldObjects, &problem) ||
-                !after.scanObjects(page, &newObjects, &problem) ||
+            PageImageScan oldImages, newImages;
+            ScanOptions scanOptions;
+            scanOptions.imageDetail = ImageDetail::Geometry;
+            if (!before.scanObjects(page, scanOptions, &oldObjects, &oldImages, &problem) ||
+                !after.scanObjects(page, scanOptions, &newObjects, &newImages, &problem) ||
                 oldObjects.truncated || newObjects.truncated) {
                 cleanup();
                 return fail(problem.empty() ? "Object scan incomplete after Save As." : problem);
@@ -908,8 +914,8 @@ bool applyFixups(const std::string& input, const std::string& output,
                 mappedBefore += mappedObjects(oldObjects);
                 mappedAfter += mappedObjects(newObjects);
             } else {
-                beforeFindings += occurrences(runPreflight(oldObjects, profile), findingFor(entry.name));
-                afterFindings += occurrences(runPreflight(newObjects, profile), findingFor(entry.name));
+                beforeFindings += occurrences(runPreflight(oldObjects, profile, nullptr, nullptr, &oldImages), findingFor(entry.name));
+                afterFindings += occurrences(runPreflight(newObjects, profile, nullptr, nullptr, &newImages), findingFor(entry.name));
             }
             if (one.hairlines) {
                 std::vector<float> allowed;

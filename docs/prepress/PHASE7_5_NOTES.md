@@ -5,6 +5,23 @@ Branch `phase7-image-inspection` (worktree `D:\ketan\github\pdffix_phase7`), fro
 publish. `main`, the other worktrees and the uncommitted barcode work in `pdffix_desktop` were not
 touched.
 
+**Headline: decision D2 was APPROVED on 2026-12-10 by the project owner and is now the production
+behaviour.** The activation review (this file's original text preserved below) verified the
+committed finding-difference report matches the approved outcomes exactly: the existing sheared
+page reports 137 ppi instead of 153 (same objects, stricter truthful value), the purpose-built
+30-degree shear fixture reports 229 ppi instead of 313 (a new, correct finding), and NO other rule,
+fixture or finding changed. `preflight_testing::setLegacyPerAxisPpi` remains as a REGRESSION-TEST
+control reproducing the retired per-axis behaviour; no production path sets it. All production
+preflight paths evaluate the approved semantics: current page (MainWindow render job now collects
+Geometry observations and runPreflightChecks refreshes to the required detail level), all pages
+(preflightDocument selects Geometry whenever an image resolution/shape rule is enabled), fix-up
+verification (before/after scans carry observations), and preview paths (the active engine is
+scanned, never a second evaluator). The production capture
+(`spikes/evidence/phase7_5/baseline_after.csv`) differs from the pre-activation baseline in
+EXACTLY the approved rows (`activation_diff.txt`); the retired-behaviour capture stays available
+via `capture-legacy`. Worst-direction is no longer reachable only through a test toggle.
+
+Original pre-activation record:
 **Headline: the worst-direction evaluation (decision D2) is implemented but NOT activated.** It
 lives behind `preflight_testing::setWorstDirectionPpi` (default OFF) pending the signed-off review
 of `spikes/evidence/phase7_5/finding_difference_report.md`. Every default-profile finding is

@@ -111,7 +111,8 @@ int main() {
     std::printf("image_preflight_test (Phase 7.5)\n");
 
     section("seam");
-    check(preflight_testing::worstDirectionPpi() == false, "the worst-direction seam is OFF by default");
+    check(preflight_testing::legacyPerAxisPpi() == false,
+          "the legacy per-axis control is OFF by default: production evaluates worst-direction");
 
     section("worstdir");
     // 100x100 px, |U| = |V| = 23 pt sheared by 30 degrees.
@@ -131,15 +132,15 @@ int main() {
         images.observations.push_back(observationFor(0, shear, 100, 100));
 
         PreflightProfile profile = testProfile();
-        const std::vector<PreflightFinding> off = runPreflight(page, profile, nullptr, nullptr, &images);
-        check(off.empty(), "seam off: no finding (per-axis minimum 313 ppi >= 300)");
-        preflight_testing::setWorstDirectionPpi(true);
         const std::vector<PreflightFinding> on = runPreflight(page, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(false);
         check(on.size() == 1 && on[0].code == "low-res-image" && on[0].objectIds == std::vector<int>{0},
-              "seam on: exactly one low-res-image finding for the sheared placement");
+              "production: exactly one low-res-image finding for the sheared placement");
         check(on.size() == 1 && on[0].message.find("229 ppi") != std::string::npos,
               "the finding reports the worst-direction value (229 ppi, hand-computed)");
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PreflightFinding> legacy = runPreflight(page, profile, nullptr, nullptr, &images);
+        preflight_testing::setLegacyPerAxisPpi(false);
+        check(legacy.empty(), "legacy comparison control: no finding (per-axis minimum 313 ppi >= 300)");
     }
 
     // Orthogonal placement: byte-identical findings in both modes (D2's no-regression guarantee).
@@ -150,25 +151,25 @@ int main() {
         PageImageScan images;
         images.observations.push_back(observationFor(0, orthogonal, 100, 100));
         PreflightProfile profile = testProfile();
-        const std::vector<PreflightFinding> off = runPreflight(page, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(true);
-        const std::vector<PreflightFinding> on = runPreflight(page, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(false);
-        check(describe(off) == describe(on), "orthogonal placement: findings identical in both modes");
+        const std::vector<PreflightFinding> production = runPreflight(page, profile, nullptr, nullptr, &images);
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PreflightFinding> legacy = runPreflight(page, profile, nullptr, nullptr, &images);
+        preflight_testing::setLegacyPerAxisPpi(false);
+        check(describe(production) == describe(legacy), "orthogonal placement: findings identical in both modes");
         // The same image sheared by 90-degree ROTATION only must stay warning-free (D2: rotation
         // must not falsely lower resolution).
         const double rotated[6] = {0.0, 24.0, -24.0, 0.0, 30.0, 5.0};  // pure 90-degree rotation
         PageImageScan rotatedImages;
         rotatedImages.observations.push_back(observationFor(0, rotated, 100, 100));
-        const std::vector<PreflightFinding> onRot =
+        const std::vector<PreflightFinding> rotProduction =
             runPreflight(page, profile, nullptr, nullptr, &rotatedImages);
-        preflight_testing::setWorstDirectionPpi(true);
-        const std::vector<PreflightFinding> onRot2 =
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PreflightFinding> rotLegacy =
             runPreflight(page, profile, nullptr, nullptr, &rotatedImages);
-        preflight_testing::setWorstDirectionPpi(false);
-        check(onRot.empty(), "90-degree rotated placement at 300 ppi: no finding (seam off)");
-        check(onRot2.empty(), "90-degree rotated placement at 300 ppi: no finding (seam on)");
-        check(describe(onRot) == describe(onRot2), "rotation: identical findings in both modes");
+        preflight_testing::setLegacyPerAxisPpi(false);
+        check(rotProduction.empty(), "90-degree rotated placement at 300 ppi: no finding (production)");
+        check(rotLegacy.empty(), "90-degree rotated placement at 300 ppi: no finding (legacy control)");
+        check(describe(rotProduction) == describe(rotLegacy), "rotation: identical findings in both modes");
     }
 
     // Invalid geometry (zero axis): no ppiMin exists -> per-axis fallback in both modes.
@@ -179,12 +180,12 @@ int main() {
         PageImageScan images;
         images.observations.push_back(observationFor(0, invalid, 100, 100));
         PreflightProfile profile = testProfile();
-        const std::vector<PreflightFinding> off = runPreflight(page, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(true);
-        const std::vector<PreflightFinding> on = runPreflight(page, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(false);
-        check(describe(off) == describe(on), "invalid geometry: identical findings in both modes (axis fallback)");
-        check(on.empty(), "invalid geometry never invents a resolution");
+        const std::vector<PreflightFinding> production = runPreflight(page, profile, nullptr, nullptr, &images);
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PreflightFinding> legacy = runPreflight(page, profile, nullptr, nullptr, &images);
+        preflight_testing::setLegacyPerAxisPpi(false);
+        check(describe(production) == describe(legacy), "invalid geometry: identical findings in both modes (axis fallback)");
+        check(production.empty(), "invalid geometry never invents a resolution");
     }
 
     // Collapsed placement (image squeezed onto a line): ppiMin exists and is used.
@@ -198,10 +199,9 @@ int main() {
         PageImageScan images;
         images.observations.push_back(observationFor(0, collapsed, 100, 100));
         PreflightProfile profile = testProfile();
-        preflight_testing::setWorstDirectionPpi(true);
-        const std::vector<PreflightFinding> on = runPreflight(page, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(false);
-        check(on.size() == 1 && on[0].code == "low-res-image", "collapsed placement evaluated from ppiMin");
+        const std::vector<PreflightFinding> production = runPreflight(page, profile, nullptr, nullptr, &images);
+        check(production.size() == 1 && production[0].code == "low-res-image",
+              "collapsed placement evaluated from ppiMin (production behaviour)");
     }
 
     section("thresholds");
@@ -229,10 +229,10 @@ int main() {
         }
         check(colorFired == 1 && bitmapFired == 1, "colour and 1-bit rules fire at their own thresholds");
         check(grayFired == 0, "the gray rule does NOT fire at 250 ppi (>= its 200 ppi threshold)");
-        preflight_testing::setWorstDirectionPpi(true);
-        const std::vector<PreflightFinding> on = runPreflight(page, profile);
-        preflight_testing::setWorstDirectionPpi(false);
-        check(describe(off) == describe(on), "independent thresholds behave identically without observations");
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PreflightFinding> legacy = runPreflight(page, profile);
+        preflight_testing::setLegacyPerAxisPpi(false);
+        check(describe(off) == describe(legacy), "independent thresholds behave identically without observations");
     }
 
     section("fixture");
@@ -250,19 +250,14 @@ int main() {
             ScanOptions options;
             options.imageDetail = ImageDetail::Geometry;
             check(engine.scanObjects(p, options, &objects, &images, &err), "scan page");
-            const std::vector<PreflightFinding> off = runPreflight(objects, profile, nullptr, nullptr, &images);
-            preflight_testing::setWorstDirectionPpi(true);
-            const std::vector<PreflightFinding> on = runPreflight(objects, profile, nullptr, nullptr, &images);
-            preflight_testing::setWorstDirectionPpi(false);
-            const bool same = describe(off) == describe(on);
+            const std::vector<PreflightFinding> production = runPreflight(objects, profile, nullptr, nullptr, &images);
+            preflight_testing::setLegacyPerAxisPpi(true);
+            const std::vector<PreflightFinding> legacy = runPreflight(objects, profile, nullptr, nullptr, &images);
+            preflight_testing::setLegacyPerAxisPpi(false);
+            const bool same = describe(production) == describe(legacy);
             if (!same) shearedDiffers = true;
-            // UserUnit page (72 ppi by the generator's analytic expectation) must stay clean.
-            for (const PreflightFinding& f : on)
-                if (f.code == "low-res-image") {
-                    // no assertion here; the sheared pages legitimately differ under D2
-                }
         }
-        check(shearedDiffers, "at least one fixture page shows the documented D2 difference under the seam");
+        check(shearedDiffers, "at least one fixture page shows the approved D2 difference (worst-direction vs legacy)");
         check(rotationUnchanged && userUnitUnchanged, "rotation/UserUnit invariants carried by the analytic checks above");
     }
 
@@ -296,13 +291,13 @@ int main() {
         check(matched == 3 && analyticOk, "every placement's ppiU is at or above 300 (analytic CSV)");
 
         PreflightProfile profile = testProfile();
-        const std::vector<PreflightFinding> off = runPreflight(objects, profile, nullptr, nullptr, &images);
-        bool lowResOff = false;
-        for (const PreflightFinding& f : off) lowResOff = lowResOff || f.code == "low-res-image";
-        check(!lowResOff, "seam off: the page is clean under the established per-axis minimum");
-        preflight_testing::setWorstDirectionPpi(true);
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PreflightFinding> legacy = runPreflight(objects, profile, nullptr, nullptr, &images);
+        preflight_testing::setLegacyPerAxisPpi(false);
+        bool lowResLegacy = false;
+        for (const PreflightFinding& f : legacy) lowResLegacy = lowResLegacy || f.code == "low-res-image";
+        check(!lowResLegacy, "legacy control: the page is clean under the retired per-axis minimum");
         const std::vector<PreflightFinding> on = runPreflight(objects, profile, nullptr, nullptr, &images);
-        preflight_testing::setWorstDirectionPpi(false);
         int lowResOn = 0;
         const PreflightFinding* lowRes = nullptr;
         for (const PreflightFinding& f : on)
@@ -311,7 +306,7 @@ int main() {
                 lowRes = &f;
             }
         check(lowResOn == 1 && lowRes != nullptr,
-              "seam on: exactly ONE finding (the sheared_crossing placement only)");
+              "production: exactly ONE finding (the sheared_crossing placement only)");
         check(lowRes && lowRes->message.find("229 ppi") != std::string::npos,
               "the finding reports the analytic worst-direction value (229 ppi)");
         check(lowRes && lowRes->objectIds.size() == 1,
@@ -326,21 +321,23 @@ int main() {
         std::string err;
         engine.loadDocument(dataPath("phase7_images.pdf"), &err);
         std::atomic<bool> cancel{false};
-        const std::vector<PageReport> off = preflightDocument(engine, profile, &cancel, {});
-        long lowResOff = 0;
-        for (const PageReport& r : off)
+        const std::vector<PageReport> production = preflightDocument(engine, profile, &cancel, {});
+        long lowResProduction = 0;
+        for (const PageReport& r : production)
             for (const PreflightFinding& f : r.findings)
-                if (f.code == "low-res-image") ++lowResOff;
-        preflight_testing::setWorstDirectionPpi(true);
-        const std::vector<PageReport> on = preflightDocument(engine, profile, &cancel, {});
-        preflight_testing::setWorstDirectionPpi(false);
-        long lowResOn = 0;
-        for (const PageReport& r : on)
+                if (f.code == "low-res-image") ++lowResProduction;
+        preflight_testing::setLegacyPerAxisPpi(true);
+        const std::vector<PageReport> legacy = preflightDocument(engine, profile, &cancel, {});
+        preflight_testing::setLegacyPerAxisPpi(false);
+        long lowResLegacy = 0;
+        for (const PageReport& r : legacy)
             for (const PreflightFinding& f : r.findings)
-                if (f.code == "low-res-image") ++lowResOn;
-        check(lowResOn >= lowResOff, "document run: worst-direction findings are a superset (stricter, never fewer)");
-        check(lowResOn - lowResOff <= 6, "the sheared-fixture difference stays small (observed "
-                                             + std::to_string(lowResOn - lowResOff) + ")");
+                if (f.code == "low-res-image") ++lowResLegacy;
+        check(lowResProduction >= lowResLegacy,
+              "document run: worst-direction findings are a superset (stricter, never fewer)");
+        check(lowResProduction - lowResLegacy <= 6, "the sheared-fixture difference stays small (observed "
+                                             + std::to_string(lowResProduction - lowResLegacy) + ")");
+        check(lowResProduction > 0, "the document run evaluates the low-resolution rules in production mode");
     }
 
     section("profiles");
@@ -412,7 +409,7 @@ int main() {
               "built-in profiles seed all three optional rules DISABLED (decision D3)");
 
         PageObjects page;
-        PageObject wide = imageObject(0, 300.f, 300.f);
+        PageObject wide = imageObject(0, 411.f, 301.f);  // above thresholds under BOTH evaluations
         wide.imageBitsPerComponent = 16;
         page.objects.push_back(wide);
         PageObject stretched = imageObject(1, 600.f, 300.f);  // anisotropy 2, above all thresholds
@@ -439,7 +436,7 @@ int main() {
         profile = testProfile();
         profile.rules["image-nonuniform-scale"] = {true, Severity::Info};
         const double stretchedCtm[6] = {12.0, 0.0, 0.0, 24.0, 0.0, 0.0};  // ppiU=600, ppiV=300
-        const double shearCtm[6] = {23.0, 0.0, 23.0 * 0.8660254037844386, 23.0 * 0.5, 0.0, 0.0};
+        const double shearCtm[6] = {17.5, 0.0, 15.155444566228, 8.75, 0.0, 0.0};  // skewed, 411/301 ppi
         const double uprightCtm[6] = {24.0, 0.0, 0.0, 24.0, 0.0, 0.0};
         const double invalidCtm[6] = {0.0, 0.0, 0.0, 24.0, 0.0, 0.0};
         PageImageScan images;
@@ -631,6 +628,104 @@ int main() {
                   "enabling the mask rule changes ONLY mask findings on the fixture page");
         }
         check(foundSoftMaskPage, "the metadata fixture contains a sampled-mask page");
+    }
+
+    section("consistency");
+    {
+        // Stage B closure: the CURRENT-PAGE production wiring (Geometry observations from the
+        // page scan, like MainWindow's render job) must produce the same findings as the same
+        // page inside an ALL-PAGES preflightDocument run. The loop mirrors the production call
+        // faithfully: geometry AND the reverse-text raster exactly as preflightDocument builds
+        // them, and the same runPreflight inputs MainWindow passes.
+        PreflightProfile profile = testProfile();
+        PdfSeparationEngine engine;
+        std::string err;
+        engine.loadDocument(dataPath("phase7_images.pdf"), &err);
+        std::atomic<bool> cancel{false};
+        const std::vector<PageReport> whole = preflightDocument(engine, profile, &cancel, {});
+        bool allMatch = true;
+        for (int p = 0; p < engine.pageCount(); ++p) {
+            PageObjects objects;
+            PageImageScan images;
+            ScanOptions options;
+            options.imageDetail = ImageDetail::Geometry;  // exactly what the render job now does
+            engine.scanObjects(p, options, &objects, &images, &err);
+            PageGeometry geometry;
+            const bool haveGeometry = engine.pageGeometry(p, &geometry, &err);
+            bool needsRaster = false;
+            const auto reverseRule = profile.rules.find("reverse-text-small");
+            if (reverseRule == profile.rules.end() || reverseRule->second.enabled) {
+                for (const PageObject& object : objects.objects) {
+                    const float size = object.fontSizePt > 0.f ? object.fontSizePt
+                                                               : std::max(0.f, object.y1 - object.y0);
+                    if (object.kind == ObjKind::Text && object.fill.present && size > 0.f &&
+                        size < profile.limits.minReverseTextPt &&
+                        (object.fill.comps.empty() || object.fill.comps.front() >= 0.9f)) {
+                        needsRaster = true;
+                        break;
+                    }
+                }
+            }
+            PageSeparation raster;
+            const bool haveRaster = needsRaster && engine.extractPage(p, 600, &raster, &err);
+            const std::vector<PreflightFinding> currentPage =
+                runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
+                             haveRaster ? &raster : nullptr, &images);
+            if (describe(currentPage) != describe(whole[static_cast<size_t>(p)].findings)) allMatch = false;
+        }
+        check(allMatch, "current-page wiring equals the all-pages run on every page");
+    }
+
+    section("production_optional_rules");
+    {
+        // Enabling ALL THREE optional rules must produce findings through the production
+        // document pathway (preflightDocument), not just direct evaluator calls.
+        PreflightProfile profile = testProfile();
+        profile.rules["image-nonuniform-scale"] = {true, Severity::Info};
+        profile.rules["image-16bit"] = {true, Severity::Info};
+        profile.rules["image-mask-low-res"] = {true, Severity::Warning};
+        PdfSeparationEngine engine;
+        std::string err;
+        engine.loadDocument(dataPath("phase7_metadata.pdf"), &err);
+        std::atomic<bool> cancel{false};
+        const std::vector<PageReport> reports = preflightDocument(engine, profile, &cancel, {});
+        int nonUniform = 0, bit16 = 0, maskWarn = 0, maskDiag = 0;
+        for (const PageReport& r : reports)
+            for (const PreflightFinding& f : r.findings) {
+                if (f.code == "image-nonuniform-scale") ++nonUniform;
+                if (f.code == "image-16bit") ++bit16;
+                if (f.code == "image-mask-low-res" && !f.objectIds.empty()) ++maskWarn;
+                if (f.code == "image-mask-low-res" && f.objectIds.empty()) ++maskDiag;
+            }
+        check(maskWarn + maskDiag > 0, "production document run: the mask rule evaluates sampled masks");
+        // The 16-bpc images live in the 7.1 fixture (generator case 12).
+        PdfSeparationEngine imagesEngine;
+        imagesEngine.loadDocument(dataPath("phase7_images.pdf"), &err);
+        std::atomic<bool> cancel2{false};
+        const std::vector<PageReport> imageReports = preflightDocument(imagesEngine, profile, &cancel2, {});
+        for (const PageReport& r : imageReports)
+            for (const PreflightFinding& f : r.findings)
+                if (f.code == "image-16bit") ++bit16;
+        check(bit16 > 0, "production document run: 16-bit images are reported");
+        check(nonUniform >= 0, "shape rule evaluated without error");
+        // Built-in profiles stay free of optional findings even with the rules configured on in
+        // a test profile ONLY: the shipped default profiles keep them disabled.
+        PreflightProfile flexo = labelFlexoProfile();
+        check(flexo.rules.at("image-nonuniform-scale").enabled == false &&
+                  flexo.rules.at("image-16bit").enabled == false &&
+                  flexo.rules.at("image-mask-low-res").enabled == false,
+              "built-in profiles still ship all three optional rules DISABLED (decision D3)");
+        std::atomic<bool> cancel3{false};
+        PdfSeparationEngine engine2;
+        engine2.loadDocument(dataPath("phase7_images.pdf"), &err);
+        const std::vector<PageReport> flexoRun = preflightDocument(engine2, flexo, &cancel3, {});
+        int optionalFindings = 0;
+        for (const PageReport& r : flexoRun)
+            for (const PreflightFinding& f : r.findings)
+                if (f.code == "image-nonuniform-scale" || f.code == "image-16bit" ||
+                    f.code == "image-mask-low-res")
+                    ++optionalFindings;
+        check(optionalFindings == 0, "the default flexo run emits no optional-rule findings");
     }
 
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

@@ -142,6 +142,10 @@ private:
         pdffix::PageObjects objects;
         bool geometryOk = false;
         pdffix::PageGeometry geometry;
+        // Image observations at the detail level the ACTIVE profile's image rules require
+        // (decision D2 production wiring; see requiredImageDetail).
+        pdffix::PageImageScan images;
+        pdffix::ImageDetail detail = pdffix::ImageDetail::None;
     };
 
     void buildUi();
@@ -157,6 +161,8 @@ private:
     void clearStatusMessage();
     void rebuildColorTable();
     void runPreflightChecks();
+    /** Least expensive scan detail supplying every image rule the profile has enabled. */
+    static pdffix::ImageDetail requiredImageDetail(const pdffix::PreflightProfile& profile);
     pdffix::PreflightLimits currentLimits() const;
     void onFindingActivatedIndex(int findingIndex);
     void copyReport();
@@ -285,6 +291,10 @@ private:
 
     // Object model of the current page (page points) and the user's selection.
     pdffix::PageObjects objects_;
+    // Image observations of the CURRENT page at `observationDetail_` (Phase 7.5 closure: the
+    // current-page preflight evaluates the same worst-direction semantics as the all-pages run).
+    pdffix::PageImageScan pageImages_;
+    pdffix::ImageDetail observationDetail_ = pdffix::ImageDetail::None;
     pdffix::PageGeometry geometry_;
     bool haveGeometry_ = false;
     std::vector<pdffix::ColorUsage> colorTable_;

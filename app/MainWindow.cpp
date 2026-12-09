@@ -1147,6 +1147,8 @@ void MainWindow::openPath(const QString& path) {
     }
 
     inventoryGeneration_.bump();  // plan amendment 7: any running inventory scan is now stale
+    pageImages_ = pdffix::PageImageScan{};
+    observationDetail_ = pdffix::ImageDetail::None;
     currentPath_ = path;
     librexpress::ui::EmptyState::recordRecentFile(path);
     if (auto* empty = view_->emptyState()) {
@@ -1211,14 +1213,25 @@ void MainWindow::renderCurrentPage() {
     const int pageIndex = pageIndex_;
     const int width = resolutionCombo_->currentData().toInt();
     pdffix::PdfSeparationEngine* engine = activeEngine();
+    const pdffix::ImageDetail detail = requiredImageDetail(activeProfile_);
 
-    watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width]() {
+    watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width, detail]() {
         RenderResult result;
         result.pageIndex = pageIndex;
+        result.detail = detail;
         result.ok = engine->extractPage(pageIndex, width, &result.page, &result.error);
         if (result.ok) {
             // Object pass for hover / selection; a failure here does not discard the render.
-            result.objectsOk = engine->scanObjects(pageIndex, &result.objects, &result.objectsError);
+            // The image rules' required detail level rides along (PageObjects are identical in
+            // every mode; the observations feed the current-page preflight).
+            if (detail == pdffix::ImageDetail::None) {
+                result.objectsOk = engine->scanObjects(pageIndex, &result.objects, &result.objectsError);
+            } else {
+                pdffix::ScanOptions options;
+                options.imageDetail = detail;
+                result.objectsOk = engine->scanObjects(pageIndex, options, &result.objects, &result.images,
+                                                       &result.objectsError);
+            }
             std::string ignored;
             result.geometryOk = engine->pageGeometry(pageIndex, &result.geometry, &ignored);
         }
@@ -1253,6 +1266,13 @@ void MainWindow::onRenderFinished() {
     rebuildChannelTree();
 
     objects_ = result.objectsOk ? std::move(result.objects) : pdffix::PageObjects{};
+    if (result.objectsOk && result.detail != pdffix::ImageDetail::None) {
+        pageImages_ = std::move(result.images);
+        observationDetail_ = result.detail;
+    } else {
+        pageImages_ = pdffix::PageImageScan{};
+        observationDetail_ = pdffix::ImageDetail::None;
+    }
     haveGeometry_ = result.geometryOk;
     geometry_ = result.geometryOk ? std::move(result.geometry) : pdffix::PageGeometry{};
     if (!samePage) {
@@ -1740,8 +1760,18 @@ void MainWindow::runPreflightChecks() {
         preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NoObjects);
         return;
     }
+    // Phase 7.5 closure: keep the current-page evaluation on the SAME approved semantics as the
+    // all-pages run. When the active profile's image rules need a richer observation level than
+    // the stored page carries, refresh asynchronously (the render completion re-runs the checks);
+    // never evaluate with stale-level data presented as current.
+    const pdffix::ImageDetail required = requiredImageDetail(activeProfile_);
+    if (required > observationDetail_) {
+        renderCurrentPage();
+        return;
+    }
     findings_ = pdffix::runPreflight(objects_, activeProfile_, haveGeometry_ ? &geometry_ : nullptr,
-                                     havePage_ ? &page_ : nullptr);
+                                     havePage_ ? &page_ : nullptr,
+                                     observationDetail_ >= pdffix::ImageDetail::Geometry ? &pageImages_ : nullptr);
     QVector<librexpress::ui::PreflightFindingRow> rows;
     rows.reserve(static_cast<int>(findings_.size()));
     for (const pdffix::PreflightFinding& f : findings_) {
@@ -1749,6 +1779,21 @@ void MainWindow::runPreflightChecks() {
                      static_cast<int>(f.objectIds.size())});
     }
     preflightPanel_->setFindings(objects_.pageIndex + 1, rows);
+}
+
+pdffix::ImageDetail MainWindow::requiredImageDetail(const pdffix::PreflightProfile& profile) {
+    // Mirrors the selection in pdffix::preflightDocument: Metadata when the mask rule needs
+    // declared mask dimensions, Geometry when any resolution/shape rule needs placement
+    // observations, otherwise the plain object scan.
+    const auto enabled = [&](const char* code) {
+        const auto it = profile.rules.find(code);
+        return it == profile.rules.end() || it->second.enabled;
+    };
+    if (enabled("image-mask-low-res")) return pdffix::ImageDetail::Metadata;
+    if (enabled("low-res-image") || enabled("low-res-image-gray") || enabled("low-res-image-bitmap") ||
+        enabled("image-nonuniform-scale"))
+        return pdffix::ImageDetail::Geometry;
+    return pdffix::ImageDetail::None;
 }
 
 void MainWindow::applyProfileToControls() {
