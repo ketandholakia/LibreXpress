@@ -1,0 +1,35 @@
+Test project D:/ketan/github/pdffix_phase7/build
+      Start  1: core_test
+ 1/15 Test  #1: core_test ........................   Passed    5.62 sec
+      Start  2: render_golden_test
+ 2/15 Test  #2: render_golden_test ...............   Passed    4.27 sec
+      Start  3: image_inspection_test
+ 3/15 Test  #3: image_inspection_test ............   Passed    0.12 sec
+      Start  4: settings_migration_test
+ 4/15 Test  #4: settings_migration_test ..........   Passed    3.06 sec
+      Start  5: about_info_test
+ 5/15 Test  #5: about_info_test ..................   Passed    2.82 sec
+      Start  6: splash_test
+ 6/15 Test  #6: splash_test ......................   Passed    3.09 sec
+      Start  7: ui_smoke_test
+ 7/15 Test  #7: ui_smoke_test ....................   Passed   18.10 sec
+      Start  8: theme_test
+ 8/15 Test  #8: theme_test .......................   Passed    9.72 sec
+      Start  9: icons_test
+ 9/15 Test  #9: icons_test .......................   Passed    4.95 sec
+      Start 10: segmented_control_test
+10/15 Test #10: segmented_control_test ...........   Passed    7.53 sec
+      Start 11: panels_test
+11/15 Test #11: panels_test ......................   Passed    6.80 sec
+      Start 12: workspace_test
+12/15 Test #12: workspace_test ...................   Passed    6.89 sec
+      Start 13: workspace_layout_test
+13/15 Test #13: workspace_layout_test ............   Passed   10.22 sec
+      Start 14: screen_geometry_test
+14/15 Test #14: screen_geometry_test .............   Passed    4.87 sec
+      Start 15: accessibility_test
+15/15 Test #15: accessibility_test ...............   Passed    5.50 sec
+
+100% tests passed out of 15
+
+Total Test time (real) =  93.63 sec

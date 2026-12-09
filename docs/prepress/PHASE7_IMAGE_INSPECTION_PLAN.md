@@ -1,9 +1,10 @@
 # Phase 7 — Production image inspection and effective resolution (PLAN, for review)
 
-Status: **approved with amendments (2026-12-09); only Phase 7.0 — the feasibility spikes — is
-authorized.** Nothing else is implemented. Branch `phase7-image-inspection`, created from the
-stable baseline `main` = `39ed588`; original plan commit `2cb2872`. Where §0A conflicts with a
-later section, **§0A wins**.
+Status: **approved with amendments (2026-12-09). Phase 7.0 (feasibility) is complete and approved;
+Phase 7.1 (foundation) is implemented — see `PHASE7_1_NOTES.md`. Nothing beyond 7.1 is authorized.**
+Branch `phase7-image-inspection`, created from the stable baseline `main` = `39ed588`; original plan
+commit `2cb2872`. Where §0A or §0B conflicts with a later section, **§0A/§0B win**; the stage table in
+§12 is superseded by the roadmap in §0B.
 
 This plan follows the conventions of `docs/ui-modernization/` (one notes file per phase,
 verified facts kept apart from assumptions, every stage gated on the full CTest suite and the
@@ -132,6 +133,52 @@ Standalone experimental spikes S1 and S2, a numerical spike, scanner-equivalence
 measurements, evidence under `spikes/evidence/phase7/`. **Not authorized yet:** production
 scanner/inventory changes, preflight rule changes, the Images panel, packaging changes.
 7.1 starts only after the 7.0 feasibility report is reviewed.
+
+---
+
+## 0B. Post-7.0 decisions and roadmap (normative; added in Phase 7.1)
+
+### Decisions recorded at the 7.0 review
+
+| Id | Decision |
+|---|---|
+| R1 | **Option A approved**, with a bounded capability self-test and a fail-safe **Option C** fallback (`PHASE7_PROCESSOR_ADAPTER_DESIGN.md` §8). |
+| R2 | **Image observations are distinct from selectable `PageObject`s.** An observation may have no PageObject id (clipped-away, pattern tile, soft-mask definition, stencil clip, degenerate); ids are never fabricated. |
+| R3 | The existing **PPI-control flattening defect** is fixed in its own focused commit (7.1). |
+| R4 | **Accepted limitations:** inline-image filter chains are Unavailable; JPX, CCITT and JBIG2 are untested. |
+| R5 | **Cancellation** is designed, implemented and verified before any document-wide inventory is production-ready. |
+
+D1–D6 and the 15 amendments of §0A remain valid.
+
+### Data-model changes to §4 (implemented in 7.1, `core/ImageInspection.h`)
+
+* `Maybe<T>` → `Meta<T>` with five states: **Known, ConfirmedAbsent, Unavailable, Unsupported, Malformed**, plus
+  an explicit reason. "No mask" is `ConfirmedAbsent`, only after the dictionary was read.
+* Four concepts: `ImageResource`, `ImagePlacement` (geometry only), **`ImageObservation`** (one observed paint:
+  placement + optional identity + disposition + *optional* `objectId`), `ImageInventory` (with per-page
+  `PageScanState` and `InventoryStatus`; `isComplete()` only when every requested page was scanned).
+* Keys: `x<xref>`; inline `i:<container>:<ordinal>` with container `p<page>`, `f<formXref>` or `?`
+  (replaces `inline:p3:n2`). Unknown identity = no key.
+* Geometry in `double` (`core/ImageGeometry.h`), orthogonal tolerance 1e-15 (7.0 evidence; tighter than the
+  1e-12 first proposed in §5.5). A zero-length image axis is `Invalid` (no resolution of any kind);
+  `Collapsed` reports `ppiMin` only.
+
+### Roadmap (supersedes §12; every stage: separate reviewable commits, full CTest, 23/23 golden hashes)
+
+| Stage | Content | Status |
+|---|---|---|
+| 7.0 | Feasibility spikes S1/S2, numerics, equivalence, performance | **done** (`99b09ee`) |
+| 7.1 | Fixture infrastructure; image model; stable geometry; `image_inspection_test`; cancellation foundation; PPI-control fix; adapter design | **done** (this phase) |
+| 7.2 | Production processor adapter (`ImageIdentityAdapter`) per the design document: hooks, registry, self-test, Option C fallback; scanner `ScanOptions::imageDetail`; observations for recorded and unrecorded paints; equivalence gate (PageObjects byte-identical with the adapter attached) | proposed |
+| 7.3 | Resource metadata from dictionaries (filters, encoding, masks, flags, sizes) with `Meta` states; malformed-input handling; per-page observation list | proposed |
+| 7.4 | Document-wide inventory job on `runPagedJob` + `DocumentGeneration` + engine mutex per page; cancellation integrated and **measured** (latency on `preflight_big.pdf` and the image-dense fixture); stale-result rejection; close/replace during a scan | proposed |
+| 7.5 | Preflight: worst-direction PPI (D2) behind a signed-off diff of changed findings; messages; optional rules disabled by default (D3, D4) | proposed |
+| 7.6 | Images panel + fifth dock + action + icon + workspace presets (D5) | proposed |
+| 7.7 | `MainWindow` wiring: selection ↔ observation, placement-parallelogram highlight, Light/Dark evidence | proposed |
+| 7.8 | Notes, guides, QA checklist, final report | proposed |
+
+Dependency notes: 7.2 needs the 7.1 model and fixtures; 7.4 needs 7.2/7.3 and the 7.1 cancellation
+primitives; the UI stages (7.6/7.7) consume only plain inventory data and never a MuPDF object.
 
 ---
 
@@ -571,7 +618,7 @@ Tests:
 
 ---
 
-## 12. Implementation stages (each a separate reviewable commit, each gated on §11.1)
+## 12. Implementation stages (SUPERSEDED by the roadmap in §0B; kept for history)
 
 | Stage | Content |
 |---|---|

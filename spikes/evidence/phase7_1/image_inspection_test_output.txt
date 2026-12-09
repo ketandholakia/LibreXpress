@@ -1,0 +1,51 @@
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+image_inspection_test
+-- meta
+-- keys
+-- model
+-- reuse
+-- analytic
+-- corpus
+   category                    n  max rel err class ok
+   combined                    9    2.047e-16 9/9
+   invalid                     6    0.000e+00 6/6
+   magnitude                   4    0.000e+00 4/4
+   near-singular              42    2.828e-16 42/42
+   non-uniform                 5    2.056e-16 5/5
+   random                   3000    4.313e-16 3000/3000
+   random-near-singular     1000    4.362e-16 1000/1000
+   reflection                  5    0.000e+00 5/5
+   rotation                   12    1.579e-16 12/12
+   shear                      14    2.555e-16 14/14
+   singular-exact              6    2.080e-16 6/6
+   uniform                     7    1.645e-16 7/7
+   worst: 4.362e-16 at case 3794 (random-near-singular) ppiMax; zero-axis cases reclassified Invalid by rule: 2
+-- fixture
+   75 fixture placements compared, worst rel err 2.083e-12 (reference printed to 12 digits)
+-- manifest
+-- mupdf
+   production scanner: 65 image objects on 20 pages, stable over 3 open/scan/close rounds
+-- cancel
+   same-thread: cancel requested on page 9, 10/150 pages scanned, 11 checkpoints
+   cross-thread: cancel requested after 5 pages, 6 pages scanned, 0 step(s) began after the request (page-granular; latency NOT measured)
+100164 checks, 0 failures
