@@ -236,8 +236,11 @@ struct Entry {
 
 std::mutex g_registryMutex;
 std::vector<Entry> g_registry;
-// Originals of the first run processor ever attached: the fallback for a (defensive) registry miss. All run
-// processors share the same static operator table, so these are the right functions for any of them.
+// Fallback for a (defensive) registry miss: the originals of the first processor attached by a page run.
+// pdf_new_run_processor() installs op_BI / op_Do_image only when the device has image callbacks (otherwise
+// the no-op defaults stay), so the fallback is captured only from page runs (scanner devices always have
+// them) and never from the lifecycle probe. pdf_run_BI / pdf_run_Do_image are safe on any device: a device
+// without image callbacks simply ignores the paint.
 bool g_haveCanonical = false;
 Originals g_canonical{};
 
@@ -268,12 +271,12 @@ void lookup(pdf_processor* proc, AdapterState::Impl* forTestState, Entry* out) n
     }
 }
 
-bool registerEntry(const Entry& e) noexcept {
+bool registerEntry(const Entry& e, bool canonicalSource) noexcept {
     try {
         std::lock_guard<std::mutex> lock(g_registryMutex);
         if (faultFires(testing::Fault::AttachFailure, e.st)) return false;
         g_registry.push_back(e);
-        if (!g_haveCanonical) {
+        if (canonicalSource && !g_haveCanonical) {
             g_canonical = e.orig;
             g_haveCanonical = true;
         }
@@ -519,7 +522,7 @@ void wDrop(fz_context* ctx, pdf_processor* proc) {
 }
 
 /** Attaches the hooks; returns 1 on success. On failure the processor is untouched and the state failed. */
-int attach(pdf_processor* proc, AdapterState::Impl* s) noexcept {
+int attach(pdf_processor* proc, AdapterState::Impl* s, bool canonicalSource = true) noexcept {
     if (!proc || !s) return 0;
     Entry e;
     e.proc = proc;
@@ -533,7 +536,7 @@ int attach(pdf_processor* proc, AdapterState::Impl* s) noexcept {
         s->fail("run processor lacks an expected operator");
         return 0;
     }
-    if (!registerEntry(e)) {
+    if (!registerEntry(e, canonicalSource)) {
         s->fail("could not register the processor");
         return 0;
     }
@@ -943,7 +946,7 @@ SelfTestReport runSelfTest(fz_context* ctx) {
     if (registrySize() != registryBefore) return done("registry not cleaned up");
     if (log.firstA != 20.f) return done("unexpected placement matrix in the first paint");
     const LifecycleReport lc = lifecycleProbe(ctx);
-    if (!lc.hooksInstalledOnAttach || !lc.originalsRestoredOnDetach || !lc.detachIdempotent ||
+    if (!lc.fallbackMatchesOriginals || !lc.hooksInstalledOnAttach || !lc.originalsRestoredOnDetach || !lc.detachIdempotent ||
         !lc.dropWhileAttachedCleansRegistry || !lc.registryBackToStart)
         return done("hook lifecycle check failed" + (lc.error.empty() ? std::string() : ": " + lc.error));
     return done("");
@@ -970,7 +973,12 @@ Snapshot snap(pdf_processor* proc) {
 
 bool sameSnap(const Snapshot& a, const Snapshot& b) { return std::memcmp(a.p, b.p, sizeof a.p) == 0; }
 
-/** MuPDF part: create (or drop) a run processor on a null device. POD locals only. */
+void probeFillImage(fz_context*, fz_device*, fz_image*, fz_matrix, float, fz_color_params) {}
+void probeFillImageMask(fz_context*, fz_device*, fz_image*, fz_matrix, fz_colorspace*, const float*, float,
+                        fz_color_params) {}
+void probeClipImageMask(fz_context*, fz_device*, fz_image*, fz_matrix, fz_rect) {}
+
+/** MuPDF part: create (or drop) a run processor on a device with image callbacks. POD locals only. */
 pdf_processor* newProbeProcessor(fz_context* ctx, fz_device** devOut, pdf_document** docOut, const char* data, size_t len) {
     fz_stream* stm = nullptr;
     pdf_document* doc = nullptr;
@@ -984,6 +992,9 @@ pdf_processor* newProbeProcessor(fz_context* ctx, fz_device** devOut, pdf_docume
         stm = fz_open_memory(ctx, reinterpret_cast<const unsigned char*>(data), len);
         doc = pdf_open_document_with_stream(ctx, stm);
         dev = fz_new_device_of_size(ctx, sizeof(fz_device));
+        dev->fill_image = probeFillImage;  // same operator table as a scanning device
+        dev->fill_image_mask = probeFillImageMask;
+        dev->clip_image_mask = probeClipImageMask;
         proc = pdf_new_run_processor(ctx, doc, dev, fz_identity, -1, "View", nullptr, nullptr, nullptr, nullptr, nullptr);
     }
     fz_always(ctx) { fz_drop_stream(ctx, stm); }
@@ -1035,7 +1046,15 @@ LifecycleReport lifecycleProbe(fz_context* ctx) {
     AdapterState st(0);
     st.impl()->selfTest = true;
     const Snapshot original = snap(proc);
-    attach(proc, st.impl());
+    attach(proc, st.impl(), false);
+    {
+        std::lock_guard<std::mutex> lock(g_registryMutex);
+        const Snapshot canonical = {{reinterpret_cast<void*>(g_canonical.doImage), reinterpret_cast<void*>(g_canonical.bi),
+                                     reinterpret_cast<void*>(g_canonical.doForm), reinterpret_cast<void*>(g_canonical.push),
+                                     reinterpret_cast<void*>(g_canonical.drop)}};
+        r.fallbackMatchesOriginals = g_haveCanonical && sameSnap(canonical, original);
+        if (g_haveCanonical && !r.fallbackMatchesOriginals) r.error = "registry-miss fallback differs from a run processor's originals";
+    }
     const Snapshot hooked = snap(proc);
     r.hooksInstalledOnAttach = registrySize() == before + 1 && hooked.p[0] == reinterpret_cast<void*>(wDoImage) &&
                                hooked.p[1] == reinterpret_cast<void*>(wBI) && hooked.p[2] == reinterpret_cast<void*>(wDoForm) &&
@@ -1044,7 +1063,7 @@ LifecycleReport lifecycleProbe(fz_context* ctx) {
     r.originalsRestoredOnDetach = sameSnap(snap(proc), original) && registrySize() == before;
     detach(proc, st.impl());
     r.detachIdempotent = sameSnap(snap(proc), original) && registrySize() == before;
-    attach(proc, st.impl());  // then MuPDF drops it while attached: the drop safety net must clean up
+    attach(proc, st.impl(), false);  // then MuPDF drops it while attached: the drop safety net must clean up
     dropProbe(ctx, proc, dev, doc);
     r.dropWhileAttachedCleansRegistry = registrySize() == before;
     r.registryBackToStart = registrySize() == before;

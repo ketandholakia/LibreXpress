@@ -1,0 +1,96 @@
+page 0 Verified  ops=5 forms=0 cb=5 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x4       XObject path=[] None
+  #1 Selectable        obj=1   key=x4       XObject path=[] None
+  #2 Selectable        obj=2   key=x7       XObject path=[] None
+  #3 Selectable        obj=3   key=x8       XObject path=[] None
+  #4 Selectable        obj=4   key=x3       XObject path=[] None
+page 1 Verified  ops=9 forms=0 cb=9 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x5       XObject path=[] None
+  #1 Selectable        obj=1   key=x5       XObject path=[] None
+  #2 Selectable        obj=2   key=x5       XObject path=[] None
+  #3 Selectable        obj=3   key=x5       XObject path=[] None
+  #4 Selectable        obj=4   key=x5       XObject path=[] None
+  #5 Selectable        obj=5   key=x5       XObject path=[] None
+  #6 Selectable        obj=6   key=x5       XObject path=[] None
+  #7 Selectable        obj=7   key=x5       XObject path=[] None
+  #8 Selectable        obj=8   key=x5       XObject path=[] None
+page 2 Verified  ops=6 forms=0 cb=6 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Degenerate        obj=-   key=x4       XObject path=[] None
+  #1 Selectable        obj=0   key=x4       XObject path=[] None
+  #2 Degenerate        obj=-   key=x4       XObject path=[] None
+  #3 Selectable        obj=1   key=x4       XObject path=[] None
+  #4 Degenerate        obj=-   key=x4       XObject path=[] None
+  #5 Degenerate        obj=-   key=x4       XObject path=[] None
+page 3 Verified  ops=5 forms=3 cb=5 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=i:p3:0   Inline path=[] None
+  #1 Selectable        obj=1   key=i:p3:1   Inline path=[] None
+  #2 Selectable        obj=2   key=i:f12:0  Inline path=[12] None
+  #3 Selectable        obj=3   key=i:f12:0  Inline path=[12] None
+  #4 Selectable        obj=4   key=i:f12:0  Inline path=[12] None
+page 4 Verified  ops=3 forms=2 cb=3 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x14      XObject path=[] None
+  #1 Selectable        obj=1   key=x15      XObject path=[16] None
+  #2 Selectable        obj=2   key=x14      XObject path=[17] None
+page 5 Verified  ops=3 forms=0 cb=3 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x19      XObject path=[] None
+  #1 Selectable        obj=1   key=x19      XObject path=[] None
+  #2 Selectable        obj=2   key=x20      XObject path=[] None
+page 6 Verified  ops=7 forms=0 cb=7 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x22      XObject path=[] None
+  #1 Selectable        obj=1   key=x23      XObject path=[] None
+  #2 Selectable        obj=2   key=x24      XObject path=[] None
+  #3 Selectable        obj=3   key=x25      XObject path=[] None
+  #4 Selectable        obj=4   key=x26      XObject path=[] None
+  #5 Selectable        obj=5   key=x27      XObject path=[] None
+  #6 Selectable        obj=6   key=x28      XObject path=[] None
+page 7 Verified  ops=12 forms=0 cb=14 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x31      XObject path=[] None
+  #1 Selectable        obj=1   key=x33      XObject path=[] None
+  #2 Selectable        obj=2   key=x34      XObject path=[] None
+  #3 Selectable        obj=3   key=x35      XObject path=[] None
+  #4 Selectable        obj=4   key=x36      XObject path=[] None
+  #5 Selectable        obj=5   key=x37      XObject path=[] None
+  #6 Selectable        obj=6   key=x38      XObject path=[] None
+  #7 Selectable        obj=7   key=x39      XObject path=[] None
+  #8 Selectable        obj=8   key=x40      XObject path=[] None
+  #9 Selectable        obj=9   key=x41      XObject path=[] None
+  #10 Selectable        obj=10  key=x42      XObject path=[] None
+  #11 StencilClipOnly   obj=-   key=x35      XObject path=[] None
+page 8 Verified  ops=4 forms=6 cb=4 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x45      XObject path=[47,46] None
+  #1 Selectable        obj=1   key=x45      XObject path=[47,46] None
+  #2 Selectable        obj=2   key=x45      XObject path=[47,46] None
+  #3 Selectable        obj=3   key=x45      XObject path=[47,46] None
+page 9 Verified  ops=2 forms=0 cb=2 unattr=0 none=0 several=0 unscoped=1 unres=0
+  #0 InsidePatternTile obj=-   key=x49      XObject path=[] None
+  #1 InsidePatternTile obj=-   key=-        Inline path=[] ResourceUnresolved
+page 10 Verified  ops=2 forms=2 cb=2 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x52      XObject path=[53] None
+  #1 Selectable        obj=1   key=x52      XObject path=[54] None
+page 11 Verified  ops=3 forms=0 cb=2 unattr=0 none=1 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x60      XObject path=[] None
+  #1 Selectable        obj=1   key=x62      XObject path=[] None
+page 12 Verified  ops=0 forms=0 cb=0 unattr=0 none=0 several=0 unscoped=0 unres=0
+page 13 Verified  ops=1 forms=0 cb=1 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x67      XObject path=[] None
+page 14 Verified  ops=3 forms=0 cb=3 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x5       XObject path=[] None
+  #1 Selectable        obj=1   key=x4       XObject path=[] None
+  #2 ClippedAway       obj=-   key=x4       XObject path=[] None
+page 15 Verified  ops=2 forms=0 cb=2 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x5       XObject path=[] None
+  #1 Selectable        obj=1   key=x5       XObject path=[] None
+page 16 Verified  ops=4 forms=0 cb=4 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 ClippedAway       obj=-   key=x71      XObject path=[] None
+  #1 Selectable        obj=0   key=x71      XObject path=[] None
+  #2 InsideSoftMask    obj=-   key=x71      XObject path=[] None
+  #3 Selectable        obj=1   key=x71      XObject path=[] None
+page 17 Verified  ops=1 forms=0 cb=1 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x3       XObject path=[] None
+page 18 Verified  ops=1 forms=0 cb=1 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x3       XObject path=[] None
+page 19 Verified  ops=4 forms=0 cb=4 unattr=0 none=0 several=0 unscoped=0 unres=0
+  #0 Selectable        obj=0   key=x78      XObject path=[] None
+  #1 Selectable        obj=1   key=x81      XObject path=[] None
+  #2 Selectable        obj=2   key=x83      XObject path=[] None
+  #3 Degenerate        obj=-   key=x78      XObject path=[] None

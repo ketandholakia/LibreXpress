@@ -163,6 +163,8 @@ struct LifecycleReport {
     bool detachIdempotent = false;
     bool dropWhileAttachedCleansRegistry = false;
     bool registryBackToStart = false;
+    /** The registry-miss fallback equals the originals of a run processor on a scanning device. */
+    bool fallbackMatchesOriginals = false;
     std::string error;
 };
 /** Attach / detach / drop-while-attached on a real run processor, comparing every function pointer. */

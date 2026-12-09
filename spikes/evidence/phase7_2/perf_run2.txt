@@ -1,0 +1,20 @@
+MuPDF 1.28.7 (Verified), capability Available, self-test 0.392 ms; first Identity pass incl. self-test 2.79 ms (ok)
+memory: private 34.1 MB at start, 34.6 MB after the self-test
+
+fixture                  pages objects    obs |    None ms    Geom ms   Ident ms |  Geom +% Ident +% |  keyed    res  reps identity
+clean.pdf                    1       2      0 |       0.70       0.69       0.70 |    -0.9%    +0.3% |      0      0    15 Verified
+                               per page: None 0.700 ms, Geometry 0.694 ms, Identity 0.702 ms; spread (max-min) None 0.09 / Geom 0.04 / Ident 0.26 ms
+text_embedded.pdf            2       9      0 |       0.85       0.87       0.86 |    +1.8%    +1.4% |      0      0    15 Verified
+                               per page: None 0.425 ms, Geometry 0.433 ms, Identity 0.431 ms; spread (max-min) None 0.12 / Geom 0.08 / Ident 0.11 ms
+image_icc.pdf                1       5      5 |       1.77       1.79       1.80 |    +1.1%    +1.4% |      5      5    15 Verified
+                               per page: None 1.771 ms, Geometry 1.791 ms, Identity 1.796 ms; spread (max-min) None 0.18 / Geom 0.12 / Ident 0.20 ms
+phase5_barcodes.pdf         20   15405      7 |      21.92      22.36      22.00 |    +2.0%    +0.4% |      7      7    15 Verified
+                               per page: None 1.096 ms, Geometry 1.118 ms, Identity 1.100 ms; spread (max-min) None 6.55 / Geom 5.39 / Ident 5.63 ms
+preflight_big.pdf          150     600      0 |       7.44       7.42       7.64 |    -0.3%    +2.7% |      0      0    15 Verified
+                               per page: None 0.050 ms, Geometry 0.049 ms, Identity 0.051 ms; spread (max-min) None 2.12 / Geom 0.46 / Ident 1.53 ms
+phase7_images.pdf           20      66     76 |       2.19       2.29       2.38 |    +4.4%    +8.8% |     75     46    15 Verified
+                               per page: None 0.110 ms, Geometry 0.114 ms, Identity 0.119 ms; spread (max-min) None 1.10 / Geom 0.27 / Ident 0.16 ms
+phase7_perf_images.pdf     100    5100   5100 |       9.94      12.19      15.36 |   +22.6%   +54.5% |   5100   2100    15 Verified
+                               per page: None 0.099 ms, Geometry 0.122 ms, Identity 0.154 ms; spread (max-min) None 4.91 / Geom 1.78 / Ident 1.92 ms
+
+memory: private 35.7 MB at the end (34.6 MB after the self-test), peak working set 11.0 MB; registry entries 0

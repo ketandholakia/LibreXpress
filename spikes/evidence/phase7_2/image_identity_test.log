@@ -1,0 +1,27 @@
+-- version
+   MuPDF 1.28.7: Verified
+-- lifecycle
+   (fallback not captured yet: no page run before the first probe - )
+-- selftest
+   self-test: pass, 0.344 ms, 6 image operators, 1 form, 1 mask clips
+   repeated 50 times: mean 0.255 ms, worst 0.383 ms
+-- capability
+   capability: Available on MuPDF 1.28.7 (Verified), self-test 0.397 ms
+-- fixture identity (phase7_images.pdf vs phase7_images_expected.csv)
+   57 recorded placements matched by key and origin, 56 by PPI
+   Type 3 page: 0 observations, 0 callbacks (glyph procedures run on their own processor)
+-- option C (forced self-test failure)
+   note: image identity disabled: forced failure (test control)
+-- failure injection
+   MuPDF error raised inside the image-operator wrapper, page 0: scan completed, identity Verified
+   MuPDF error raised inside the image-operator wrapper, page 8: scan completed, identity Verified
+   MuPDF error raised inside the image-operator wrapper, page 10: scan completed, identity Verified
+   MuPDF error raised inside push_resources (page contents), page 0: scan failed (injected resource-push failure (test)), identity -
+   MuPDF error raised inside push_resources (page contents), page 3: scan failed (injected resource-push failure (test)), identity -
+   MuPDF error raised inside push_resources (page contents), page 8: scan failed (injected resource-push failure (test)), identity -
+   MuPDF error raised inside push_resources (page contents), page 10: scan failed (injected resource-push failure (test)), identity -
+-- stress (repeated open / scan / close)
+   100 rounds x 20 pages in 364 ms
+-- concurrency (separate engines / contexts)
+   6 threads x 8 full-document scans
+825 checks, 0 failures
