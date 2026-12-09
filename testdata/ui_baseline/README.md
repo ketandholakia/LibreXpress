@@ -42,3 +42,9 @@ status bar), generated with:
 
     set LX_PHASE4_GRAB_DIR=testdata\ui_baseline
     build\workspace_test.exe
+
+`phase5-light/` holds Phase 5 (docking & workspace management) screenshots — the four workspace
+presets (Default, Inspect, Fix-ups, Focus) and a floating panel — captured by:
+
+    set LX_PHASE5_GRAB_DIR=testdata\ui_baseline
+    build\workspace_layout_test.exe
