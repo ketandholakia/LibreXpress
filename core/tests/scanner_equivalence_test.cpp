@@ -25,6 +25,7 @@
 
 #include <mupdf/fitz.h>
 
+#include "ImageInspection.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
 #include "ScanSerialize.h"
@@ -80,6 +81,14 @@ std::vector<fs::path> inputSet() {
 
 bool isGenerated(const std::string& name) { return name == "preflight_big.pdf"; }
 
+/** Totals of the image-detail checks (Geometry / Identity modes). */
+struct ModeStats {
+    long observations = 0, selectable = 0, keyed = 0, unattributed = 0, degradedPages = 0, verifiedPages = 0;
+    long hitProbes = 0;
+    std::map<std::string, long> dispositions;
+};
+ModeStats g_mode;
+
 struct PageRecord {
     bool ok = false;
     size_t objects = 0;
@@ -94,7 +103,10 @@ struct FileRecord {
 };
 
 /** Scans every page with the default (lightweight) production path. */
-FileRecord scanFile(const fs::path& p, long* objectsTotal) {
+void checkImages(const std::string& name, int page, ImageDetail detail, PdfSeparationEngine& engine,
+                 const PageObjects& po, const PageImageScan& im);
+
+FileRecord scanFile(const fs::path& p, long* objectsTotal, ImageDetail detail = ImageDetail::None) {
     FileRecord r;
     r.sha = fileSha(p);
     PdfSeparationEngine engine;
@@ -106,7 +118,13 @@ FileRecord scanFile(const fs::path& p, long* objectsTotal) {
     for (int i = 0; i < engine.pageCount(); ++i) {
         PageObjects po;
         PageRecord pr;
-        if (engine.scanObjects(i, &po, &err)) {
+        PageImageScan images;
+        ScanOptions opt;
+        opt.imageDetail = detail;
+        const bool scanned = detail == ImageDetail::None ? engine.scanObjects(i, &po, &err)
+                                                         : engine.scanObjects(i, opt, &po, &images, &err);
+        if (scanned && detail != ImageDetail::None) checkImages(p.filename().string(), i, detail, engine, po, images);
+        if (scanned) {
             pr.ok = true;
             pr.objects = po.objects.size();
             pr.truncated = po.truncated;
@@ -119,6 +137,63 @@ FileRecord scanFile(const fs::path& p, long* objectsTotal) {
         r.pages.push_back(pr);
     }
     return r;
+}
+
+/** Observation invariants of one page in an image-detail mode, plus a hit-test grid against the default scan. */
+void checkImages(const std::string& name, int page, ImageDetail detail, PdfSeparationEngine& engine,
+                 const PageObjects& po, const PageImageScan& im) {
+    const std::string at = name + " page " + std::to_string(page) + " [" + imageDetailName(detail) + "]";
+    check(im.detail == detail && im.pageIndex == page, at + ": scan header");
+    if (detail == ImageDetail::Geometry) check(im.identity == IdentityStatus::NotRequested, at + ": geometry requests no identity");
+    if (detail == ImageDetail::Identity) {
+        check(im.identity == IdentityStatus::Verified || im.identity == IdentityStatus::Degraded, at + ": identity status");
+        if (im.identity == IdentityStatus::Degraded) ++g_mode.degradedPages;
+        if (im.identity == IdentityStatus::Verified) ++g_mode.verifiedPages;
+        g_mode.unattributed += im.diagnostics.unattributed;
+    }
+    check(im.observationsComplete, at + ": observations complete");
+    // Every image PageObject has exactly one Selectable observation, and nothing else claims an object id.
+    std::map<int, int> claimed;
+    for (size_t k = 0; k < im.observations.size(); ++k) {
+        const ImageObservation& o = im.observations[k];
+        ++g_mode.observations;
+        ++g_mode.dispositions[dispositionName(o.disposition)];
+        check(o.paintOrdinal == static_cast<int>(k), at + ": paint ordinals dense and ordered");
+        check(o.objectId.has_value() == (o.disposition == ObservationDisposition::Selectable), at + ": object id only when Selectable");
+        if (o.objectId) {
+            ++g_mode.selectable;
+            ++claimed[*o.objectId];
+        }
+        if (o.resourceKey) ++g_mode.keyed;
+        check(o.resourceKey || o.identityReason != MetaReason::None, at + ": missing key carries a reason");
+        if (detail == ImageDetail::Geometry) check(!o.resourceKey, at + ": geometry mode never emits a key");
+    }
+    for (const PageObject& obj : po.objects) {
+        if (obj.kind != ObjKind::Image && obj.kind != ObjKind::ImageMask) continue;
+        check(claimed[obj.id] == 1, at + ": image object " + std::to_string(obj.id) + " has exactly one observation");
+    }
+    for (const auto& kv : claimed) {
+        bool found = false;
+        for (const PageObject& obj : po.objects)
+            if (obj.id == kv.first) found = obj.kind == ObjKind::Image || obj.kind == ObjKind::ImageMask;
+        check(found, at + ": observation points at a non-image object");
+    }
+    // Hit testing against the default scan on a 12x12 grid.
+    PageObjects base;
+    std::string err;
+    if (!engine.scanObjects(page, &base, &err)) {
+        check(false, at + ": default rescan");
+        return;
+    }
+    for (int gy = 0; gy < 12; ++gy)
+        for (int gx = 0; gx < 12; ++gx) {
+            const float x = po.pageWidthPt * (gx + 0.5f) / 12.f, y = po.pageHeightPt * (gy + 0.5f) / 12.f;
+            ++g_mode.hitProbes;
+            if (hitTestAll(po, x, y, 2.f) != hitTestAll(base, x, y, 2.f)) {
+                check(false, at + ": hit test differs at " + std::to_string(x) + "," + std::to_string(y));
+                return;
+            }
+        }
 }
 
 int writeBaseline(const std::string& out) {
@@ -187,7 +262,7 @@ bool loadBaseline(const std::string& path, Baseline* b) {
     return true;
 }
 
-int checkBaseline() {
+int checkBaseline(ImageDetail detail) {
     Baseline base;
     const std::string path = std::string(PDFFIX_TESTDATA_DIR) + "/phase7_scanner_baseline.txt";
     check(loadBaseline(path, &base), "baseline readable: " + path);
@@ -213,13 +288,13 @@ int checkBaseline() {
             check(false, "fixture bytes differ from the baseline input: " + name);
             continue;
         }
-        const FileRecord got = scanFile(p, &objects);
+        const FileRecord got = scanFile(p, &objects, detail);
         check(!got.openFailed, "open " + name);
         check(got.pages.size() == want.pages.size(), name + ": page count");
         for (size_t i = 0; i < std::min(got.pages.size(), want.pages.size()); ++i) {
             const PageRecord& g = got.pages[i];
             const PageRecord& w = want.pages[i];
-            const std::string at = name + " page " + std::to_string(i);
+            const std::string at = name + " page " + std::to_string(i) + " [" + imageDetailName(detail) + "]";
             check(g.ok == w.ok, at + ": scan success differs");
             check(g.objects == w.objects, at + ": object count " + std::to_string(g.objects) + " vs " + std::to_string(w.objects));
             check(g.truncated == w.truncated, at + ": truncated flag");
@@ -237,8 +312,8 @@ int checkBaseline() {
         }
         check(false, "baseline fixture missing from testdata: " + kv.first);
     }
-    std::printf("-- baseline: %d files, %d pages, %ld objects compared field by field; %d generated input(s) skipped\n",
-                files, pages, objects, skipped);
+    std::printf("-- %s mode vs baseline: %d files, %d pages, %ld objects compared field by field; %d generated input(s) skipped\n",
+                imageDetailName(detail), files, pages, objects, skipped);
     return 0;
 }
 
@@ -246,7 +321,19 @@ int checkBaseline() {
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "write-baseline") == 0) return writeBaseline(argv[2]);
-    checkBaseline();
+    for (ImageDetail d : {ImageDetail::None, ImageDetail::Geometry, ImageDetail::Identity}) {
+        g_mode = ModeStats();
+        checkBaseline(d);
+        if (d == ImageDetail::None) continue;
+        std::printf("   observations %ld (selectable %ld, keyed %ld), hit probes %ld", g_mode.observations, g_mode.selectable,
+                    g_mode.keyed, g_mode.hitProbes);
+        if (d == ImageDetail::Identity)
+            std::printf(", pages verified %ld / degraded %ld, unattributed callbacks %ld", g_mode.verifiedPages,
+                        g_mode.degradedPages, g_mode.unattributed);
+        std::printf("\n   dispositions:");
+        for (const auto& kv : g_mode.dispositions) std::printf(" %s=%ld", kv.first.c_str(), kv.second);
+        std::printf("\n");
+    }
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

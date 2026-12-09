@@ -15,8 +15,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <mutex>
 
+#include "ImageGeometry.h"
+#include "ImageIdentityAdapter.h"
+#include "ImageInspection.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
 
@@ -29,6 +33,11 @@ namespace pdffix {
 #if !PDFFIX_HAVE_MUPDF
 
 bool PdfSeparationEngine::scanObjects(int, PageObjects*, std::string* error) {
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
+    return false;
+}
+
+bool PdfSeparationEngine::scanObjects(int, const ScanOptions&, PageObjects*, PageImageScan*, std::string* error) {
     if (error) *error = "The LibreXpress native engine was built without libmupdf.";
     return false;
 }
@@ -46,12 +55,15 @@ constexpr int kCurveSteps = 16;
 // Scan state (heap, owned by scanObjects) and the derived device
 // ---------------------------------------------------------------------------
 
+struct ImageScanState;  // Phase 7.2 observation bookkeeping (null for ImageDetail::None)
+
 struct ScanState {
     PageObjects* out = nullptr;
     std::vector<fz_rect> clips;      // effective clip after each push
     std::vector<fz_rect> maskAreas;  // areas of soft masks currently being defined
     int maskDepth = 0;               // >0 while a soft mask's own artwork is running
     bool failed = false;
+    ImageScanState* img = nullptr;   // only for ImageDetail::Geometry / Identity
 
     fz_rect currentClip() const { return clips.empty() ? fz_infinite_rect : clips.back(); }
 };
@@ -588,46 +600,58 @@ void fillImageInfo(fz_context* ctx, fz_image* img, fz_matrix ctm, PageObject* o)
     o->imageIndexed = raw.indexed != 0;
 }
 
+void observeImage(fz_context* ctx, fz_device* dev, ScanState* st, fz_image* img, fz_matrix ctm, PaintKind kind,
+                  bool wasActive, size_t objectsBefore) noexcept;
+
 void cbFillImage(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm, float alpha,
                  fz_color_params cp) {
     ScanState* st = stateOf(dev);
-    if (!active(st)) return;
-    const fz_rect bounds = fz_transform_rect(fz_unit_rect, ctm);
-    try {
-        PageObject o;
-        o.kind = ObjKind::Image;
-        o.alpha = alpha;
-        o.overprint = cp.op != 0;
-        fillImageInfo(ctx, img, ctm, &o);
-        commit(st, std::move(o), bounds, false);
-    } catch (...) {
-        st->failed = true;
+    const bool wasActive = active(st);
+    const size_t before = wasActive ? st->out->objects.size() : 0;
+    if (wasActive) {  // unchanged object recording
+        const fz_rect bounds = fz_transform_rect(fz_unit_rect, ctm);
+        try {
+            PageObject o;
+            o.kind = ObjKind::Image;
+            o.alpha = alpha;
+            o.overprint = cp.op != 0;
+            fillImageInfo(ctx, img, ctm, &o);
+            commit(st, std::move(o), bounds, false);
+        } catch (...) {
+            st->failed = true;
+        }
     }
+    if (st && st->img) observeImage(ctx, dev, st, img, ctm, PaintKind::FillImage, wasActive, before);
 }
 
 void cbFillImageMask(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm,
                      fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
     ScanState* st = stateOf(dev);
-    if (!active(st)) return;
-    const fz_rect bounds = fz_transform_rect(fz_unit_rect, ctm);
-    RawColor raw;
-    fetchColor(ctx, cs, color, cp, &raw);
-    try {
-        PageObject o;
-        o.kind = ObjKind::ImageMask;
-        o.fill = toObjColor(raw);
-        o.alpha = alpha;
-        o.overprint = cp.op != 0;
-        fillImageInfo(ctx, img, ctm, &o);
-        commit(st, std::move(o), bounds, false);
-    } catch (...) {
-        st->failed = true;
+    const bool wasActive = active(st);
+    const size_t before = wasActive ? st->out->objects.size() : 0;
+    if (wasActive) {  // unchanged object recording
+        const fz_rect bounds = fz_transform_rect(fz_unit_rect, ctm);
+        RawColor raw;
+        fetchColor(ctx, cs, color, cp, &raw);
+        try {
+            PageObject o;
+            o.kind = ObjKind::ImageMask;
+            o.fill = toObjColor(raw);
+            o.alpha = alpha;
+            o.overprint = cp.op != 0;
+            fillImageInfo(ctx, img, ctm, &o);
+            commit(st, std::move(o), bounds, false);
+        } catch (...) {
+            st->failed = true;
+        }
     }
+    if (st && st->img) observeImage(ctx, dev, st, img, ctm, PaintKind::FillImageMask, wasActive, before);
 }
 
-void cbClipImageMask(fz_context*, fz_device* dev, fz_image*, fz_matrix ctm, fz_rect scissor) {
+void cbClipImageMask(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm, fz_rect scissor) {
     ScanState* st = stateOf(dev);
     if (!st) return;
+    if (st->img) observeImage(ctx, dev, st, img, ctm, PaintKind::ClipImageMask, false, 0);
     pushClip(st, fz_intersect_rect(fz_transform_rect(fz_unit_rect, ctm), scissor));
 }
 
@@ -663,11 +687,124 @@ void cbEndMask(fz_context*, fz_device* dev, fz_function*) {
 }
 
 // ---------------------------------------------------------------------------
+// Image observations (Phase 7.2). Never changes what the scanner records above.
+// ---------------------------------------------------------------------------
+
+struct ImageScanState {
+    PageImageScan* out = nullptr;
+    int pageIndex = 0;
+    imgid::AdapterState* adapter = nullptr;  // Identity with a verified adapter
+    bool hooked = false;                     // the page actually ran through the hooked processors
+    MetaReason noIdentityReason = MetaReason::NotReadYet;  // reason given when there is no attribution
+    std::string noIdentityDetail;
+    int nextOrdinal = 0;
+};
+
+/** True while MuPDF is inside a tile container (fz_begin_tile: a pattern drawn as a repeated tile). */
+bool deviceInTile(const fz_device* dev) {
+    for (int i = 0; i < dev->container_len; ++i)
+        if (dev->container[i].type == fz_device_container_stack_is_tile) return true;
+    return false;
+}
+
+void addResource(ImageScanState* is, const ImageObservation& o, const imgid::Attribution& a, const RawImageInfo& raw,
+                 const fz_image* img) {
+    if (!o.resourceKey) return;
+    for (const ImageResource& r : is->out->resources)
+        if (r.key == *o.resourceKey) return;  // first observation describes the resource
+    ImageResource r;
+    r.key = *o.resourceKey;
+    r.origin = o.origin;
+    if (o.origin == ImageOrigin::XObject) r.xref = a.xref;
+    r.widthPx = Meta<int>::known(raw.width);
+    r.heightPx = Meta<int>::known(raw.height);
+    r.bitsPerComponent = Meta<int>::known(raw.bpc);
+    if (img && img->colorspace) {
+        r.colorSpaceName = Meta<std::string>::known(raw.name);
+        r.colorSpaceKind = Meta<ColorSpaceKind>::known(imageKindFromRaw(raw.kind));
+    } else if (img && img->imagemask) {
+        r.colorSpaceName = Meta<std::string>::absent();  // stencil masks have no colour space
+        r.colorSpaceKind = Meta<ColorSpaceKind>::absent();
+    }
+    if (o.origin == ImageOrigin::Inline)
+        r.filterChain = Meta<std::vector<std::string>>::unavailable(MetaReason::InlineDictionaryDiscarded);
+    // Everything else (filters, encoding, masks, flags, sizes) is Phase 7.3: left Unavailable(NotReadYet).
+    is->out->resources.push_back(std::move(r));
+}
+
+void observeImage(fz_context* ctx, fz_device* dev, ScanState* st, fz_image* img, fz_matrix ctm, PaintKind kind,
+                  bool wasActive, size_t objectsBefore) noexcept {
+    ImageScanState* is = st->img;
+    imgid::Attribution a;
+    if (is->adapter && is->hooked) a = imgid::attribute(is->adapter, img, kind);
+    // A clip_image_mask is an observation only when the adapter can tell it is an image mask used as a clip
+    // (stencil with a pattern/shading fill); the mask of a masked image is part of that image's paint.
+    if (kind == PaintKind::ClipImageMask && (!is->adapter || !is->hooked || a.maskOfOperator)) return;
+    RawImageInfo raw;
+    fetchImageInfo(ctx, img, ctm, &raw);  // POD, own fz_try
+    const bool inTile = deviceInTile(dev);
+    const bool emptyPlacement = fz_is_empty_rect(fz_transform_rect(fz_unit_rect, ctm));
+    try {
+        ImageObservation o;
+        o.pageIndex = is->pageIndex;
+        o.paintOrdinal = is->nextOrdinal++;
+        const bool recorded = kind != PaintKind::ClipImageMask && wasActive && st->out->objects.size() > objectsBefore;
+        if (recorded) {
+            const PageObject& obj = st->out->objects.back();
+            o.disposition = ObservationDisposition::Selectable;
+            o.objectId = obj.id;
+            o.clippedBounds = BoundsPt{obj.x0, obj.y0, obj.x1, obj.y1};
+        } else if (kind == PaintKind::ClipImageMask) {
+            o.disposition = ObservationDisposition::StencilClipOnly;
+        } else if (st->maskDepth > 0) {
+            o.disposition = ObservationDisposition::InsideSoftMask;
+        } else if (!wasActive) {
+            o.disposition = ObservationDisposition::Unrecorded;  // scan stopped (object limit / internal error)
+        } else if (emptyPlacement) {
+            o.disposition = ObservationDisposition::Degenerate;
+        } else if (inTile || (a.attributed && a.inUnscopedContainer)) {
+            o.disposition = ObservationDisposition::InsidePatternTile;
+        } else {
+            o.disposition = ObservationDisposition::ClippedAway;
+        }
+        o.placement.paint = kind;
+        const double m[6] = {ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f};
+        o.placement.geometry = computePlacementGeometry(m, raw.width, raw.height);
+        if (a.attributed) {
+            o.origin = a.origin;
+            o.resourceKey = a.key;
+            o.identityReason = a.key ? MetaReason::None : a.reason;
+            o.formPath = Meta<std::vector<int>>::known(a.formPath);
+        } else {
+            const MetaReason why = is->adapter && is->hooked ? MetaReason::NoOperatorContext : is->noIdentityReason;
+            o.origin = ImageOrigin::Unknown;
+            o.identityReason = why;
+            o.formPath = Meta<std::vector<int>>::unavailable(why, is->adapter && is->hooked ? std::string() : is->noIdentityDetail);
+        }
+        addResource(is, o, a, raw, img);
+        is->out->observations.push_back(std::move(o));
+    } catch (...) {
+        is->out->observationsComplete = false;
+    }
+}
+
+/** Option C for one page: no identity survives an adapter failure. */
+void stripIdentity(PageImageScan* p, const std::string& why) {
+    for (ImageObservation& o : p->observations) {
+        o.resourceKey.reset();
+        o.origin = ImageOrigin::Unknown;
+        o.identityReason = MetaReason::IdentityDisabled;
+        o.formPath = Meta<std::vector<int>>::unavailable(MetaReason::IdentityDisabled, why);
+    }
+    p->resources.clear();
+}
+
+// ---------------------------------------------------------------------------
 // The MuPDF part of the scan. POD locals only (see file header).
 // ---------------------------------------------------------------------------
 
 bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, float* widthPt,
-             float* heightPt, char* err, size_t errCap) {
+             float* heightPt, char* err, size_t errCap, imgid::AdapterState* adapter, int* hooked) {
     fz_page* page = nullptr;
     fz_device* dev = nullptr;
     bool ok = false;
@@ -705,7 +842,17 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
 
         // Same page-space convention as extractPage(): origin at the crop box's top-left,
         // 1 unit = 1 point (so results do not depend on the raster width).
-        fz_run_page(ctx, page, dev, fz_translate(-bounds.x0, -bounds.y0), nullptr);
+        const fz_matrix base = fz_translate(-bounds.x0, -bounds.y0);
+        int ran = 0;
+        if (adapter) {
+            // Identity: the same page run as fz_run_page, but on run processors with the identity hooks.
+            const float t[6] = {base.a, base.b, base.c, base.d, base.e, base.f};
+            if (st->img) st->img->hooked = true;
+            ran = imgid::runPageWithIdentity(ctx, page, dev, t, adapter);
+            if (!ran && st->img) st->img->hooked = false;
+        }
+        if (!ran) fz_run_page(ctx, page, dev, base, nullptr);
+        if (hooked) *hooked = ran;
         fz_close_device(ctx, dev);
         ok = true;
     }
@@ -736,6 +883,11 @@ bool captureObjColor(fz_context* ctx, fz_colorspace* cs, const float* color, Obj
 }
 
 bool PdfSeparationEngine::scanObjects(int pageIndex, PageObjects* out, std::string* error) {
+    return scanObjects(pageIndex, ScanOptions(), out, nullptr, error);
+}
+
+bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options, PageObjects* out,
+                                      PageImageScan* images, std::string* error) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (!out) {
@@ -754,15 +906,60 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, PageObjects* out, std::stri
     ScanState state;
     state.out = &result;
 
+    // Image detail (Phase 7.2). ImageDetail::None leaves every pointer null: the scan is the existing one.
+    const ImageDetail detail = images ? options.imageDetail : ImageDetail::None;
+    PageImageScan imageResult;
+    std::unique_ptr<ImageScanState> imageState;
+    std::unique_ptr<imgid::AdapterState> adapter;
+    if (detail != ImageDetail::None) {
+        imageResult.pageIndex = pageIndex;
+        imageResult.detail = detail;
+        imageState.reset(new ImageScanState());
+        imageState->out = &imageResult;
+        imageState->pageIndex = pageIndex;
+        state.img = imageState.get();
+        if (detail == ImageDetail::Identity) {
+            const imgid::Capability cap = imgid::ensureCapability(ctx);  // once per process; no fz_try here
+            if (cap.state == imgid::CapabilityState::Available) {
+                adapter.reset(new imgid::AdapterState(pageIndex));
+                imageState->adapter = adapter.get();
+                imageResult.identity = IdentityStatus::Verified;
+                if (cap.qualification != imgid::Qualification::Verified)
+                    imageResult.identityNote = "MuPDF " + cap.version + " is not a qualified release (" +
+                                               imgid::qualificationName(cap.qualification) + "); self-test passed";
+            } else {  // Option C
+                imageResult.identity = IdentityStatus::Disabled;
+                imageResult.identityNote = "image identity disabled: " + cap.reason;
+                imageState->noIdentityReason = MetaReason::IdentityDisabled;
+                imageState->noIdentityDetail = cap.reason;
+            }
+        }
+    }
+
     float widthPt = 0.f;
     float heightPt = 0.f;
     char err[256] = {0};
+    int hooked = 0;
 
     // No fz_try in this frame: runScan() contains it.
-    const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err));
+    const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err), adapter.get(), &hooked);
     if (!ok) {
         if (error) *error = err[0] ? err : "Failed to scan the page.";
         return false;
+    }
+
+    if (adapter) {
+        adapter->finish();
+        imageResult.diagnostics = adapter->diagnostics();
+        if (!hooked) {
+            imageResult.identity = IdentityStatus::Disabled;
+            imageResult.identityNote = "image identity unavailable: not a PDF page";
+            stripIdentity(&imageResult, imageResult.identityNote);
+        } else if (adapter->failed()) {
+            imageResult.identity = IdentityStatus::Degraded;
+            imageResult.identityNote = "image identity withdrawn for this page: " + adapter->diagnostics().failure;
+            stripIdentity(&imageResult, imageResult.identityNote);
+        }
     }
 
     result.pageIndex = pageIndex;
@@ -770,6 +967,7 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, PageObjects* out, std::stri
     result.pageHeightPt = heightPt;
     if (state.failed) result.truncated = true;
     *out = std::move(result);
+    if (images && detail != ImageDetail::None) *images = std::move(imageResult);
     if (error) error->clear();
     return true;
 }

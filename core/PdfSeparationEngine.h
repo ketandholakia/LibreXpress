@@ -9,6 +9,8 @@ namespace pdffix {
 
 struct PageObjects;
 struct PageGeometry;  // see ObjectModel.h
+struct ScanOptions;   // see ImageInspection.h
+struct PageImageScan;
 
 /** The five plate families LibreXpress understands. Mirrors `InkKind` on the Kotlin side. */
 enum InkKind : int32_t {
@@ -144,6 +146,15 @@ public:
      * crop box's top-left, independent of any raster width. Implemented in ObjectScanner.cpp.
      */
     bool scanObjects(int pageIndex, PageObjects* out, std::string* error);
+
+    /**
+     * Same scan with optional image detail (Phase 7.2). options.imageDetail == None is exactly the call above.
+     * Geometry adds one ImageObservation per observed image paint; Identity also attributes each paint to its
+     * resource through the image identity adapter (self-test gated; Option C fallback to Geometry).
+     * PageObjects are identical in every mode. `images` may be null only for ImageDetail::None.
+     */
+    bool scanObjects(int pageIndex, const ScanOptions& options, PageObjects* out, PageImageScan* images,
+                     std::string* error);
 
     /** Page boxes (Trim / Bleed) and fonts of a PDF page. Implemented in PageGeometry.cpp. */
     bool pageGeometry(int pageIndex, PageGeometry* out, std::string* error);
