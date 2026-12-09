@@ -1,0 +1,20 @@
+stress phase7_images.pdf: 20 pages, 300 iterations
+start WS 6.1 MB
+after 1: WS 7.3 MB
+after 60: WS 7.4 MB
+after 120: WS 7.5 MB
+after 180: WS 7.5 MB
+after 240: WS 7.5 MB
+after 300: WS 7.5 MB
+after 50 open/scan/close cycles: WS 7.0 MB (peak 7.5 MB)
+scan failures 0, wrapper errors 0
+stress phase7_perf_images.pdf: 100 pages, 100 iterations
+start WS 6.1 MB
+after 1: WS 7.0 MB
+after 20: WS 7.1 MB
+after 40: WS 7.9 MB
+after 60: WS 7.9 MB
+after 80: WS 7.9 MB
+after 100: WS 7.9 MB
+after 50 open/scan/close cycles: WS 7.3 MB (peak 7.9 MB)
+scan failures 0, wrapper errors 0

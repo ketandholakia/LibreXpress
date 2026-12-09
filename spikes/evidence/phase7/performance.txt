@@ -1,0 +1,30 @@
+open | phase7_perf_images.pdf | 100 pages | 0 objects | 0 images | 0 identities | first 0.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.6 MB, peak 6.1 MB, peak pagefile 34.7 MB
+engine | phase7_perf_images.pdf | 100 pages | 5100 objects | 5100 images | 0 identities | first 10.6 ms | min 7.2 ms | median 7.3 ms | WS before 4.8 MB, after 5.9 MB, peak 7.0 MB, peak pagefile 35.6 MB
+control | phase7_perf_images.pdf | 100 pages | 5100 objects | 5100 images | 0 identities | first 10.6 ms | min 7.4 ms | median 7.5 ms | WS before 4.8 MB, after 5.9 MB, peak 7.0 MB, peak pagefile 35.6 MB
+wrapped-nometa | phase7_perf_images.pdf | 100 pages | 5100 objects | 5100 images | 5100 identities | first 24.1 ms | min 13.6 ms | median 14.4 ms | WS before 4.8 MB, after 6.4 MB, peak 7.0 MB, peak pagefile 35.6 MB
+wrapped | phase7_perf_images.pdf | 100 pages | 5100 objects | 5100 images | 5100 identities | first 28.0 ms | min 19.8 ms | median 20.3 ms | WS before 4.8 MB, after 5.9 MB, peak 7.1 MB, peak pagefile 35.6 MB
+
+open | preflight_big.pdf | 150 pages | 0 objects | 0 images | 0 identities | first 0.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.6 MB, peak 6.1 MB, peak pagefile 34.7 MB
+engine | preflight_big.pdf | 150 pages | 600 objects | 0 images | 0 identities | first 7.9 ms | min 4.1 ms | median 4.1 ms | WS before 4.8 MB, after 6.4 MB, peak 7.2 MB, peak pagefile 35.1 MB
+control | preflight_big.pdf | 150 pages | 600 objects | 0 images | 0 identities | first 8.0 ms | min 4.2 ms | median 4.2 ms | WS before 4.8 MB, after 6.4 MB, peak 7.2 MB, peak pagefile 35.1 MB
+wrapped-nometa | preflight_big.pdf | 150 pages | 600 objects | 0 images | 0 identities | first 8.2 ms | min 4.3 ms | median 4.4 ms | WS before 4.8 MB, after 6.4 MB, peak 7.2 MB, peak pagefile 35.1 MB
+wrapped | preflight_big.pdf | 150 pages | 600 objects | 0 images | 0 identities | first 8.2 ms | min 4.2 ms | median 4.3 ms | WS before 4.8 MB, after 6.4 MB, peak 7.2 MB, peak pagefile 35.1 MB
+
+open | phase5_barcodes.pdf | 20 pages | 0 objects | 0 images | 0 identities | first 0.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.6 MB, peak 6.1 MB, peak pagefile 34.7 MB
+engine | phase5_barcodes.pdf | 20 pages | 15405 objects | 7 images | 0 identities | first 30.9 ms | min 26.2 ms | median 26.4 ms | WS before 4.8 MB, after 6.0 MB, peak 8.9 MB, peak pagefile 37.9 MB
+control | phase5_barcodes.pdf | 20 pages | 15405 objects | 7 images | 0 identities | first 27.4 ms | min 25.3 ms | median 26.5 ms | WS before 4.8 MB, after 6.0 MB, peak 9.2 MB, peak pagefile 38.1 MB
+wrapped-nometa | phase5_barcodes.pdf | 20 pages | 15405 objects | 7 images | 7 identities | first 28.3 ms | min 25.8 ms | median 26.6 ms | WS before 4.8 MB, after 6.0 MB, peak 8.7 MB, peak pagefile 37.5 MB
+wrapped | phase5_barcodes.pdf | 20 pages | 15405 objects | 7 images | 7 identities | first 27.7 ms | min 25.8 ms | median 26.6 ms | WS before 4.8 MB, after 6.0 MB, peak 8.7 MB, peak pagefile 37.9 MB
+
+open | phase7_images.pdf | 20 pages | 0 objects | 0 images | 0 identities | first 0.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.6 MB, peak 6.1 MB, peak pagefile 34.7 MB
+engine | phase7_images.pdf | 20 pages | 64 objects | 63 images | 0 identities | first 2.7 ms | min 0.7 ms | median 0.7 ms | WS before 4.8 MB, after 6.2 MB, peak 7.2 MB, peak pagefile 35.6 MB
+control | phase7_images.pdf | 20 pages | 64 objects | 63 images | 0 identities | first 2.7 ms | min 0.7 ms | median 0.7 ms | WS before 4.8 MB, after 6.2 MB, peak 7.2 MB, peak pagefile 35.6 MB
+wrapped-nometa | phase7_images.pdf | 20 pages | 64 objects | 63 images | 63 identities | first 2.9 ms | min 0.9 ms | median 0.9 ms | WS before 4.8 MB, after 6.2 MB, peak 7.2 MB, peak pagefile 35.6 MB
+wrapped | phase7_images.pdf | 20 pages | 64 objects | 63 images | 63 identities | first 2.9 ms | min 0.9 ms | median 0.9 ms | WS before 4.8 MB, after 6.2 MB, peak 7.3 MB, peak pagefile 35.6 MB
+
+open | image_icc.pdf | 1 pages | 0 objects | 0 images | 0 identities | first 0.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.6 MB, peak 6.1 MB, peak pagefile 34.7 MB
+engine | image_icc.pdf | 1 pages | 5 objects | 5 images | 0 identities | first 2.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.9 MB, peak 7.0 MB, peak pagefile 35.5 MB
+control | image_icc.pdf | 1 pages | 5 objects | 5 images | 0 identities | first 2.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.9 MB, peak 7.0 MB, peak pagefile 35.5 MB
+wrapped-nometa | image_icc.pdf | 1 pages | 5 objects | 5 images | 5 identities | first 2.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.9 MB, peak 7.0 MB, peak pagefile 35.5 MB
+wrapped | image_icc.pdf | 1 pages | 5 objects | 5 images | 5 identities | first 2.0 ms | min 0.0 ms | median 0.0 ms | WS before 4.8 MB, after 5.9 MB, peak 7.0 MB, peak pagefile 35.5 MB
+

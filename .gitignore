@@ -25,3 +25,5 @@ testdata/preflight_big.pdf
 pdffix_desktop_v*.zip
 build_dev/
 dist/
+testdata/phase7_perf_images.pdf
+spikes/evidence/phase7/ppi_reference.csv

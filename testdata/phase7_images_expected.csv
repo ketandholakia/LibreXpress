@@ -1,0 +1,77 @@
+page,case,sub,ordinal,key,origin,filters,mask,w,h,a,b,c,d,e,f,ppiU,ppiV,ppiMin,ppiMax,det,userunit,callbacks,marker,cs,note
+0,basic,a-upright,0,x4,XObject,FlateDecode,None,300,300,72,0,0,72,10,10,3e+2,3e+2,3e+2,3e+2,5184.0,1,1,0,DeviceRGB,
+0,basic,a-reused-bigger,1,x4,XObject,FlateDecode,None,300,300,144,0,0,144,10,90,1.5e+2,1.5e+2,1.5e+2,1.5e+2,20736.0,1,1,0,DeviceRGB,
+0,basic,gray,2,x7,XObject,,None,100,100,50,0,0,50,100,10,144,144,144,144,2500.0,1,1,0,DeviceGray,
+0,basic,cmyk,3,x8,XObject,,None,50,50,36,0,0,36,100,70,1e+2,1e+2,1e+2,1e+2,1296.0,1,1,0,DeviceCMYK,
+0,basic,shared-with-pages-17-18,4,x3,XObject,FlateDecode,None,20,20,20,0,0,20,160,160,72,72,72,72,400.0,1,1,0,DeviceRGB,
+1,markers_ctm,upright,0,x5,XObject,,None,2,2,60,0,0,60,20,320,2.4,2.4,2.4,2.4,3600.0,1,1,1,DeviceRGB,
+1,markers_ctm,rot90,1,x5,XObject,,None,2,2,0.0,60.0,-60.0,0.0,160,320,2.4,2.4,2.4,2.4,3600.0,1,1,1,DeviceRGB,
+1,markers_ctm,rot30,2,x5,XObject,,None,2,2,51.961524,30.0,-30.0,51.961524,190,320,2.40000000787,2.40000000787,2.40000000787,2.40000000787,3599.999976402576,1,1,1,DeviceRGB,
+1,markers_ctm,mirror-x,3,x5,XObject,,None,2,2,-60,0,0,60,380,320,2.4,2.4,2.4,2.4,-3600.0,1,1,1,DeviceRGB,
+1,markers_ctm,mirror-y,4,x5,XObject,,None,2,2,60,0,0,-60,20,260,2.4,2.4,2.4,2.4,-3600.0,1,1,1,DeviceRGB,
+1,markers_ctm,rot-mirror,5,x5,XObject,,None,2,2,-42.426407,-42.426407,-42.426407,42.426407,200,190,2.39999999271,2.39999999271,2.39999999271,2.39999999271,-3600.000021859298,1,1,1,DeviceRGB,
+1,markers_ctm,shear,6,x5,XObject,,None,2,2,60,0,25,60,20,100,2.4,2.21538461538,1.95153013443,2.95153013443,3600.0,1,1,1,DeviceRGB,
+1,markers_ctm,nonuniform,7,x5,XObject,,None,2,2,120,0,0,30,130,100,1.2,4.8,1.2,4.8,3600.0,1,1,1,DeviceRGB,
+1,markers_ctm,combined,8,x5,XObject,,None,2,2,53.879128,23.971277,5.411489,17.551651,290,40,2.44187690736,7.84017159942,2.38953540664,10.6352910237,815.947349038875,1,1,1,DeviceRGB,
+2,singular,near-singular-1e-7,-1,x4,XObject,FlateDecode,None,300,300,100,0,0,1e-07,10,150,216.000000000,216000000000,216.000000000,216000000000,1e-05,1,?,0,DeviceRGB,
+2,singular,near-singular-1e-3,-1,x4,XObject,FlateDecode,None,300,300,100,0,0,0.001,10,140,216.000000000,21600000.0000,216.000000000,21600000.0000,0.1,1,?,0,DeviceRGB,
+2,singular,collapsed-parallel,-1,x4,XObject,FlateDecode,None,300,300,100,0,50,0,10,120,216.000000000,432.000000000,193.196273256,,0.0,1,?,0,DeviceRGB,
+2,singular,collapsed-diagonal,-1,x4,XObject,FlateDecode,None,300,300,100,100,50,50,10,20,152.735064736,305.470129473,136.610394919,,0.0,1,?,0,DeviceRGB,
+2,singular,zero-matrix,-1,x4,XObject,FlateDecode,None,300,300,0,0,0,0,10,100,,,,,0.0,1,?,0,DeviceRGB,
+2,singular,one-column-zero,-1,x4,XObject,FlateDecode,None,300,300,80,0,0,0,10,90,270.000000000,,270.000000000,,0.0,1,?,0,DeviceRGB,
+3,inline,inline-a,0,i:p3:0,Inline,,None,4,4,30,0,0,30,10,160,9.6,9.6,9.6,9.6,900.0,1,1,0,DeviceRGB,
+3,inline,inline-b,1,i:p3:1,Inline,,None,4,4,30,0,0,30,50,160,9.6,9.6,9.6,9.6,900.0,1,1,0,DeviceRGB,
+3,inline,form-inline-0,2,i:f12:0,Inline,,None,4,4,40,0,0,40,15,105,7.2,7.2,7.2,7.2,1600.0,1,1,0,DeviceRGB,"same inline image inside a reusable form: one resource, 3 placements"
+3,inline,form-inline-1,3,i:f12:0,Inline,,None,4,4,40,0,0,40,75,105,7.2,7.2,7.2,7.2,1600.0,1,1,0,DeviceRGB,"same inline image inside a reusable form: one resource, 3 placements"
+3,inline,form-inline-2,4,i:f12:0,Inline,,None,4,4,40,0,0,40,135,105,7.2,7.2,7.2,7.2,1600.0,1,1,0,DeviceRGB,"same inline image inside a reusable form: one resource, 3 placements"
+4,scoped_names,page-Im1,0,x14,XObject,,None,10,10,40,0,0,40,10,150,18,18,18,18,1600.0,1,1,0,,
+4,scoped_names,form-own-Im1,1,x15,XObject,,None,10,10,40,0,0,40,60,150,18,18,18,18,1600.0,1,1,0,DeviceRGB,"same name /Im1, different XObject, resolved in the form's own resources"
+4,scoped_names,form-inherits-Im1,2,x14,XObject,,None,10,10,40,0,0,40,110,150,18,18,18,18,1600.0,1,1,0,DeviceRGB,form without /Resources: name resolves in the page's resources
+5,identical_pixels,X1-under-ImA,0,x19,XObject,,None,16,16,40,0,0,40,10,150,28.8,28.8,28.8,28.8,1600.0,1,1,0,,
+5,identical_pixels,X1-under-ImB,1,x19,XObject,,None,16,16,40,0,0,40,60,150,28.8,28.8,28.8,28.8,1600.0,1,1,0,,"same XObject, other name: same resource"
+5,identical_pixels,X2-identical-bytes,2,x20,XObject,,None,16,16,40,0,0,40,110,150,28.8,28.8,28.8,28.8,1600.0,1,1,0,,"distinct XObject, identical pixels: distinct resource"
+6,filters,raw,0,x22,XObject,,None,16,16,30,0,0,30,10,150,38.4,38.4,38.4,38.4,900.0,1,1,0,DeviceRGB,
+6,filters,flate,1,x23,XObject,FlateDecode,None,16,16,30,0,0,30,50,150,38.4,38.4,38.4,38.4,900.0,1,1,0,DeviceRGB,
+6,filters,ahx+flate,2,x24,XObject,ASCIIHexDecode|FlateDecode,None,16,16,30,0,0,30,90,150,38.4,38.4,38.4,38.4,900.0,1,1,0,DeviceRGB,
+6,filters,a85+flate,3,x25,XObject,ASCII85Decode|FlateDecode,None,16,16,30,0,0,30,130,150,38.4,38.4,38.4,38.4,900.0,1,1,0,DeviceRGB,
+6,filters,runlength,4,x26,XObject,RunLengthDecode,None,16,16,30,0,0,30,170,150,38.4,38.4,38.4,38.4,900.0,1,1,0,DeviceRGB,
+6,filters,dct,5,x27,XObject,DCTDecode,None,8,8,30,0,0,30,210,150,19.2,19.2,19.2,19.2,900.0,1,1,0,DeviceRGB,
+6,filters,flate-predictor,6,x28,XObject,FlateDecode,None,16,16,30,0,0,30,250,150,38.4,38.4,38.4,38.4,900.0,1,1,0,DeviceRGB,
+7,masks_cs,smask,0,x31,XObject,,SoftMask,16,16,40,0,0,40,10,230,28.8,28.8,28.8,28.8,1600.0,1,1,0,,
+7,masks_cs,explicit-mask,1,x33,XObject,,ExplicitMask,16,16,40,0,0,40,70,230,28.8,28.8,28.8,28.8,1600.0,1,1,0,,
+7,masks_cs,colorkey,2,x34,XObject,,ColorKey,16,16,40,0,0,40,130,230,28.8,28.8,28.8,28.8,1600.0,1,1,0,,
+7,masks_cs,stencil,3,x35,XObject,,Stencil,8,8,40,0,0,40,190,230,14.4,14.4,14.4,14.4,1600.0,1,1,0,,
+7,masks_cs,stencil-decode-interp,4,x36,XObject,,Stencil,8,8,40,0,0,40,250,230,14.4,14.4,14.4,14.4,1600.0,1,1,0,,
+7,masks_cs,intent-decode-interp,5,x37,XObject,,None,16,16,40,0,0,40,310,230,28.8,28.8,28.8,28.8,1600.0,1,1,0,,
+7,masks_cs,16bpc,6,x38,XObject,,None,4,4,40,0,0,40,10,170,7.2,7.2,7.2,7.2,1600.0,1,1,0,,
+7,masks_cs,1bit-gray,7,x39,XObject,,None,16,16,40,0,0,40,70,170,28.8,28.8,28.8,28.8,1600.0,1,1,0,,
+7,masks_cs,indexed,8,x40,XObject,,None,4,4,40,0,0,40,130,170,7.2,7.2,7.2,7.2,1600.0,1,1,0,,
+7,masks_cs,lab,9,x41,XObject,,None,4,4,40,0,0,40,190,170,7.2,7.2,7.2,7.2,1600.0,1,1,0,,
+7,masks_cs,separation,10,x42,XObject,,None,4,4,40,0,0,40,250,170,7.2,7.2,7.2,7.2,1600.0,1,1,0,,
+7,masks_cs,stencil-with-pattern-fill,-1,x35,XObject,,Stencil,8,8,40,0,0,40,10,10,14.4,14.4,14.4,14.4,1600.0,1,?,0,,"stencil + pattern colour: MuPDF uses clip_image_mask, not fill_image_mask"
+8,nested_forms,f1-first-f2-a,0,x45,XObject,,None,10,10,34.64,20.0,-20.0,34.64,30.0,30.0,18.0003960131,18.0003960131,18.0003960131,18.0003960131,1599.9296,1,1,0,DeviceRGB,nested forms; leaf matrix composed independently in the generator
+8,nested_forms,f1-first-f2-b,1,x45,XObject,,None,10,10,34.64,20.0,-20.0,34.64,90.0,30.0,18.0003960131,18.0003960131,18.0003960131,18.0003960131,1599.9296,1,1,0,DeviceRGB,nested forms; leaf matrix composed independently in the generator
+8,nested_forms,f1-again-f2-a,2,x45,XObject,,None,10,10,34.64,20.0,-20.0,34.64,140.0,30.0,18.0003960131,18.0003960131,18.0003960131,18.0003960131,1599.9296,1,1,0,DeviceRGB,nested forms; leaf matrix composed independently in the generator
+8,nested_forms,f1-again-f2-b,3,x45,XObject,,None,10,10,34.64,20.0,-20.0,34.64,200.0,30.0,18.0003960131,18.0003960131,18.0003960131,18.0003960131,1599.9296,1,1,0,DeviceRGB,nested forms; leaf matrix composed independently in the generator
+9,pattern,tile-xobject,-2,x49,XObject,,None,10,10,10,0,0,10,2,2,72,72,72,72,100.0,1,?,0,DeviceRGB,"image inside a tiling pattern; number of device paints is observed, not assumed"
+9,pattern,tile-inline,-2,i:?:0,Inline,,None,2,2,5,0,0,5,12,12,28.8000000000,28.8000000000,28.8000000000,28.8000000000,25.0,1,?,0,DeviceRGB,inline image inside a pattern: container identity not announced by any Do operator
+10,annotations,stamp-appearance,-1,x52,XObject,,None,10,10,50,0,0,50,10,100,14.4,14.4,14.4,14.4,2500.0,1,?,0,DeviceRGB,annotation appearance: the Do is on the AP form; container is the AP form
+10,annotations,widget-appearance,-1,x52,XObject,,None,10,10,40,0,0,40,100,100,18,18,18,18,1600.0,1,?,0,DeviceRGB,
+11,ocg,xobject-oc-visible,0,x60,XObject,,None,10,10,30,0,0,30,10,150,24,24,24,24,900.0,1,1,0,DeviceRGB,
+11,ocg,xobject-oc-hidden,-1,x61,XObject,,None,10,10,30,0,0,30,50,150,24,24,24,24,900.0,1,0,0,DeviceRGB,/OC hidden on the XObject: the Do operator never reaches op_Do_image
+11,ocg,mc-visible,1,x62,XObject,,None,10,10,30,0,0,30,90,150,24,24,24,24,900.0,1,1,0,DeviceRGB,
+11,ocg,mc-hidden,-1,x62,XObject,,None,10,10,30,0,0,30,130,150,24,24,24,24,900.0,1,0,0,DeviceRGB,"hidden by marked content: op_Do_image IS called, no device callback follows"
+12,type3,glyph-inline-stencil,-2,i:?:?,Unknown,,Stencil,8,8,40,0,0,40,20,100,14.4000000000,14.4000000000,14.4000000000,14.4000000000,1600.0,1,?,0,,Type 3 glyph procedures run on a different processor: identity cannot come from op_BI
+13,userunit,userunit2-100x100-uu,0,x67,XObject,FlateDecode,None,200,200,100,0,0,100,10,10,72,72,72,72,10000.0,2,1,0,DeviceRGB,"UserUnit 2: 100 user units = 200/72 in; expected ppi 72 if UserUnit is honoured, 144 if ignored"
+14,cropbox_origin,marker-in-crop,0,x5,XObject,,None,2,2,60,0,0,60,70,200,2.4,2.4,2.4,2.4,3600.0,1,1,1,DeviceRGB,
+14,cropbox_origin,half-outside-crop,1,x4,XObject,FlateDecode,None,300,300,100,0,0,100,20,30,216.000000000,216.000000000,216.000000000,216.000000000,10000.0,1,1,0,DeviceRGB,partly outside the CropBox; placement geometry differs from clipped bounds
+14,cropbox_origin,fully-outside-crop,-1,x4,XObject,FlateDecode,None,300,300,40,0,0,40,5,5,540.000000000,540.000000000,540.000000000,540.000000000,1600.0,1,?,0,DeviceRGB,
+15,rotate90,marker-rotate90,0,x5,XObject,,None,2,2,60,0,0,60,30,100,2.4,2.4,2.4,2.4,3600.0,1,1,1,DeviceRGB,
+15,rotate90,marker-rotate90-mirrored,1,x5,XObject,,None,2,2,-60,0,0,60,200,30,2.4,2.4,2.4,2.4,-3600.0,1,1,1,DeviceRGB,
+16,clip_softmask,clipped-away,-1,x71,XObject,,None,20,20,40,0,0,40,100,100,36,36,36,36,1600.0,1,?,0,DeviceRGB,fully outside the clip: MuPDF still calls the device; the scanner drops the object
+16,clip_softmask,half-clipped,0,x71,XObject,,None,20,20,40,0,0,40,100,100,36,36,36,36,1600.0,1,1,0,DeviceRGB,"partly clipped: bounds are clipped, placement is not"
+16,clip_softmask,softmask-definition-image,-2,x71,XObject,,None,20,20,100,0,0,100,0,0,14.4000000000,14.4000000000,14.4000000000,14.4000000000,10000.0,1,?,0,DeviceRGB,image painted inside a soft-mask definition: the production scanner ignores it
+16,clip_softmask,under-softmask,-1,x71,XObject,,None,20,20,40,0,0,40,10,150,36,36,36,36,1600.0,1,?,0,DeviceRGB,
+17,reuse_a,shared-S,0,x3,XObject,FlateDecode,None,20,20,30,0,0,30,20,10,48,48,48,48,900.0,1,1,0,DeviceRGB,
+18,reuse_b,shared-S,0,x3,XObject,FlateDecode,None,20,20,30,0,0,30,20,100,48,48,48,48,900.0,1,1,0,DeviceRGB,
+19,broken,corrupt-flate-data,-1,x78,XObject,FlateDecode,None,10,10,40,0,0,40,10,150,18,18,18,18,1600.0,1,?,0,DeviceRGB,undecodable image data: the paint may or may not reach the device
