@@ -3,6 +3,7 @@
 #include <chrono>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -127,6 +128,17 @@ std::string plural(size_t n, const char* one, const char* many) {
 
 }  // namespace
 
+namespace preflight_testing {
+namespace {
+std::atomic<bool>& worstDirectionFlag() {
+    static std::atomic<bool> flag{false};
+    return flag;
+}
+}  // namespace
+void setWorstDirectionPpi(bool on) { worstDirectionFlag().store(on, std::memory_order_release); }
+bool worstDirectionPpi() { return worstDirectionFlag().load(std::memory_order_acquire); }
+}  // namespace preflight_testing
+
 const char* severityName(Severity severity) {
     switch (severity) {
         case Severity::Error: return "ERROR";
@@ -151,7 +163,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                                                const PageGeometry* geometry,
                                                const std::map<std::string, PreflightRuleConfig>* rules,
                                                const std::vector<std::string>* dielineNames,
-                                               const PageSeparation* raster) {
+                                               const PageSeparation* raster,
+                                               const PageImageScan* images) {
     constexpr float kPtToMm = 25.4f / 72.f;
     std::vector<PreflightFinding> out;
     const auto enabled = [&](const char* code) {
@@ -176,6 +189,17 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     bool dielineFill = false;
     std::set<std::string> paintedSpotKeys;  // normalized colorant names painted by any object
     bool imageSpotSpace = false;            // a Separation/DeviceN image: its colorant is not attributable
+
+    // Phase 7.5: verified placement geometry per recorded image object (only when the caller
+    // supplied the page's image observations). One PageObject backs exactly one Selectable
+    // observation, so the map is unambiguous (enforced by validateInventory and the equivalence
+    // tests).
+    std::map<int, const PlacementGeometry*> geomById;
+    const bool useWorstDirection = preflight_testing::worstDirectionPpi() && images != nullptr;
+    if (images) {
+        for (const ImageObservation& o : images->observations)
+            if (o.objectId) geomById[*o.objectId] = &o.placement.geometry;
+    }
 
     auto addSpot = [&](const ObjColor& c, const PageObject& o, bool isFill) {
         if (!isSpot(c)) return;
@@ -249,7 +273,19 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 
         // --- images ---
         if (o.kind == ObjKind::Image || o.kind == ObjKind::ImageMask) {
-            const float ppi = std::min(o.imagePpiX, o.imagePpiY);
+            float ppi = std::min(o.imagePpiX, o.imagePpiY);
+            if (useWorstDirection) {
+                // Decision D2 (pending signed-off finding-difference review; the seam above is the
+                // default-off gate). Worst-direction resolution from the verified placement
+                // geometry. Orthogonal placements reproduce min(ppiU, ppiV) exactly (bit-for-bit
+                // at threshold boundaries), so only genuinely sheared placements can differ.
+                // Collapsed placements still report ppiMin; Invalid placements have none and keep
+                // today's per-axis fallback (no fictional resolution is ever invented; an absent
+                // value is never treated as 0 ppi).
+                const auto found = geomById.find(o.id);
+                if (found != geomById.end() && found->second->hasResolution())
+                    ppi = static_cast<float>(*found->second->ppiMin);
+            }
             const bool bitmap = o.imageBitsPerComponent == 1;
             const bool gray = !bitmap && (o.imageColorSpaceKind == ColorSpaceKind::Gray ||
                                           o.imageColorspace.find("Gray") != std::string::npos);
@@ -589,16 +625,18 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 }  // namespace
 
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
-                                           const PageGeometry* geometry, const PageSeparation* raster) {
+                                           const PageGeometry* geometry, const PageSeparation* raster,
+                                           const PageImageScan* images) {
     static const std::vector<std::string> defaultDielineNames = {
         "DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut", "Thru Cut",
         "Crease", "Varnish", "White", "Foil", "Emboss"};
-    return runPreflightImpl(page, limits, geometry, nullptr, &defaultDielineNames, raster);
+    return runPreflightImpl(page, limits, geometry, nullptr, &defaultDielineNames, raster, images);
 }
 
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
-                                           const PageGeometry* geometry, const PageSeparation* raster) {
-    return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster);
+                                           const PageGeometry* geometry, const PageSeparation* raster,
+                                           const PageImageScan* images) {
+    return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster, images);
 }
 
 std::string formatReport(const std::vector<PreflightFinding>& findings) {
@@ -646,7 +684,27 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         report.pageIndex = i;
         PageObjects objects;
         auto start = Clock::now();
-        report.scanned = engine.scanObjects(i, &objects, &report.error);
+        // Scan-mode selection (plan stage H): the plain scan (ImageDetail::None) is what every
+        // existing caller used. Observations are requested ONLY when an active rule needs
+        // verified placement geometry (worst-direction seam enabled) — never unconditionally.
+        bool needImageGeometry = preflight_testing::worstDirectionPpi();
+        if (needImageGeometry) {
+            const auto color = profile.rules.find("low-res-image");
+            const auto gray = profile.rules.find("low-res-image-gray");
+            const auto bitmap = profile.rules.find("low-res-image-bitmap");
+            const bool colorOn = color == profile.rules.end() || color->second.enabled;
+            const bool grayOn = gray == profile.rules.end() || gray->second.enabled;
+            const bool bitmapOn = bitmap == profile.rules.end() || bitmap->second.enabled;
+            needImageGeometry = colorOn || grayOn || bitmapOn;
+        }
+        PageImageScan images;
+        if (needImageGeometry) {
+            ScanOptions options;
+            options.imageDetail = ImageDetail::Geometry;
+            report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
+        } else {
+            report.scanned = engine.scanObjects(i, &objects, &report.error);
+        }
         auto mark = [&](const char* phase) {
             if (timing) timing(i, phase, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
             start = Clock::now();
@@ -672,7 +730,7 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
             if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
-                                            haveRaster ? &raster : nullptr);
+                                            haveRaster ? &raster : nullptr, needImageGeometry ? &images : nullptr);
             mark("rules");
         }
         reports.push_back(std::move(report));

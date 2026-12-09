@@ -36,6 +36,10 @@
 #include "Preflight.h"
 #include "PreflightProfile.h"
 
+namespace pdffix::preflight_testing {
+void setWorstDirectionPpi(bool on);
+}  // namespace preflight_testing
+
 using namespace pdffix;
 
 namespace {
@@ -88,7 +92,7 @@ std::string csvField(std::string v) {
     return out;
 }
 
-void captureDir(const std::string& dir, std::ostream& out) {
+void captureDir(const std::string& dir, std::ostream& out, bool worstDir) {
     std::vector<std::string> files;
     for (const auto& entry : std::filesystem::directory_iterator(dir))
         if (entry.is_regular_file() && entry.path().extension() == ".pdf")
@@ -105,7 +109,10 @@ void captureDir(const std::string& dir, std::ostream& out) {
             continue;
         }
         for (const ProfileTag& tag : profiles) {
-            for (int p = 0; p < engine.pageCount(); ++p) {
+          for (int p = 0; p < engine.pageCount(); ++p) {
+            // --worstdir: flip the decision-D2 seam for THIS page's evaluation so the diff
+            // against the pre-change baseline IS the finding-difference report (stage G).
+            pdffix::preflight_testing::setWorstDirectionPpi(worstDir);
                 PageObjects objects;
                 if (!engine.scanObjects(p, &objects, &err)) {
                     out << csvField(name) << "," << tag.tag << "," << (p + 1) << ",ERROR,," << csvField(err) << "\n";
@@ -113,10 +120,30 @@ void captureDir(const std::string& dir, std::ostream& out) {
                 }
                 PageGeometry geometry;
                 const bool haveGeometry = engine.pageGeometry(p, &geometry, &err);
-                std::vector<PreflightFinding> findings =
-                    tag.legacyLimits
-                        ? runPreflight(objects, tag.profile.limits, haveGeometry ? &geometry : nullptr)
-                        : runPreflight(objects, tag.profile, haveGeometry ? &geometry : nullptr);
+                std::vector<PreflightFinding> findings;
+                if (worstDir) {
+                    // The D2 evaluation needs the page's verified placement geometry: scan with
+                    // ImageDetail::Geometry (PageObjects stay byte-identical; equivalence-gated).
+                    PageObjects base = std::move(objects);
+                    PageImageScan images;
+                    ScanOptions options;
+                    options.imageDetail = ImageDetail::Geometry;
+                    if (!engine.scanObjects(p, options, &objects, &images, &err)) {
+                        pdffix::preflight_testing::setWorstDirectionPpi(false);
+                        out << csvField(name) << "," << tag.tag << "," << (p + 1) << ",ERROR,," << csvField(err) << "\n";
+                        continue;
+                    }
+                    findings = tag.legacyLimits
+                                   ? runPreflight(base, tag.profile.limits, haveGeometry ? &geometry : nullptr,
+                                                  nullptr, &images)
+                                   : runPreflight(base, tag.profile, haveGeometry ? &geometry : nullptr,
+                                                  nullptr, &images);
+                } else {
+                    findings = tag.legacyLimits
+                                   ? runPreflight(objects, tag.profile.limits, haveGeometry ? &geometry : nullptr)
+                                   : runPreflight(objects, tag.profile, haveGeometry ? &geometry : nullptr);
+                }
+                pdffix::preflight_testing::setWorstDirectionPpi(false);
                 for (const PreflightFinding& f : findings) {
                     std::string ids;
                     std::vector<int> sorted = f.objectIds;
@@ -126,7 +153,7 @@ void captureDir(const std::string& dir, std::ostream& out) {
                         << severityName(f.severity) << "," << f.code << "," << ids << ","
                         << csvField(f.message) << "\n";
                 }
-            }
+          }
         }
     }
 }
@@ -171,9 +198,11 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "not a directory: %s\n", dir.c_str());
         return 2;
     }
+    bool worstDir = false;
     std::ostringstream csv;
-    captureDir(dir, csv);
-    if (mode == "capture") {
+    if (mode == "capture-worstdir") worstDir = true;
+    captureDir(dir, csv, worstDir);
+    if (mode == "capture" || mode == "capture-worstdir") {
         std::ofstream out(argv[3], std::ios::binary | std::ios::trunc);
         out << csv.str();
         std::printf("captured %s\n", argv[3]);

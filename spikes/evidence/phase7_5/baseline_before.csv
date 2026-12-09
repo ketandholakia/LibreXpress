@@ -947,6 +947,25 @@ phase5_barcodes.pdf,Legacy-250,18,WARN,no-trim-box,,"The page has no TrimBox, so
 phase5_barcodes.pdf,Legacy-250,19,WARN,low-res-image,0,1 image is below 250 ppi (lowest 48 ppi)
 phase5_barcodes.pdf,Legacy-250,19,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
 phase5_barcodes.pdf,Legacy-250,20,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
+phase7_5_shear.pdf,Label flexo,1,WARN,rgb-image,0;1;2,3 RGB images
+phase7_5_shear.pdf,Label flexo,1,WARN,image-colorspace,0;1;2,3 images use Indexed or ICCBased RGB/Lab color space
+phase7_5_shear.pdf,Label flexo,1,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
+phase7_5_shear.pdf,Offset,1,WARN,rgb-image,0;1;2,3 RGB images
+phase7_5_shear.pdf,Offset,1,WARN,image-colorspace,0;1;2,3 images use Indexed or ICCBased RGB/Lab color space
+phase7_5_shear.pdf,Offset,1,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
+phase7_5_shear.pdf,Digital,1,WARN,rgb-image,0;1;2,3 RGB images
+phase7_5_shear.pdf,Digital,1,WARN,image-colorspace,0;1;2,3 images use Indexed or ICCBased RGB/Lab color space
+phase7_5_shear.pdf,Digital,1,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
+phase7_5_shear.pdf,Custom 300-200-1200,1,WARN,rgb-image,0;1;2,3 RGB images
+phase7_5_shear.pdf,Custom 300-200-1200,1,WARN,image-colorspace,0;1;2,3 images use Indexed or ICCBased RGB/Lab color space
+phase7_5_shear.pdf,Custom 300-200-1200,1,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
+phase7_5_shear.pdf,Custom strict,1,WARN,rgb-image,0;1;2,3 RGB images
+phase7_5_shear.pdf,Custom strict,1,WARN,low-res-image,0;1;2,3 color images are below 450 ppi (lowest 300 ppi)
+phase7_5_shear.pdf,Custom strict,1,WARN,image-colorspace,0;1;2,3 images use Indexed or ICCBased RGB/Lab color space
+phase7_5_shear.pdf,Custom strict,1,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
+phase7_5_shear.pdf,Legacy-250,1,WARN,rgb-image,0;1;2,3 RGB images
+phase7_5_shear.pdf,Legacy-250,1,WARN,image-colorspace,0;1;2,3 images use Indexed or ICCBased RGB/Lab color space
+phase7_5_shear.pdf,Legacy-250,1,WARN,no-trim-box,,"The page has no TrimBox, so its trim size cannot be verified"
 phase7_images.pdf,Label flexo,1,WARN,rgb-image,0;1;4,3 RGB images
 phase7_images.pdf,Label flexo,1,WARN,low-res-image,1;3;4,3 color images are below 300 ppi (lowest 72 ppi)
 phase7_images.pdf,Label flexo,1,WARN,low-res-image-gray,2,1 grayscale image is below 300 ppi (lowest 144 ppi)

@@ -567,7 +567,7 @@ void testManifest() {
                                          "review the diff, then update phase7_fixtures.sha256 deliberately");
         ++n;
     }
-    check(n == 5, "manifest lists the five committed fixtures (3 from Phase 7.1, 2 added in Phase 7.3)");
+    check(n == 7, "manifest lists the seven committed fixtures (3 from Phase 7.1, 2 from Phase 7.3, 2 from Phase 7.5)");
 }
 
 void testMupdf() {

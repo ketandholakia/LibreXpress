@@ -10,3 +10,4 @@ testdata/phase7_ppi_reference.csv eol=lf
 testdata/phase7_fixtures.sha256 eol=lf
 testdata/phase7_scanner_baseline.txt eol=lf
 testdata/phase7_metadata_expected.csv eol=lf
+testdata/phase7_5_shear_expected.csv eol=lf

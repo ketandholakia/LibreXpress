@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "ImageInspection.h"  // PageImageScan (optional geometry-aware rule input)
 #include "ObjectModel.h"
 #include "PageGeometry.h"
 
@@ -48,13 +49,34 @@ struct PreflightFinding {
  *  (no colour, spot / DeviceN, or no CMYK equivalent). */
 float colorTacPercent(const ObjColor& color);
 
-/** Runs every object-level check on one page. Errors first, then warnings, then info. */
+/**
+ * Runs every object-level check on one page. Errors first, then warnings, then info.
+ * `images` (optional) carries the page's image observations (Phase 7.2). When present AND the
+ * worst-direction seam is enabled (see preflight_testing below), the image-resolution rules use
+ * the observation's verified ppiMin instead of the per-axis minimum; every other input stays
+ * the same and PageObjects are not modified by this.
+ */
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightLimits& limits,
                                            const PageGeometry* geometry = nullptr,
-                                           const PageSeparation* raster = nullptr);
+                                           const PageSeparation* raster = nullptr,
+                                           const PageImageScan* images = nullptr);
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
                                            const PageGeometry* geometry = nullptr,
-                                           const PageSeparation* raster = nullptr);
+                                           const PageSeparation* raster = nullptr,
+                                           const PageImageScan* images = nullptr);
+
+/**
+ * Phase 7.5 test seam (compiled into pdffix_core, inert unless called — same policy as
+ * imgid::testing). Decision D2 (worst-direction effective PPI for the applicable low-resolution
+ * image rules) is IMPLEMENTED but NOT the default: the shipped behaviour stays the established
+ * per-axis minimum until the signed-off preflight finding-difference review approves the change
+ * (plan §0A D2 conditions; PHASE7_5_NOTES.md carries the difference report). While the seam is
+ * false — the process default — findings are byte-identical to the Phase 7.4 evaluator.
+ */
+namespace preflight_testing {
+void setWorstDirectionPpi(bool on);
+bool worstDirectionPpi();
+}  // namespace preflight_testing
 
 /** Plain-text report, one finding per line. */
 std::string formatReport(const std::vector<PreflightFinding>& findings);
