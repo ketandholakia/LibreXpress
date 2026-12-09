@@ -171,7 +171,7 @@ D1–D6 and the 15 amendments of §0A remain valid.
 | 7.0 | Feasibility spikes S1/S2, numerics, equivalence, performance | **done** (`99b09ee`) |
 | 7.1 | Fixture infrastructure; image model; stable geometry; `image_inspection_test`; cancellation foundation; PPI-control fix; adapter design | **done** (`5ffe483`; `PHASE7_1_NOTES.md`) |
 | 7.2 | Production processor adapter (`ImageIdentityAdapter`) per the design document: hooks, registry, self-test, Option C fallback; scanner `ScanOptions::imageDetail`; observations for recorded and unrecorded paints; equivalence gate (PageObjects byte-identical with the adapter attached) | **done** (`d84ec25`…`08b252e` + notes; `PHASE7_2_NOTES.md`; GO for 7.3) |
-| 7.3 | Resource metadata from dictionaries (filters, encoding, masks, flags, sizes) with `Meta` states; malformed-input handling; per-page observation list | proposed |
+| 7.3 | Resource metadata from dictionaries (filters, encoding, masks, flags, sizes) with `Meta` states; malformed-input handling; per-page observation list | **done** (`ImageDetail::Metadata`, `core/ImageMetadataReader`, `PHASE7_3_NOTES.md`; UserUnit resolved; MuPDF hang risk characterised; 7.4 not started) |
 | 7.4 | Document-wide inventory job on `runPagedJob` + `DocumentGeneration` + engine mutex per page; cancellation integrated and **measured** (latency on `preflight_big.pdf` and the image-dense fixture); stale-result rejection; close/replace during a scan | proposed |
 | 7.5 | Preflight: worst-direction PPI (D2) behind a signed-off diff of changed findings; messages; optional rules disabled by default (D3, D4) | proposed |
 | 7.6 | Images panel + fifth dock + action + icon + workspace presets (D5) | proposed |

@@ -1,0 +1,41 @@
+BUILD_RC=0
+Test project D:/ketan/github/pdffix_phase7/build
+      Start  1: core_test
+ 1/18 Test  #1: core_test ........................   Passed    6.17 sec
+      Start  2: render_golden_test
+ 2/18 Test  #2: render_golden_test ...............   Passed    6.12 sec
+      Start  3: image_inspection_test
+ 3/18 Test  #3: image_inspection_test ............   Passed    5.45 sec
+      Start  4: scanner_equivalence_test
+ 4/18 Test  #4: scanner_equivalence_test .........   Passed    5.57 sec
+      Start  5: image_identity_test
+ 5/18 Test  #5: image_identity_test ..............   Passed    6.11 sec
+      Start  6: image_metadata_test
+ 6/18 Test  #6: image_metadata_test ..............   Passed    6.00 sec
+      Start  7: settings_migration_test
+ 7/18 Test  #7: settings_migration_test ..........   Passed    1.96 sec
+      Start  8: about_info_test
+ 8/18 Test  #8: about_info_test ..................   Passed    2.74 sec
+      Start  9: splash_test
+ 9/18 Test  #9: splash_test ......................   Passed    2.42 sec
+      Start 10: ui_smoke_test
+10/18 Test #10: ui_smoke_test ....................   Passed   20.25 sec
+      Start 11: theme_test
+11/18 Test #11: theme_test .......................   Passed    9.81 sec
+      Start 12: icons_test
+12/18 Test #12: icons_test .......................   Passed    5.23 sec
+      Start 13: segmented_control_test
+13/18 Test #13: segmented_control_test ...........   Passed    6.25 sec
+      Start 14: panels_test
+14/18 Test #14: panels_test ......................   Passed    7.37 sec
+      Start 15: workspace_test
+15/18 Test #15: workspace_test ...................   Passed    7.01 sec
+      Start 16: workspace_layout_test
+16/18 Test #16: workspace_layout_test ............   Passed   11.48 sec
+      Start 17: screen_geometry_test
+17/18 Test #17: screen_geometry_test .............   Passed    4.99 sec
+      Start 18: accessibility_test
+18/18 Test #18: accessibility_test ...............   Passed    4.49 sec
+100% tests passed out of 18
+Total Test time (real) = 119.68 sec
+CTEST_RC=0

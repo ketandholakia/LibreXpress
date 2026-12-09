@@ -164,6 +164,11 @@ if(PDFFIX_BUILD_TESTS)
         # Phase 7.2 performance measurement of the scan modes (not a CTest target).
         add_executable(phase7_2_perf spikes/phase7_2_perf.cpp)
         target_link_libraries(phase7_2_perf PRIVATE pdffix_core psapi)
+        # Phase 7.3 MuPDF allocation-failure probe for the form-resource-push hang (run by spikes/phase7_3_oom_sweep.py).
+        add_executable(phase7_3_perf spikes/phase7_3_perf.cpp)
+        target_link_libraries(phase7_3_perf PRIVATE pdffix_core psapi)
+        add_executable(phase7_3_oom_probe spikes/phase7_3_oom_probe.cpp)
+        target_link_libraries(phase7_3_oom_probe PRIVATE pdffix_core)
         add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
     endif()

@@ -1,0 +1,12 @@
+-- None mode vs baseline: 63 files, 261 pages, 16440 objects compared field by field; 0 generated input(s) skipped
+-- Geometry mode vs baseline: 63 files, 261 pages, 16440 objects compared field by field; 0 generated input(s) skipped
+   observations 94 (selectable 84, keyed 0), hit probes 37584
+   dispositions: ClippedAway=2 Degenerate=5 InsidePatternTile=2 InsideSoftMask=1 Selectable=84
+-- Identity mode vs baseline: 63 files, 261 pages, 16440 objects compared field by field; 0 generated input(s) skipped
+   observations 95 (selectable 84, keyed 94), hit probes 37584, pages verified 261 / degraded 0, unattributed callbacks 0
+   dispositions: ClippedAway=2 Degenerate=5 InsidePatternTile=2 InsideSoftMask=1 Selectable=84 StencilClipOnly=1
+-- Metadata mode vs baseline: 63 files, 261 pages, 16440 objects compared field by field; 0 generated input(s) skipped
+   observations 95 (selectable 84, keyed 94), hit probes 37584, pages verified 261 / degraded 0, unattributed callbacks 0
+   dispositions: ClippedAway=2 Degenerate=5 InsidePatternTile=2 InsideSoftMask=1 Selectable=84 StencilClipOnly=1
+-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes
+10565 checks, 0 failures

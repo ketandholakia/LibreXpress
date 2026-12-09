@@ -1,0 +1,6 @@
+testdata/phase7_images.pdf page 0: 125 allocations; finished 83, error caught 41, crash/abort 1, HANG 0 []
+testdata/phase7_images.pdf page 3: 141 allocations; finished 111, error caught 30, crash/abort 0, HANG 0 []
+testdata/phase7_images.pdf page 4: 59 allocations; finished 27, error caught 31, crash/abort 1, HANG 0 []
+testdata/phase7_images.pdf page 5: 57 allocations; finished 17, error caught 39, crash/abort 1, HANG 0 []
+testdata/phase7_images.pdf page 9: 74 allocations; finished 27, error caught 46, crash/abort 1, HANG 0 []
+testdata/phase7_images.pdf page 12: 121 allocations; finished 6, error caught 115, crash/abort 0, HANG 0 []

@@ -1,0 +1,16 @@
+memory: private 34.1 MB at start, 34.5 MB after the self-test
+
+fixture                    pages paints |  None ms  Geom ms Ident ms  Meta ms |  G-N us  I-G us  M-I us |     hits   misses inline
+many_distinct: engine scan 1, private 56.6 MB (+21.6), cache entries 5000
+many_distinct: engine scan 2, private 56.6 MB (+21.6), cache entries 5000
+many_distinct: engine scan 3, private 56.6 MB (+21.6), cache entries 5000
+many_distinct: engine scan 4, private 56.6 MB (+21.6), cache entries 5000
+many_distinct: engine scan 5, private 56.6 MB (+21.6), cache entries 5000
+many_distinct: after close, private 35.0 MB, cache entries 0
+  after 30 open/scan/close rounds: private 38.2 MB
+  after 60 open/scan/close rounds: private 58.1 MB
+  after 90 open/scan/close rounds: private 37.6 MB
+  after 120 open/scan/close rounds: private 57.1 MB
+30 open/scan/close rounds of many_distinct: private 35.0 -> 57.1 MB (+22.1)
+
+memory: private 57.1 MB at the end, peak working set 30.1 MB; registry entries 0

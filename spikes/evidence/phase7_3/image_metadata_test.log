@@ -1,0 +1,21 @@
+-- pure
+-- fixture (phase7_metadata.pdf)
+   381 field assertions on 60 rows; painted=1: 13, painted=0: 0, observational: 45 (painted 37, not painted 8)
+   not painted by MuPDF 1.28.7: jpx-no-colorspace-no-bpc
+   not painted by MuPDF 1.28.7: jpx-smaskindata
+   not painted by MuPDF 1.28.7: bad-mask-smask-direct-dictionary
+   not painted by MuPDF 1.28.7: bad-width-missing
+   not painted by MuPDF 1.28.7: bad-width-negative
+   not painted by MuPDF 1.28.7: bad-colorspace-unresolved-name
+   not painted by MuPDF 1.28.7: bad-colorspace-icc-N-2
+   not painted by MuPDF 1.28.7: cycle-colorspace-indexed-base-is-itself
+   field states over the fixture: Known 536, ConfirmedAbsent 389, Unavailable 276, Unsupported 10, Malformed 49
+-- images (phase7_images.pdf)
+   37 distinct XObjects, 37 dictionary reads, 6 cache hits, 3 inline resources
+   57 CSV rows checked field by field
+-- lifetime
+-- optionC and adapter faults
+-- concurrency
+-- userunit
+   MuPDF ctm [200 0 -0 200 20 180], ppiU 72.000000, page 400.0 x 400.0 pt
+2158 checks, 0 failures

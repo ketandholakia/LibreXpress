@@ -14,6 +14,7 @@
 #include <atomic>
 #include <chrono>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -587,6 +588,30 @@ void testConcurrency() {
     check(total == 0, "4 threads on one shared engine: every page equals the reference (" + std::to_string(total) + " mismatches)");
 }
 
+// UserUnit (Phase 7.3 risk C). Page 13 of phase7_images.pdf has /UserUnit 2 and a 200x200 px image drawn with the
+// content-stream matrix [100 0 0 100 10 10]. One user unit is UserUnit/72 inch, so the image is 200 pt = 2.7778 in wide
+// and its true resolution is 200 px / 2.7778 in = 72 ppi. The expectation below is derived from that arithmetic, not
+// from the scanner; the matrix MuPDF hands to the device is checked separately, because the PPI is only right when
+// that matrix already carries the UserUnit factor.
+void testUserUnit() {
+    section("userunit");
+    PdfSeparationEngine engine;
+    std::string err;
+    check(engine.loadDocument(dataPath(kImages), &err), "open");
+    PageObjects po;
+    PageImageScan im;
+    ScanOptions opt;
+    opt.imageDetail = ImageDetail::Geometry;
+    check(engine.scanObjects(13, opt, &po, &im, &err) && im.observations.size() == 1, "page 13: one image observation");
+    if (im.observations.size() != 1) return;
+    const PlacementGeometry& g = im.observations[0].placement.geometry;
+    std::printf("   MuPDF ctm [%g %g %g %g %g %g], ppiU %s, page %.1f x %.1f pt\n", g.ctm[0], g.ctm[1], g.ctm[2], g.ctm[3], g.ctm[4], g.ctm[5],
+                g.ppiU ? std::to_string(*g.ppiU).c_str() : "none", po.pageWidthPt, po.pageHeightPt);
+    check(g.ctm[0] == 200 && g.ctm[3] == 200, "device matrix carries the UserUnit factor: 100 user units * 2 = 200 pt");
+    check(g.ppiU && std::fabs(*g.ppiU - 72.0) < 1e-9 && g.ppiV && std::fabs(*g.ppiV - 72.0) < 1e-9, "physical resolution is 72 ppi (200 px over 200 pt)");
+    check(g.ppiMin && std::fabs(*g.ppiMin - 72.0) < 1e-9, "worst-direction ppi is 72");
+}
+
 }  // namespace
 
 int main() {
@@ -612,6 +637,7 @@ int main() {
     testLifetime();
     testOptionC();
     testConcurrency();
+    testUserUnit();
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

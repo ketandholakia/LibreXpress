@@ -140,3 +140,9 @@ regression gate for every stage.
 The adapter is testable without the scanner: a minimal recording `fz_device` + adapter on in-memory PDFs (the
 7.1 fixtures) checks attribution, frame balance, hook restoration and fallback; the scanner-level equivalence
 test checks that `PageObjects` do not change when the adapter is attached.
+
+## Phase 7.3 addendum
+
+Resource metadata (`ImageDetail::Metadata`) is built on top of the verified identity keys and adds no hook: it reads image
+dictionaries after the page run, outside any processor, so the adapter's propagation of MuPDF errors (including the
+form-resource-push `gbot` hang characterised in `PHASE7_3_NOTES.md` section 9) is unchanged. Inline images keep no dictionary.
