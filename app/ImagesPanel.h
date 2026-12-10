@@ -103,27 +103,55 @@ public:
     ImagesInventoryModel* model() const { return model_; }
     ImagesProxyModel* proxy() const { return proxy_; }
 
+    /** Programmatic canvas-to-panel sync (respects active view/filters; no recursive signal). */
+    bool selectPlacement(int pageIndex, int paintOrdinal);
+    void clearImageSelection();
+
+    QTableView* tableView() const { return table_; }
+    QToolButton* prevPlacementButton() const { return prevPlacementButton_; }
+    QToolButton* nextPlacementButton() const { return nextPlacementButton_; }
+    QToolButton* revealButton() const { return revealButton_; }
+    QToolButton* zoomButton() const { return zoomButton_; }
+    QPlainTextEdit* detailsView() const { return details_; }
+    QLabel* summaryLabel() const { return summaryLabel_; }
+    QLabel* statusLabel() const { return statusLabel_; }
+
 signals:
     /** User changed the scope selector: wholeDocument = "All pages". */
     void scopeChanged(bool wholeDocument);
     void scanRequested();
     void cancelRequested();
-    /** Row activation hooks for Phase 7.7 (no behaviour in 7.6). */
+    /** Row activation hooks (Phase 7.7). */
     void placementActivated(int pageIndex, int paintOrdinal);
     void resourceActivated(QString resourceKey);
+    void placementRevealRequested(int pageIndex, int paintOrdinal);
+    void placementZoomRequested(int pageIndex, int paintOrdinal);
 
 private:
     void updateStateDisplay();
     void updateSummary();
     void updateControlsEnabled();
     void showDetails(int row);
+    void showObservationDetailsDirect(const pdffix::ImageObservation* observation, const QString& note);
+    void appendObservationLines(QStringList& lines, const pdffix::ImageObservation* observation, int placementRow) const;
+    void appendResourceLines(QStringList& lines, const pdffix::ImageResource* resource) const;
+    void activateProxyIndex(const QModelIndex& proxyIndex);
+    void updateNavigationState(int sourceRow);
+    void updateNavButtonsOnly();
+    void navigatePlacementDelta(int delta);
+    void triggerRevealOrZoom(bool zoom);
+    bool currentTargetPlacement(int* pageOut, int* ordinalOut) const;
 
     PanelState state_ = PanelState::NoDocument;
     bool hasDocument_ = false;
+    bool syncingSelection_ = false;
     double thresholds_[3] = {300.0, 300.0, 600.0};
     QString scopeLabel_;
     int lastProgressDone_ = 0;
     int lastProgressTotal_ = 0;
+    QString activeResourceKey_;
+    QVector<QPair<int, int>> activeResourcePlacements_;
+    int activeResourcePlacementIdx_ = -1;
 
     ImagesInventoryModel* model_ = nullptr;
     ImagesProxyModel* proxy_ = nullptr;
@@ -132,6 +160,11 @@ private:
     QComboBox* filterCombo_ = nullptr;
     QLineEdit* searchEdit_ = nullptr;
     QTableView* table_ = nullptr;
+    QToolButton* prevPlacementButton_ = nullptr;
+    QToolButton* nextPlacementButton_ = nullptr;
+    QLabel* placementCounterLabel_ = nullptr;
+    QToolButton* revealButton_ = nullptr;
+    QToolButton* zoomButton_ = nullptr;
     QPlainTextEdit* details_ = nullptr;
     SectionHeader* summaryHeader_ = nullptr;
     QLabel* summaryLabel_ = nullptr;

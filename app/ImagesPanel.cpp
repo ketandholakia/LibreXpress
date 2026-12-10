@@ -3,6 +3,7 @@
 
 #include <QComboBox>
 #include <QHeaderView>
+#include <QItemSelectionModel>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -206,9 +207,54 @@ ImagesPanel::ImagesPanel(QWidget* parent) : QWidget(parent) {
     table_->setEnabled(false);
     connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] {
         const QModelIndex current = table_->selectionModel()->currentIndex();
-        showDetails(current.isValid() ? proxy_->mapToSource(current).row() : -1);
+        const int srcRow = current.isValid() ? proxy_->mapToSource(current).row() : -1;
+        showDetails(srcRow);
+        if (!syncingSelection_) {
+            updateNavigationState(srcRow);
+        }
+    });
+    connect(table_, &QTableView::activated, this, [this](const QModelIndex& proxyIndex) {
+        activateProxyIndex(proxyIndex);
     });
     layout->addWidget(table_, 1);
+
+    // --- placement navigation & reveal/zoom actions ------------------------------------------
+    auto* navRow = new QHBoxLayout();
+    navRow->setSpacing(4);
+    prevPlacementButton_ = new QToolButton(this);
+    prevPlacementButton_->setText(QStringLiteral("<"));
+    prevPlacementButton_->setToolTip(QStringLiteral("Previous placement of this resource"));
+    prevPlacementButton_->setAccessibleName(QStringLiteral("Previous resource placement"));
+    connect(prevPlacementButton_, &QToolButton::clicked, this, [this] { navigatePlacementDelta(-1); });
+
+    nextPlacementButton_ = new QToolButton(this);
+    nextPlacementButton_->setText(QStringLiteral(">"));
+    nextPlacementButton_->setToolTip(QStringLiteral("Next placement of this resource"));
+    nextPlacementButton_->setAccessibleName(QStringLiteral("Next resource placement"));
+    connect(nextPlacementButton_, &QToolButton::clicked, this, [this] { navigatePlacementDelta(1); });
+
+    placementCounterLabel_ = new QLabel(this);
+    placementCounterLabel_->setAccessibleName(QStringLiteral("Resource placement counter"));
+    placementCounterLabel_->setMinimumWidth(36);
+
+    revealButton_ = new QToolButton(this);
+    revealButton_->setText(QStringLiteral("Reveal"));
+    revealButton_->setToolTip(QStringLiteral("Select and reveal this image on the page"));
+    revealButton_->setAccessibleName(QStringLiteral("Reveal selected image"));
+    connect(revealButton_, &QToolButton::clicked, this, [this] { triggerRevealOrZoom(false); });
+
+    zoomButton_ = new QToolButton(this);
+    zoomButton_->setText(QStringLiteral("Zoom"));
+    zoomButton_->setToolTip(QStringLiteral("Zoom to fit this image in the canvas"));
+    zoomButton_->setAccessibleName(QStringLiteral("Zoom to selected image"));
+    connect(zoomButton_, &QToolButton::clicked, this, [this] { triggerRevealOrZoom(true); });
+
+    navRow->addWidget(prevPlacementButton_);
+    navRow->addWidget(nextPlacementButton_);
+    navRow->addWidget(placementCounterLabel_, 1);
+    navRow->addWidget(revealButton_);
+    navRow->addWidget(zoomButton_);
+    layout->addLayout(navRow);
 
     // --- properties --------------------------------------------------------------------------
     propertiesHeader_ = new SectionHeader(QStringLiteral("Properties"), this);
@@ -231,6 +277,7 @@ ImagesPanel::ImagesPanel(QWidget* parent) : QWidget(parent) {
                                        : ImagesInventoryModel::ViewMode::Placements);
         table_->resizeColumnsToContents();
         showDetails(-1);
+        updateNavigationState(-1);
     });
     connect(filterCombo_, &QComboBox::currentIndexChanged, this, [this](int index) {
         proxy_->setFilter(static_cast<ImagesProxyModel::Filter>(index));
@@ -293,6 +340,7 @@ void ImagesPanel::setInventory(const pdffix::ImageInventory& inventory, const QS
     if (state_ != PanelState::Cancelled && state_ != PanelState::Failed && state_ != PanelState::Superseded)
         setState(PanelState::Completed);
     showDetails(-1);
+    updateNavigationState(-1);
     updateSummary();
     updateStateDisplay();
 }
@@ -326,6 +374,15 @@ void ImagesPanel::updateControlsEnabled() {
     table_->setEnabled(enabled);
     details_->setEnabled(enabled);
     scanButton_->setEnabled(enabled);
+    if (!enabled) {
+        prevPlacementButton_->setEnabled(false);
+        nextPlacementButton_->setEnabled(false);
+        revealButton_->setEnabled(false);
+        zoomButton_->setEnabled(false);
+        placementCounterLabel_->setText(QString());
+    } else {
+        updateNavButtonsOnly();
+    }
 }
 
 void ImagesPanel::updateStateDisplay() {
@@ -386,6 +443,98 @@ void ImagesPanel::updateSummary() {
     summaryHeader_->setBadge(QStringLiteral("%1").arg(placements));
 }
 
+void ImagesPanel::appendObservationLines(QStringList& lines, const pdffix::ImageObservation* observation,
+                                         int placementRow) const {
+    if (!observation) return;
+    lines << QStringLiteral("Page %1 · placement #%2 (%3)")
+                 .arg(observation->pageIndex + 1)
+                 .arg(observation->paintOrdinal)
+                 .arg(QString::fromLatin1(dispositionName(observation->disposition)));
+    if (observation->objectId)
+        lines << QStringLiteral("Selectable page object id %1").arg(*observation->objectId);
+    else
+        lines << QStringLiteral("Not selectable: %1").arg(
+            observation->disposition == pdffix::ObservationDisposition::ClippedAway
+                ? QStringLiteral("painted entirely outside the visible area")
+                : observation->disposition == pdffix::ObservationDisposition::InsidePatternTile
+                    ? QStringLiteral("inside a pattern tile definition")
+                    : observation->disposition == pdffix::ObservationDisposition::InsideSoftMask
+                        ? QStringLiteral("a soft-mask definition, not a visible image")
+                        : observation->disposition == pdffix::ObservationDisposition::StencilClipOnly
+                            ? QStringLiteral("used only as a stencil clip")
+                            : QStringLiteral("an observation without a selectable page object"));
+    const auto& g = observation->placement.geometry;
+    if (g.ppiMin) {
+        lines << QStringLiteral("Resolution: %1 × %2 ppi per axis, %3 ppi worst direction")
+                     .arg(*g.ppiU, 0, 'f', 0)
+                     .arg(*g.ppiV, 0, 'f', 0)
+                     .arg(*g.ppiMin, 0, 'f', 0);
+    } else {
+        lines << QStringLiteral("Resolution: Unavailable (the placement has no valid sampling density)");
+    }
+    if (g.rotationDeg)
+        lines << QStringLiteral("Geometry: rotated %1°%2")
+                     .arg(*g.rotationDeg, 0, 'f', 1)
+                     .arg(g.mirrored && *g.mirrored ? QStringLiteral(", mirrored") : QString());
+    if (g.skewDeg && std::fabs(*g.skewDeg) > 0.05)
+        lines << QStringLiteral("Shear: %1°").arg(*g.skewDeg, 0, 'f', 1);
+    if (placementRow >= 0) {
+        const pdffix::ReuseCount reuse = model_->reuseForPlacement(placementRow);
+        if (reuse.inDocument > 0) {
+            const QString scope = reuse.documentCountComplete
+                                      ? QStringLiteral("document-wide")
+                                      : QStringLiteral("in scope (partial inventory)");
+            lines << QStringLiteral("Reuse: %1 placement(s) %2, %3 on this page")
+                         .arg(reuse.inDocument)
+                         .arg(scope)
+                         .arg(reuse.onPage);
+        }
+    }
+}
+
+void ImagesPanel::appendResourceLines(QStringList& lines, const pdffix::ImageResource* resource) const {
+    if (!resource) return;
+    lines << QStringLiteral("Resource %1").arg(QString::fromStdString(resource->key));
+    if (resource->xref) lines << QStringLiteral("PDF object %1").arg(*resource->xref);
+    if (resource->widthPx.isKnown() && resource->heightPx.isKnown())
+        lines << QStringLiteral("Pixels: %1 × %2, %3 bits per component")
+                     .arg(resource->widthPx.value())
+                     .arg(resource->heightPx.value())
+                     .arg(resource->bitsPerComponent.isKnown() ? resource->bitsPerComponent.value() : -1);
+    if (resource->colorSpaceName.isKnown())
+        lines << QStringLiteral("Colour space: %1")
+                     .arg(QString::fromStdString(resource->colorSpaceName.value()));
+    if (resource->filterChain.isKnown()) {
+        QString chain;
+        for (const std::string& f : resource->filterChain.value()) chain += (chain.isEmpty() ? "" : " → ") + QString::fromStdString(f);
+        lines << QStringLiteral("Filter chain: %1").arg(chain);
+    } else {
+        lines << QStringLiteral("Filter chain: %1")
+                     .arg(ImagesInventoryModel::metaStateLabel(resource->filterChain.state(), QString(),
+                                                               QStringLiteral("None")));
+    }
+    if (resource->encoding.isKnown())
+        lines << QStringLiteral("Compression: %1 (declared)").arg(QString::fromStdString(resource->encoding.value()));
+    else
+        lines << QStringLiteral("Compression: %1")
+                     .arg(ImagesInventoryModel::metaStateLabel(resource->encoding.state(), QString()));
+    if (resource->mask.isKnown()) {
+        QString mask = QStringLiteral("Mask: %1").arg(QString::fromLatin1(maskKindName(resource->mask.value())));
+        if (resource->maskWidthPx.isKnown() && resource->maskHeightPx.isKnown())
+            mask += QStringLiteral(" (%1 × %2 px)").arg(resource->maskWidthPx.value()).arg(resource->maskHeightPx.value());
+        lines << mask;
+    } else if (resource->mask.state() == pdffix::MetaState::ConfirmedAbsent) {
+        lines << QStringLiteral("Mask: none (verified)");
+    } else {
+        lines << QStringLiteral("Mask: %1").arg(ImagesInventoryModel::metaStateLabel(resource->mask.state(), QString()));
+    }
+    if (resource->encodedBytes.isKnown())
+        lines << QStringLiteral("Declared stream length: %1 bytes (not verified against the data)")
+                     .arg(resource->encodedBytes.value());
+    if (resource->decodedBytes.isKnown())
+        lines << QStringLiteral("Estimated decoded size: %1 bytes").arg(resource->decodedBytes.value());
+}
+
 void ImagesPanel::showDetails(int row) {
     if (row < 0) {
         details_->setPlaceholderText(QStringLiteral("Select an image to inspect its properties."));
@@ -397,93 +546,256 @@ void ImagesPanel::showDetails(int row) {
     QStringList lines;
 
     if (observation) {
-        lines << QStringLiteral("Page %1 · placement #%2 (%3)")
-                     .arg(observation->pageIndex + 1)
-                     .arg(observation->paintOrdinal)
-                     .arg(QString::fromLatin1(dispositionName(observation->disposition)));
-        if (observation->objectId)
-            lines << QStringLiteral("Selectable page object id %1").arg(*observation->objectId);
-        else
-            lines << QStringLiteral("Not selectable: %1").arg(
-                observation->disposition == pdffix::ObservationDisposition::ClippedAway
-                    ? QStringLiteral("painted entirely outside the visible area")
-                    : observation->disposition == pdffix::ObservationDisposition::InsidePatternTile
-                        ? QStringLiteral("inside a pattern tile definition")
-                        : observation->disposition == pdffix::ObservationDisposition::InsideSoftMask
-                            ? QStringLiteral("a soft-mask definition, not a visible image")
-                            : observation->disposition == pdffix::ObservationDisposition::StencilClipOnly
-                                ? QStringLiteral("used only as a stencil clip")
-                                : QStringLiteral("an observation without a selectable page object"));
-        const auto& g = observation->placement.geometry;
-        if (g.ppiMin) {
-            lines << QStringLiteral("Resolution: %1 × %2 ppi per axis, %3 ppi worst direction")
-                         .arg(*g.ppiU, 0, 'f', 0)
-                         .arg(*g.ppiV, 0, 'f', 0)
-                         .arg(*g.ppiMin, 0, 'f', 0);
-        } else {
-            lines << QStringLiteral("Resolution: Unavailable (the placement has no valid sampling density)");
-        }
-        if (g.rotationDeg)
-            lines << QStringLiteral("Geometry: rotated %1°%2")
-                         .arg(*g.rotationDeg, 0, 'f', 1)
-                         .arg(g.mirrored && *g.mirrored ? QStringLiteral(", mirrored") : QString());
-        if (g.skewDeg && std::fabs(*g.skewDeg) > 0.05)
-            lines << QStringLiteral("Shear: %1°").arg(*g.skewDeg, 0, 'f', 1);
-        const pdffix::ReuseCount reuse = model_->reuseForPlacement(row);
-        if (reuse.inDocument > 0) {
-            const QString scope = reuse.documentCountComplete
-                                      ? QStringLiteral("document-wide")
-                                      : QStringLiteral("in scope (partial inventory)");
-            lines << QStringLiteral("Reuse: %1 placement(s) %2, %3 on this page")
-                         .arg(reuse.inDocument)
-                         .arg(scope)
-                         .arg(reuse.onPage);
-        }
+        appendObservationLines(lines, observation, row);
     }
     if (resource) {
-        lines << QString();
-        lines << QStringLiteral("Resource %1").arg(QString::fromStdString(resource->key));
-        if (resource->xref) lines << QStringLiteral("PDF object %1").arg(*resource->xref);
-        if (resource->widthPx.isKnown() && resource->heightPx.isKnown())
-            lines << QStringLiteral("Pixels: %1 × %2, %3 bits per component")
-                         .arg(resource->widthPx.value())
-                         .arg(resource->heightPx.value())
-                         .arg(resource->bitsPerComponent.isKnown() ? resource->bitsPerComponent.value() : -1);
-        if (resource->colorSpaceName.isKnown())
-            lines << QStringLiteral("Colour space: %1")
-                         .arg(QString::fromStdString(resource->colorSpaceName.value()));
-        if (resource->filterChain.isKnown()) {
-            QString chain;
-            for (const std::string& f : resource->filterChain.value()) chain += (chain.isEmpty() ? "" : " → ") + QString::fromStdString(f);
-            lines << QStringLiteral("Filter chain: %1").arg(chain);
-        } else {
-            lines << QStringLiteral("Filter chain: %1")
-                         .arg(ImagesInventoryModel::metaStateLabel(resource->filterChain.state(), QString(),
-                                                                   QStringLiteral("None")));
+        if (!lines.isEmpty()) lines << QString();
+        appendResourceLines(lines, resource);
+        if (viewMode() == ImagesInventoryModel::ViewMode::Resources) {
+            const auto placements = model_->placementsForResource(QString::fromStdString(resource->key));
+            const QString scope = model_->inventoryComplete()
+                                      ? QStringLiteral("document-wide")
+                                      : QStringLiteral("in scope (partial inventory)");
+            QStringList locs;
+            const int maxShown = 10;
+            for (int i = 0; i < placements.size() && i < maxShown; ++i) {
+                const auto* o = placements[i];
+                locs << QStringLiteral("p.%1 #%2").arg(o->pageIndex + 1).arg(o->paintOrdinal);
+            }
+            if (placements.size() > maxShown) {
+                locs << QStringLiteral("… (+%1 more)").arg(placements.size() - maxShown);
+            }
+            lines << QStringLiteral("Placements (%1): %2%3")
+                         .arg(scope)
+                         .arg(placements.size())
+                         .arg(locs.isEmpty() ? QString() : QStringLiteral(" — ") + locs.join(QStringLiteral(", ")));
         }
-        if (resource->encoding.isKnown())
-            lines << QStringLiteral("Compression: %1 (declared)").arg(QString::fromStdString(resource->encoding.value()));
-        else
-            lines << QStringLiteral("Compression: %1")
-                         .arg(ImagesInventoryModel::metaStateLabel(resource->encoding.state(), QString()));
-        if (resource->mask.isKnown()) {
-            QString mask = QStringLiteral("Mask: %1").arg(QString::fromLatin1(maskKindName(resource->mask.value())));
-            if (resource->maskWidthPx.isKnown() && resource->maskHeightPx.isKnown())
-                mask += QStringLiteral(" (%1 × %2 px)").arg(resource->maskWidthPx.value()).arg(resource->maskHeightPx.value());
-            lines << mask;
-        } else if (resource->mask.state() == pdffix::MetaState::ConfirmedAbsent) {
-            lines << QStringLiteral("Mask: none (verified)");
-        } else {
-            lines << QStringLiteral("Mask: %1").arg(ImagesInventoryModel::metaStateLabel(resource->mask.state(), QString()));
-        }
-        if (resource->encodedBytes.isKnown())
-            lines << QStringLiteral("Declared stream length: %1 bytes (not verified against the data)")
-                         .arg(resource->encodedBytes.value());
-        if (resource->decodedBytes.isKnown())
-            lines << QStringLiteral("Estimated decoded size: %1 bytes").arg(resource->decodedBytes.value());
     }
     if (lines.isEmpty()) lines << QStringLiteral("No details available for this row.");
     details_->setPlainText(lines.join(QLatin1Char('\n')));
+}
+
+void ImagesPanel::showObservationDetailsDirect(const pdffix::ImageObservation* observation, const QString& note) {
+    QStringList lines;
+    if (!note.isEmpty()) lines << note;
+    if (observation) {
+        appendObservationLines(lines, observation, -1);
+        if (observation->resourceKey) {
+            const auto* res = model_->inventory().findResource(*observation->resourceKey);
+            if (res) {
+                lines << QString();
+                appendResourceLines(lines, res);
+            }
+        }
+    }
+    details_->setPlainText(lines.join(QLatin1Char('\n')));
+}
+
+void ImagesPanel::activateProxyIndex(const QModelIndex& proxyIndex) {
+    if (!proxyIndex.isValid()) return;
+    const int srcRow = proxy_->mapToSource(proxyIndex).row();
+    if (srcRow < 0) return;
+    if (viewMode() == ImagesInventoryModel::ViewMode::Placements) {
+        const pdffix::ImageObservation* obs = model_->observationAt(srcRow);
+        if (obs) emit placementActivated(obs->pageIndex, obs->paintOrdinal);
+    } else {
+        const pdffix::ImageResource* res = model_->resourceAt(srcRow);
+        if (res) {
+            const QString key = QString::fromStdString(res->key);
+            emit resourceActivated(key);
+            int page = -1, ord = -1;
+            if (currentTargetPlacement(&page, &ord)) {
+                emit placementActivated(page, ord);
+            }
+        }
+    }
+}
+
+void ImagesPanel::updateNavigationState(int sourceRow) {
+    if (sourceRow < 0) {
+        activeResourceKey_.clear();
+        activeResourcePlacements_.clear();
+        activeResourcePlacementIdx_ = -1;
+        updateNavButtonsOnly();
+        return;
+    }
+
+    QString key;
+    int targetPage = -1;
+    int targetOrd = -1;
+    if (viewMode() == ImagesInventoryModel::ViewMode::Placements) {
+        if (const auto* obs = model_->observationAt(sourceRow)) {
+            targetPage = obs->pageIndex;
+            targetOrd = obs->paintOrdinal;
+            if (obs->resourceKey) key = QString::fromStdString(*obs->resourceKey);
+        }
+    } else {
+        if (const auto* res = model_->resourceAt(sourceRow)) {
+            key = QString::fromStdString(res->key);
+        }
+    }
+
+    if (key.isEmpty()) {
+        activeResourceKey_.clear();
+        activeResourcePlacements_.clear();
+        if (targetPage >= 0 && targetOrd >= 0) {
+            activeResourcePlacements_.append(qMakePair(targetPage, targetOrd));
+            activeResourcePlacementIdx_ = 0;
+        } else {
+            activeResourcePlacementIdx_ = -1;
+        }
+        updateNavButtonsOnly();
+        return;
+    }
+
+    const bool sameKey = (key == activeResourceKey_);
+    activeResourceKey_ = key;
+    activeResourcePlacements_.clear();
+    const auto list = model_->placementsForResource(key);
+    for (const auto* obs : list) {
+        activeResourcePlacements_.append(qMakePair(obs->pageIndex, obs->paintOrdinal));
+    }
+
+    if (targetPage >= 0 && targetOrd >= 0) {
+        activeResourcePlacementIdx_ = -1;
+        for (int i = 0; i < activeResourcePlacements_.size(); ++i) {
+            if (activeResourcePlacements_[i].first == targetPage &&
+                activeResourcePlacements_[i].second == targetOrd) {
+                activeResourcePlacementIdx_ = i;
+                break;
+            }
+        }
+    } else if (!sameKey || activeResourcePlacementIdx_ < 0 ||
+               activeResourcePlacementIdx_ >= activeResourcePlacements_.size()) {
+        activeResourcePlacementIdx_ = activeResourcePlacements_.isEmpty() ? -1 : 0;
+    }
+    updateNavButtonsOnly();
+}
+
+void ImagesPanel::updateNavButtonsOnly() {
+    const int count = activeResourcePlacements_.size();
+    const int idx = activeResourcePlacementIdx_;
+    const bool valid = hasDocument_ && idx >= 0 && idx < count;
+    prevPlacementButton_->setEnabled(valid && idx > 0);
+    nextPlacementButton_->setEnabled(valid && idx + 1 < count);
+    revealButton_->setEnabled(valid);
+    zoomButton_->setEnabled(valid);
+    if (valid) {
+        const int page = activeResourcePlacements_[idx].first;
+        placementCounterLabel_->setText(
+            QStringLiteral("%1 / %2 (p.%3)").arg(idx + 1).arg(count).arg(page + 1));
+    } else {
+        placementCounterLabel_->setText(QString());
+    }
+}
+
+void ImagesPanel::navigatePlacementDelta(int delta) {
+    const int next = activeResourcePlacementIdx_ + delta;
+    if (next < 0 || next >= activeResourcePlacements_.size()) return;
+    activeResourcePlacementIdx_ = next;
+    updateNavButtonsOnly();
+    const auto target = activeResourcePlacements_[next];
+    emit placementActivated(target.first, target.second);
+}
+
+bool ImagesPanel::currentTargetPlacement(int* pageOut, int* ordinalOut) const {
+    if (activeResourcePlacementIdx_ >= 0 &&
+        activeResourcePlacementIdx_ < activeResourcePlacements_.size()) {
+        const auto target = activeResourcePlacements_[activeResourcePlacementIdx_];
+        if (pageOut) *pageOut = target.first;
+        if (ordinalOut) *ordinalOut = target.second;
+        return true;
+    }
+    return false;
+}
+
+void ImagesPanel::triggerRevealOrZoom(bool zoom) {
+    int page = -1, ord = -1;
+    if (!currentTargetPlacement(&page, &ord)) return;
+    if (zoom) emit placementZoomRequested(page, ord);
+    else emit placementRevealRequested(page, ord);
+}
+
+bool ImagesPanel::selectPlacement(int pageIndex, int paintOrdinal) {
+    struct Guard {
+        bool& flag;
+        ~Guard() { flag = false; }
+    } guard{syncingSelection_};
+    syncingSelection_ = true;
+
+    const pdffix::ImageObservation* obs = model_->observationFor(pageIndex, paintOrdinal);
+    if (!obs) {
+        table_->clearSelection();
+        showDetails(-1);
+        updateNavigationState(-1);
+        return false;
+    }
+
+    if (viewMode() == ImagesInventoryModel::ViewMode::Placements) {
+        const int srcRow = model_->findPlacementRow(pageIndex, paintOrdinal);
+        if (srcRow < 0) return false;
+        const QModelIndex proxyIdx = proxy_->mapFromSource(model_->index(srcRow, 0));
+        if (proxyIdx.isValid()) {
+            table_->selectionModel()->setCurrentIndex(
+                proxyIdx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+            table_->scrollTo(proxyIdx, QAbstractItemView::EnsureVisible);
+            showDetails(srcRow);
+        } else {
+            table_->clearSelection();
+            showObservationDetailsDirect(obs, QStringLiteral("Hidden by the active filter or search."));
+        }
+        updateNavigationState(srcRow);
+        return true;
+    }
+
+    // Resources mode: preserve active view and select the owning resource row if available.
+    if (!obs->resourceKey) {
+        table_->clearSelection();
+        showObservationDetailsDirect(obs, QStringLiteral("Inline or unknown resource (not listed in Resources view)."));
+        activeResourceKey_.clear();
+        activeResourcePlacements_.clear();
+        activeResourcePlacements_.append(qMakePair(pageIndex, paintOrdinal));
+        activeResourcePlacementIdx_ = 0;
+        updateNavButtonsOnly();
+        return true;
+    }
+    const QString key = QString::fromStdString(*obs->resourceKey);
+    const int srcRow = model_->findResourceRow(key);
+    activeResourceKey_ = key;
+    activeResourcePlacements_.clear();
+    const auto list = model_->placementsForResource(key);
+    activeResourcePlacementIdx_ = -1;
+    for (int i = 0; i < list.size(); ++i) {
+        activeResourcePlacements_.append(qMakePair(list[i]->pageIndex, list[i]->paintOrdinal));
+        if (list[i]->pageIndex == pageIndex && list[i]->paintOrdinal == paintOrdinal) {
+            activeResourcePlacementIdx_ = i;
+        }
+    }
+    if (srcRow >= 0) {
+        const QModelIndex proxyIdx = proxy_->mapFromSource(model_->index(srcRow, 0));
+        if (proxyIdx.isValid()) {
+            table_->selectionModel()->setCurrentIndex(
+                proxyIdx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+            table_->scrollTo(proxyIdx, QAbstractItemView::EnsureVisible);
+            showDetails(srcRow);
+        } else {
+            table_->clearSelection();
+            showObservationDetailsDirect(obs, QStringLiteral("Hidden by the active filter or search."));
+        }
+    }
+    updateNavButtonsOnly();
+    return true;
+}
+
+void ImagesPanel::clearImageSelection() {
+    struct Guard {
+        bool& flag;
+        ~Guard() { flag = false; }
+    } guard{syncingSelection_};
+    syncingSelection_ = true;
+    table_->clearSelection();
+    showDetails(-1);
+    updateNavigationState(-1);
 }
 
 }  // namespace librexpress::ui
