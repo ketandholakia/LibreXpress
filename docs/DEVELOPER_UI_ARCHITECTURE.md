@@ -97,3 +97,9 @@ Screenshot harnesses (offscreen) write PNG trees when these environment variable
 `scripts\package_windows.bat` stages `dist\LibreXpress-win64\` from `build\`: the executable
 (includes the embedded `.ico`), windeployqt runtime, plugin directories and the license notices.
 Launch the staged exe from outside the source tree to verify.
+
+## Images Panel & Phase 7.7 Integration
+
+- `PlacementLocator` (`core/ImageInspection.h`) binds selections to `(generation, DocumentVersion, previewRevision, pageIndex, paintOrdinal, objectId)` and rejects stale selections.
+- `ImageInventoryController` (`app/ImageInventoryController.h/.cpp`) routes scans to `engine_` (`Original`) or `previewEngine_` (`Preview`) with a bounded 8-entry cache and `cancelAndWait()` guards before document load/close.
+- `PageView` (`app/PageView.h/.cpp`) renders 4-corner placement-parallelogram highlights (`ImageHighlight`) and provides `ensureImageRectVisible` / `zoomToImageRect`.

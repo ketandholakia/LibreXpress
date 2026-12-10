@@ -371,6 +371,22 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:images_panel_test>"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:images_panel_test>/platforms/qoffscreen.dll")
         endif()
+
+        # Phase 7.7 image selection, navigation, highlight, zoom, Before/After & Live Preview tests.
+        qt_add_executable(phase7_7_integration_test app/tests/phase7_7_integration_test.cpp)
+        target_link_libraries(phase7_7_integration_test PRIVATE librexpress_app)
+        if(WIN32)
+            target_link_libraries(phase7_7_integration_test PRIVATE psapi)
+        endif()
+        target_compile_definitions(phase7_7_integration_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME phase7_7_integration_test COMMAND phase7_7_integration_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET phase7_7_integration_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:phase7_7_integration_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:phase7_7_integration_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:phase7_7_integration_test>/platforms/qoffscreen.dll")
+        endif()
         qt_add_executable(panels_test app/tests/panels_test.cpp)
         target_link_libraries(panels_test PRIVATE librexpress_app)
         target_compile_definitions(panels_test PRIVATE

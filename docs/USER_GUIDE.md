@@ -91,3 +91,10 @@ Press `F1` (Help → Keyboard shortcuts) for the complete, always-current list g
 action registry: `Ctrl+O` open, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
 `Ctrl+-` zoom, `Ctrl+R` replace color, `Ctrl+Shift+A` save with replacements, `Ctrl+B` toggle
 Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke.
+
+## Images Inspection Panel (`Ctrl+Shift+5`)
+
+- **Placements / Resources**: Switch between per-placement observations and deduplicated image resources.
+- **Select & Navigate**: Double-click (or press `Enter`) on a row to select and reveal the image on the page, navigating across pages when needed. Use **Reveal** to pan to the image at your current zoom, or **Zoom** to fit it in the viewport.
+- **Resource Reuse (`<` / `>`)**: Step through all verified placements of a reused resource across the current scope.
+- **Before / After & Live Preview**: In Before mode, the Images panel inspects the original PDF; in After / Live Preview mode, it inspects the active preview revision.
