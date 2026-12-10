@@ -496,11 +496,16 @@ void ImagesPanel::appendResourceLines(QStringList& lines, const pdffix::ImageRes
     if (!resource) return;
     lines << QStringLiteral("Resource %1").arg(QString::fromStdString(resource->key));
     if (resource->xref) lines << QStringLiteral("PDF object %1").arg(*resource->xref);
-    if (resource->widthPx.isKnown() && resource->heightPx.isKnown())
-        lines << QStringLiteral("Pixels: %1 × %2, %3 bits per component")
+    if (resource->widthPx.isKnown() && resource->heightPx.isKnown()) {
+        const QString bpcText = resource->bitsPerComponent.isKnown()
+                                    ? QStringLiteral("%1 bits per component").arg(resource->bitsPerComponent.value())
+                                    : ImagesInventoryModel::metaStateLabel(resource->bitsPerComponent.state(), QString()) +
+                                          QStringLiteral(" bits per component");
+        lines << QStringLiteral("Pixels: %1 × %2, %3")
                      .arg(resource->widthPx.value())
                      .arg(resource->heightPx.value())
-                     .arg(resource->bitsPerComponent.isKnown() ? resource->bitsPerComponent.value() : -1);
+                     .arg(bpcText);
+    }
     if (resource->colorSpaceName.isKnown())
         lines << QStringLiteral("Colour space: %1")
                      .arg(QString::fromStdString(resource->colorSpaceName.value()));

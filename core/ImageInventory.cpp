@@ -177,7 +177,8 @@ InventoryJobResult runInventoryJob(PdfSeparationEngine& engine, const std::vecto
 // ImageInventorySession
 // ---------------------------------------------------------------------------------------------
 std::uint64_t ImageInventorySession::beginRequest(std::vector<int> pages) {
-    cancelSource_ = CancellationSource{};  // fresh flag: the old request can no longer be cancelled
+    cancelSource_.requestCancel();       // ensure any prior request's token observes cancellation
+    cancelSource_ = CancellationSource{};  // fresh flag for the new request
     token_ = cancelSource_.token();
     pages_ = std::move(pages);
     ++currentRequest_;  // 0 means "no request"; the first request is 1

@@ -909,6 +909,7 @@ void MainWindow::buildUi() {
                 docReports_.clear();
                 pdffix::applyLimitEdit(&activeProfile_.limits, field,
                                        preflightPanel_->limits().profileValue(field));
+                syncImagesThresholds();
                 runPreflightChecks();
             });
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::tacHighlightChanged, this,

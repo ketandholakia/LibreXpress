@@ -48,6 +48,8 @@ public:
 
     void clearCache();
     void invalidatePreviewCache();
+    size_t cacheEntryCount() const { return cache_.size(); }
+    size_t cacheEstimatedBytes() const;
 
 public slots:
     /** Scans the whole document (Metadata detail). Supersedes any running scan. */
@@ -78,6 +80,7 @@ private:
         std::uint64_t previewRevision = 0;
         bool wholeDocument = false;
         int pageIndex = -1;
+        size_t estimatedBytes = 0;
         pdffix::InventoryJobResult result;
     };
 

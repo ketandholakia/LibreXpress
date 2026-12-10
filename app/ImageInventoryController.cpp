@@ -9,6 +9,12 @@ using namespace pdffix;
 
 namespace {
 constexpr size_t kMaxCacheEntries = 8;
+constexpr size_t kMaxCacheBytes = 32u * 1024u * 1024u;
+
+size_t estimateResultBytes(const InventoryJobResult& r) {
+    return 4096u + r.inventory.observations.size() * (sizeof(ImageObservation) + 128u) +
+           r.inventory.resources.size() * (sizeof(ImageResource) + 256u);
+}
 
 // Metadata is the document-inventory mode (identity + declared dictionary metadata; the adapter
 // and the reader fall back per page exactly as in the single-page scans).
@@ -48,6 +54,12 @@ void ImageInventoryController::invalidatePreviewCache() {
                  cache_.end());
 }
 
+size_t ImageInventoryController::cacheEstimatedBytes() const {
+    size_t total = 0;
+    for (const auto& e : cache_) total += e.estimatedBytes;
+    return total;
+}
+
 bool ImageInventoryController::tryServeFromCache(bool wholeDocument, int pageIndex) {
     const DocumentGeneration gen = generation_->current();
     for (auto it = cache_.begin(); it != cache_.end(); ++it) {
@@ -79,10 +91,13 @@ void ImageInventoryController::storeInCache(bool wholeDocument, int pageIndex, c
                                            (wholeDocument || e.pageIndex == pageIndex);
                                 }),
                  cache_.end());
-    if (cache_.size() >= kMaxCacheEntries) {
+    const size_t entryBytes = estimateResultBytes(result);
+    while (!cache_.empty() && (cache_.size() >= kMaxCacheEntries ||
+                               (cacheEstimatedBytes() + entryBytes > kMaxCacheBytes))) {
         cache_.erase(cache_.begin());
     }
-    cache_.push_back(CacheEntry{gen, acceptedVersion_, acceptedPreviewRevision_, wholeDocument, pageIndex, result});
+    cache_.push_back(
+        CacheEntry{gen, acceptedVersion_, acceptedPreviewRevision_, wholeDocument, pageIndex, entryBytes, result});
 }
 
 void ImageInventoryController::startDocumentScan() {
@@ -107,6 +122,9 @@ void ImageInventoryController::startPageScan(int pageIndex) {
 }
 
 void ImageInventoryController::startScanInternal(std::vector<int> pages, bool wholeDocument, int pageIndex) {
+    if (running_) {
+        cancelAndWait();  // never detach an in-flight worker on the engine
+    }
     const std::vector<int> scope = pages;  // copy for the worker before the session takes ownership
     const std::uint64_t requestId = session_->beginRequest(std::move(pages));
     running_ = true;
@@ -132,7 +150,10 @@ void ImageInventoryController::cancel() { session_->requestCancel(); }
 void ImageInventoryController::cancelAndWait() {
     if (!running_) return;
     session_->requestCancel();
+    watcher_.blockSignals(true);
     watcher_.waitForFinished();  // bounded: at most one page of MuPDF work after the request
+    watcher_.blockSignals(false);
+    running_ = false;
 }
 
 void ImageInventoryController::onFinished() {
