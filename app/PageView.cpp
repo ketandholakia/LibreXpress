@@ -5,6 +5,7 @@
 #include "ui/widgets/EmptyState.h"
 #include "ui/widgets/HoverInfoCard.h"
 
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPen>
@@ -39,8 +40,8 @@ PageView::PageView(QWidget* parent)
 }
 
 void PageView::setHoverCardContent(const librexpress::ui::HoverCardContent& content) {
-    // A drag-pan in progress never shows it.
-    if (panning_) {
+    // A drag-pan in progress never shows it; when Alt-only mode is active, require Alt held.
+    if (panning_ || (hoverRequireAltKey_ && !lastModifiers_.testFlag(Qt::AltModifier))) {
         hoverCard_->dismiss();
         return;
     }
@@ -50,6 +51,13 @@ void PageView::setHoverCardContent(const librexpress::ui::HoverCardContent& cont
 void PageView::clearHoverCard() { hoverCard_->dismiss(); }
 
 void PageView::setHoverCardEnabled(bool enabled) { hoverCard_->setCardEnabled(enabled); }
+
+void PageView::setHoverCardRequireAltKey(bool require) {
+    hoverRequireAltKey_ = require;
+    if (hoverRequireAltKey_ && !lastModifiers_.testFlag(Qt::AltModifier)) {
+        hoverCard_->dismiss();
+    }
+}
 
 void PageView::setImage(const QImage& image, bool resetView) {
     image_ = image;
@@ -377,6 +385,7 @@ void PageView::mouseDoubleClickEvent(QMouseEvent* event) {
 
 void PageView::mouseMoveEvent(QMouseEvent* event) {
     lastCursor_ = event->position().toPoint();
+    lastModifiers_ = event->modifiers();
     if (panning_) {
         hoverCard_->dismiss();
         offset_ += QPointF(event->pos() - lastMouse_);
@@ -402,4 +411,17 @@ void PageView::mouseReleaseEvent(QMouseEvent* event) {
 void PageView::leaveEvent(QEvent*) {
     hoverCard_->dismiss();
     emit hoverPoint(QPointF(-1, -1));
+}
+
+void PageView::keyPressEvent(QKeyEvent* event) {
+    lastModifiers_ = event->modifiers();
+    QWidget::keyPressEvent(event);
+}
+
+void PageView::keyReleaseEvent(QKeyEvent* event) {
+    lastModifiers_ = event->modifiers();
+    if (hoverRequireAltKey_ && !lastModifiers_.testFlag(Qt::AltModifier)) {
+        hoverCard_->dismiss();
+    }
+    QWidget::keyReleaseEvent(event);
 }

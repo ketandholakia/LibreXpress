@@ -82,6 +82,8 @@ public:
     void setHoverCardContent(const librexpress::ui::HoverCardContent& content);
     void clearHoverCard();
     void setHoverCardEnabled(bool enabled);
+    void setHoverCardRequireAltKey(bool require);
+    bool hoverCardRequireAltKey() const { return hoverRequireAltKey_; }
     librexpress::ui::HoverInfoCard* hoverCard() const { return hoverCard_; }
 
     // Read-only views of the overlay state (used by the regression tests).
@@ -123,6 +125,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
 
 private:
     void setScaleAround(double newScale, const QPointF& anchor);
@@ -147,4 +151,6 @@ private:
     librexpress::ui::EmptyState* emptyState_ = nullptr;
     librexpress::ui::HoverInfoCard* hoverCard_ = nullptr;
     QPoint lastCursor_;  // last mouse position over the view (widget coordinates)
+    bool hoverRequireAltKey_ = false;
+    Qt::KeyboardModifiers lastModifiers_ = Qt::NoModifier;
 };
