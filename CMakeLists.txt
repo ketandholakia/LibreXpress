@@ -197,6 +197,14 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(phase7_5_perf PRIVATE pdffix_core)
         add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
+        # Phase 8.0 print-export feasibility spike. Needs a locally built static libtiff (see spikes/phase8/build_libtiff.bat);
+        # off unless PDFFIX_PHASE8_LIBTIFF_ROOT is set. Not a CTest target, never packaged, adds no production dependency.
+        set(PDFFIX_PHASE8_LIBTIFF_ROOT "" CACHE PATH "libtiff install prefix (include/tiffio.h, lib/tiff.lib) for the Phase 8.0 spike only")
+        if(PDFFIX_PHASE8_LIBTIFF_ROOT AND EXISTS "${PDFFIX_PHASE8_LIBTIFF_ROOT}/lib/tiff.lib")
+            add_executable(phase8_raster_spike spikes/phase8/phase8_raster_spike.cpp)
+            target_include_directories(phase8_raster_spike PRIVATE "${PDFFIX_PHASE8_LIBTIFF_ROOT}/include")
+            target_link_libraries(phase8_raster_spike PRIVATE pdffix_core "${PDFFIX_PHASE8_LIBTIFF_ROOT}/lib/tiff.lib" psapi)
+        endif()
     endif()
 endif()
 
