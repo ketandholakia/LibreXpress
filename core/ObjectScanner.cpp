@@ -964,6 +964,15 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
     auto* ctx = static_cast<fz_context*>(ctx_);
     auto* doc = static_cast<fz_document*>(doc_);
 
+    // Keep ObjectScanner's colour-conversion semantics identical to the pre-ICC-fix baseline
+    // (16,440 PageObjects in scanner_equivalence_test), while PdfSeparationEngine::extractPage /
+    // extractRegion keep ICC enabled for plate rendering.
+    fz_disable_icc(ctx);
+    struct RestoreIcc {
+        fz_context* c;
+        ~RestoreIcc() { fz_enable_icc(c); }
+    } restoreIcc{ctx};
+
     PageObjects result;
     ScanState state;
     state.out = &result;
