@@ -57,6 +57,47 @@ if(PDFFIX_USE_LCMS2)
     endif()
 endif()
 
+# --- libtiff (Phase 8.2 print export) --------------------------------------
+# Provisioned out of tree by scripts/provision_libtiff.bat (checksum + signature verified, static, /MD, LZW/PackBits/Deflate only, using
+# MuPDF's zlib). Configuration NEVER downloads anything: without a root the TIFF export is compiled out and the app reports it unavailable.
+# A root is only accepted together with the PROVENANCE.txt stamp the script writes.
+set(PDFFIX_LIBTIFF_ROOT "" CACHE PATH "libtiff install prefix made by scripts/provision_libtiff.bat (include/tiffio.h, lib/tiff.lib, PROVENANCE.txt)")
+set(PDFFIX_LIBTIFF_EXPECTED_VERSION "4.7.2")
+set(PDFFIX_LIBTIFF_EXPECTED_SHA256 "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a")
+set(PDFFIX_HAVE_LIBTIFF 0)
+if(PDFFIX_LIBTIFF_ROOT)
+    if(NOT PDFFIX_HAVE_MUPDF)
+        message(FATAL_ERROR "pdffix: PDFFIX_LIBTIFF_ROOT needs MuPDF (libtiff uses MuPDF's zlib); configure MuPDF first.")
+    endif()
+    if(NOT EXISTS "${PDFFIX_LIBTIFF_ROOT}/PROVENANCE.txt")
+        message(FATAL_ERROR "pdffix: ${PDFFIX_LIBTIFF_ROOT} has no PROVENANCE.txt. Only a libtiff produced by scripts/provision_libtiff.bat is accepted.")
+    endif()
+    file(STRINGS "${PDFFIX_LIBTIFF_ROOT}/PROVENANCE.txt" _prov)
+    set(_ver_ok FALSE)
+    set(_sha_ok FALSE)
+    foreach(_l IN LISTS _prov)
+        if(_l STREQUAL "libtiff_version=${PDFFIX_LIBTIFF_EXPECTED_VERSION}")
+            set(_ver_ok TRUE)
+        endif()
+        if(_l STREQUAL "archive_sha256=${PDFFIX_LIBTIFF_EXPECTED_SHA256}")
+            set(_sha_ok TRUE)
+        endif()
+        if(_l MATCHES "^signature=(.*)$")
+            set(PDFFIX_LIBTIFF_SIGNATURE_STATUS "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    if(NOT _ver_ok OR NOT _sha_ok)
+        message(FATAL_ERROR "pdffix: ${PDFFIX_LIBTIFF_ROOT}/PROVENANCE.txt does not match the pinned libtiff ${PDFFIX_LIBTIFF_EXPECTED_VERSION} / SHA-256 ${PDFFIX_LIBTIFF_EXPECTED_SHA256}.")
+    endif()
+    if(NOT EXISTS "${PDFFIX_LIBTIFF_ROOT}/include/tiffio.h" OR NOT EXISTS "${PDFFIX_LIBTIFF_ROOT}/lib/tiff.lib")
+        message(FATAL_ERROR "pdffix: libtiff headers/library missing under ${PDFFIX_LIBTIFF_ROOT}.")
+    endif()
+    set(PDFFIX_HAVE_LIBTIFF 1)
+    message(STATUS "pdffix: libtiff ${PDFFIX_LIBTIFF_EXPECTED_VERSION} at ${PDFFIX_LIBTIFF_ROOT} (signature: ${PDFFIX_LIBTIFF_SIGNATURE_STATUS})")
+else()
+    message(STATUS "pdffix: PDFFIX_LIBTIFF_ROOT not set: TIFF export is DISABLED in this build (run scripts/provision_libtiff.bat). Nothing is downloaded.")
+endif()
+
 # --- core library (no Qt) ---------------------------------------------------
 add_library(pdffix_core STATIC
     core/PdfSeparationEngine.cpp
@@ -94,10 +135,15 @@ add_library(pdffix_core STATIC
     core/export/ExportOutputTransaction.cpp
     core/export/ExportSource.cpp
     core/export/ExportJob.cpp
+    core/export/IccProfile.cpp
+    core/export/ExportRasterizer.cpp
+    core/export/TiffWriter.cpp
+    core/export/TiffExportBackend.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
     PDFFIX_HAVE_MUPDF=${PDFFIX_HAVE_MUPDF}
+    PDFFIX_HAVE_LIBTIFF=${PDFFIX_HAVE_LIBTIFF}
     PDFFIX_HAVE_LCMS2=${PDFFIX_HAVE_LCMS2}
 )
 find_package(Threads REQUIRED)
@@ -106,6 +152,10 @@ target_link_libraries(pdffix_core PUBLIC Threads::Threads)
 if(PDFFIX_HAVE_MUPDF)
     target_include_directories(pdffix_core PUBLIC "${PDFFIX_MUPDF_ROOT}/include")
     target_link_libraries(pdffix_core PUBLIC ${PDFFIX_MUPDF_LINK_LIBS})
+endif()
+if(PDFFIX_HAVE_LIBTIFF)
+    target_include_directories(pdffix_core PUBLIC "${PDFFIX_LIBTIFF_ROOT}/include")
+    target_link_libraries(pdffix_core PUBLIC "${PDFFIX_LIBTIFF_ROOT}/lib/tiff.lib")
 endif()
 if(PDFFIX_HAVE_LCMS2)
     target_include_directories(pdffix_core PUBLIC "${PDFFIX_LCMS2_INCLUDE}")
@@ -131,6 +181,15 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(${_t} PRIVATE pdffix_core)
         add_test(NAME ${_t} COMMAND ${_t})
     endforeach()
+
+    # Phase 8.2 composite TIFF export (needs MuPDF and the provisioned libtiff; skipped - and said so - otherwise).
+    if(PDFFIX_HAVE_LIBTIFF AND PDFFIX_HAVE_MUPDF)
+        add_executable(tiff_composite_export_test core/tests/tiff_composite_export_test.cpp)
+        target_link_libraries(tiff_composite_export_test PRIVATE pdffix_core)
+        add_test(NAME tiff_composite_export_test COMMAND tiff_composite_export_test)
+    else()
+        message(STATUS "pdffix: tiff_composite_export_test NOT registered (needs MuPDF and PDFFIX_LIBTIFF_ROOT)")
+    endif()
 
     # Pixel-exact guard for the plate compositor (see core/tests/render_golden_test.cpp).
     add_executable(render_golden_test core/tests/render_golden_test.cpp)

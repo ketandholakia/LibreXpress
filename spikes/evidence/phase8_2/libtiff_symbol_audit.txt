@@ -1,0 +1,22 @@
+tiff.lib (libtiff 4.7.2, provisioned by scripts/provision_libtiff.bat) symbol audit, 2026-12-10
+
+Default libraries requested by tiff.lib objects:
+   /DEFAULTLIB:MSVCRT
+   /DEFAULTLIB:OLDNAMES
+   /DEFAULTLIB:uuid.lib
+
+Externally DEFINED zlib symbols (deflate*/inflate*/crc32/adler32/zlib*/zcalloc): 0
+
+UNDEFINED (to be satisfied by MuPDF's libthirdparty.lib zlib):
+deflate
+deflateEnd
+deflateInit_
+deflateParams
+deflateReset
+inflate
+inflateEnd
+inflateInit_
+inflateReset
+
+Note: other undefined symbols inside tiff.lib are libtiff's own cross-object references and CRT/Win32 imports; they resolve inside the archive or against /MD CRT.
+The final link-level duplicate-symbol check (no LNK4006/LNK2005/LNK4098 warnings in the pdffix link) is recorded in link_check.txt.

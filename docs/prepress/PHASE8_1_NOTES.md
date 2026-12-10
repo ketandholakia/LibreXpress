@@ -10,6 +10,7 @@ Branch `phase8-print-export` (worktree `pdffix_export`). Start commit `9efe31d`.
 | Full CTest | 28/28 passed (25 pre-existing + 3 new); output `spikes/evidence/phase8_1/final_build_and_ctest.txt` |
 | Golden | `render_golden_test`: all passed (23 cases); `testdata/golden/render_hashes.txt` SHA-256 `8fb4953f…15d9c`, unchanged |
 | Production code | no change to existing `core/*` or `app/*` sources; only `core/export/**`, new tests and CMake additions |
+| Fresh-checkout verification (closed in Phase 8.2) | A separate clone of commit `1790d2b` (`D:\ketan\github\pdffix_export_deps\fresh81`) was configured, built in Release with `build.bat` and tested: **28/28 CTest targets passed**; `render_golden_test` all passed (**23 cases**); `testdata/golden/render_hashes.txt` in the clone has SHA-256 `8fb4953f837a141b173645c30b33c2f2345e8f1f9ca63cf331c0be28a5f15d9c` (unchanged). No defect was found, so no 8.1 corrective commit was needed. Output: `spikes/evidence/phase8_2/fresh81_result_summary.txt` |
 | Optional spike target | `PDFFIX_PHASE8_LIBTIFF_ROOT` is empty in the gate build, so no libtiff is linked |
 
 ## Defects found by the tests and fixed (production code, not the tests)
