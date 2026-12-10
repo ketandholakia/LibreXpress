@@ -1,0 +1,237 @@
+Test project D:/ketan/github/pdffix_phase7/build
+      Start  1: core_test
+ 1/20 Test  #1: core_test ........................   Passed    5.32 sec
+      Start  2: render_golden_test
+ 2/20 Test  #2: render_golden_test ...............   Passed    4.72 sec
+      Start  3: image_inspection_test
+ 3/20 Test  #3: image_inspection_test ............   Passed    3.43 sec
+      Start  4: scanner_equivalence_test
+ 4/20 Test  #4: scanner_equivalence_test .........   Passed    7.05 sec
+      Start  5: image_identity_test
+ 5/20 Test  #5: image_identity_test ..............   Passed    4.81 sec
+      Start  6: image_metadata_test
+ 6/20 Test  #6: image_metadata_test ..............   Passed    4.71 sec
+      Start  7: image_inventory_test
+ 7/20 Test  #7: image_inventory_test .............   Passed    8.95 sec
+      Start  8: image_preflight_test
+ 8/20 Test  #8: image_preflight_test .............   Passed    2.30 sec
+      Start  9: settings_migration_test
+ 9/20 Test  #9: settings_migration_test ..........   Passed    0.99 sec
+      Start 10: about_info_test
+10/20 Test #10: about_info_test ..................   Passed    0.68 sec
+      Start 11: splash_test
+11/20 Test #11: splash_test ......................   Passed    1.27 sec
+      Start 12: ui_smoke_test
+12/20 Test #12: ui_smoke_test ....................***Failed    4.85 sec
+This plugin does not support propagateSizeHints()
+FAIL D:\ketan\github\pdffix_phase7\app\tests\ui_smoke_test.cpp:193: dockCount == 4 && view && inks && before && after && live && hairlines && rules && convertSpots && summary && findings && pageSpin && raster
+
+      Start 13: theme_test
+13/20 Test #13: theme_test .......................   Passed   12.91 sec
+      Start 14: icons_test
+14/20 Test #14: icons_test .......................   Passed    4.77 sec
+      Start 15: segmented_control_test
+15/20 Test #15: segmented_control_test ...........***Failed    8.56 sec
+QMainWindow::saveState(): 'objectName' not set for QToolBar 0x16937dbd7e0 'Main'
+This plugin does not support propagateSizeHints()
+FAIL D:\ketan\github\pdffix_phase7\app\tests\segmented_control_test.cpp:221: wm->docks().size() == 4
+This plugin does not support propagateSizeHints()
+argument error: cannot find color converter
+argument error: cannot find color converter
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+argument error: cannot find color converter
+
+      Start 16: panels_test
+16/20 Test #16: panels_test ......................***Failed    5.34 sec
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+FAIL D:\ketan\github\pdffix_phase7\app\tests\panels_test.cpp:548: dock && wm && wm->docks().size() == 4 && view && seps && objs && preflight && fixups && inks && convertSpots && beforeAct && afterAct
+
+      Start 17: workspace_test
+17/20 Test #17: workspace_test ...................   Passed    8.07 sec
+      Start 18: workspace_layout_test
+18/20 Test #18: workspace_layout_test ............***Failed   12.62 sec
+This plugin does not support propagateSizeHints()
+diag: sepChecked=1 sepVisible=1 sepHidden=0
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+argument error: cannot find color converter
+argument error: cannot find color converter
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+FAIL D:\ketan\github\pdffix_phase7\app\tests\workspace_layout_test.cpp:447: wm->docks().size() == 4 && inks->topLevelItemCount() == 6 && view->hasImage()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+FAIL D:\ketan\github\pdffix_phase7\app\tests\workspace_layout_test.cpp:477: wm && wm->docks().size() == 4
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+FAIL D:\ketan\github\pdffix_phase7\app\tests\workspace_layout_test.cpp:520: wm && wm->docks().size() == 4
+
+      Start 19: screen_geometry_test
+19/20 Test #19: screen_geometry_test .............   Passed    4.27 sec
+      Start 20: accessibility_test
+20/20 Test #20: accessibility_test ...............   Passed    4.65 sec
+
+80% tests passed, 4 tests failed out of 20
+
+Total Test time (real) = 110.55 sec
+
+The following tests FAILED:
+	 12 - ui_smoke_test (Failed)
+	 15 - segmented_control_test (Failed)
+	 16 - panels_test (Failed)
+	 18 - workspace_layout_test (Failed)
+Errors while running CTest

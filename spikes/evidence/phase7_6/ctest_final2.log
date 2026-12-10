@@ -1,0 +1,47 @@
+Test project D:/ketan/github/pdffix_phase7/build
+      Start  1: core_test
+ 1/21 Test  #1: core_test ........................   Passed    2.05 sec
+      Start  2: render_golden_test
+ 2/21 Test  #2: render_golden_test ...............   Passed    2.24 sec
+      Start  3: image_inspection_test
+ 3/21 Test  #3: image_inspection_test ............   Passed    1.92 sec
+      Start  4: scanner_equivalence_test
+ 4/21 Test  #4: scanner_equivalence_test .........   Passed    3.14 sec
+      Start  5: image_identity_test
+ 5/21 Test  #5: image_identity_test ..............   Passed    2.22 sec
+      Start  6: image_metadata_test
+ 6/21 Test  #6: image_metadata_test ..............   Passed    2.55 sec
+      Start  7: image_inventory_test
+ 7/21 Test  #7: image_inventory_test .............   Passed    1.96 sec
+      Start  8: image_preflight_test
+ 8/21 Test  #8: image_preflight_test .............   Passed    1.69 sec
+      Start  9: settings_migration_test
+ 9/21 Test  #9: settings_migration_test ..........   Passed    0.18 sec
+      Start 10: about_info_test
+10/21 Test #10: about_info_test ..................   Passed    0.09 sec
+      Start 11: splash_test
+11/21 Test #11: splash_test ......................   Passed    0.27 sec
+      Start 12: ui_smoke_test
+12/21 Test #12: ui_smoke_test ....................   Passed   20.12 sec
+      Start 13: theme_test
+13/21 Test #13: theme_test .......................   Passed   10.11 sec
+      Start 14: icons_test
+14/21 Test #14: icons_test .......................   Passed    3.39 sec
+      Start 15: segmented_control_test
+15/21 Test #15: segmented_control_test ...........   Passed    8.07 sec
+      Start 16: images_panel_test
+16/21 Test #16: images_panel_test ................   Passed    0.18 sec
+      Start 17: panels_test
+17/21 Test #17: panels_test ......................   Passed    7.37 sec
+      Start 18: workspace_test
+18/21 Test #18: workspace_test ...................   Passed    6.08 sec
+      Start 19: workspace_layout_test
+19/21 Test #19: workspace_layout_test ............   Passed    9.72 sec
+      Start 20: screen_geometry_test
+20/21 Test #20: screen_geometry_test .............   Passed    3.21 sec
+      Start 21: accessibility_test
+21/21 Test #21: accessibility_test ...............   Passed    6.22 sec
+
+100% tests passed out of 21
+
+Total Test time (real) =  92.82 sec
