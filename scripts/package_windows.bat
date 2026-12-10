@@ -47,6 +47,9 @@ copy /y "%ROOT%LICENSE" "%DEST%\" >nul
 copy /y "%ROOT%NOTICE" "%DEST%\" >nul
 copy /y "%ROOT%THIRD_PARTY_NOTICES.md" "%DEST%\" >nul
 copy /y "%ROOT%README.md" "%DEST%\" >nul
+if exist "%ROOT%docs\USER_GUIDE.md" (
+  copy /y "%ROOT%docs\USER_GUIDE.md" "%DEST%\" >nul
+)
 if exist "%ROOT%docs\ui-modernization\RELEASE_QA_CHECKLIST.md" (
   copy /y "%ROOT%docs\ui-modernization\RELEASE_QA_CHECKLIST.md" "%DEST%\" >nul
 )

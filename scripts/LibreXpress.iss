@@ -9,6 +9,9 @@
 #ifndef StageDir
   #define StageDir "..\dist\LibreXpress-win64"
 #endif
+#ifndef BuildDir
+  #define BuildDir "..\build"
+#endif
 #ifndef OutputDir
   #define OutputDir "..\dist"
 #endif
@@ -22,9 +25,14 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
 LicenseFile=..\LICENSE
+SetupIconFile=..\app\resources\LibreXpress.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
+ChangesAssociations=no
 OutputDir={#OutputDir}
-OutputBaseFilename=LibreXpress-win64-setup
+OutputBaseFilename=LibreXpress-0.1.0-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -37,10 +45,23 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#BuildDir}\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsVcRedist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
+Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /passive /norestart"; StatusMsg: "Installing Microsoft Visual C++ Redistributable (x64)..."; Flags: waituntilterminated; Check: NeedsVcRedist
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function NeedsVcRedist: Boolean;
+var
+  Installed: Cardinal;
+begin
+  if RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', Installed) then
+    Result := (Installed <> 1)
+  else
+    Result := True;
+end;
