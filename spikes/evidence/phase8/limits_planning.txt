@@ -1,0 +1,21 @@
+LIMIT A4         300 dpi      2480 x     3508 px  CMYK raw      0.03 GB  gray raw     0.01 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=6764  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A4         600 dpi      4961 x     7016 px  CMYK raw      0.14 GB  gray raw     0.03 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=3382  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A4        1200 dpi      9921 x    14031 px  CMYK raw      0.56 GB  gray raw     0.14 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=1691  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A4        2400 dpi     19843 x    28063 px  CMYK raw      2.23 GB  gray raw     0.56 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=845  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A4        2540 dpi     21000 x    29700 px  CMYK raw      2.49 GB  gray raw     0.62 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=798  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A4        4800 dpi     39685 x    56126 px  CMYK raw      8.91 GB  gray raw     2.23 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=422  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT A4        9600 dpi     79370 x   112252 px  CMYK raw     35.64 GB  gray raw     8.91 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=211  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT A0         300 dpi      9933 x    14043 px  CMYK raw      0.56 GB  gray raw     0.14 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=1689  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A0         600 dpi     19866 x    28087 px  CMYK raw      2.23 GB  gray raw     0.56 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=844  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT A0        1200 dpi     39732 x    56173 px  CMYK raw      8.93 GB  gray raw     2.23 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=422  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT A0        2400 dpi     79465 x   112346 px  CMYK raw     35.71 GB  gray raw     8.93 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=211  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT A0        2540 dpi     84100 x   118900 px  CMYK raw     40.00 GB  gray raw    10.00 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=199  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT A0        4800 dpi    158929 x   224693 px  CMYK raw    142.84 GB  gray raw    35.71 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=105  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT A0        9600 dpi    317858 x   449386 px  CMYK raw    571.36 GB  gray raw   142.84 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=52  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT 1m x 1m    300 dpi     11811 x    11811 px  CMYK raw      0.56 GB  gray raw     0.14 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=1420  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT 1m x 1m    600 dpi     23622 x    23622 px  CMYK raw      2.23 GB  gray raw     0.56 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=710  classicTIFF(4GiB)=ok(uncompressed)
+LIMIT 1m x 1m   1200 dpi     47244 x    47244 px  CMYK raw      8.93 GB  gray raw     2.23 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=355  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT 1m x 1m   2400 dpi     94488 x    94488 px  CMYK raw     35.71 GB  gray raw     8.93 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=177  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT 1m x 1m   2540 dpi    100000 x   100000 px  CMYK raw     40.00 GB  gray raw    10.00 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=167  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT 1m x 1m   4800 dpi    188976 x   188976 px  CMYK raw    142.85 GB  gray raw    35.71 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=88  classicTIFF(4GiB)=needs BigTIFF worst case
+LIMIT 1m x 1m   9600 dpi    377953 x   377953 px  CMYK raw    571.39 GB  gray raw   142.85 GB  int-dim ok=1  mupdf-int-stride(4ch) ok=1  rows per 64MiB band=44  classicTIFF(4GiB)=needs BigTIFF worst case

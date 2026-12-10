@@ -1,0 +1,65 @@
+# overlap margin 16 px
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=235 y=740 comp=1 (46 vs 47) [diff samples=3088, within 2 rows of a band edge=336, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=142 y=740 comp=1 (56 vs 57) [diff samples=6655, within 2 rows of a band edge=729, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=235 y=740 comp=1 (46 vs 47) [diff samples=3088, within 2 rows of a band edge=336, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=142 y=740 comp=1 (56 vs 57) [diff samples=6655, within 2 rows of a band edge=729, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=213 y=740 comp=2 (235 vs 236) [diff samples=9542, within 2 rows of a band edge=1034, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=142 y=740 comp=1 (199 vs 198) [diff samples=10097, within 2 rows of a band edge=1102, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=235 y=740 comp=0 (231 vs 230) [diff samples=2669, within 2 rows of a band edge=294, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=142 y=740 comp=0 (226 vs 225) [diff samples=3045, within 2 rows of a band edge=330, max|d|=1]
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=428 y=111 comp=2 (82 vs 81) [diff samples=19287, within 2 rows of a band edge=1937, max|d|=2]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173) [diff samples=142, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=205 y=111 comp=0 (226 vs 227) [diff samples=19032, within 2 rows of a band edge=1755, max|d|=2]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173) [diff samples=142, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=428 y=111 comp=2 (82 vs 81) [diff samples=19287, within 2 rows of a band edge=1937, max|d|=2]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173) [diff samples=142, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=205 y=111 comp=0 (226 vs 227) [diff samples=19032, within 2 rows of a band edge=1755, max|d|=2]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173) [diff samples=142, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=428 y=111 comp=0 (50 vs 48) [diff samples=14154, within 2 rows of a band edge=1432, max|d|=4]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (117 vs 116) [diff samples=115, within 2 rows of a band edge=0, max|d|=2]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=205 y=111 comp=2 (212 vs 213) [diff samples=13991, within 2 rows of a band edge=1284, max|d|=4]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (117 vs 116) [diff samples=115, within 2 rows of a band edge=0, max|d|=2]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=428 y=111 comp=0 (157 vs 156) [diff samples=1314, within 2 rows of a band edge=127, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  DIFFERENT: first diff at x=436 y=1021 comp=0 (156 vs 155) [diff samples=29, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=937 y=111 comp=0 (172 vs 171) [diff samples=1320, within 2 rows of a band edge=125, max|d|=1]
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  DIFFERENT: first diff at x=436 y=1021 comp=0 (156 vs 155) [diff samples=29, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=83 y=155 comp=1 (23 vs 24) [diff samples=267553, within 2 rows of a band edge=30162, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165) [diff samples=127979, within 2 rows of a band edge=1189, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=83 y=155 comp=1 (23 vs 24) [diff samples=267553, within 2 rows of a band edge=30162, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165) [diff samples=127979, within 2 rows of a band edge=1189, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=83 y=155 comp=1 (23 vs 24) [diff samples=267553, within 2 rows of a band edge=30162, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165) [diff samples=127979, within 2 rows of a band edge=1189, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=83 y=155 comp=1 (23 vs 24) [diff samples=267553, within 2 rows of a band edge=30162, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165) [diff samples=127979, within 2 rows of a band edge=1189, max|d|=2]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=83 y=155 comp=0 (236 vs 235) [diff samples=151164, within 2 rows of a band edge=18945, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  DIFFERENT: first diff at x=83 y=504 comp=2 (79 vs 78) [diff samples=63533, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=83 y=155 comp=0 (236 vs 235) [diff samples=151164, within 2 rows of a band edge=18945, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  DIFFERENT: first diff at x=83 y=504 comp=2 (79 vs 78) [diff samples=63533, within 2 rows of a band edge=0, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=83 y=155 comp=0 (222 vs 221) [diff samples=76612, within 2 rows of a band edge=9004, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  DIFFERENT: first diff at x=199 y=504 comp=0 (97 vs 96) [diff samples=33055, within 2 rows of a band edge=133, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=83 y=155 comp=0 (222 vs 221) [diff samples=76612, within 2 rows of a band edge=9004, max|d|=1]
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  DIFFERENT: first diff at x=199 y=504 comp=0 (97 vs 96) [diff samples=33055, within 2 rows of a band edge=133, max|d|=1]

@@ -1,0 +1,7 @@
+libtiff: LIBTIFF, Version 4.7.2
+Copyright (c) 1988-1996 Sam Leffler
+Copyright (c) 1991-1996 Silicon Graphics, Inc.
+icc profile bytes: 187484
+longpath length=426
+huge bigtiff (60000x80000, 4.80 GB raw): ok
+cases=48 failures=0

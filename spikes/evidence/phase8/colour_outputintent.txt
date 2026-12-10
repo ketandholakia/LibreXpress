@@ -1,0 +1,30 @@
+COLOUR file=testdata/phase8/p8_cmyk_steps.pdf outputIntent=none
+ composite CMYK in plate colour space:
+   C 100%         255   0   0   0
+   M 50%            0 127   0   0
+   400% rich black 255 255 255 255
+   RGB .2 .4 .6   216 153  45   6
+   gray 0.5         0   0   0 127
+ direct RGB:
+   C 100%           0 173 239
+   RGB .2 .4 .6 (src)  51 102 153
+ direct gray:
+   C 100%         150
+   gray 0.5       127
+COLOUR file=../pdffix_export_deps/fixtures_local/p8_outputintent.pdf outputIntent=present (CMYK)
+ composite CMYK in plate colour space:
+   C 100%         255   0   0   0
+   M 50%            0 127   0   0
+   400% rich black 255 255 255 255
+   RGB .2 .4 .6   227 220 174   0
+   gray 0.5         0   0   0 127
+ direct RGB:
+   C 100%           0 255 254
+   RGB .2 .4 .6 (src)  51 102 153
+ direct gray:
+   C 100%         216
+   gray 0.5       127
+COLOUR CMYK DeviceCMYK patch identical with/without OutputIntent: YES (all 24 step patches)
+ RGB proof via cmyk.icc LUT:
+   C 100%           0 174 239
+   400% rich black   0   0   0

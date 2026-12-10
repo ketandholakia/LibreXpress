@@ -1,0 +1,21 @@
+engine planes=9  spike comps=9  size 1240x1755
+ENGINE plane 0 Cyan             differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 1 Magenta          differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 2 Yellow           differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 3 Black            differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 4 PANTONE 485 C    differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 5 PANTONE 300 C    differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 6 DieCut           differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 7 White            differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 8 Varnish          differing pixels=0 max|d|=0 IDENTICAL
+engine planes=5  spike comps=5  size 1240x1755
+ENGINE plane 0 Cyan             differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 1 Magenta          differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 2 Yellow           differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 3 Black            differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 4 PANTONE 485 C    differing pixels=0 max|d|=0 IDENTICAL
+engine planes=4  spike comps=4  size 1240x1755
+ENGINE plane 0 Cyan             differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 1 Magenta          differing pixels=1543 max|d|=1 DIFFERENT
+ENGINE plane 2 Yellow           differing pixels=0 max|d|=0 IDENTICAL
+ENGINE plane 3 Black            differing pixels=0 max|d|=0 IDENTICAL

@@ -1,0 +1,6 @@
+CANCEL dpi=2400 requested_after=500ms cookie=0  status=1 (1=cancelled)  stop_latency=318.4 ms  partial_file_removed=1
+CANCEL dpi=2400 requested_after=500ms cookie=1  status=1 (1=cancelled)  stop_latency=309.3 ms  partial_file_removed=1
+CANCEL dpi=2400 requested_after=3000ms cookie=0  status=1 (1=cancelled)  stop_latency=279.5 ms  partial_file_removed=1
+CANCEL dpi=2400 requested_after=3000ms cookie=1  status=1 (1=cancelled)  stop_latency=358.8 ms  partial_file_removed=1
+CANCEL dpi=600 requested_after=100ms cookie=0  status=1 (1=cancelled)  stop_latency=390.2 ms  partial_file_removed=1
+CONCURRENT export status=0 viewer runs=671 viewer results unchanged=1

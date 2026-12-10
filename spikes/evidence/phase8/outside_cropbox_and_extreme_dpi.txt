@@ -1,0 +1,21 @@
+## outside-CropBox artwork (page 1 of p8_geometry): bottom-left pixel(5,5) value per plane; 'media' region [-20..] contains a tint + M/Y marker outside CropBox
+box=media  pixel(5,5)= 0 0 0 0
+box=crop  pixel(5,5)= 25 25 0 0
+box=bleed  pixel(5,5)= 25 25 0 0
+box=trim  pixel(5,5)= 0 0 255 0
+box=art  pixel(5,5)= 25 25 0 0
+## extreme resolution probes (single band; planning proof, not a full export)
+PROBE dpi=2400 page 20400x26400 px band y=26336..26400 comps=4 render=1 ms; left 400 cols ink sums: 6521200 0 0 0; pixel(5,5)= 255 0 0 0
+PROBE dpi=4800 page 40800x52800 px band y=52736..52800 comps=4 render=2 ms; left 400 cols ink sums: 6521200 0 0 0; pixel(5,5)= 255 0 0 0
+PROBE dpi=9600 page 81600x105600 px band y=105536..105600 comps=4 render=4 ms; left 400 cols ink sums: 6521200 0 0 0; pixel(5,5)= 255 0 0 0
+PROBE dpi=9600 page 79333x112267 px band y=0..64 comps=4 render=3 ms; left 400 cols ink sums: 0 0 0 0; pixel(5,5)= 0 0 0 0
+PROBE dpi=9600 page 79333x112267 px band y=112203..112267 comps=4 render=3 ms; left 400 cols ink sums: 0 0 0 0; pixel(5,5)= 0 0 0 0
+adjusted CropBox:=media  render box=crop: pixel(5,5)= 25 25 0 0; col0..2 plane0 at row 5 = 25 25 25
+BOX page=1 crop  rect=[0.00 0.00 400.00 500.00] pt  size=400.00x500.00 pt  px@72=400x500  
+adjusted CropBox:=bleed  render box=crop: pixel(5,5)= 25 25 0 0; col0..2 plane0 at row 5 = 25 25 25
+BOX page=1 crop  rect=[0.00 0.00 340.00 440.00] pt  size=340.00x440.00 pt  px@72=340x440  
+adjusted CropBox:=trim  render box=crop: pixel(5,5)= 0 0 255 0; col0..2 plane0 at row 5 = 0 0 0
+BOX page=1 crop  rect=[0.00 0.00 320.00 420.00] pt  size=320.00x420.00 pt  px@72=320x420  
+adjusted CropBox:=art  render box=crop: pixel(5,5)= 25 25 0 0; col0..2 plane0 at row 5 = 25 25 25
+BOX page=1 crop  rect=[0.00 0.00 280.00 380.00] pt  size=280.00x380.00 pt  px@72=280x380  
+testdata/phase8/p8_geometry.pdf: OK
