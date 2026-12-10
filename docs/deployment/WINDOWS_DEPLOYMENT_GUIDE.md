@@ -5,7 +5,7 @@
 | Artifact | Path | Size (bytes) | SHA-256 |
 |---|---|---:|---|
 | Staged distribution folder | `dist/LibreXpress-win64/` | — | — |
-| Portable ZIP archive | `dist/LibreXpress-0.1.0-win64-portable.zip` | `60,352,770` | `d1ea509ae957935b0ae64d62f036433d59c9a37acf9ded91074a835d11d3e682` |
+| Portable ZIP archive | `dist/LibreXpress-0.1.0-win64-portable.zip` | `60,352,988` | `a62006ee8a22dc07329df1cbb8fbb30984b7c7be3e201adb27809627270ffaa3` |
 | Portable ZIP checksum file | `dist/LibreXpress-0.1.0-win64-portable.zip.sha256` | — | — |
 | VC++ Runtime Prerequisite (x64) | `build/vc_redist.x64.exe` | `25,635,768` | `cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b` |
 
