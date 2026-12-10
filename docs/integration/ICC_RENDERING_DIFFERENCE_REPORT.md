@@ -6,7 +6,9 @@
   - Phase 7 checkpoint: `86ad89e` (golden hashes 23/23 unchanged)
   - Mouse Hover Inspector checkpoint: `51d5472` / `3889398` (golden hashes 23/23 unchanged)
   - ICC fix checkpoint: `9455022` (merging `fix/flattened-rgb-icc` `f513d2e`) + `823e1ff` (`ObjectScanner` RAII ICC guard preserving 16,440 PageObjects)
-- **Protected golden file**: `testdata/golden/render_hashes.txt` (held at `main` SHA-256 `D4EEAB9F8DF6B301823CC0890C012653C332677684DDC45CA52A44C32B443854` pending project-owner approval)
+- **Protected golden file**: `testdata/golden/render_hashes.txt`
+  - Previous (`main` `39ed588`): SHA-256 `d4eeab9f8df6b301823cc0890c012653c332677684ddc45ca52a44c32b443854`
+  - Approved update (`dd402fc`): SHA-256 `8fb4953f837a141b173645c30b33c2f2345e8f1f9ca63cf331c0be28a5f15d9c` (LF line endings preserved; 10 approved entries updated, 13 unaffected entries unchanged)
 - **Visual comparison evidence**: `spikes/evidence/phase7_hover_icc_integration/colour_comparison/<case>/{before.png, after.png, diff_abs.png, diff_amp10x.png, side_by_side.png}`
 
 ## 1. Root Cause & Mechanism
@@ -22,7 +24,12 @@ Comparing raw separation planes (`plane.pixels` FNV-1a hash and `coveragePercent
 - **`diecut_overprint.pdf` (5 planes)**: C/M/Y/K (`513674bcd9d63383`, 0%) and `DieCut` (`904f97bb87e8fc6d`, 11.109639%) — **100% byte-identical**.
 - **`bleed_fix_mirror_spot.pdf` (5 planes)**: C/M/Y (`513674bcd9d63383`, 0%), K (`02ffb39bd27e32a1`, 1.245276%), `SpotBlue` (`3062d8f2f64aeaf1`, 98.753288%) — **100% byte-identical**.
 - **`phase3_black_modes.pdf` (4 planes)** & **`phase3_black_overlap.pdf` (4 planes)**: **100% byte-identical**.
-- **`image_icc.pdf` (4 planes, RGB/ICC image)**: Intentionally changed from unprofiled fallback (`C=0.000% M=5.720% Y=4.792% K=3.089%`) to ICC-managed separation (`C=0.443% M=6.400% Y=5.864% K=2.553%`).
+- **`image_icc.pdf` (4 planes, RGB/ICC & CMYK/ICC images)**: Intentionally changed from unprofiled fallback (`C=0.000% M=5.720% Y=4.792% K=3.089%`) to ICC-managed separation (`C=0.443% M=6.400% Y=5.864% K=2.553%`).
+  - **Embedded profile & fallback inspection**: Catalog `17 0 R` has no `/OutputIntents`, so `plateColorspace(ctx, doc)` falls back to `fz_device_cmyk(ctx)` (Artifex CMYK SWOP).
+  - **Source objects**: `1 0 R` embedded `sRGB IEC61966-2.1` (`N=3`, `/RGBICC` 300x300, constant `RGB=[200, 0, 30]`); `2 0 R` embedded `Agfa : Swop Standard` (`N=4`, `/CMYKICC` 300x300, constant `CMYK=[0, 100, 40, 10]`); `5 0 R` `[/Indexed /DeviceRGB 1 <FF00000000FF>]` (`/Indexed` 300x300, index 0 `RGB=[255, 0, 0]`); `9 0 R` / `11 0 R` `/DeviceGray` 8-bit and 1-bit.
+  - **Independent `PIL.ImageCms` (LittleCMS2, Relative Colorimetric -> `artifex_cmyk_swop.icc`)**: `sRGB(200, 0, 30)` maps to `(13.3%, 100.0%, 100.0%, 7.1%)` CMYK and `AgfaSWOP(0, 100, 40, 10)` maps to `(3.1%, 43.9%, 23.5%, 0.0%)` CMYK.
+  - **Why prior Cyan was `0.000%`**: Under `fz_disable_icc(ctx)`, MuPDF converted RGB `[200, 0, 30]` and `[255, 0, 0]` with its unprofiled formula (`c = 1 - R`, `k = min(1-R, 1-G, 1-B)`, `C = c - k` -> `0` whenever `R` is the maximum channel) and passed `AgfaSWOP` raw `[0, 100, 40, 10]` with `C=0`. Enabling ICC restores proper profile-to-SWOP conversion.
+  - **Regression test**: Added in `core/tests/core_test.cpp` (`a9d7385`), verifying `image_icc.pdf` Cyan coverage `> 0.1%` and `cmyk_spot_test.pdf` DeviceCMYK + spot separation preservation.
 
 ## 3. Independent Colour Accuracy Evidence
 
@@ -34,6 +41,10 @@ Spot alternate CMYK values converted via `PIL.ImageCms` (LittleCMS2, `testdata/i
 | `PANTONE 485 C` | `0/91/76/0` | `(255, 23, 61)` | `(239, 61, 66)` | `(239, 66, 71)` |
 | `DieCut` | `0/100/0/0` | `(255, 0, 255)` | `(236, 0, 140)` | `(236, 20, 141)` |
 | `SpotBlue` | `100/70/0/0` | `(0, 77, 255)` | `(0, 90, 170)` | `(0, 93, 171)` |
+
+**Colour accuracy safeguards**:
+- The `DieCut` conversion shows an RGB component difference between MuPDF `(236, 0, 140)` and `PIL.ImageCms` `(236, 20, 141)` (reported as RGB component distance, not Delta E).
+- ICC-converted spot alternates approximate screen display only and do not physically reproduce Pantone inks. Device colour values, ICC display values, and actual separation ink plates remain strictly separated.
 
 ## 4. All 23 Golden Rendering Cases
 
@@ -55,4 +66,4 @@ Spot alternate CMYK values converted via `PIL.ImageCms` (LittleCMS2, `testdata/i
 | `spot_mirror_edges_simple` | `bleed_fix_mirror_spot.pdf` | `0b7124fbdf11c558` | `da011afa44460e39` | 633,006 / 640,000 (98.91%) | 85 | 32.241 | **Approve** |
 | `before_after_before_icc` | `cmyk_spot_test.pdf` | `a5c57074674477ed` | `f6998c85e10cdeb3` | 42,622 / 904,800 (4.71%) | 63 | 0.998 | **Approve** |
 
-**Status**: **Pending project-owner approval**. `testdata/golden/render_hashes.txt` and `kHashFileSha256` remain unchanged until authorized.
+**Status**: **Approved and applied (`dd402fc`)**. All 23 golden rendering cases pass (`render_golden_test: all passed (23 cases)`).
