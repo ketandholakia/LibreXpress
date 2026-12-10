@@ -1,0 +1,1 @@
+8fb4953f837a141b173645c30b33c2f2345e8f1f9ca63cf331c0be28a5f15d9c *testdata/golden/render_hashes.txt

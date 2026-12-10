@@ -117,6 +117,43 @@ Evidence: `spikes/evidence/phase8/` and `docs/prepress/PHASE8_0_FEASIBILITY_REPO
 - **F7 Publishing.** New-file-only: temp dir inside the destination folder (same volume), `CREATE_NEW` reservation or `MoveFileEx` without replace, rollback by moving published files back, stale-temp sweeper using an owner marker with pid + process start time. All validated incl. 8-process races.
 - **F8 Packaging.** Bundled Ghostscript subset is ~40 MB (bin, lib, Resource, iccprofiles, COPYING; no docs); AGPL notices + source offer required; the MuPDF/Ghostscript ICC profiles are NOT embedded in output until D10 is confirmed.
 
+## Revision 4 (2026-12-10): owner decisions after Phase 8.0 and Phase 8.1 findings
+
+Where this section conflicts with Revision 3 (notably F1 and F6) or with sections 6, 7 and 18, **this section wins**.
+
+### Owner decisions recorded
+
+- **TIFF track: GO**, using the verified static libtiff 4.7.2, subject to dependency provenance (see `spikes/evidence/phase8_1/libtiff_provenance.md`; the upstream signature has NOT been verified). Scope: composite CMYK/RGB/gray; process, spot and technical plates; thresholded 1-bit; classic TIFF, BigTIFF and multi-page; positive/negative output; horizontal/vertical mirror.
+- **Vector EPS/PS: ON HOLD.** The 8–37 % process-ink loss, the overprint loss and the black-plate collapse measured in 8.0 are unacceptable, and warnings alone are not sufficient. Revision 3 F6 ("offered as limited, with warnings") is **withdrawn**. Nothing in Phase 8.1–8.4 implements it, and `validateSettings` refuses it (`format.on_hold`). Vector export is never silently converted to raster.
+- **Phase 8.5 is an investigation gate, not an implementation phase.** Before any implementation is authorised, 8.5 must investigate alternative Ghostscript configurations and approaches (colour-management and overprint switches, `-dUseCIEColor`/DeviceN handling, `pdfwrite` → `ps2write` chains, and so on) and possibly Poppler `pdftops`, against the same fixtures and the same acceptance metrics (ink totals per plate, spot-name preservation, overprint, black-plate integrity). Only a configuration that preserves colour acceptably can unblock vector EPS/PS; the owner then decides again.
+- **Raster EPS/PS** remains a separate optional mode with its own feasibility tests; it is never a silent fallback for vector export.
+- **Banding tolerance.**
+  - Conditional investigation of differences up to 2/255 for complex continuous-tone content (shadings, interpolated images, transparency, text at seams).
+  - **Exact** values are required for flat process colours, solid spots and tested flat overprint patches.
+  - **1-bit thresholded** output is evaluated separately, as binary pixel differences (count and location of flipped pixels at band seams); the 8-bit tolerance is not assumed to suffice.
+
+### Roadmap consequence
+
+| Stage | Status after Revision 4 |
+|---|---|
+| 8.1 Model, geometry, job framework | Implemented and tested (this revision); see `PHASE8_1_NOTES.md`, `PHASE8_EXPORT_ARCHITECTURE.md` |
+| 8.2 Composite TIFF | Next; **requires owner approval** (not started) |
+| 8.3 Separation TIFF, 8.4 Dialog + controller | Unchanged |
+| **8.5 Colour-preservation investigation (was "Ghostscript backend + PostScript")** | Investigation only. Gate for any vector EPS/PS work |
+| 8.6 Vector EPS / 8.7 optional raster modes | Blocked behind the 8.5 gate (raster modes have their own feasibility tests) |
+| 8.8 Acceptance and packaging | Unchanged; the Ghostscript bundle is only packaged if 8.5 unblocks it |
+
+### Phase 8.1 design decisions that refine this plan
+
+Details and rationale are in `PHASE8_EXPORT_ARCHITECTURE.md`.
+
+- Page-pixel size uses outward rounding, `ceil(pt * dpi / 72 - 1e-6)` (A4 at 300 dpi = 2481 x 3508); the later rasteriser must use the same function.
+- Coverage, TIFF photometric, polarity, mirror and production colour policies are independent settings; there is no overwrite option anywhere.
+- Ink inventory is document-wide with presence states Present / PresentZeroCoverage / Absent / Unavailable; unavailable data is never silently skipped.
+- Publication is **not atomic for multiple files**. The commit point is the success of the last rename; before it everything is rolled back, after it nothing published is ever deleted.
+- Cancellation is token based; no `fz_cookie` is written from another thread. A cancel after the commit point yields `Completed` with `cancelTooLate`.
+- The planner reports exact payload bytes and a size bound that is marked *proven* (None, PackBits, Deflate, LZW) or *heuristic* (CCITT G4); BigTIFF is chosen from the proven bound.
+
 ## 0. Baseline
 
 | Item | Verified value |
@@ -683,8 +720,8 @@ with single-page and bounding-box rules.
 | **8.2** Composite TIFF | `ExportRasterizer` (banded), `TiffWriter`; CMYK, then gray, then RGB; LZW/Deflate/PackBits/None; ICC embedding | `tiff_export_test` composite part |
 | **8.3** Separation TIFF | Process, spot, technical plates; ink selection; layouts; polarity; optional 1-bit threshold + G4 | `tiff_export_test` separations; `export_job_test` |
 | **8.4** Dialog + controller (TIFF) | `ExportForPrintDialog`, `ExportController`, File › Export menu, Original / After source, progress, cancel | `export_dialog_test`; manual desktop check |
-| **8.5** Ghostscript backend + PostScript | `GhostscriptRunner`, multi-page PS, DSC, LL2/3 | `ps_export_test` PS part |
-| **8.6** EPS | Per-page EPS, bounding boxes, report of flattened transparency | `ps_export_test` EPS part |
+| **8.5** *(Revision 4: colour-preservation investigation; implementation ON HOLD)* Ghostscript backend + PostScript | Investigate alternative Ghostscript configurations and Poppler `pdftops` against the 8.0 fixtures; only then, if the owner authorises, `GhostscriptRunner`, multi-page PS, DSC, LL2/3 | Investigation report; `ps_export_test` PS part only after authorisation |
+| **8.6** EPS *(blocked behind the 8.5 gate)* | Per-page EPS, bounding boxes, report of flattened transparency | `ps_export_test` EPS part |
 | **8.7** Optional modes | Raster PS / Raster EPS (D9), multi-ink TIFF or PSD (T7), page-box presets | Only those approved |
 | **8.8** Acceptance and packaging | Acceptance matrix like Phase 7, performance figures, clean-PC package, notices, user guide | Full CTest, goldens, fresh checkout, package QA |
 

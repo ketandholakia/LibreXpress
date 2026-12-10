@@ -1,0 +1,56 @@
+Test project D:/ketan/github/pdffix_export/build
+      Start  1: core_test
+ 1/25 Test  #1: core_test ........................   Passed    2.58 sec
+      Start  2: render_golden_test
+ 2/25 Test  #2: render_golden_test ...............   Passed    1.49 sec
+      Start  3: image_inspection_test
+ 3/25 Test  #3: image_inspection_test ............   Passed    0.23 sec
+      Start  4: scanner_equivalence_test
+ 4/25 Test  #4: scanner_equivalence_test .........   Passed    1.45 sec
+      Start  5: image_identity_test
+ 5/25 Test  #5: image_identity_test ..............   Passed    0.61 sec
+      Start  6: image_metadata_test
+ 6/25 Test  #6: image_metadata_test ..............   Passed    0.85 sec
+      Start  7: image_inventory_test
+ 7/25 Test  #7: image_inventory_test .............   Passed    0.73 sec
+      Start  8: image_preflight_test
+ 8/25 Test  #8: image_preflight_test .............   Passed    0.08 sec
+      Start  9: settings_migration_test
+ 9/25 Test  #9: settings_migration_test ..........   Passed    0.17 sec
+      Start 10: about_info_test
+10/25 Test #10: about_info_test ..................   Passed    0.03 sec
+      Start 11: splash_test
+11/25 Test #11: splash_test ......................   Passed    0.22 sec
+      Start 12: ui_smoke_test
+12/25 Test #12: ui_smoke_test ....................   Passed   14.99 sec
+      Start 13: theme_test
+13/25 Test #13: theme_test .......................   Passed    5.21 sec
+      Start 14: icons_test
+14/25 Test #14: icons_test .......................   Passed    0.08 sec
+      Start 15: segmented_control_test
+15/25 Test #15: segmented_control_test ...........   Passed    2.99 sec
+      Start 16: images_panel_test
+16/25 Test #16: images_panel_test ................   Passed    0.15 sec
+      Start 17: phase7_7_integration_test
+17/25 Test #17: phase7_7_integration_test ........   Passed    2.08 sec
+      Start 18: phase7_8_acceptance_test
+18/25 Test #18: phase7_8_acceptance_test .........   Passed    1.84 sec
+      Start 19: panels_test
+19/25 Test #19: panels_test ......................   Passed    2.28 sec
+      Start 20: workspace_test
+20/25 Test #20: workspace_test ...................   Passed    2.36 sec
+      Start 21: hover_card_test
+21/25 Test #21: hover_card_test ..................   Passed    2.65 sec
+      Start 22: combined_integration_test
+22/25 Test #22: combined_integration_test ........   Passed    1.61 sec
+      Start 23: workspace_layout_test
+23/25 Test #23: workspace_layout_test ............   Passed    6.79 sec
+      Start 24: screen_geometry_test
+24/25 Test #24: screen_geometry_test .............   Passed    0.05 sec
+      Start 25: accessibility_test
+25/25 Test #25: accessibility_test ...............   Passed    0.83 sec
+
+100% tests passed out of 25
+
+Total Test time (real) =  52.41 sec
+done
