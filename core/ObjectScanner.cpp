@@ -313,6 +313,7 @@ struct Flattener {
 
 void walkMove(fz_context*, void* arg, float x, float y) {
     auto* f = static_cast<Flattener*>(arg);
+    if (f->failed) return;
     try {
         f->flush();
         f->add(x, y);
@@ -323,6 +324,7 @@ void walkMove(fz_context*, void* arg, float x, float y) {
 
 void walkLine(fz_context*, void* arg, float x, float y) {
     auto* f = static_cast<Flattener*>(arg);
+    if (f->failed) return;
     try {
         f->add(x, y);
     } catch (...) {
@@ -332,10 +334,12 @@ void walkLine(fz_context*, void* arg, float x, float y) {
 
 void walkCurve(fz_context*, void* arg, float x1, float y1, float x2, float y2, float x3, float y3) {
     auto* f = static_cast<Flattener*>(arg);
+    if (f->failed) return;
     try {
         if (!f->has) {
             f->add(x1, y1);
         }
+        if (f->failed || f->cur.pts.empty()) return;
         const PointF p0 = f->cur.pts.back();  // already in page space
         const fz_point p1 = fz_transform_point_xy(x1, y1, f->ctm);
         const fz_point p2 = fz_transform_point_xy(x2, y2, f->ctm);
@@ -362,6 +366,7 @@ void walkCurve(fz_context*, void* arg, float x1, float y1, float x2, float y2, f
 
 void walkClose(fz_context*, void* arg) {
     auto* f = static_cast<Flattener*>(arg);
+    if (f->failed) return;
     try {
         if (f->has) {
             f->cur.closed = true;

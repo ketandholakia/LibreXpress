@@ -1105,6 +1105,53 @@ static void testIccImageFixture() {
     CHECK(!findCode(runPreflight(spotObjects, labelFlexoProfile()), "dieline-not-overprint"));
 }
 
+static void testPathPointBudgetCurveCrash() {
+    // Regression: when a path exceeds Flattener::pointBudget (20,000 points),
+    // a subsequent moveto + curveto leaves Flattener::cur.pts empty; walkCurve
+    // must not dereference cur.pts.back() when failed / empty.
+    std::string stream = "0 0 0 1 k\n10 10 m\n";
+    for (int i = 0; i < 2505; ++i) {
+        stream += "10 10 20 20 30 30 c\n";
+    }
+    stream += "40 40 m\n40 40 50 50 60 60 c\nS\n";
+
+    std::string pdf = "%PDF-1.4\n";
+    std::vector<size_t> offsets;
+    auto addObj = [&](const std::string& body) {
+        offsets.push_back(pdf.size());
+        pdf += std::to_string(offsets.size()) + " 0 obj\n" + body + "\nendobj\n";
+    };
+    addObj("<< /Type /Catalog /Pages 2 0 R >>");
+    addObj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    addObj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>");
+    addObj("<< /Length " + std::to_string(stream.size()) + " >>\nstream\n" + stream + "endstream");
+    const size_t xrefPos = pdf.size();
+    pdf += "xref\n0 " + std::to_string(offsets.size() + 1) + "\n0000000000 65535 f \n";
+    for (size_t off : offsets) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%010zu 00000 n \n", off);
+        pdf += buf;
+    }
+    pdf += "trailer\n<< /Size " + std::to_string(offsets.size() + 1) + " /Root 1 0 R >>\nstartxref\n" +
+           std::to_string(xrefPos) + "\n%%EOF\n";
+
+    const std::string path = "path_budget_curve_test.pdf";
+    {
+        FILE* f = std::fopen(path.c_str(), "wb");
+        CHECK(f != nullptr);
+        if (f) {
+            std::fwrite(pdf.data(), 1, pdf.size(), f);
+            std::fclose(f);
+        }
+    }
+    PdfSeparationEngine engine;
+    std::string error;
+    CHECK(engine.loadDocument(path, &error));
+    PageObjects objects;
+    CHECK(engine.scanObjects(0, &objects, &error));
+    std::remove(path.c_str());
+}
+
 static void testLazyReverseRaster() {
     PdfSeparationEngine engine;
     std::string error;
@@ -2245,6 +2292,7 @@ int main(int argc, char** argv) {
     testPreflightExportFormats();
 #if PDFFIX_HAVE_MUPDF
     testIccImageFixture();
+    testPathPointBudgetCurveCrash();
     testLazyReverseRaster();
     testSpotUnusedFixture();
     testPageBoxes();
