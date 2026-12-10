@@ -98,3 +98,8 @@ Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke.
 - **Select & Navigate**: Double-click (or press `Enter`) on a row to select and reveal the image on the page, navigating across pages when needed. Use **Reveal** to pan to the image at your current zoom, or **Zoom** to fit it in the viewport.
 - **Resource Reuse (`<` / `>`)**: Step through all verified placements of a reused resource across the current scope.
 - **Before / After & Live Preview**: In Before mode, the Images panel inspects the original PDF; in After / Live Preview mode, it inspects the active preview revision.
+
+## Mouse Hover Inspector & ICC Plate Rendering
+
+- **Hover Inspector (`View > Hover inspector`)**: Resting the pointer over an object displays a theme-aware floating card with object kind, declared fill/stroke colours, overprint status, position (mm), and sampled C/M/Y/K/TAC values.
+- **ICC Plate Rendering**: Plate separations render with ICC enabled into the document's CMYK output intent (or built-in CMYK fallback), keeping `DeviceCMYK` plates intact while colour-managing RGB/Lab/ICC content.
