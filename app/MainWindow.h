@@ -32,6 +32,7 @@
 #include "ui/panels/OverlaysSection.h"
 #include "ui/panels/PreflightPanel.h"
 #include "ui/panels/SeparationsPanel.h"
+#include "ui/widgets/HoverInfoCard.h"
 #include "ui/widgets/ToolbarGroup.h"
 #include "ui/workspace/WorkspaceManager.h"
 
@@ -207,7 +208,9 @@ private:
     void addConvertRuleFor(const pdffix::ObjColor& source);
     bool askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4]);
     void updateSelectionUi();
-    void updateHoverObject(const QPointF& imagePos);
+    /** Updates the hover outline and "Under cursor" panel; returns the hit object index or -1. */
+    int updateHoverObject(const QPointF& imagePos);
+    static librexpress::ui::HoverCardContent hoverCardFor(const pdffix::PageObject& object);
     QRectF objectImageRect(const pdffix::PageObject& object) const;
     float toleranceFraction() const;
 
@@ -232,6 +235,7 @@ private:
     librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
     librexpress::ui::ToolbarDisplayMode toolbarMode_ = librexpress::ui::ToolbarDisplayMode::IconsAndText;
     QAction* simpleCmykAction_ = nullptr;
+    QAction* hoverInspectorAction_ = nullptr;
     QAction* themeLightAction_ = nullptr;
     QAction* themeDarkAction_ = nullptr;
     QAction* themeSystemAction_ = nullptr;

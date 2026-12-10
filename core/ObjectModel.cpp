@@ -263,24 +263,34 @@ std::string describeColor(const ObjColor& c) {
     return text;
 }
 
-std::string describeObject(const PageObject& o) {
-    std::string text = kindName(o.kind);
+ObjectDescription describeObjectParts(const PageObject& o) {
+    ObjectDescription d;
+    d.header = kindName(o.kind);
     if (o.kind == ObjKind::Image || o.kind == ObjKind::ImageMask) {
-        if (!o.imageColorspace.empty()) text += " " + o.imageColorspace;
+        if (!o.imageColorspace.empty()) d.header += " " + o.imageColorspace;
         if (o.imageWidthPx > 0) {
             char buf[96];
             std::snprintf(buf, sizeof(buf), " %dx%d px, %.0f ppi", o.imageWidthPx, o.imageHeightPx,
                           std::min(o.imagePpiX, o.imagePpiY));
-            text += buf;
+            d.header += buf;
         }
     }
-    if (o.fill.present) text += "  Fill: " + describeColor(o.fill);
+    if (o.fill.present) d.fill = describeColor(o.fill);
     if (o.stroke.present) {
         char buf[32];
         std::snprintf(buf, sizeof(buf), " (%.2f pt)", o.strokeWidthPt);
-        text += "  Stroke: " + describeColor(o.stroke) + buf;
+        d.stroke = describeColor(o.stroke) + buf;
     }
-    if (o.overprint) text += "  [overprint]";
+    d.overprint = o.overprint;
+    return d;
+}
+
+std::string describeObject(const PageObject& o) {
+    const ObjectDescription d = describeObjectParts(o);
+    std::string text = d.header;
+    if (o.fill.present) text += "  Fill: " + d.fill;
+    if (o.stroke.present) text += "  Stroke: " + d.stroke;
+    if (d.overprint) text += "  [overprint]";
     return text;
 }
 

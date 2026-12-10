@@ -141,6 +141,18 @@ bool captureObjColor(fz_context* ctx, fz_colorspace* cs, const float* color, Obj
 /** Human-readable colour, e.g. `Separation "PANTONE 485 C" 100%  (CMYK 0/91/76/0)`. */
 std::string describeColor(const ObjColor& color);
 
+/**
+ * The pieces describeObject() joins, so other views (the hover card) show the very same strings.
+ * `fill` / `stroke` are empty when the object has none; `stroke` includes its width.
+ */
+struct ObjectDescription {
+    std::string header;  // kind, plus colour space / pixel size / ppi for images
+    std::string fill;
+    std::string stroke;
+    bool overprint = false;
+};
+ObjectDescription describeObjectParts(const PageObject& object);
+
 /** Human-readable object summary (kind, fill, stroke, size). */
 std::string describeObject(const PageObject& object);
 

@@ -11,6 +11,7 @@
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/widgets/EmptyState.h"
+#include "ui/widgets/HoverInfoCard.h"
 #include "ui/widgets/InkRowDelegate.h"
 #include "ui/widgets/SegmentedControl.h"
 #include "ui/widgets/StatusInfoBar.h"
@@ -87,6 +88,8 @@ namespace {
 
 enum Column { kColInk = 0, kColSolo = 1, kColCoverage = 2 };
 constexpr int kSeverityRole = Qt::UserRole + 2;
+// View > Hover inspector (floating object card); on by default.
+constexpr const char* kHoverInspectorKey = "view/hoverInspector";
 
 QColor severityColor(pdffix::Severity severity) {
     const auto& tokens = librexpress::ui::ThemeManager::instance().tokens();
@@ -434,6 +437,22 @@ void MainWindow::buildUi() {
     });
     connect(simpleCmykAction_, &QAction::toggled, this, &MainWindow::useSimpleCmykDisplay);
 
+    hoverInspectorAction_ = reg({
+        acts::kViewHoverInspector, tr("&Hover inspector"), tr("Inspector"), QString(),
+        QKeySequence(),
+        tr("Show a small card next to the cursor that describes the object under it "
+           "(kind, colours, image info, overprint, position and ink values)."),
+        tr("Hover inspector"),
+        tr("Toggle the floating object card that follows the cursor"),
+        QStringLiteral("actionHoverInspector"), true,
+        QSettings().value(QString::fromLatin1(kHoverInspectorKey), true).toBool(), true, false,
+    });
+    connect(hoverInspectorAction_, &QAction::toggled, this, [this](bool on) {
+        QSettings().setValue(QString::fromLatin1(kHoverInspectorKey), on);
+        if (view_) view_->setHoverCardEnabled(on);
+    });
+    if (view_) view_->setHoverCardEnabled(hoverInspectorAction_->isChecked());
+
     editProfileAction_ = reg({
         acts::kPreflightEditProfile, tr("Edit profile..."), tr("Edit"),
         QStringLiteral("sliders-horizontal"), QKeySequence(),
@@ -495,6 +514,8 @@ void MainWindow::buildUi() {
     viewMenu->addSeparator();
     viewMenu->addAction(cmykProfileAction);
     viewMenu->addAction(simpleCmykAction_);
+    viewMenu->addSeparator();
+    viewMenu->addAction(hoverInspectorAction_);
     viewMenu->addSeparator();
 
     // Theme submenu
@@ -1670,10 +1691,14 @@ void MainWindow::clearStatusMessage() {
 
 void MainWindow::onHoverPoint(const QPointF& pos) {
     // A render holds the engine lock for its whole duration; never wait on it from the UI.
-    if (!havePage_ || busy_) return;
-    updateHoverObject(pos);
+    if (!havePage_ || busy_) {
+        view_->clearHoverCard();
+        return;
+    }
+    const int hit = updateHoverObject(pos);
     if (pos.x() < 0 || pos.y() < 0 || page_.widthPx <= 0) {
         setReadout(tr("Move the mouse over the page to read ink values."));
+        view_->clearHoverCard();
         return;
     }
 
@@ -1694,7 +1719,10 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         sampled = activeEngine()->sampleInk(pageIndex_, static_cast<int>(std::floor(pos.x())),
                                             static_cast<int>(std::floor(pos.y())), false, &sample);
     }
-    if (!sampled) return;
+    if (!sampled) {
+        view_->clearHoverCard();
+        return;
+    }
 
     const double xmm = xPt * 25.4 / 72.0;
     const double ymm = yPt * 25.4 / 72.0;
@@ -1715,15 +1743,25 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         }
     }
 
-    QString text = QStringLiteral("x %1 mm  y %2 mm    %3    TAC %4%")
-                       .arg(xmm, 0, 'f', 1)
-                       .arg(ymm, 0, 'f', 1)
-                       .arg(process.join(QStringLiteral("  ")))
-                       .arg(sample.tac, 0, 'f', 0);
+    // The status-bar read-out is "<position>    <inks>"; the hover card shows the same two strings.
+    const QString positionText =
+        QStringLiteral("x %1 mm  y %2 mm").arg(xmm, 0, 'f', 1).arg(ymm, 0, 'f', 1);
+    QString inkText = QStringLiteral("%1    TAC %2%")
+                          .arg(process.join(QStringLiteral("  ")))
+                          .arg(sample.tac, 0, 'f', 0);
     if (!spots.isEmpty()) {
-        text += QStringLiteral("    |    ") + spots.join(QStringLiteral("   "));
+        inkText += QStringLiteral("    |    ") + spots.join(QStringLiteral("   "));
     }
-    setReadout(text);
+    setReadout(positionText + QStringLiteral("    ") + inkText);
+
+    if (hit < 0) {
+        view_->clearHoverCard();
+        return;
+    }
+    librexpress::ui::HoverCardContent card = hoverCardFor(objects_.objects[static_cast<size_t>(hit)]);
+    card.position = positionText;
+    card.inks = inkText;
+    view_->setHoverCardContent(card);
 }
 
 // ---------------------------------------------------------------------------
@@ -1745,11 +1783,27 @@ QRectF MainWindow::objectImageRect(const pdffix::PageObject& o) const {
     return QRectF(o.x0 * sx, o.y0 * sy, (o.x1 - o.x0) * sx, (o.y1 - o.y0) * sy);
 }
 
-void MainWindow::updateHoverObject(const QPointF& pos) {
+librexpress::ui::HoverCardContent MainWindow::hoverCardFor(const pdffix::PageObject& o) {
+    // Same strings as the "Under cursor" panel: both come from describeObjectParts().
+    const pdffix::ObjectDescription d = pdffix::describeObjectParts(o);
+    librexpress::ui::HoverCardContent card;
+    card.header = QString::fromStdString(d.header);
+    card.fill = QString::fromStdString(d.fill);
+    card.stroke = QString::fromStdString(d.stroke);
+    const auto swatch = [](const pdffix::ObjColor& c) {
+        return c.present && c.hasRgb ? QColor::fromRgbF(c.rgb.r, c.rgb.g, c.rgb.b) : QColor();
+    };
+    card.fillSwatch = swatch(o.fill);
+    card.strokeSwatch = swatch(o.stroke);
+    card.overprint = d.overprint;
+    return card;
+}
+
+int MainWindow::updateHoverObject(const QPointF& pos) {
     if (pos.x() < 0 || pos.y() < 0 || objects_.objects.empty() || page_.widthPx <= 0) {
         view_->setHoverRect(QRectF());
         objectsPanel_->setHoverText(QString());
-        return;
+        return -1;
     }
     const double ptPerPx = page_.pageWidthPt / page_.widthPx;
     const float xPt = static_cast<float>(pos.x() * ptPerPx);
@@ -1762,11 +1816,12 @@ void MainWindow::updateHoverObject(const QPointF& pos) {
     if (hit < 0) {
         view_->setHoverRect(QRectF());
         objectsPanel_->setHoverText(tr("(no object)"));
-        return;
+        return -1;
     }
     const pdffix::PageObject& o = objects_.objects[static_cast<size_t>(hit)];
     view_->setHoverRect(objectImageRect(o));
     objectsPanel_->setHoverText(QString::fromStdString(pdffix::describeObject(o)));
+    return hit;
 }
 
 void MainWindow::onClickedPoint(const QPointF& pos, Qt::KeyboardModifiers modifiers) {
