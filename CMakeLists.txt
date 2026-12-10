@@ -443,6 +443,22 @@ if(PDFFIX_BUILD_APP)
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:hover_card_test>/platforms/qoffscreen.dll")
         endif()
 
+        # Combined Phase 7 + Hover Inspector + ICC workflow integration test.
+        qt_add_executable(combined_integration_test app/tests/combined_integration_test.cpp)
+        target_link_libraries(combined_integration_test PRIVATE librexpress_app)
+        if(WIN32)
+            target_link_libraries(combined_integration_test PRIVATE psapi)
+        endif()
+        target_compile_definitions(combined_integration_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME combined_integration_test COMMAND combined_integration_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET combined_integration_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:combined_integration_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:combined_integration_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:combined_integration_test>/platforms/qoffscreen.dll")
+        endif()
+
         # Phase 5 workspace layout, screen geometry and accessibility tests.
         qt_add_executable(workspace_layout_test app/tests/workspace_layout_test.cpp)
         target_link_libraries(workspace_layout_test PRIVATE librexpress_app)
