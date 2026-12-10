@@ -42,58 +42,74 @@ public:
                                      const FileProgressFn& progress) = 0;
     /** Independent read-back verification of the staged file (dimensions, page count, samples...). */
     virtual BackendStatus verifyFile(const ExportPlan& plan, size_t fileIndex, const std::string& tempPath, const CancellationToken& token) = 0;
+    /** Non-fatal conditions found while exporting (e.g. untagged output, overprint not simulated). Drained by the job after each file. */
+    virtual std::vector<ExportIssue> takeWarnings() { return {}; }
 };
 
-// ---- 8.2 boundary (declared, not implemented in 8.1) ----
+// ---- 8.2 boundary (implemented in Phase 8.2: ExportRasterizer.cpp, TiffWriter.cpp) ----
 struct BandRequest {
     int pageIndex = 0;
-    PageBoxKind box = PageBoxKind::Crop;
+    PageBoxKind box = PageBoxKind::Crop;   // the box to render (Crop for pages exported through an adjusted copy)
     double dpi = 300;
-    int firstRow = 0, rowCount = 0;   // rows of the (mirror-free) raster; overlap handled by the implementation
+    std::uint32_t expectedWidthPx = 0, expectedHeightPx = 0;  // planner's raster size; the rasterizer verifies it agrees with MuPDF
+    int firstRow = 0, rowCount = 0;        // interior rows of the (mirror-free) raster; overlap is rendered internally and discarded
+    int overlapRows = 0;
     Antialias antialias = Antialias::On;
     TiffColorMode colorMode = TiffColorMode::CompositeCmyk;
-    std::vector<InkIdentity> inks;    // for Plates: planes to return, in this order
+    std::vector<InkIdentity> inks;         // Plates only (Phase 8.3); composite modes must leave it empty
 };
-struct BandResult {
+
+/** A view of rendered rows. Valid only during the sink call: the rasterizer owns the pixmap (zero-copy, one band in memory). */
+struct BandView {
+    const std::uint8_t* samples = nullptr;  // rows * rowBytes interleaved 8-bit samples, top row first
     std::uint32_t widthPx = 0;
     int rows = 0;
-    int components = 0;               // interleaved 8-bit components per pixel, or planes concatenated when planar
-    bool planar = false;
-    std::vector<std::uint8_t> samples;   // 8-bit coverage/colour exactly as rendered; policy conversion happens in the writer stage
+    int components = 0;
+    size_t rowBytes = 0;
+    int firstRow = 0;                       // raster row index of samples[0]
 };
+using BandSink = std::function<BackendStatus(const BandView&)>;
 
 class IExportRasterizer {
 public:
     virtual ~IExportRasterizer() = default;
+    /** Opens the immutable snapshot on the rasterizer's OWN fz_context (newMupdfContext). Never shares the viewer's context. */
     virtual BackendStatus open(const std::string& snapshotPdfPath, const ExportSettings& settings, const CancellationToken& token) = 0;
-    virtual BackendStatus facts(DocumentFacts* out) = 0;
-    virtual BackendStatus renderBand(const BandRequest& request, BandResult* out, const CancellationToken& token) = 0;
-    virtual void close() = 0;  // idempotent
+    /** Page boxes, rotation, UserUnit and the per-page ink declarations of the whole document. */
+    virtual BackendStatus facts(DocumentFacts* out, const CancellationToken& token) = 0;
+    /** Renders one band and hands it to `sink`; returns the sink's status if it fails. Polls `token` before rendering. */
+    virtual BackendStatus renderBand(const BandRequest& request, const BandSink& sink, const CancellationToken& token) = 0;
+    virtual void close() = 0;  // idempotent; releases every MuPDF object
 };
 
 struct TiffFileSpec {
     TiffContainer container = TiffContainer::Classic;  // resolved, never Auto
     TiffCompression compression = TiffCompression::Lzw;
     int bitsPerSample = 8, samplesPerPixel = 1;
-    Photometric photometric = Photometric::MinIsBlack;
-    std::vector<std::string> inkNames;                 // original, unsanitised
-    std::string software;
+    Photometric photometric = Photometric::MinIsBlack;  // Gray/Plates; ignored for RGB and CMYK
+    TiffColorMode colorMode = TiffColorMode::CompositeCmyk;
+    bool multiPage = false;                            // writes SubFileType=page and PageNumber on every directory
+    std::string software;                              // Software tag; empty = not written
 };
 struct TiffPageSpec {
     std::uint32_t widthPx = 0, heightPx = 0;
     double dpi = 300;
-    std::vector<std::uint8_t> iccProfile;              // empty unless embedding was authorised
+    std::vector<std::uint8_t> iccProfile;              // empty unless embedding was authorised (policy D10)
+    std::string pageName;                              // optional PageName tag (ASCII/UTF-8)
+    int pageNumber = 0, pageTotal = 0;                 // 0-based position inside this file / pages in this file (multiPage only)
 };
 
 class ITiffWriter {
 public:
     virtual ~ITiffWriter() = default;
-    virtual BackendStatus begin(const std::string& path, const TiffFileSpec& spec) = 0;
+    virtual BackendStatus begin(const std::string& path, const TiffFileSpec& spec) = 0;  // creates a NEW file; never overwrites
     virtual BackendStatus beginPage(const TiffPageSpec& page) = 0;
     virtual BackendStatus writeRows(const std::uint8_t* rows, int rowCount, size_t rowBytes) = 0;
     virtual BackendStatus endPage() = 0;
-    virtual BackendStatus finish() = 0;   // closes and flushes; reports I/O errors
+    virtual BackendStatus finish() = 0;   // writes the last directory, flushes to disk and closes; reports I/O errors
     virtual void abort() = 0;             // closes without finishing; caller deletes the partial file. Idempotent.
+    /** SHA-256 (lower-case hex) of the raw sample rows given to writeRows for each completed page, in order. */
+    virtual std::vector<std::string> pageSampleHashes() const = 0;
 };
 
 struct ProcessResult {

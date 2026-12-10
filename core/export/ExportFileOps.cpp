@@ -182,6 +182,10 @@ public:
 
 std::shared_ptr<IFileOps> makeWinFileOps() { return std::make_shared<WinFileOps>(); }
 
+std::wstring winLongPath(const std::string& utf8) { return winPath(utf8); }
+std::wstring utf8ToWide(const std::string& utf8) { return widen(utf8); }
+std::string wideToUtf8(const std::wstring& wide) { return narrow(wide); }
+
 unsigned long currentProcessId() { return GetCurrentProcessId(); }
 
 std::uint64_t processStartTime100ns(unsigned long pid) {
@@ -191,6 +195,14 @@ std::uint64_t processStartTime100ns(unsigned long pid) {
     std::uint64_t t = GetProcessTimes(h, &c, &e, &k, &u) ? ft64(c) : 0;
     CloseHandle(h);
     return t;
+}
+
+bool pathExists(const std::string& p) { return GetFileAttributesW(winLongPath(p).c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool deleteFileBestEffort(const std::string& p) {
+    const std::wstring w = winLongPath(p);
+    if (GetFileAttributesW(w.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    if (DeleteFileW(w.c_str())) return true;
+    return GetFileAttributesW(w.c_str()) == INVALID_FILE_ATTRIBUTES;
 }
 
 bool processIsAlive(unsigned long pid, std::uint64_t startTime) {

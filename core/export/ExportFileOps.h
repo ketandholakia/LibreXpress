@@ -75,4 +75,11 @@ bool processIsAlive(unsigned long pid, std::uint64_t startTime100ns);  // false 
 std::string joinPath(const std::string& folder, const std::string& name);  // folder + '\\' + name
 bool samePathCaseInsensitive(const std::string& a, const std::string& b);   // textual, after slash normalisation
 
+/** UTF-8 path -> absolute, normalised, \\?\-prefixed wide path usable with any Win32 W API (long-path safe). */
+std::wstring winLongPath(const std::string& utf8);
+std::wstring utf8ToWide(const std::string& utf8);  // CP_UTF8 -> UTF-16
+bool pathExists(const std::string& utf8Path);                 // file or directory (long-path safe)
+bool deleteFileBestEffort(const std::string& utf8Path);       // true if the file is gone afterwards (missing counts as gone)
+std::string wideToUtf8(const std::wstring& wide);
+
 }  // namespace pdffix::pexport

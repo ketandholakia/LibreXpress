@@ -145,6 +145,7 @@ ExportResult ExportJob::execute() {
                 std::lock_guard<std::recursive_mutex> l(cbMu_);
                 if (cfg_.onProgress && callbacksEnabled_) { try { cfg_.onProgress(p); } catch (...) {} }
             });
+            for (auto& w : cfg_.backend->takeWarnings()) r.issues.push_back(std::move(w));  // surfaced even when the file then fails
             if (bs.kind == BackendStatus::Kind::Cancelled) return setCancelled("Cancelled by the backend.");
             if (!bs.isOk()) return setFailed("backend." + bs.code, bs.message);
             if (!tx->markWritten(f.fileName, 0, &te)) return setFailed(te.code, te.message);
