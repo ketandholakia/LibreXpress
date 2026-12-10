@@ -47,8 +47,12 @@ public slots:
 signals:
     /** Per-page progress of the CURRENT request; superseded jobs are filtered out here. */
     void progressUpdated(pdffix::InventoryJobProgress progress);
-    /** `accepted` is true when the result became the visible inventory of the current document. */
-    void scanFinished(bool accepted);
+    /**
+     * `accepted` is true when the result became the visible inventory of the current document;
+     * `result` then carries that accepted result (empty when rejected: a stale result is never
+     * published, and the receiver can show a Superseded state for the current request).
+     */
+    void scanFinished(bool accepted, const pdffix::InventoryJobResult& result);
 
 public:
     /** Cancel + block until the worker returned. Call before touching the engine's document. */
@@ -65,3 +69,4 @@ private:
 };
 
 Q_DECLARE_METATYPE(pdffix::InventoryJobProgress)
+Q_DECLARE_METATYPE(pdffix::InventoryJobResult)

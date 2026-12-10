@@ -21,6 +21,7 @@ ImageInventoryController::ImageInventoryController(PdfSeparationEngine* engine,
     : QObject(parent), engine_(engine), generation_(generation) {
     session_ = std::make_unique<ImageInventorySession>(*generation_);
     qRegisterMetaType<InventoryJobProgress>("pdffix::InventoryJobProgress");
+    qRegisterMetaType<InventoryJobResult>("pdffix::InventoryJobResult");
     connect(&watcher_, &QFutureWatcher<InventoryJobResult>::finished, this, &ImageInventoryController::onFinished);
 }
 
@@ -81,5 +82,7 @@ void ImageInventoryController::onFinished() {
     InventoryJobResult result = watcher_.future().takeResult();
     // The acceptance boundary (generation + request id) — the ONLY place a result becomes visible.
     const bool accepted = session_->accept(std::move(result));
-    emit scanFinished(accepted);
+    static const InventoryJobResult none{};
+    const InventoryJobResult& published = accepted ? *session_->lastAccepted() : none;
+    emit scanFinished(accepted, published);
 }

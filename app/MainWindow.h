@@ -35,6 +35,9 @@
 #include "ui/workspace/WorkspaceManager.h"
 
 class ImageInventoryController;
+namespace librexpress::ui {
+class ImagesPanel;
+}
 class PageView;
 class QAction;
 class QCheckBox;
@@ -163,6 +166,9 @@ private:
     void runPreflightChecks();
     /** Least expensive scan detail supplying every image rule the profile has enabled. */
     static pdffix::ImageDetail requiredImageDetail(const pdffix::PreflightProfile& profile);
+    void startImageScan();
+    void syncImagesThresholds();
+    bool haveDocument() const;
     pdffix::PreflightLimits currentLimits() const;
     void onFindingActivatedIndex(int findingIndex);
     void copyReport();
@@ -236,6 +242,9 @@ private:
     QAction* panelObjectsAction_ = nullptr;
     QAction* panelPreflightAction_ = nullptr;
     QAction* panelFixupsAction_ = nullptr;
+    QAction* panelImagesAction_ = nullptr;
+    librexpress::ui::ImagesPanel* imagesPanel_ = nullptr;
+    bool imagesWholeDocumentScope_ = false;
     QAction* canvasFocusAction_ = nullptr;
     QAction* shortcutsHelpAction_ = nullptr;
     QList<QAction*> panelToggleActions_;

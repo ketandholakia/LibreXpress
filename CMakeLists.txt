@@ -209,6 +209,10 @@ if(PDFFIX_BUILD_APP)
 
     # All UI code lives in an object library so the executable and the UI tests share it.
     add_library(librexpress_app OBJECT
+        app/ImagesInventoryModel.h
+        app/ImagesInventoryModel.cpp
+        app/ImagesPanel.h
+        app/ImagesPanel.cpp
         app/ImageInventoryController.h
         app/ImageInventoryController.cpp
         app/MainWindow.h
@@ -357,6 +361,16 @@ if(PDFFIX_BUILD_APP)
         endif()
 
         # Phase 3 extracted panels, layout widths (260-400 px), accessibility and integration tests.
+        qt_add_executable(images_panel_test app/tests/images_panel_test.cpp)
+        target_link_libraries(images_panel_test PRIVATE librexpress_app)
+        target_compile_definitions(images_panel_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME images_panel_test COMMAND images_panel_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET images_panel_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:images_panel_test>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:images_panel_test>/platforms/qoffscreen.dll")
+        endif()
         qt_add_executable(panels_test app/tests/panels_test.cpp)
         target_link_libraries(panels_test PRIVATE librexpress_app)
         target_compile_definitions(panels_test PRIVATE

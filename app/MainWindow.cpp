@@ -21,6 +21,7 @@
 
 #include "Bleed.h"
 #include "ImageInventoryController.h"
+#include "ImagesPanel.h"
 #include "PageView.h"
 #include "PreflightReport.h"
 
@@ -1039,6 +1040,58 @@ void MainWindow::buildUi() {
     makeToolDock(QStringLiteral("dockFixups"), tr("Fix-ups"), fixupsPanel_,
                  acts::kPanelsFixups, tr("Show or hide the Fix-ups panel"),
                  QKeySequence::UnknownKey, fixupsShortcut, &panelFixupsAction_);
+
+    // --- Images dock (Phase 7.6, decision D5: the independent fifth dock) -----------------
+    imagesPanel_ = new librexpress::ui::ImagesPanel(this);
+    QKeySequence imagesShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_5);
+    makeToolDock(QStringLiteral("dockImages"), tr("Images"), imagesPanel_,
+                 acts::kPanelsImages, tr("Show or hide the Images inspection panel"),
+                 QKeySequence::UnknownKey, imagesShortcut, &panelImagesAction_);
+    // The controller scans the ORIGINAL document (engine_) in every mode: when a Before/After
+    // preview is visible the panel keeps describing the original PDF (full preview-version
+    // routing is Phase 7.7; the panel text states the scope, never the wrong document).
+    connect(imagesPanel_, &librexpress::ui::ImagesPanel::scopeChanged, this, [this](bool wholeDocument) {
+        imagesWholeDocumentScope_ = wholeDocument;
+        if (haveDocument()) startImageScan();
+    });
+    connect(imagesPanel_, &librexpress::ui::ImagesPanel::scanRequested, this, [this] {
+        if (haveDocument()) startImageScan();
+    });
+    connect(imagesPanel_, &librexpress::ui::ImagesPanel::cancelRequested, this,
+            [this]() { imageInventoryController_->cancel(); });
+    connect(imageInventoryController_, &ImageInventoryController::progressUpdated, this,
+            [this](pdffix::InventoryJobProgress progress) {
+                imagesPanel_->setProgress(progress.pagesScanned, progress.total, progress.observations);
+            });
+    connect(imageInventoryController_, &ImageInventoryController::scanFinished, this,
+            [this](bool accepted, const pdffix::InventoryJobResult& result) {
+                if (!accepted) {
+                    // A stale result never touches the panel: only the CURRENT request may report
+                    // Superseded (i.e. its own cancellation/supersession), stale generations are
+                    // silently dropped (the document they describe is gone).
+                    imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Superseded);
+                    return;
+                }
+                const QString scope = imagesWholeDocumentScope_
+                                          ? QStringLiteral("All pages (original document)")
+                                          : QStringLiteral("Current page %1 (original document)")
+                                                .arg(pageIndex_ + 1);
+                imagesPanel_->setInventory(result.inventory, scope);
+                switch (result.status) {
+                    case pdffix::InventoryStatus::Complete:
+                    case pdffix::InventoryStatus::CompleteWithFailures:
+                        imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Completed);
+                        if (result.status == pdffix::InventoryStatus::CompleteWithFailures)
+                            showStatusMessage(tr("Image inventory finished with page failures."), 6000);
+                        break;
+                    case pdffix::InventoryStatus::Cancelled:
+                        imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Cancelled);
+                        break;
+                    default:
+                        imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Failed);
+                        break;
+                }
+            });
     syncPanelActions();
 
     // --- status bar (reusable StatusInfoBar + embedded ZoomControl) -----
@@ -1779,6 +1832,22 @@ void MainWindow::runPreflightChecks() {
                      static_cast<int>(f.objectIds.size())});
     }
     preflightPanel_->setFindings(objects_.pageIndex + 1, rows);
+}
+
+void MainWindow::startImageScan() {
+    if (!imageInventoryController_) return;
+    if (imagesWholeDocumentScope_) {
+        imageInventoryController_->startDocumentScan();
+        imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Scanning);
+    } else if (pageIndex_ >= 0 && pageIndex_ < pageCount_) {
+        imageInventoryController_->startPageScan(pageIndex_);
+        imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Scanning);
+        imagesPanel_->setProgress(0, 1, 0);
+    }
+}
+
+bool MainWindow::haveDocument() const {
+    return pageCount_ > 0 && !currentPath_.isEmpty();
 }
 
 pdffix::ImageDetail MainWindow::requiredImageDetail(const pdffix::PreflightProfile& profile) {

@@ -57,6 +57,7 @@ inline constexpr const char* kPanelsSeparations = "panels.separations";
 inline constexpr const char* kPanelsObjects = "panels.objects";
 inline constexpr const char* kPanelsPreflight = "panels.preflight";
 inline constexpr const char* kPanelsFixups = "panels.fixups";
+inline constexpr const char* kPanelsImages = "panels.images";
 inline constexpr const char* kViewCanvasFocus = "view.canvasFocus";
 
 inline constexpr const char* kHelpShortcuts = "help.shortcuts";
