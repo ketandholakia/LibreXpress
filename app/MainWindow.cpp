@@ -820,6 +820,7 @@ void MainWindow::buildUi() {
         pageIndex_ = value - 1;
         pendingResetView_ = true;
         renderCurrentPage();
+        if (!imagesWholeDocumentScope_ && haveDocument()) startImageScan();
     });
 
     resolutionCombo_ = new QComboBox(rasterGroup);
@@ -1047,9 +1048,6 @@ void MainWindow::buildUi() {
     makeToolDock(QStringLiteral("dockImages"), tr("Images"), imagesPanel_,
                  acts::kPanelsImages, tr("Show or hide the Images inspection panel"),
                  QKeySequence::UnknownKey, imagesShortcut, &panelImagesAction_);
-    // The controller scans the ORIGINAL document (engine_) in every mode: when a Before/After
-    // preview is visible the panel keeps describing the original PDF (full preview-version
-    // routing is Phase 7.7; the panel text states the scope, never the wrong document).
     connect(imagesPanel_, &librexpress::ui::ImagesPanel::scopeChanged, this, [this](bool wholeDocument) {
         imagesWholeDocumentScope_ = wholeDocument;
         if (haveDocument()) startImageScan();
@@ -1059,6 +1057,12 @@ void MainWindow::buildUi() {
     });
     connect(imagesPanel_, &librexpress::ui::ImagesPanel::cancelRequested, this,
             [this]() { imageInventoryController_->cancel(); });
+    connect(imagesPanel_, &librexpress::ui::ImagesPanel::placementActivated, this,
+            [this](int pageIndex, int paintOrdinal) { activateImagePlacement(pageIndex, paintOrdinal, false); });
+    connect(imagesPanel_, &librexpress::ui::ImagesPanel::placementRevealRequested, this,
+            [this](int pageIndex, int paintOrdinal) { activateImagePlacement(pageIndex, paintOrdinal, false); });
+    connect(imagesPanel_, &librexpress::ui::ImagesPanel::placementZoomRequested, this,
+            [this](int pageIndex, int paintOrdinal) { activateImagePlacement(pageIndex, paintOrdinal, true); });
     connect(imageInventoryController_, &ImageInventoryController::progressUpdated, this,
             [this](pdffix::InventoryJobProgress progress) {
                 imagesPanel_->setProgress(progress.pagesScanned, progress.total, progress.observations);
@@ -1072,10 +1076,13 @@ void MainWindow::buildUi() {
                     imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Superseded);
                     return;
                 }
+                const bool isPreview = imageInventoryController_->acceptedVersion() == pdffix::DocumentVersion::Preview;
+                const QString versionLabel = isPreview
+                                                 ? tr("preview rev %1").arg(imageInventoryController_->acceptedPreviewRevision())
+                                                 : tr("original document");
                 const QString scope = imagesWholeDocumentScope_
-                                          ? QStringLiteral("All pages (original document)")
-                                          : QStringLiteral("Current page %1 (original document)")
-                                                .arg(pageIndex_ + 1);
+                                          ? tr("All pages (%1)").arg(versionLabel)
+                                          : tr("Current page %1 (%2)").arg(pageIndex_ + 1).arg(versionLabel);
                 imagesPanel_->setInventory(result.inventory, scope);
                 switch (result.status) {
                     case pdffix::InventoryStatus::Complete:
@@ -1091,7 +1098,16 @@ void MainWindow::buildUi() {
                         imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Failed);
                         break;
                 }
+                if (pendingCanvasSyncObjectId_ >= 0 && havePage_) {
+                    const int syncObjId = pendingCanvasSyncObjectId_;
+                    pendingCanvasSyncObjectId_ = -1;
+                    if (const auto* obs = imagesPanel_->model()->observationForObject(pageIndex_, syncObjId)) {
+                        imagesPanel_->selectPlacement(pageIndex_, obs->paintOrdinal);
+                    }
+                    updateImageHighlight();
+                }
             });
+    syncImagesThresholds();
     syncPanelActions();
 
     // --- status bar (reusable StatusInfoBar + embedded ZoomControl) -----
@@ -1192,6 +1208,8 @@ void MainWindow::openPath(const QString& path) {
         return;
     }
 
+    if (imageInventoryController_) imageInventoryController_->cancelAndWait();
+
     std::string error;
     // MuPDF takes UTF-8 paths; on Windows its fz_open_document converts them to wide chars.
     if (!engine_.loadDocument(path.toUtf8().toStdString(), &error)) {
@@ -1200,6 +1218,12 @@ void MainWindow::openPath(const QString& path) {
     }
 
     inventoryGeneration_.bump();  // plan amendment 7: any running inventory scan is now stale
+    if (imageInventoryController_) imageInventoryController_->clearCache();
+    activeImageLocator_ = pdffix::PlacementLocator{};
+    pendingImageLocator_ = pdffix::PlacementLocator{};
+    pendingImageZoom_ = false;
+    pendingCanvasSyncObjectId_ = -1;
+    if (view_) view_->clearImageHighlights();
     pageImages_ = pdffix::PageImageScan{};
     observationDetail_ = pdffix::ImageDetail::None;
     currentPath_ = path;
@@ -1242,9 +1266,14 @@ void MainWindow::openPath(const QString& path) {
     pageSpin_->blockSignals(false);
     pageCountLabel_->setText(tr("/ %1").arg(pageCount_));
 
+    if (imagesPanel_) {
+        imagesPanel_->setHasDocument(true);
+        syncImagesThresholds();
+    }
     updateViewTitle();
     pendingResetView_ = true;
     renderCurrentPage();
+    startImageScan();
 }
 
 // ---------------------------------------------------------------------------
@@ -1382,6 +1411,21 @@ void MainWindow::onRenderFinished() {
     refreshOverlays();
     scheduleDetail();
     setReadout(tr("Move the mouse over the page to read ink values."));
+
+    if (pendingImageLocator_.isValid()) {
+        if (pendingImageLocator_.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(),
+                                                previewRevision_) &&
+            pendingImageLocator_.pageIndex == result.pageIndex) {
+            const pdffix::PlacementLocator loc = pendingImageLocator_;
+            const bool zoom = pendingImageZoom_;
+            pendingImageLocator_ = pdffix::PlacementLocator{};
+            pendingImageZoom_ = false;
+            applyImageLocator(loc, zoom);
+        } else {
+            pendingImageLocator_ = pdffix::PlacementLocator{};
+            pendingImageZoom_ = false;
+        }
+    }
 }
 
 void MainWindow::rebuildChannelTree() {
@@ -1834,15 +1878,183 @@ void MainWindow::runPreflightChecks() {
     preflightPanel_->setFindings(objects_.pageIndex + 1, rows);
 }
 
+pdffix::DocumentVersion MainWindow::activeDocumentVersion() const {
+    return (showingPreview_ && previewLoaded_) ? pdffix::DocumentVersion::Preview
+                                                : pdffix::DocumentVersion::Original;
+}
+
+void MainWindow::syncImagesThresholds() {
+    if (!imagesPanel_) return;
+    imagesPanel_->setThresholds(activeProfile_.limits.minColorImagePpi,
+                                activeProfile_.limits.minGrayImagePpi,
+                                activeProfile_.limits.minBitmapImagePpi);
+}
+
 void MainWindow::startImageScan() {
-    if (!imageInventoryController_) return;
+    if (!imageInventoryController_ || !haveDocument()) return;
+    imageInventoryController_->setSource(activeEngine(), activeDocumentVersion(), previewRevision_);
     if (imagesWholeDocumentScope_) {
-        imageInventoryController_->startDocumentScan();
         imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Scanning);
+        imageInventoryController_->startDocumentScan();
     } else if (pageIndex_ >= 0 && pageIndex_ < pageCount_) {
-        imageInventoryController_->startPageScan(pageIndex_);
         imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Scanning);
         imagesPanel_->setProgress(0, 1, 0);
+        imageInventoryController_->startPageScan(pageIndex_);
+    }
+}
+
+const pdffix::ImageObservation* MainWindow::findObservationForObject(int pageIndex, int objectId) const {
+    if (imagesPanel_ && imagesPanel_->model()) {
+        if (const auto* obs = imagesPanel_->model()->observationForObject(pageIndex, objectId)) {
+            return obs;
+        }
+    }
+    if (pageImages_.pageIndex == pageIndex) {
+        for (const auto& obs : pageImages_.observations) {
+            if (obs.objectId && *obs.objectId == objectId) return &obs;
+        }
+    }
+    return nullptr;
+}
+
+QPolygonF MainWindow::observationHighlightPolygon(const pdffix::ImageObservation* obs,
+                                                  const pdffix::PageObject* fallbackObj,
+                                                  bool* approximateOut) const {
+    if (approximateOut) *approximateOut = true;
+    if (!havePage_ || page_.pageWidthPt <= 0.f || page_.pageHeightPt <= 0.f) return {};
+    const double sx = static_cast<double>(page_.widthPx) / page_.pageWidthPt;
+    const double sy = static_cast<double>(page_.heightPx) / page_.pageHeightPt;
+    if (obs && obs->placement.geometry.corners[0] && obs->placement.geometry.corners[1] &&
+        obs->placement.geometry.corners[2] && obs->placement.geometry.corners[3]) {
+        QPolygonF poly;
+        for (int i = 0; i < 4; ++i) {
+            const auto& c = *obs->placement.geometry.corners[i];
+            poly << QPointF(c.x * sx, c.y * sy);
+        }
+        if (approximateOut) *approximateOut = false;
+        return poly;
+    }
+    if (fallbackObj) {
+        const QRectF r = objectImageRect(*fallbackObj);
+        return QPolygonF(r);
+    }
+    return {};
+}
+
+void MainWindow::updateImageHighlight() {
+    if (!view_) return;
+    if (!havePage_ || primary_ < 0 || primary_ >= static_cast<int>(objects_.objects.size())) {
+        view_->clearImageHighlights();
+        return;
+    }
+    const pdffix::PageObject& obj = objects_.objects[static_cast<size_t>(primary_)];
+    if (obj.kind != pdffix::ObjKind::Image && obj.kind != pdffix::ObjKind::ImageMask) {
+        view_->clearImageHighlights();
+        return;
+    }
+    const pdffix::ImageObservation* obs = nullptr;
+    if (activeImageLocator_.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(), previewRevision_) &&
+        activeImageLocator_.pageIndex == pageIndex_ &&
+        activeImageLocator_.objectId && *activeImageLocator_.objectId == primary_ &&
+        imagesPanel_ && imagesPanel_->model()) {
+        obs = imagesPanel_->model()->observationFor(activeImageLocator_.pageIndex, activeImageLocator_.paintOrdinal);
+    }
+    if (!obs) {
+        obs = findObservationForObject(pageIndex_, primary_);
+    }
+    bool approx = true;
+    const QPolygonF poly = observationHighlightPolygon(obs, &obj, &approx);
+    if (poly.isEmpty()) {
+        view_->clearImageHighlights();
+        return;
+    }
+    view_->setImageHighlights({PageView::ImageHighlight{poly, approx}});
+}
+
+void MainWindow::activateImagePlacement(int pageIndex, int paintOrdinal, bool zoomToImage) {
+    if (!haveDocument() || pageIndex < 0 || pageIndex >= pageCount_ || !imagesPanel_) return;
+    const pdffix::ImageObservation* obs = imagesPanel_->model()->observationFor(pageIndex, paintOrdinal);
+    if (!obs) {
+        showStatusMessage(tr("Selected image placement is no longer in the current inventory."), 4000);
+        return;
+    }
+    if (obs->disposition != pdffix::ObservationDisposition::Selectable || !obs->objectId) {
+        // Non-selectable observation: never invent a PageObject id or hit-test rectangle.
+        selected_.clear();
+        primary_ = -1;
+        activeImageLocator_ = pdffix::PlacementLocator{};
+        pendingImageLocator_ = pdffix::PlacementLocator{};
+        pendingImageZoom_ = false;
+        if (view_) view_->clearImageHighlights();
+        syncingImagePanel_ = true;
+        updateSelectionUi();
+        syncingImagePanel_ = false;
+        if (pageIndex != pageIndex_ && !busy_) {
+            pageSpin_->setValue(pageIndex + 1);
+        }
+        showStatusMessage(tr("Observation on page %1 (#%2) is not a selectable page object (%3).")
+                              .arg(pageIndex + 1)
+                              .arg(paintOrdinal)
+                              .arg(QString::fromLatin1(pdffix::dispositionName(obs->disposition))),
+                          5000);
+        return;
+    }
+
+    pdffix::PlacementLocator locator;
+    locator.generation = inventoryGeneration_.current();
+    locator.version = activeDocumentVersion();
+    locator.previewRevision = previewRevision_;
+    locator.pageIndex = pageIndex;
+    locator.paintOrdinal = paintOrdinal;
+    locator.resourceKey = obs->resourceKey;
+    locator.objectId = obs->objectId;
+
+    if (pageIndex == pageIndex_ && havePage_ && objects_.pageIndex == pageIndex && !busy_) {
+        applyImageLocator(locator, zoomToImage);
+        return;
+    }
+
+    pendingImageLocator_ = locator;
+    pendingImageZoom_ = zoomToImage;
+    pendingSelectPage_ = pageIndex;
+    pendingSelect_ = {*obs->objectId};
+    if (pageIndex != pageIndex_) {
+        pageSpin_->setValue(pageIndex + 1);
+    } else if (!busy_) {
+        renderCurrentPage();
+    }
+}
+
+void MainWindow::applyImageLocator(const pdffix::PlacementLocator& locator, bool zoomToImage) {
+    if (!locator.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(), previewRevision_)) {
+        return;
+    }
+    if (!havePage_ || objects_.pageIndex != locator.pageIndex || !locator.objectId) return;
+    const int objId = *locator.objectId;
+    if (objId < 0 || objId >= static_cast<int>(objects_.objects.size())) return;
+
+    const pdffix::PageObject& obj = objects_.objects[static_cast<size_t>(objId)];
+    if (obj.kind != pdffix::ObjKind::Image && obj.kind != pdffix::ObjKind::ImageMask) return;
+
+    activeImageLocator_ = locator;
+    selected_.assign(1, objId);
+    primary_ = objId;
+
+    syncingImagePanel_ = true;
+    updateSelectionUi();
+    if (imagesPanel_) {
+        imagesPanel_->selectPlacement(locator.pageIndex, locator.paintOrdinal);
+    }
+    syncingImagePanel_ = false;
+
+    const pdffix::ImageObservation* obs =
+        imagesPanel_ ? imagesPanel_->model()->observationFor(locator.pageIndex, locator.paintOrdinal) : nullptr;
+    bool approx = true;
+    const QPolygonF poly = observationHighlightPolygon(obs, &obj, &approx);
+    const QRectF targetRect = poly.isEmpty() ? objectImageRect(obj) : poly.boundingRect();
+    if (view_ && targetRect.isValid()) {
+        if (zoomToImage) view_->zoomToImageRect(targetRect);
+        else view_->ensureImageRectVisible(targetRect);
     }
 }
 
@@ -1898,6 +2110,7 @@ void MainWindow::applyProfileToControls() {
     fixupsPanel_->clearReport();
     syncingProfileControls_ = false;
     docReports_.clear();
+    syncImagesThresholds();
     runPreflightChecks();
     refreshOverlays();
     schedulePreview();
@@ -2618,6 +2831,12 @@ void MainWindow::updateSelectionUi() {
 
     if (selected_.empty()) {
         objectsPanel_->setSelectionSummary(0, QString());
+        updateImageHighlight();
+        if (!syncingImagePanel_ && imagesPanel_) {
+            pendingCanvasSyncObjectId_ = -1;
+            activeImageLocator_ = pdffix::PlacementLocator{};
+            imagesPanel_->clearImageSelection();
+        }
         return;
     }
 
@@ -2649,6 +2868,35 @@ void MainWindow::updateSelectionUi() {
         if (o.alpha < 0.999f) lines << tr("Opacity: %1 %").arg(o.alpha * 100.0, 0, 'f', 0);
     }
     objectsPanel_->setSelectionSummary(static_cast<int>(selected_.size()), lines.join(QChar('\n')));
+    updateImageHighlight();
+
+    if (!syncingImagePanel_ && imagesPanel_) {
+        const bool isImage = primary_ >= 0 && primary_ < static_cast<int>(objects_.objects.size()) &&
+                             (objects_.objects[static_cast<size_t>(primary_)].kind == pdffix::ObjKind::Image ||
+                              objects_.objects[static_cast<size_t>(primary_)].kind == pdffix::ObjKind::ImageMask);
+        if (isImage) {
+            if (const auto* obs = imagesPanel_->model()->observationForObject(pageIndex_, primary_)) {
+                pendingCanvasSyncObjectId_ = -1;
+                activeImageLocator_.generation = inventoryGeneration_.current();
+                activeImageLocator_.version = activeDocumentVersion();
+                activeImageLocator_.previewRevision = previewRevision_;
+                activeImageLocator_.pageIndex = pageIndex_;
+                activeImageLocator_.paintOrdinal = obs->paintOrdinal;
+                activeImageLocator_.resourceKey = obs->resourceKey;
+                activeImageLocator_.objectId = obs->objectId;
+                imagesPanel_->selectPlacement(pageIndex_, obs->paintOrdinal);
+            } else if (!imagesWholeDocumentScope_ && imageInventoryController_ &&
+                       !imageInventoryController_->isRunning() && haveDocument()) {
+                // Request only this page's inventory so canvas-to-panel sync stays lightweight.
+                pendingCanvasSyncObjectId_ = primary_;
+                startImageScan();
+            }
+        } else {
+            pendingCanvasSyncObjectId_ = -1;
+            activeImageLocator_ = pdffix::PlacementLocator{};
+            imagesPanel_->clearImageSelection();
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3261,7 +3509,14 @@ void MainWindow::removePreviewFile(const QString& path) {
 void MainWindow::resetPreviewState() {
     previewTimer_.stop();
     previewSwapTimer_.stop();
+    if (imageInventoryController_) {
+        if (activeDocumentVersion() == pdffix::DocumentVersion::Preview) {
+            imageInventoryController_->cancelAndWait();
+        }
+        imageInventoryController_->invalidatePreviewCache();
+    }
     ++previewGeneration_;  // a job still running for the previous file is discarded
+    ++previewRevision_;
     previewDirty_ = false;
     previewWantSwitch_ = false;
     previewStale_ = false;
@@ -3295,8 +3550,14 @@ void MainWindow::setPreviewView(bool after) {
     }
     updateViewTitle();
     if (changed) {
+        activeImageLocator_ = pdffix::PlacementLocator{};
+        pendingImageLocator_ = pdffix::PlacementLocator{};
+        pendingImageZoom_ = false;
+        pendingCanvasSyncObjectId_ = -1;
+        if (view_) view_->clearImageHighlights();
         pendingResetView_ = false;
         renderCurrentPage();
+        startImageScan();
     }
 }
 
@@ -3308,7 +3569,14 @@ void MainWindow::schedulePreview() {
     if (!pending) {
         // Nothing to show: drop the preview and go back to the original.
         previewTimer_.stop();
+        if (imageInventoryController_) {
+            if (activeDocumentVersion() == pdffix::DocumentVersion::Preview) {
+                imageInventoryController_->cancelAndWait();
+            }
+            imageInventoryController_->invalidatePreviewCache();
+        }
         ++previewGeneration_;
+        ++previewRevision_;
         previewDirty_ = false;
         previewStale_ = false;
         if (showingPreview_) setPreviewView(false);
@@ -3458,6 +3726,14 @@ void MainWindow::finishPreviewSwap() {
         return;
     }
 
+    if (imageInventoryController_) {
+        if (imageInventoryController_->sourceVersion() == pdffix::DocumentVersion::Preview) {
+            imageInventoryController_->cancelAndWait();
+        }
+        imageInventoryController_->invalidatePreviewCache();
+    }
+    ++previewRevision_;
+
     std::string error;
     const bool wasShowing = showingPreview_;
     previewLoaded_ = false;
@@ -3493,7 +3769,13 @@ void MainWindow::finishPreviewSwap() {
     }
     if (wasShowing || switchNow) {
         if (wasShowing) {
-            // Same view, new content: force a re-render from the fresh document.
+            // Same view, new content: force a re-render from the fresh document and rescan preview inventory.
+            inventoryGeneration_.bump();
+            activeImageLocator_ = pdffix::PlacementLocator{};
+            pendingImageLocator_ = pdffix::PlacementLocator{};
+            pendingImageZoom_ = false;
+            pendingCanvasSyncObjectId_ = -1;
+            if (view_) view_->clearImageHighlights();
             pendingResetView_ = false;
             if (statusInfoBar_) {
                 statusInfoBar_->setPreviewBanner(
@@ -3502,6 +3784,7 @@ void MainWindow::finishPreviewSwap() {
             }
             updateViewTitle();
             renderCurrentPage();
+            startImageScan();
         } else {
             setPreviewView(true);
         }

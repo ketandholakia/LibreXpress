@@ -17,7 +17,9 @@
 //   * No QWidget pointer is captured by the worker; results are plain data moved across threads.
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 #include <QObject>
 #include <QFutureWatcher>
@@ -35,6 +37,17 @@ public:
     ~ImageInventoryController() override;
 
     bool isRunning() const { return running_; }
+
+    /** Updates the active engine and version/revision context (cancels and waits if engine changes). */
+    void setSource(pdffix::PdfSeparationEngine* engine, pdffix::DocumentVersion version,
+                   std::uint64_t previewRevision);
+    pdffix::DocumentVersion sourceVersion() const { return version_; }
+    std::uint64_t sourcePreviewRevision() const { return previewRevision_; }
+    pdffix::DocumentVersion acceptedVersion() const { return acceptedVersion_; }
+    std::uint64_t acceptedPreviewRevision() const { return acceptedPreviewRevision_; }
+
+    void clearCache();
+    void invalidatePreviewCache();
 
 public slots:
     /** Scans the whole document (Metadata detail). Supersedes any running scan. */
@@ -59,13 +72,34 @@ public:
     void cancelAndWait();
 
 private:
+    struct CacheEntry {
+        pdffix::DocumentGeneration generation = 0;
+        pdffix::DocumentVersion version = pdffix::DocumentVersion::Original;
+        std::uint64_t previewRevision = 0;
+        bool wholeDocument = false;
+        int pageIndex = -1;
+        pdffix::InventoryJobResult result;
+    };
+
+    void startScanInternal(std::vector<int> pages, bool wholeDocument, int pageIndex);
+    bool tryServeFromCache(bool wholeDocument, int pageIndex);
+    void storeInCache(bool wholeDocument, int pageIndex, const pdffix::InventoryJobResult& result);
     void onFinished();
 
     pdffix::PdfSeparationEngine* engine_;
     const pdffix::GenerationCounter* generation_;
+    pdffix::DocumentVersion version_ = pdffix::DocumentVersion::Original;
+    std::uint64_t previewRevision_ = 0;
+    pdffix::DocumentVersion requestVersion_ = pdffix::DocumentVersion::Original;
+    std::uint64_t requestPreviewRevision_ = 0;
+    bool requestWholeDocument_ = false;
+    int requestPageIndex_ = -1;
+    pdffix::DocumentVersion acceptedVersion_ = pdffix::DocumentVersion::Original;
+    std::uint64_t acceptedPreviewRevision_ = 0;
     std::unique_ptr<pdffix::ImageInventorySession> session_;
     QFutureWatcher<pdffix::InventoryJobResult> watcher_;
     bool running_ = false;
+    std::vector<CacheEntry> cache_;
 };
 
 Q_DECLARE_METATYPE(pdffix::InventoryJobProgress)

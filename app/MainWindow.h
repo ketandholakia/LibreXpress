@@ -18,6 +18,7 @@
 
 #include "Cancellation.h"
 #include "ColorReplace.h"
+#include "ImageInspection.h"
 #include "ObjectModel.h"
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
@@ -81,6 +82,12 @@ public:
     // Read-only state views used by the regression tests.
     int selectedCountForTest() const { return static_cast<int>(selected_.size()); }
     int findingsCountForTest() const { return static_cast<int>(findings_.size()); }
+    PageView* pageViewForTest() const { return view_; }
+    librexpress::ui::ImagesPanel* imagesPanelForTest() const { return imagesPanel_; }
+    ImageInventoryController* imageInventoryControllerForTest() const { return imageInventoryController_; }
+    int currentPageIndexForTest() const { return pageIndex_; }
+    const pdffix::PlacementLocator& activeImageLocatorForTest() const { return activeImageLocator_; }
+    void setPreviewViewForTest(bool after) { setPreviewView(after); }
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -168,6 +175,14 @@ private:
     static pdffix::ImageDetail requiredImageDetail(const pdffix::PreflightProfile& profile);
     void startImageScan();
     void syncImagesThresholds();
+    pdffix::DocumentVersion activeDocumentVersion() const;
+    void activateImagePlacement(int pageIndex, int paintOrdinal, bool zoomToImage);
+    void applyImageLocator(const pdffix::PlacementLocator& locator, bool zoomToImage);
+    void updateImageHighlight();
+    const pdffix::ImageObservation* findObservationForObject(int pageIndex, int objectId) const;
+    QPolygonF observationHighlightPolygon(const pdffix::ImageObservation* obs,
+                                          const pdffix::PageObject* fallbackObj,
+                                          bool* approximateOut) const;
     bool haveDocument() const;
     pdffix::PreflightLimits currentLimits() const;
     void onFindingActivatedIndex(int findingIndex);
@@ -280,6 +295,7 @@ private:
     bool showingPreview_ = false;
     int previewGeneration_ = 0;
     int previewCounter_ = 0;
+    std::uint64_t previewRevision_ = 0;
     QString previewPath_;
     QAction* beforeAction_ = nullptr;
     QAction* afterAction_ = nullptr;
@@ -357,6 +373,11 @@ private:
     // Selection to apply once the render of `pendingSelectPage_` arrives.
     int pendingSelectPage_ = -1;
     std::vector<int> pendingSelect_;
+    pdffix::PlacementLocator activeImageLocator_;
+    pdffix::PlacementLocator pendingImageLocator_;
+    bool pendingImageZoom_ = false;
+    int pendingCanvasSyncObjectId_ = -1;
+    bool syncingImagePanel_ = false;
     bool replaceBusy_ = false;
     std::vector<pdffix::ReplaceRule> rules_;
 
