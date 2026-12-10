@@ -46,9 +46,16 @@ TiffExportBackend::TiffExportBackend(Options o) : opt_(std::move(o)) {}
 TiffExportBackend::~TiffExportBackend() = default;
 
 std::vector<ExportIssue> TiffExportBackend::takeWarnings() {
-    auto w = std::move(warnings_);
+    // inspect() and every exportFile() open the document, so the same document-level warning (e.g. a missing OutputIntent) is raised
+    // more than once; report each distinct (code, message) a single time.
+    std::vector<ExportIssue> out;
+    for (auto& w : warnings_) {
+        bool dup = false;
+        for (const auto& o : out) dup = dup || (o.code == w.code && o.message == w.message && o.severity == w.severity);
+        if (!dup) out.push_back(std::move(w));
+    }
     warnings_.clear();
-    return w;
+    return out;
 }
 
 BackendStatus TiffExportBackend::inspect(const std::string& snapshotPdfPath, const ExportSettings& settings, DocumentFacts* facts, const CancellationToken& token) {

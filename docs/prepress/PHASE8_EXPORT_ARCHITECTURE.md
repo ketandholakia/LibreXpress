@@ -1,4 +1,4 @@
-# Phase 8 export architecture (as implemented in Phase 8.1)
+# Phase 8 export architecture (Phase 8.1 foundation + Phase 8.2 composite TIFF)
 
 Code: `core/export/` (namespace `pdffix::pexport`, part of the static library `pdffix_core`, **Qt-free**). Tests: `core/tests/export_geometry_test.cpp`, `export_planner_test.cpp`, `export_job_test.cpp`. Nothing here renders pixels or writes TIFF/EPS/PS yet; the backends are interfaces plus a fake used by the tests.
 
@@ -113,11 +113,44 @@ Pending → Validating → PreparingSource → Planning → Exporting → Verify
 
 ## 9. Dependency boundary (`ExportInterfaces.h`)
 
-| Interface | Status | Purpose |
+| Interface | Status | Implementation |
 |---|---|---|
-| `IExportBackend` (`inspect`, `exportFile`, `verifyFile`) | used by `ExportJob`; implemented only by the test `FakeBackend` | the single seam the job talks to; a later production backend composes the two below |
-| `IExportRasterizer` (`BandRequest`/`BandResult`) | **declared only** | banded MuPDF rendering to coverage planes (Phase 8.2/8.3) |
-| `ITiffWriter` (`TiffFileSpec`/`TiffPageSpec`) | **declared only** | libtiff writer (Phase 8.2); libtiff stays behind this interface |
-| `IGhostscriptRunner` (`ProcessResult`) | **declared only; track ON HOLD** | isolated-subprocess Ghostscript; not implemented, not linked, not bundled |
+| `IExportBackend` (`inspect`, `exportFile`, `verifyFile`, `takeWarnings`) | used by `ExportJob` | `TiffExportBackend` (production, 8.2); test `FakeBackend` / `DamagingBackend` |
+| `IExportRasterizer` (`open`, `facts`, `renderBand` into a `BandSink`, `close`) | **implemented (8.2)** | `MupdfRasterizer` (`ExportRasterizer.cpp`): owns its `fz_context` (`newMupdfContext`), never touches the viewer's context, cache or zoom |
+| `ITiffWriter` (`TiffFileSpec`/`TiffPageSpec`, `writeRows`, `finish`, `pageSampleHashes`) | **implemented (8.2)** | `TiffWriter.cpp` over libtiff 4.7.2; libtiff headers never leak out of that file |
+| `IGhostscriptRunner` (`ProcessResult`) | **declared only; track ON HOLD** | not implemented, not linked, not bundled |
 
-No Ghostscript, libtiff or new third-party code is compiled into `pdffix_core`; the MuPDF tree is not modified; the app (Qt) code is not touched.
+New 8.2 units: `IccProfile` (pure C++ ICC validation, no CMM), `ExportRasterizer`, `TiffWriter`, `TiffExportBackend`; `ExportFileOps` gained the public
+long-path/UTF-8 helpers. The core stays Qt-free; no Qt code was touched.
+
+## 10. Composite TIFF backend (Phase 8.2)
+
+```
+ExportJob ─ inspect ─► TiffExportBackend::inspect  (capabilities gate → rasterizer.open → facts: boxes, rotation, UserUnit, inks)
+          ─ plan   ─► ExportPlanner  (raster size, container, bands, memory/disk bounds)
+          ─ exportFile ► [box-adjusted PDF copy] → MupdfRasterizer (own fz_context) → bands → mirror/invert → TiffWriter → finish()
+          ─ verify ─► readTiffBack (re-decode every strip) → tags, geometry, ICC identity, SHA-256 of decoded samples == SHA-256 of written rows
+          ─ publish ► OutputTransaction (CREATE_NEW, no overwrite, rollback)
+```
+
+* **Pixel formats.** Composite CMYK: 4×8-bit, `PHOTOMETRIC_SEPARATED`, `InkSet=1`, no alpha, paper = no ink. RGB: 3×8, white background. Gray: 1×8,
+  explicit `MinIsBlack` (or `MinIsWhite` by inversion). Planar config always contiguous; `Orientation=1`.
+* **Page geometry.** The selected box becomes the raster extent. MuPDF only renders against the page's CropBox, so when the chosen box is not the
+  CropBox the backend writes a temporary copy of the PDF with `/CropBox := box` (reopened and size-verified; the snapshot/original is never modified)
+  and renders that. Rotation and UserUnit are applied once, by MuPDF; the planner's raster size is cross-checked against MuPDF's box
+  (`render.box_mismatch`). Missing boxes fall back with a reported warning (`geometry.*_absent`).
+* **Bands.** Height from the plan's band budget; `overlapMarginPx` extra rows are rendered above and below and discarded. Rendering is on the job
+  thread, bands are handed to the writer through a zero-copy `BandView`. Memory is bounded by one band (+overlap), independent of the page size.
+* **Colour.** Never silently substituted. DeviceCMYK is preserved unless `UseOutputIntentOrDefault` and the document has a *valid* CMYK OutputIntent
+  profile; RGB/Gray use the device space or an explicitly supplied validated profile. Spots are folded (MuPDF overprint/spot separations) or
+  omitted per `CompositeInkPolicy`; technical inks are omitted by default. Options that cannot be done correctly are refused with
+  `unsupported.*` (explicit CMYK output profile, RGB proof from CMYK, rendering-intent override, plates, 1-bit, CCITT, negative composite).
+* **ICC embedding.** Only a profile that describes the pixels actually written (document OutputIntent for CMYK; explicit validated RGB/Gray profile
+  that MuPDF used for conversion). Otherwise the TIFF is untagged and `icc.embed_skipped_untagged` is raised. No Artifex/MuPDF built-in profile is
+  bundled or embedded.
+* **Verification.** Independent of the writer's own state: the staged file is reopened, every strip decoded, and a SHA-256 of the decoded samples
+  must equal the SHA-256 of the rows that were handed to the writer. Corruption of sample data, tags or size fails the job with `verify.failed`
+  before anything is published.
+* **Test seams.** `TiffExportBackend::Options` (SIMULATED write/flush failures, band/overlap overrides, `afterBand` hook) are test-only and never
+  set by production code.
+
