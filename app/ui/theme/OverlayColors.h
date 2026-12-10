@@ -29,6 +29,8 @@ inline const QColor kWireframeShading(QStringLiteral("#993399"));
 inline const QColor kHoverOutline(0xff, 0xd5, 0x4a);
 inline const QColor kSelectionOutline(0x1e, 0x90, 0xff);
 inline const QColor kSelectionFill(0x1e, 0x90, 0xff, 40);
+inline const QColor kImageHighlightOutline(0x00, 0xb4, 0xd8);
+inline const QColor kImageHighlightFill(0x00, 0xb4, 0xd8, 36);
 inline const QColor kPageShadow(0, 0, 0, 90);
 
 // Bleed preview viewer dialog

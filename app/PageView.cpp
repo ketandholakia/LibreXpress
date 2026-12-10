@@ -74,6 +74,7 @@ void PageView::clear() {
     detail_ = QImage();
     detailRect_ = QRectF();
     selectionRects_.clear();
+    imageHighlights_.clear();
     hoverRect_ = QRectF();
     overlays_.clear();
     outlines_.clear();
@@ -105,6 +106,17 @@ QRectF PageView::pageWidgetRect() const {
 
 void PageView::setSelectionRects(const QList<QRectF>& rects) {
     selectionRects_ = rects;
+    update();
+}
+
+void PageView::setImageHighlights(const QList<ImageHighlight>& highlights) {
+    imageHighlights_ = highlights;
+    update();
+}
+
+void PageView::clearImageHighlights() {
+    if (imageHighlights_.isEmpty()) return;
+    imageHighlights_.clear();
     update();
 }
 
@@ -183,6 +195,55 @@ void PageView::setScaleAround(double newScale, const QPointF& anchor) {
     update();
 }
 
+void PageView::ensureImageRectVisible(const QRectF& imageRect, double marginPx) {
+    if (image_.isNull() || !imageRect.isValid() || scale_ <= 0.0 || width() <= 0 || height() <= 0) return;
+    const QRectF widgetTarget(offset_ + imageRect.topLeft() * scale_, imageRect.size() * scale_);
+    const QRectF safeViewport = QRectF(rect()).adjusted(marginPx, marginPx, -marginPx, -marginPx);
+    if (safeViewport.isValid() && safeViewport.contains(widgetTarget)) {
+        return;  // Already comfortably visible; avoid navigation jitter.
+    }
+
+    QPointF delta(0.0, 0.0);
+    if (widgetTarget.width() <= safeViewport.width()) {
+        if (widgetTarget.left() < safeViewport.left()) {
+            delta.setX(safeViewport.left() - widgetTarget.left());
+        } else if (widgetTarget.right() > safeViewport.right()) {
+            delta.setX(safeViewport.right() - widgetTarget.right());
+        }
+    } else {
+        delta.setX(width() / 2.0 - widgetTarget.center().x());
+    }
+    if (widgetTarget.height() <= safeViewport.height()) {
+        if (widgetTarget.top() < safeViewport.top()) {
+            delta.setY(safeViewport.top() - widgetTarget.top());
+        } else if (widgetTarget.bottom() > safeViewport.bottom()) {
+            delta.setY(safeViewport.bottom() - widgetTarget.bottom());
+        }
+    } else {
+        delta.setY(height() / 2.0 - widgetTarget.center().y());
+    }
+
+    if (std::fabs(delta.x()) < 0.5 && std::fabs(delta.y()) < 0.5) return;
+    offset_ += delta;
+    emit viewChanged();
+    update();
+}
+
+void PageView::zoomToImageRect(const QRectF& imageRect, double paddingFraction) {
+    if (image_.isNull() || !imageRect.isValid() || width() <= 0 || height() <= 0) return;
+    const double w = std::max(1.0, imageRect.width());
+    const double h = std::max(1.0, imageRect.height());
+    const double usable = std::clamp(1.0 - 2.0 * paddingFraction, 0.2, 0.98);
+    const double sx = (static_cast<double>(width()) * usable) / w;
+    const double sy = (static_cast<double>(height()) * usable) / h;
+    scale_ = std::clamp(std::min(sx, sy), kMinScale, kMaxScale);
+    const QPointF center = imageRect.center();
+    offset_ = QPointF(width() / 2.0 - center.x() * scale_, height() / 2.0 - center.y() * scale_);
+    emit zoomChanged(scale_);
+    emit viewChanged();
+    update();
+}
+
 QPointF PageView::imagePosAt(const QPointF& widgetPos) const {
     if (image_.isNull()) return QPointF(-1, -1);
     const QPointF p = (widgetPos - offset_) / scale_;
@@ -256,6 +317,17 @@ void PageView::paintEvent(QPaintEvent*) {
         painter.setPen(pen);
         painter.setBrush(librexpress::ui::overlay_colors::kSelectionFill);
         for (const QRectF& r : selectionRects_) painter.drawRect(r);
+    }
+    if (!imageHighlights_.isEmpty()) {
+        for (const ImageHighlight& hl : imageHighlights_) {
+            if (hl.polygon.isEmpty()) continue;
+            QPen pen(librexpress::ui::overlay_colors::kImageHighlightOutline, 2.25,
+                     hl.approximate ? Qt::DashLine : Qt::SolidLine);
+            pen.setCosmetic(true);
+            painter.setPen(pen);
+            painter.setBrush(librexpress::ui::overlay_colors::kImageHighlightFill);
+            painter.drawPolygon(hl.polygon);
+        }
     }
 }
 

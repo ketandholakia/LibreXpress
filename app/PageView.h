@@ -33,6 +33,10 @@ public:
         QPainterPath path;
         QColor color;
     };
+    struct ImageHighlight {
+        QPolygonF polygon;
+        bool approximate = false;
+    };
     static constexpr double kMinZoom = 0.01;  // 1%
     static constexpr double kMaxZoom = 64.0;  // 6400%
 
@@ -48,11 +52,17 @@ public:
 
     /** Outlines drawn over the page, in image-pixel coordinates. */
     void setSelectionRects(const QList<QRectF>& rects);
+    void setImageHighlights(const QList<ImageHighlight>& highlights);
+    void clearImageHighlights();
     void setHoverRect(const QRectF& rect);  // null rect = none
     void setOverlays(const QList<OverlayRect>& overlays);
     void setWireframe(bool enabled, const QList<Outline>& outlines);
     void setCanvasBackground(const QColor& color);
     QColor canvasBackground() const { return canvasBackground_; }
+
+    /** Reveal/zoom helpers in base image-pixel coordinates (preserving 1%-6400% zoom range). */
+    void ensureImageRectVisible(const QRectF& imageRect, double marginPx = 24.0);
+    void zoomToImageRect(const QRectF& imageRect, double paddingFraction = 0.12);
 
     /**
      * Sharper pixels for part of the page. `rect` is where the detail image sits, in the same
@@ -64,6 +74,8 @@ public:
 
     // Read-only views of the overlay state (used by the regression tests).
     const QList<OverlayRect>& overlays() const { return overlays_; }
+    const QList<ImageHighlight>& imageHighlights() const { return imageHighlights_; }
+    const QList<QRectF>& selectionRects() const { return selectionRects_; }
     bool wireframe() const { return wireframe_; }
     const QList<Outline>& outlines() const { return outlines_; }
     QRectF pageWidgetRect() const;
@@ -114,6 +126,7 @@ private:
     QPoint lastMouse_;
     QPoint pressPos_;
     QList<QRectF> selectionRects_;
+    QList<ImageHighlight> imageHighlights_;
     QRectF hoverRect_;
     QList<OverlayRect> overlays_;
     QList<Outline> outlines_;
