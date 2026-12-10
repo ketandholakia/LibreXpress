@@ -81,11 +81,31 @@ void copyUtf8Truncated(char* dst, size_t dstSize, const char* src) {
     dst[len] = '\0';
 }
 /**
+ * CMYK colour space the plate pixmap is rendered in.
+ *
+ * With ICC enabled, MuPDF converts DeviceCMYK to the destination with an identity transform only
+ * when both are the same profile, and it uses a CMYK output intent both as DeviceCMYK's default
+ * profile and as the blending/separation target. Rendering straight into the output intent therefore
+ * keeps every DeviceCMYK value on its own plate (no re-separation of 100% Cyan into C+M+Y+K), while
+ * RGB, Lab and ICC-based content is colour managed into the press profile, as a RIP or ArtPro does.
+ * This matters for transparency flattened into RGB tiles: converted without ICC they no longer
+ * match the CMYK artwork they were flattened against. DeviceGray still maps to K only
+ * (PDF 1.7 section 6.3, handled by MuPDF). Without a CMYK output intent, MuPDF's built-in CMYK
+ * profile is used. The returned colour space is owned by the document.
+ */
+fz_colorspace* plateColorspace(fz_context* ctx, fz_document* doc) {
+    fz_colorspace* oi = fz_document_output_intent(ctx, doc);
+    if (oi && fz_colorspace_type(ctx, oi) == FZ_COLORSPACE_CMYK && fz_colorspace_n(ctx, oi) == 4) {
+        return oi;
+    }
+    return fz_device_cmyk(ctx);
+}
+
+/**
  * Resolves the printed appearance of spot plate `s` into POD arrays.
  *
- * Device RGB is tried first: converting a spot's CMYK/Gray/RGB alternate to device RGB needs no
- * ICC profile, so it also works when ICC is disabled (fz_disable_icc). Lab is kept as a second
- * source (it needs ICC for most alternates and may legitimately fail).
+ * Device RGB is tried first: converting a spot's CMYK/Gray/RGB alternate to device RGB works with
+ * or without ICC. Lab is kept as a second source (it may legitimately fail for some alternates).
  * Only POD locals, so a MuPDF longjmp cannot skip a destructor.
  */
 void stageSpotAppearance(fz_context* ctx, fz_separations* seps, int s, float lab[3], bool* hasLab,
@@ -280,10 +300,9 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
         setError(error, "Cannot create the MuPDF context.");
         return false;
     }
-    // Disable ICC CMYK-to-CMYK re-separation so DeviceCMYK inks (e.g. 100% Cyan)
-    // stay on their exact plates without bleeding into Magenta/Yellow/Black,
-    // matching prepress inspectors like ArtPro.
-    fz_disable_icc(ctx);
+    // ICC stays enabled so RGB/Lab content is colour managed into CMYK. DeviceCMYK inks
+    // (e.g. 100% Cyan) still stay on their exact plates because pages are rendered into
+    // the document's CMYK output intent; see plateColorspace().
     ctx_ = ctx;
 
     bool ok = false;
@@ -414,7 +433,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         const float zoom = static_cast<float>(width) / pageWidthPt;
         height = std::max(1, static_cast<int>(std::lround(pageHeightPt * zoom)));
 
-        pix = fz_new_pixmap(ctx, fz_device_cmyk(ctx), width, height, seps, 0);
+        pix = fz_new_pixmap(ctx, plateColorspace(ctx, doc), width, height, seps, 0);
         // Subtractive pixmaps clear to 0, i.e. no ink on paper.
         fz_clear_pixmap(ctx, pix);
 
@@ -653,7 +672,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         const float sx = static_cast<float>(width) / regionWPt;
         const float sy = static_cast<float>(height) / regionHPt;
 
-        pix = fz_new_pixmap(ctx, fz_device_cmyk(ctx), width, height, seps, 0);
+        pix = fz_new_pixmap(ctx, plateColorspace(ctx, doc), width, height, seps, 0);
         fz_clear_pixmap(ctx, pix);
 
         dev = fz_new_draw_device(ctx, fz_identity, pix);
