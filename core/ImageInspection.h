@@ -313,6 +313,43 @@ struct ImageInventory {
     const ImageResource* findResource(const std::string& key) const;
 };
 
+/**
+ * Which document version an inventory or selection locator belongs to.
+ * Never persisted; session-scoped only.
+ */
+enum class DocumentVersion {
+    Original,
+    Preview,
+};
+
+/**
+ * Session-scoped placement locator (Phase 7.7 selection identity contract).
+ * Never uses table row indexes or confuses PDF resource xrefs with PageObject ids.
+ * Stale locators are rejected whenever generation, version or previewRevision changes.
+ */
+struct PlacementLocator {
+    std::uint64_t generation = 0;
+    DocumentVersion version = DocumentVersion::Original;
+    std::uint64_t previewRevision = 0;
+    std::uint64_t requestId = 0;
+    int pageIndex = -1;
+    int paintOrdinal = -1;
+    std::optional<std::string> resourceKey;
+    std::optional<int> objectId;
+    ImageDetail scanDetail = ImageDetail::None;
+
+    bool isValid() const { return generation != 0 && pageIndex >= 0 && paintOrdinal >= 0; }
+    bool matchesContext(std::uint64_t gen, DocumentVersion ver, std::uint64_t rev) const {
+        return isValid() && generation == gen && version == ver && previewRevision == rev;
+    }
+    bool operator==(const PlacementLocator& other) const {
+        return generation == other.generation && version == other.version &&
+               previewRevision == other.previewRevision && pageIndex == other.pageIndex &&
+               paintOrdinal == other.paintOrdinal;
+    }
+    bool operator!=(const PlacementLocator& other) const { return !(*this == other); }
+};
+
 /** Reuse counts, always with their scope (amendment 6). */
 struct ReuseCount {
     int onPage = 0;              // observations of the key on the given page

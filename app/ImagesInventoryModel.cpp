@@ -391,10 +391,65 @@ const pdffix::ImageResource* ImagesInventoryModel::resourceAt(int row) const {
 
 pdffix::ReuseCount ImagesInventoryModel::reuseForPlacement(int row) const {
     if (viewMode_ != ViewMode::Placements || row < 0 || row >= placementRows_.size()) return {};
-    const PlacementRow& pr = placementRows_[static_cast<size_t>(row)];
     const pdffix::ImageObservation* o = observationAt(row);
     if (!o || !o->resourceKey) return {};
     return pdffix::reuseCount(inventory_, *o->resourceKey, o->pageIndex);
+}
+
+int ImagesInventoryModel::findPlacementRow(int pageIndex, int paintOrdinal) const {
+    for (int i = 0; i < placementRows_.size(); ++i) {
+        const int obsIdx = placementRows_[i].observationIndex;
+        if (obsIdx < 0 || obsIdx >= static_cast<int>(inventory_.observations.size())) continue;
+        const auto& obs = inventory_.observations[static_cast<size_t>(obsIdx)];
+        if (obs.pageIndex == pageIndex && obs.paintOrdinal == paintOrdinal) return i;
+    }
+    return -1;
+}
+
+int ImagesInventoryModel::findPlacementRowByObjectId(int pageIndex, int objectId) const {
+    for (int i = 0; i < placementRows_.size(); ++i) {
+        const int obsIdx = placementRows_[i].observationIndex;
+        if (obsIdx < 0 || obsIdx >= static_cast<int>(inventory_.observations.size())) continue;
+        const auto& obs = inventory_.observations[static_cast<size_t>(obsIdx)];
+        if (obs.pageIndex == pageIndex && obs.objectId && *obs.objectId == objectId) return i;
+    }
+    return -1;
+}
+
+int ImagesInventoryModel::findResourceRow(const QString& resourceKey) const {
+    for (int i = 0; i < resourceRows_.size(); ++i) {
+        if (resourceRows_[i].key == resourceKey) return i;
+    }
+    return -1;
+}
+
+const pdffix::ImageObservation* ImagesInventoryModel::observationFor(int pageIndex, int paintOrdinal) const {
+    for (const pdffix::ImageObservation& obs : inventory_.observations) {
+        if (obs.pageIndex == pageIndex && obs.paintOrdinal == paintOrdinal) return &obs;
+    }
+    return nullptr;
+}
+
+const pdffix::ImageObservation* ImagesInventoryModel::observationForObject(int pageIndex, int objectId) const {
+    for (const pdffix::ImageObservation& obs : inventory_.observations) {
+        if (obs.pageIndex == pageIndex && obs.objectId && *obs.objectId == objectId) return &obs;
+    }
+    return nullptr;
+}
+
+QVector<const pdffix::ImageObservation*> ImagesInventoryModel::placementsForResource(
+    const QString& resourceKey) const {
+    QVector<const pdffix::ImageObservation*> result;
+    if (resourceKey.isEmpty()) return result;
+    const std::string key = resourceKey.toStdString();
+    for (const pdffix::ImageObservation& obs : inventory_.observations) {
+        if (obs.resourceKey && *obs.resourceKey == key) result.append(&obs);
+    }
+    std::sort(result.begin(), result.end(), [](const pdffix::ImageObservation* a, const pdffix::ImageObservation* b) {
+        if (a->pageIndex != b->pageIndex) return a->pageIndex < b->pageIndex;
+        return a->paintOrdinal < b->paintOrdinal;
+    });
+    return result;
 }
 
 int ImagesInventoryModel::belowThresholdCount() const {

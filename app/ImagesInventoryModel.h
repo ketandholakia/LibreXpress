@@ -78,6 +78,16 @@ public:
     /** Reuse information of the resource behind a placement row (page-scoped + document scope). */
     pdffix::ReuseCount reuseForPlacement(int row) const;
 
+    // Phase 7.7 lookups over the accepted inventory (independent of proxy sorting/filtering).
+    const pdffix::ImageInventory& inventory() const { return inventory_; }
+    int findPlacementRow(int pageIndex, int paintOrdinal) const;
+    int findPlacementRowByObjectId(int pageIndex, int objectId) const;
+    int findResourceRow(const QString& resourceKey) const;
+    const pdffix::ImageObservation* observationFor(int pageIndex, int paintOrdinal) const;
+    const pdffix::ImageObservation* observationForObject(int pageIndex, int objectId) const;
+    /** All observations of `resourceKey` in deterministic (pageIndex, paintOrdinal) order. */
+    QVector<const pdffix::ImageObservation*> placementsForResource(const QString& resourceKey) const;
+
     // Summary numbers for the panel header (scope-aware; see the notes for the semantics).
     int observedPlacements() const { return static_cast<int>(placementRows_.size()); }
     int verifiedResources() const { return static_cast<int>(resourceRows_.size()); }
