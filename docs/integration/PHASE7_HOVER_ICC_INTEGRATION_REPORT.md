@@ -27,18 +27,8 @@
   - **Accessibility & live QA**: Manual Windows Narrator / NVDA screen-reader pass, live multi-DPI / drag-docking desktop QA, and full 10-item clean-PC feature walkthrough.
   - **Public distribution licensing**: Complete AGPL-3.0 (MuPDF) / LGPL-3.0 (Qt 6.8.3) corresponding-source / written-offer packaging and confirm no restricted ICC profiles are bundled before any public release.
 
-## Fast-Forward-Only `main` Promotion Plan (Pending Authorization)
+## Fast-Forward-Only `main` Promotion & Rollback Reference
 
-`main` (`39ed588`) is a direct ancestor of `integration/phase7-hover-icc` (`49` commits ahead at `703d222`, prior to this doc commit) and is not currently checked out in any worktree (leaving `pdffix_desktop` on `phase5-images-barcodes` `c6b3765` untouched).
-
-1. **Pre-promotion check**: Confirm `git merge-base --is-ancestor 39ed588 integration/phase7-hover-icc` exits `0` and all worktrees (`pdffix_desktop`, `pdffix_phase7`, `pdffix_hover`, `pdffix_iccfix`) are undisturbed.
-2. **Promote in a temporary clean worktree** (never touching `pdffix_desktop`):
-   ```powershell
-   git -C D:\ketan\github\pdffix_combined_integration worktree add D:\ketan\github\pdffix_main_promote main
-   git -C D:\ketan\github\pdffix_main_promote merge --ff-only integration/phase7-hover-icc
-   git -C D:\ketan\github\pdffix_combined_integration worktree remove D:\ketan\github\pdffix_main_promote
-   ```
-3. **Rollback reference**: If `main` needs to be reverted after promotion, restore `39ed588`:
-   ```powershell
-   git -C D:\ketan\github\pdffix_combined_integration branch -f main 39ed588
-   ```
+- **Previous `main` / Backup branch**: `backup/main-before-phase7-integration` at `39ed588`
+- **Promotion method**: Clean temporary `main` worktree `git merge --ff-only integration/phase7-hover-icc` (preserving `pdffix_desktop` `c6b3765` and all feature worktrees untouched).
+- **Rollback reference**: Restore `main` to `backup/main-before-phase7-integration` (`39ed588`) only with explicit authorization.

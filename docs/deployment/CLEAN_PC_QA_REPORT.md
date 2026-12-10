@@ -2,8 +2,8 @@
 
 ## 1. User-Confirmed Portable Deployment (Completed)
 
-- **Confirmation**: The project owner confirmed that the LibreXpress `0.1.0` portable ZIP (`dist/LibreXpress-0.1.0-win64-portable.zip`) **successfully launched and is working on another Windows PC**.
-- **Scope distinction**: This confirms **portable deployment & launch viability** on a second Windows PC. It does **not** by itself constitute full feature-by-feature clean-PC qualification (rows 4–10 below remain pending explicit operator sign-off, and the `ObjectScanner::walkCurve` crash fix `703d222` was subsequently packaged into the refreshed ZIP `a62006ee8a22dc07329df1cbb8fbb30984b7c7be3e201adb27809627270ffaa3`).
+- **Confirmation**: The project owner confirmed that the earlier LibreXpress `0.1.0` portable ZIP (`SHA-256 d1ea509ae957935b0ae64d62f036433d59c9a37acf9ded91074a835d11d3e682`, pre-`703d222`) **successfully launched and is working on another Windows PC**.
+- **Scope distinction & refreshed artifact**: This confirms **portable deployment & launch viability** of that earlier package on a second Windows PC. It does **not** constitute full feature-by-feature clean-PC qualification (rows 4–10 below remain pending explicit operator sign-off). The `ObjectScanner::walkCurve` crash fix (`703d222`) is packaged in a **separate refreshed portable ZIP** (`SHA-256 a62006ee8a22dc07329df1cbb8fbb30984b7c7be3e201adb27809627270ffaa3`, `60,352,988` bytes), which remains pending verification on the second PC.
 
 ## 2. Isolated Local Package Verification (Completed)
 
