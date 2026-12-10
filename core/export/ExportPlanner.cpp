@@ -1,0 +1,395 @@
+#include "export/ExportPlanner.h"
+
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
+#include "export/ExportFileOps.h"  // samePathCaseInsensitive
+#include "export/ExportValidation.h"
+
+namespace pdffix::pexport {
+namespace {
+
+constexpr std::uint64_t kStripTargetBytes = 262144;  // rows-per-strip target (planning constant; the writer may differ in 8.2)
+constexpr std::uint64_t kIfdAllowance = 4096;        // tags, resolution, ink names, software string, alignment padding
+constexpr std::uint64_t kHeaderClassic = 8, kHeaderBig = 16;
+
+void err(ExportPlan& p, const char* code, const std::string& msg) { p.issues.push_back({IssueSeverity::Error, code, msg}); }
+void warn(ExportPlan& p, const char* code, const std::string& msg) { p.issues.push_back({IssueSeverity::Warning, code, msg}); }
+
+bool mulAdd(std::uint64_t* acc, std::uint64_t a, std::uint64_t b) {
+    std::uint64_t t = 0;
+    return checkedMul(a, b, &t) && checkedAdd(*acc, t, acc);
+}
+
+std::uint64_t deflateBound(std::uint64_t n) { return n + (n >> 12) + (n >> 14) + (n >> 25) + 13; }          // zlib compressBound
+std::uint64_t lzwBound(std::uint64_t n) { return 3 * (n + n / 3838 + 4) / 2 + 16; }                         // 12-bit codes + clear codes
+
+std::string describeScope(const PageScope& s) {
+    switch (s.kind) {
+        case PageScopeKind::AllPages: return "all pages";
+        case PageScopeKind::CurrentPage: return "current page " + std::to_string(s.currentPageIndex + 1);
+        case PageScopeKind::SinglePage: return "page " + std::to_string(s.singlePageIndex + 1);
+        case PageScopeKind::CustomRange: return "pages " + s.rangeText;
+    }
+    return "?";
+}
+
+int digits(int n) { int d = 1; while (n >= 10) { n /= 10; ++d; } return d; }
+std::string pad(int n, int w) { std::string s = std::to_string(n); while (static_cast<int>(s.size()) < w) s = "0" + s; return s; }
+
+// number of UTF-16 code units, which is what MAX_PATH counts
+size_t utf16Len(const std::string& u) {
+    size_t n = 0;
+    for (size_t i = 0; i < u.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(u[i]);
+        if ((c & 0xC0) == 0x80) continue;
+        n += (c >= 0xF0) ? 2 : 1;
+    }
+    return n;
+}
+
+}  // namespace
+
+std::uint64_t planePayloadBytes(std::uint32_t w, std::uint32_t h, int samples, int bits, bool* overflow) {
+    std::uint64_t bitsPerRow = 0, rowBytes = 0, total = 0;
+    if (!checkedMul(w, static_cast<std::uint64_t>(samples) * static_cast<std::uint64_t>(bits), &bitsPerRow)) { *overflow = true; return 0; }
+    rowBytes = (bitsPerRow + 7) / 8;
+    if (!checkedMul(rowBytes, h, &total)) { *overflow = true; return 0; }
+    return total;
+}
+
+SizeBound planeSizeBound(std::uint32_t w, std::uint32_t h, int samples, int bits, TiffCompression c, TiffContainer container, bool* overflow) {
+    SizeBound b;
+    const std::uint64_t rowBytes = (static_cast<std::uint64_t>(w) * samples * bits + 7) / 8;  // w<2^32, samples<=4, bits<=8: < 2^37
+    bool of = false;
+    const std::uint64_t payload = planePayloadBytes(w, h, samples, bits, &of);
+    if (of || rowBytes == 0 || h == 0) { *overflow = true; return b; }
+    const std::uint64_t rps = rowBytes >= kStripTargetBytes ? 1 : std::min<std::uint64_t>(h, kStripTargetBytes / rowBytes);
+    const std::uint64_t strips = (h + rps - 1) / rps;
+    std::uint64_t tables = 0;
+    if (!checkedMul(strips, 2 * (container == TiffContainer::BigTiff ? 8 : 4), &tables)) { *overflow = true; return b; }
+
+    std::uint64_t data = 0;
+    bool proven = true;
+    const std::uint64_t fullStrips = h / rps, rem = h % rps;
+    auto perStrip = [&](auto bound) {
+        std::uint64_t t = 0;
+        bool ok = mulAdd(&t, fullStrips, bound(rps * rowBytes)) && (rem == 0 || mulAdd(&t, 1, bound(rem * rowBytes)));
+        if (!ok) *overflow = true;
+        return t;
+    };
+    switch (c) {
+        case TiffCompression::None: data = payload; break;
+        case TiffCompression::PackBits: {
+            // worst case: literal runs of 128 bytes cost one header byte; libtiff encodes row by row
+            std::uint64_t perRow = rowBytes + (rowBytes + 127) / 128, t = 0;
+            if (!checkedMul(perRow, h, &t)) *overflow = true;
+            data = t;
+            break;
+        }
+        case TiffCompression::Deflate:
+        case TiffCompression::DeflatePredictor: data = perStrip(deflateBound); break;
+        case TiffCompression::Lzw:
+        case TiffCompression::LzwPredictor: data = perStrip(lzwBound); break;
+        case TiffCompression::CcittG4:
+            data = payload;  // heuristic only: G4 can expand on pathological input and no proof is attempted
+            proven = false;
+            break;
+    }
+    std::uint64_t total = 0;
+    if (!checkedAdd(data, tables, &total) || !checkedAdd(total, kIfdAllowance, &total)) *overflow = true;
+    b.bytes = total;
+    b.proven = proven;
+    return b;
+}
+
+ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, const DocumentFacts& facts) {
+    ExportPlan plan;
+    plan.source = source;
+    plan.format = s.format;
+    plan.requestedScope = describeScope(s.pages);
+
+    // 1. settings validation (pure)
+    for (auto& i : validateSettings(s)) plan.issues.push_back(i);
+    if (source.sha256.empty() || source.path.empty()) err(plan, "source.identity_missing", "The source identity (path and checksum) is incomplete.");
+    if (source.generation != s.source.generation) err(plan, "source.generation_mismatch", "The snapshot was taken for a different document generation than the request.");
+    if (source.kind != s.source.kind) err(plan, "source.kind_mismatch", "The snapshot kind differs from the requested source kind.");
+    if (s.source.kind == SourceKind::AcceptedAfterPreview && source.previewRevision != s.source.previewRevision)
+        err(plan, "source.revision_mismatch", "The snapshot was taken at a different preview revision than the request.");
+    if (hasErrors(plan.issues)) return plan;  // nothing below is meaningful with invalid settings
+
+    // 2. pages
+    if (facts.pageCount <= 0 || static_cast<int>(facts.pages.size()) != facts.pageCount) {
+        err(plan, "doc.facts", "The document facts are inconsistent (page count vs page data).");
+        return plan;
+    }
+    std::vector<int> pages;
+    if (!resolvePages(s.pages, facts.pageCount, s.limits, &pages, &plan.issues)) return plan;
+    for (int pg : pages) {
+        PlannedPage pp;
+        pp.pageIndex = pg;
+        std::vector<ExportIssue> local;
+        bool ok = selectPageBox(facts.pages[static_cast<size_t>(pg)], s.pageBox, &pp.box, &local);
+        for (auto& i : local) {
+            i.message = "Page " + std::to_string(pg + 1) + ": " + i.message;
+            plan.issues.push_back(i);
+        }
+        if (!ok) continue;
+        local.clear();
+        if (!computeRasterSize(pp.box.widthPt, pp.box.heightPt, s.dpi, s.limits, &pp.raster, &local)) {
+            for (auto& i : local) { i.message = "Page " + std::to_string(pg + 1) + ": " + i.message; plan.issues.push_back(i); }
+            continue;
+        }
+        if (pp.box.requiresAdjustedCropBox) plan.needsAdjustedPdf = true;
+        plan.pages.push_back(pp);
+    }
+    if (hasErrors(plan.issues)) return plan;
+    if (plan.needsAdjustedPdf) {
+        plan.adjustedPdfCopyBytes = source.sizeBytes;
+        warn(plan, "geometry.adjusted_pdf_required",
+             "The selected box extends beyond the CropBox on at least one page; a temporary adjusted copy of the PDF is needed for rendering (the original is never changed).");
+    }
+
+    // 3. inks
+    plan.inventory = buildInkInventory(pages, facts.pageInks);
+    const bool plates = s.colorMode == TiffColorMode::Plates && s.format == ExportFormat::Tiff;
+    if (facts.pageInks.empty() && plates) {
+        err(plan, "ink.inventory_unavailable", "Plate export needs an ink inventory of the document; none was supplied.");
+        return plan;
+    }
+    bool anyUnavailable = false;
+    for (const auto& e : plan.inventory.inks)
+        for (auto p : e.presence)
+            if (p == InkPresence::Unavailable) anyUnavailable = true;
+    if (anyUnavailable) warn(plan, "ink.unavailable", "Ink presence could not be determined on some pages; affected plates are written, not skipped.");
+
+    // output inks (plates) in inventory order; explicit but missing inks follow in the order given
+    std::vector<InkInventoryEntry> outInv;
+    if (plates) {
+        for (const auto& e : plan.inventory.inks)
+            if (inkSelected(s.inks, e.ink)) outInv.push_back(e);
+        if (s.inks.mode == InkSelectionMode::Explicit) {
+            for (const auto& want : s.inks.explicitInks) {
+                bool found = false;
+                for (const auto& e : outInv) if (e.ink.sameInk(want)) found = true;
+                if (found) continue;
+                InkInventoryEntry m;
+                m.ink = want;
+                if (m.ink.category == InkCategory::Spot && !m.ink.isProcess()) m.ink.category = classifyInk(m.ink.name);
+                m.pages = pages;
+                m.presence.assign(pages.size(), InkPresence::Absent);
+                outInv.push_back(m);
+                warn(plan, "ink.explicit_not_found", "Selected ink '" + want.name + "' does not occur in the document; it is treated as absent on every page.");
+            }
+        }
+        if (outInv.empty()) {
+            err(plan, "ink.none_selected", "The ink selection matches no ink in the document.");
+            return plan;
+        }
+        for (const auto& e : outInv) plan.outputInks.push_back(e.ink);
+    } else {
+        for (const auto& e : plan.inventory.inks) {
+            if (e.ink.isProcess()) { plan.compositeFolded.push_back(e.ink.name); continue; }
+            const bool ordinary = e.ink.category == InkCategory::Spot;
+            const SpotFoldPolicy pol = ordinary ? s.compositeInks.ordinarySpots : s.compositeInks.technicalInks;
+            (pol == SpotFoldPolicy::FoldIntoComposite ? plan.compositeFolded : plan.compositeOmitted).push_back(e.ink.name);
+        }
+    }
+
+    // 4. planned files
+    const int bits = s.bitDepth == TiffBitDepth::Bits1 ? 1 : 8;
+    const int samples = s.bitDepth == TiffBitDepth::Bits1 ? 1 : samplesPerPixel(s.colorMode);
+    const int pageNumWidth = std::max(3, digits(facts.pageCount));
+    const std::string base = sanitizeFileComponent(s.destination.baseName, 80);
+
+    struct Draft { std::string stem; std::vector<PlannedPlane> planes; };
+    std::vector<Draft> drafts;
+    auto pageName = [&](int pg) { return "_p" + pad(pg + 1, pageNumWidth); };
+    auto inkName = [&](const InkIdentity& i) { return "_" + sanitizeFileComponent(i.name, 40); };
+
+    if (!plates) {
+        if (s.layout == TiffLayout::SingleFile) {
+            Draft d; d.stem = base;
+            for (auto& pp : plan.pages) d.planes.push_back({pp.pageIndex, -1, false});
+            drafts.push_back(d);
+        } else {
+            for (auto& pp : plan.pages) drafts.push_back({base + pageName(pp.pageIndex), {{pp.pageIndex, -1, false}}});
+        }
+    } else if (s.layout == TiffLayout::FilePerInk) {
+        for (size_t k = 0; k < outInv.size(); ++k) {
+            Draft d; d.stem = base + inkName(outInv[k].ink);
+            bool anyNotAbsent = false;
+            for (size_t j = 0; j < plan.pages.size(); ++j) {
+                const bool absent = outInv[k].presence[j] == InkPresence::Absent;
+                if (!absent) anyNotAbsent = true;
+                d.planes.push_back({plan.pages[j].pageIndex, static_cast<int>(k), absent});  // page correspondence preserved
+            }
+            if (!anyNotAbsent && s.missingInk == MissingInkPolicy::SkipAbsentPlates) continue;
+            drafts.push_back(d);
+        }
+    } else {  // FilePerInkPerPage
+        for (size_t k = 0; k < outInv.size(); ++k)
+            for (size_t j = 0; j < plan.pages.size(); ++j) {
+                const bool absent = outInv[k].presence[j] == InkPresence::Absent;
+                if (absent && s.missingInk == MissingInkPolicy::SkipAbsentPlates) continue;
+                drafts.push_back({base + pageName(plan.pages[j].pageIndex) + inkName(outInv[k].ink), {{plan.pages[j].pageIndex, static_cast<int>(k), absent}}});
+            }
+    }
+    if (drafts.empty()) {
+        err(plan, "plan.no_output", "Under the current absent-ink policy nothing would be written.");
+        return plan;
+    }
+    if (static_cast<int>(drafts.size()) > s.limits.maxOutputFiles) {
+        err(plan, "plan.too_many_files", "The job would create " + std::to_string(drafts.size()) + " files; the limit is " + std::to_string(s.limits.maxOutputFiles) + ".");
+        return plan;
+    }
+
+    std::vector<std::string> stems;
+    for (auto& d : drafts) stems.push_back(d.stem);
+    makeUniqueCaseInsensitive(&stems);
+
+    std::string folder = s.destination.folder;
+    while (folder.size() > 3 && (folder.back() == '\\' || folder.back() == '/')) folder.pop_back();
+    const bool folderEndsWithSep = !folder.empty() && (folder.back() == '\\' || folder.back() == '/');
+
+    std::uint64_t classicLimit = s.limits.classicTiffLimitBytes;
+    bool overflow = false;
+
+    for (size_t i = 0; i < drafts.size(); ++i) {
+        PlannedFile f;
+        f.fileName = stems[i] + ".tif";
+        f.fullPath = folder + (folderEndsWithSep ? "" : "\\") + f.fileName;
+        f.planes = drafts[i].planes;
+        // compare against the snapshot path and the viewer's original file (slash- and case-insensitive)
+        if (samePathCaseInsensitive(f.fullPath, source.path) || samePathCaseInsensitive(f.fullPath, s.source.path)) err(plan, "dest.overwrites_source", "Output '" + f.fileName + "' would be the source file itself.");
+        const size_t plen = utf16Len(f.fullPath);
+        if (plen > 32000) err(plan, "dest.path_too_long", "The output path for '" + f.fileName + "' is longer than 32000 characters.");
+        else if (plen > 259) warn(plan, "dest.path_long", "The output path for '" + f.fileName + "' exceeds 259 characters; it is written with long-path support but some applications cannot open it.");
+
+        // sizes: classic tables first, then re-evaluate if BigTIFF is needed
+        auto sizeFor = [&](TiffContainer c, std::uint64_t* payloadOut) {
+            SizeBound sum;
+            sum.proven = true;
+            std::uint64_t payload = 0;
+            std::uint64_t total = c == TiffContainer::BigTiff ? kHeaderBig : kHeaderClassic;
+            for (const auto& pl : f.planes) {
+                const PlannedPage* pg = nullptr;
+                for (auto& pp : plan.pages) if (pp.pageIndex == pl.pageIndex) pg = &pp;
+                bool of = false;
+                SizeBound b = planeSizeBound(pg->raster.widthPx, pg->raster.heightPx, samples, bits, s.compression, c, &of);
+                std::uint64_t pay = planePayloadBytes(pg->raster.widthPx, pg->raster.heightPx, samples, bits, &of);
+                std::uint64_t icc = (s.color.embedding == IccEmbeddingPolicy::EmbedIfValidated) ? facts.iccProfileBytes : 0;
+                if (of || !checkedAdd(total, b.bytes, &total) || !checkedAdd(total, icc, &total) || !checkedAdd(payload, pay, &payload)) {
+                    overflow = true;
+                    break;
+                }
+                sum.proven = sum.proven && b.proven;
+            }
+            sum.bytes = total;
+            *payloadOut = payload;
+            return sum;
+        };
+        std::uint64_t payload = 0;
+        SizeBound sz = sizeFor(TiffContainer::Classic, &payload);
+        if (overflow) { err(plan, "plan.size_overflow", "The planned size of '" + f.fileName + "' overflows 64-bit arithmetic."); return plan; }
+
+        const std::uint64_t unprovenThreshold = classicLimit / 6;  // G4 worst-case expansion factor assumption (documented, heuristic)
+        const bool needBig = sz.proven ? sz.bytes > classicLimit : payload > unprovenThreshold;
+        TiffContainer chosen = s.container;
+        if (chosen == TiffContainer::Auto) chosen = needBig ? TiffContainer::BigTiff : TiffContainer::Classic;
+        else if (chosen == TiffContainer::Classic && needBig) {
+            if (sz.proven) { err(plan, "tiff.classic_too_large", "'" + f.fileName + "' could exceed the classic TIFF limit (bound " + std::to_string(sz.bytes) + " bytes); choose BigTIFF."); }
+            else warn(plan, "tiff.classic_unbounded", "'" + f.fileName + "' uses a compression with no proven size bound and may exceed the classic TIFF limit.");
+        }
+        if (chosen == TiffContainer::BigTiff) { sz = sizeFor(TiffContainer::BigTiff, &payload); if (overflow) { err(plan, "plan.size_overflow", "Size overflow in BigTIFF planning."); return plan; } }
+        f.container = chosen;
+        f.uncompressedPayloadBytes = payload;
+        f.outputBound = sz;
+        plan.files.push_back(std::move(f));
+    }
+    if (hasErrors(plan.issues)) return plan;
+
+    // 5. totals and temp disk
+    std::uint64_t unc = 0, disk = plan.adjustedPdfCopyBytes;
+    bool proven = true;
+    for (const auto& f : plan.files) {
+        if (!checkedAdd(unc, f.uncompressedPayloadBytes, &unc) || !checkedAdd(disk, f.outputBound.bytes, &disk)) {
+            err(plan, "plan.size_overflow", "Total planned size overflows 64-bit arithmetic.");
+            return plan;
+        }
+        proven = proven && f.outputBound.proven;
+    }
+    plan.uncompressedTotalBytes = unc;
+    plan.tempDisk = {disk, proven};
+    if (s.limits.maxTempDiskBytes != 0 && disk > s.limits.maxTempDiskBytes) {
+        if (proven) err(plan, "plan.temp_disk", "The staged files could need " + std::to_string(disk) + " bytes, above the limit " + std::to_string(s.limits.maxTempDiskBytes) + ".");
+        else warn(plan, "plan.temp_disk_heuristic", "The staged files may need more than the temporary-disk limit; no proven bound exists for this compression.");
+    }
+    if (!proven) warn(plan, "plan.disk_unbounded", "Required disk space cannot be bounded for this compression; the free-space check uses the uncompressed size as a heuristic.");
+
+    // 6. band memory (estimate)
+    std::uint32_t maxW = 0, maxH = 0;
+    for (auto& p : plan.pages) { maxW = std::max(maxW, p.raster.widthPx); maxH = std::max(maxH, p.raster.heightPx); }
+    int comps = 4;
+    if (!plates) comps = s.colorMode == TiffColorMode::CompositeRgb ? 3 : (s.colorMode == TiffColorMode::Gray ? 1 : 4);
+    else for (const auto& i : plan.outputInks) if (!i.isProcess()) {
+        bool inDoc = false;
+        for (const auto& e : plan.inventory.inks) if (e.ink.sameInk(i)) inDoc = true;
+        if (inDoc) ++comps;
+    }
+    plan.renderedComponents = comps;
+    std::uint64_t bytesPerRow = 0;
+    if (!checkedMul(maxW, static_cast<std::uint64_t>(comps), &bytesPerRow) || bytesPerRow > s.limits.maxBandBytes) {
+        err(plan, "band.row_too_large", "One rendered row (" + std::to_string(bytesPerRow) + " bytes) exceeds the band budget; lower the DPI or raise the band limit.");
+        return plan;
+    }
+    const std::uint64_t rows = std::min<std::uint64_t>(maxH, s.limits.maxBandBytes / bytesPerRow);
+    plan.bandRows = static_cast<int>(std::max<std::uint64_t>(1, std::min<std::uint64_t>(rows, 2000000000ULL)));
+    plan.overlapRows = s.limits.overlapMarginPx;
+    std::uint64_t renderedRows = static_cast<std::uint64_t>(plan.bandRows) + 2ULL * static_cast<std::uint64_t>(plan.overlapRows);
+    if (!checkedMul(renderedRows, bytesPerRow, &plan.bandBytes)) { err(plan, "plan.size_overflow", "Band size overflow."); return plan; }
+    const long double peak = std::ceil(static_cast<long double>(plan.bandBytes) * static_cast<long double>(s.limits.bandPeakFactor));
+    if (peak >= 1.8e19L) { err(plan, "plan.size_overflow", "Peak memory estimate overflow."); return plan; }
+    plan.estimatedPeakMemoryBytes = static_cast<std::uint64_t>(peak);
+    if (s.limits.maxMemoryBytes != 0 && plan.estimatedPeakMemoryBytes > s.limits.maxMemoryBytes)
+        err(plan, "plan.memory", "The estimated peak memory (" + std::to_string(plan.estimatedPeakMemoryBytes) + " bytes) exceeds the limit.");
+
+    // 7. advisory warnings
+    if (s.bitDepth == TiffBitDepth::Bits1 && s.compositeAntialias == Antialias::On && s.separationAntialias == Antialias::On)
+        warn(plan, "threshold.antialias", "Thresholding antialiased data makes edge pixels depend on band seams; banded 1-bit output is evaluated separately and may differ from a full-page render.");
+    if (s.color.embedding == IccEmbeddingPolicy::EmbedIfValidated)
+        warn(plan, "color.embed_unavailable", "ICC embedding requires a validated profile and redistribution terms (decision D10); nothing is embedded in Phase 8.1.");
+    return plan;
+}
+
+std::string ExportPlan::describe() const {
+    std::ostringstream o;
+    o << "source " << source.path << " sha256=" << source.sha256 << " size=" << source.sizeBytes << " gen=" << source.generation
+      << " rev=" << source.previewRevision << "\n";
+    o << "scope " << requestedScope << " pages=" << pages.size() << "\n";
+    for (auto& p : pages)
+        o << "page " << p.pageIndex << " box=" << toString(p.box.actual) << (p.box.fellBack ? "(fallback)" : "") << " rot=" << p.box.rotation
+          << " pt=" << p.box.widthPt << "x" << p.box.heightPt << " px=" << p.raster.widthPx << "x" << p.raster.heightPx
+          << (p.box.requiresAdjustedCropBox ? " adjusted" : "") << "\n";
+    for (auto& e : inventory.inks) {
+        o << "ink " << e.ink.name << " [" << toString(e.ink.category) << "]";
+        for (auto pr : e.presence) o << " " << toString(pr);
+        o << "\n";
+    }
+    for (auto& n : compositeFolded) o << "fold " << n << "\n";
+    for (auto& n : compositeOmitted) o << "omit " << n << "\n";
+    for (auto& f : files) {
+        o << "file " << f.fileName << " container=" << (f.container == TiffContainer::BigTiff ? "BigTIFF" : "Classic")
+          << " payload=" << f.uncompressedPayloadBytes << " bound=" << f.outputBound.bytes << (f.outputBound.proven ? "(proven)" : "(heuristic)") << " planes=";
+        for (auto& pl : f.planes) o << pl.pageIndex << ":" << pl.inkIndex << (pl.blank ? "b" : "") << " ";
+        o << "\n";
+    }
+    o << "band rows=" << bandRows << " overlap=" << overlapRows << " comps=" << renderedComponents << " bytes=" << bandBytes
+      << " peak_est=" << estimatedPeakMemoryBytes << "\n";
+    o << "disk bytes=" << tempDisk.bytes << (tempDisk.proven ? "(proven)" : "(heuristic)") << " uncompressed=" << uncompressedTotalBytes << "\n";
+    for (auto& i : issues) o << (i.severity == IssueSeverity::Error ? "ERROR " : "WARN ") << i.code << ": " << i.message << "\n";
+    return o.str();
+}
+
+}  // namespace pdffix::pexport

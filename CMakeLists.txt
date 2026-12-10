@@ -84,6 +84,16 @@ add_library(pdffix_core STATIC
     core/ImageMetadataReader.cpp
     core/MupdfContext.cpp
     core/ImageInventory.cpp
+    core/export/ExportTypes.cpp
+    core/export/ExportValidation.cpp
+    core/export/ExportGeometry.cpp
+    core/export/ExportInk.cpp
+    core/export/ExportPlanner.cpp
+    core/export/Sha256.cpp
+    core/export/ExportFileOps.cpp
+    core/export/ExportOutputTransaction.cpp
+    core/export/ExportSource.cpp
+    core/export/ExportJob.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
@@ -114,6 +124,13 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+
+    # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
+    foreach(_t export_geometry_test export_planner_test export_job_test)
+        add_executable(${_t} core/tests/${_t}.cpp)
+        target_link_libraries(${_t} PRIVATE pdffix_core)
+        add_test(NAME ${_t} COMMAND ${_t})
+    endforeach()
 
     # Pixel-exact guard for the plate compositor (see core/tests/render_golden_test.cpp).
     add_executable(render_golden_test core/tests/render_golden_test.cpp)
