@@ -1071,6 +1071,33 @@ static void testIccImageFixture() {
     CHECK(findCode(findings, "rgb-image")->objectIds == std::vector<int>({0, 2}));
     CHECK(findCode(findings, "low-res-image-bitmap")->objectIds == std::vector<int>({4}));
 
+    // Verify ICC-tagged image separation (missing /OutputIntents falls back to CMYK SWOP;
+    // RGB/CMYK ICC images are colour-managed into all 4 process planes including Cyan > 0.1%).
+    PageSeparation iccSep;
+    CHECK(engine.extractPage(0, 800, &iccSep, &error));
+    CHECK(iccSep.planes.size() == 4);
+    if (iccSep.planes.size() == 4) {
+        CHECK(iccSep.planes[0].kind == kInkCyan && !iccSep.planes[0].pixels.empty());
+        CHECK(iccSep.planes[1].kind == kInkMagenta && !iccSep.planes[1].pixels.empty());
+        CHECK(iccSep.planes[2].kind == kInkYellow && !iccSep.planes[2].pixels.empty());
+        CHECK(iccSep.planes[3].kind == kInkBlack && !iccSep.planes[3].pixels.empty());
+        CHECK(iccSep.planes[0].coveragePercent > 0.1f && iccSep.planes[0].coveragePercent < 2.0f);
+        CHECK(iccSep.planes[1].coveragePercent > 1.0f);
+        CHECK(iccSep.planes[2].coveragePercent > 1.0f);
+        CHECK(iccSep.planes[3].coveragePercent > 1.0f);
+    }
+
+    // Verify DeviceCMYK + spot separation remains intact (not altered by ICC display fix).
+    PdfSeparationEngine cmykEngine;
+    CHECK(cmykEngine.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/cmyk_spot_test.pdf", &error));
+    PageSeparation cmykSep;
+    CHECK(cmykEngine.extractPage(0, 800, &cmykSep, &error));
+    CHECK(cmykSep.planes.size() >= 5);
+    if (cmykSep.planes.size() >= 5) {
+        CHECK(cmykSep.planes[0].kind == kInkCyan && cmykSep.planes[0].coveragePercent > 1.0f);
+        CHECK(cmykSep.planes[4].kind == kInkSpot && cmykSep.planes[4].coveragePercent > 0.1f);
+    }
+
     PdfSeparationEngine dieline;
     CHECK(dieline.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/diecut_overprint.pdf", &error));
     PageObjects spotObjects;
