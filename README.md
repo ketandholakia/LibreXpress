@@ -118,6 +118,13 @@ boxes verified before it becomes available. Content streams are not edited.
 Not in this version: replacing with a spot color, per-object replace, the high-resolution region
 re-render.
 
+Image inspection (Phase 7): the **Images** dock (`Ctrl+Shift+5`, shown in the **Inspect** workspace)
+provides asynchronous current-page and all-pages image inventory with resource metadata (dimensions,
+colour space, filter chains, masks, declared/estimated sizes), worst-direction effective PPI,
+numeric sorting/filtering, bidirectional canvas selection with 4-corner parallelogram highlights,
+resource reuse navigation (`<` / `>`), Reveal/Zoom, and Before/After/Live Preview routing. See
+`docs/prepress/PHASE7_NOTES.md` and `docs/USER_GUIDE.md`.
+
 Document-wide fix-ups (Phase 3): the **Fix-ups** tab offers opt-in hairline thickening,
 100% K text overprint, technical die-line overprint, and exact spot-name mappings
 (`source = destination`, one per line). **Preview all pages** counts candidate and skipped
