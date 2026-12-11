@@ -1,0 +1,34 @@
+﻿
+=== a4_300_cmyk ===
+RESULT terminal=Completed code= strategy=FullPage dpi=300 comp=lzw mode=cmyk files=1 pages=1 px=2481x3508 bands=1 bandRowsPlan=3508 peakBandMiB=33.2 estPeakMiB=231.4 (raw=33.2 inter=82.4 cache=64.0 enc=2.5 ver=1.2 base=48.0) peakWorkingSetMiB=89.1 renderMs=110 writeMs=288 verifyMs=159 totalMs=408 wallMs=587 fileBytes=3908446 adjustedPdfBytes=0 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE C:\Users\Ketan\AppData\Local\Temp\lx82a_perf2\out_a4_300_cmyk\probe.tif
+=== a4_600_cmyk ===
+RESULT terminal=Completed code= strategy=FullPage dpi=600 comp=lzw mode=cmyk files=1 pages=1 px=4961x7016 bands=1 bandRowsPlan=7016 peakBandMiB=132.8 estPeakMiB=530.1 (raw=132.8 inter=281.6 cache=64.0 enc=2.5 ver=1.2 base=48.0) peakWorkingSetMiB=329.7 renderMs=400 writeMs=1110 verifyMs=600 totalMs=1529 wallMs=2143 fileBytes=13012894 adjustedPdfBytes=0 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE C:\Users\Ketan\AppData\Local\Temp\lx82a_perf2\out_a4_600_cmyk\probe.tif
+=== a4_600_rgb ===
+RESULT terminal=Completed code= strategy=FullPage dpi=600 comp=lzw mode=rgb files=1 pages=1 px=4961x7016 bands=1 bandRowsPlan=7016 peakBandMiB=99.6 estPeakMiB=496.9 (raw=99.6 inter=281.6 cache=64.0 enc=2.5 ver=1.2 base=48.0) peakWorkingSetMiB=407.9 renderMs=892 writeMs=840 verifyMs=461 totalMs=1743 wallMs=2218 fileBytes=10181020 adjustedPdfBytes=0 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+FILE C:\Users\Ketan\AppData\Local\Temp\lx82a_perf2\out_a4_600_rgb\probe.tif
+=== a4_600_gray ===
+RESULT terminal=Completed code= strategy=FullPage dpi=600 comp=lzw mode=gray files=1 pages=1 px=4961x7016 bands=1 bandRowsPlan=7016 peakBandMiB=33.2 estPeakMiB=430.5 (raw=33.2 inter=281.6 cache=64.0 enc=2.5 ver=1.2 base=48.0) peakWorkingSetMiB=341.4 renderMs=522 writeMs=255 verifyMs=142 totalMs=784 wallMs=939 fileBytes=993124 adjustedPdfBytes=0 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+FILE C:\Users\Ketan\AppData\Local\Temp\lx82a_perf2\out_a4_600_gray\probe.tif
+=== a4_1200_cmyk ===
+RESULT terminal=Completed code= strategy=FullPage dpi=1200 comp=lzw mode=cmyk files=1 pages=1 px=9922x14032 bands=1 bandRowsPlan=14032 peakBandMiB=531.1 estPeakMiB=1725.1 (raw=531.1 inter=1078.2 cache=64.0 enc=2.5 ver=1.2 base=48.0) peakWorkingSetMiB=1292.4 renderMs=1580 writeMs=4433 verifyMs=2359 totalMs=6071 wallMs=8444 fileBytes=42465056 adjustedPdfBytes=0 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE C:\Users\Ketan\AppData\Local\Temp\lx82a_perf2\out_a4_1200_cmyk\probe.tif
+=== mixed_300_cmyk ===
+RESULT terminal=Completed code= strategy=FullPage dpi=300 comp=lzw mode=cmyk files=1 pages=3 px=2481x3508 bands=3 bandRowsPlan=9934 peakBandMiB=532.2 estPeakMiB=1728.4 (raw=532.2 inter=1080.4 cache=64.0 enc=2.6 ver=1.2 base=48.0) peakWorkingSetMiB=1295.4 renderMs=1820 writeMs=5209 verifyMs=2874 totalMs=7087 wallMs=9981 fileBytes=48640616 adjustedPdfBytes=0 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 2: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 3: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE C:\Users\Ketan\AppData\Local\Temp\lx82a_perf2\out_mixed_300_cmyk\probe.tif
+=== python_tiff_check_a4_600_cmyk ===
+
+pass=0 fail=0

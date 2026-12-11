@@ -1,6 +1,6 @@
 # Phase 8 — Professional Print Export (EPS, PostScript, TIFF): Feasibility and Plan
 
-Status: **Revision 2 - planning + Stage 8.0 feasibility only. No production export code exists.** Written 2026-12-10 on branch
+Status: **Revision 5 - Phase 8.2 composite TIFF implementation under verification.** Written 2026-12-10, updated 2026-12-11 on branch
 `phase8-print-export` (worktree `D:\ketan\github\pdffix_export`), created from verified main
 `60862ce5d03df3cbc061fe5349f06e6e8db1b055`.
 
@@ -153,6 +153,16 @@ Details and rationale are in `PHASE8_EXPORT_ARCHITECTURE.md`.
 - Publication is **not atomic for multiple files**. The commit point is the success of the last rename; before it everything is rolled back, after it nothing published is ever deleted.
 - Cancellation is token based; no `fz_cookie` is written from another thread. A cancel after the commit point yields `Completed` with `cancelTooLate`.
 - The planner reports exact payload bytes and a size bound that is marked *proven* (None, PackBits, Deflate, LZW) or *heuristic* (CCITT G4); BigTIFF is chosen from the proven bound.
+
+## Revision 5 (2026-12-11): Phase 8.2 implementation and fidelity gate
+
+Revision 5 supersedes the historical status lines and the libtiff signature status above. Phase 8.2 now has a Qt-free MuPDF rasterizer, a statically linked libtiff 4.7.2 writer, an ICC validator, and a composite TIFF backend connected to the Phase 8.1 job and output transaction. Classic TIFF, BigTIFF, multi-page files, CMYK, direct RGB, gray, None/LZW/Deflate/PackBits, selected page boxes and output-axis mirroring are implemented. Process/spot plates, thresholded 1-bit TIFF, the Qt dialog and EPS/PS remain outside this stage.
+
+The libtiff archive checksum and detached signature have been verified against the pinned signer fingerprint. The key is attributed to the libtiff maintainer by independent public services; there is no out-of-band project fingerprint or web-of-trust path. The exact status and reproducible build are in `PHASE8_2_DEPENDENCIES.md`. The built-in Artifex ICC redistribution decision and production RIP interoperability remain open.
+
+**Composite banding is not yet accepted.** The current Phase 8.2 comparison shows exact flat process, spot and overprint samples, but hairline edges differ by up to 11/255 and banded interpolated/rotated images by up to 185/255 against a full-page render. The provisional 2/255 continuous-tone limit is not met for those image cases. Three isolated MuPDF tuning probes (disable prescaling, decode full source image, use local band coordinates) did not improve the result and were reverted. No result may be described as a Phase 8.2 fidelity pass on the strength of the CTest count alone; the band measurements are a separate acceptance gate. The next action is to establish a bounded rendering path that meets the tolerance or refuse affected exports with a clear error. Until then, **Phase 8.3 is NO-GO**.
+
+The implementation notes and test evidence are in `PHASE8_2_NOTES.md` and `spikes/evidence/phase8_2/`. This revision does not change the Phase 8.5 colour-preservation gate for vector EPS/PS.
 
 ## 0. Baseline
 
@@ -717,7 +727,7 @@ with single-page and bounding-box rules.
 |---|---|---|
 | **8.0** Feasibility spikes | (a) libtiff build + zlib-from-MuPDF link test; (b) banded separation render = full render (AA on/off); (c) CropBox clipping with BleedBox export; (d) UserUnit/rotation via `fz_bound_page_box`; (e) Ghostscript ps2write/eps2write on all fixtures: vector kept, spots, overprint, transparency, bounding boxes, language level flags; (f) MuPDF built-in ICC profile terms. Evidence in `spikes/evidence/phase8/`. | Every [T] item above is confirmed or the plan is amended; owner decisions D1–D10 answered |
 | **8.1** Model, geometry, job framework | `ExportTypes`, `ExportGeometry`, `ExportJob` skeleton with temporary/verify/publish/cleanup, `export_geometry_test` | 25 + 1 CTest, 23/23 goldens |
-| **8.2** Composite TIFF | `ExportRasterizer` (banded), `TiffWriter`; CMYK, then gray, then RGB; LZW/Deflate/PackBits/None; ICC embedding | `tiff_export_test` composite part |
+| **8.2** Composite TIFF | `ExportRasterizer` (adaptive `FullPage` / `VerifiedBanded` in 8.2A), `TiffWriter`; CMYK, then gray, then RGB; LZW/Deflate/PackBits/None; ICC embedding | `tiff_composite_export_test` strict fidelity + 29/29 CTest |
 | **8.3** Separation TIFF | Process, spot, technical plates; ink selection; layouts; polarity; optional 1-bit threshold + G4 | `tiff_export_test` separations; `export_job_test` |
 | **8.4** Dialog + controller (TIFF) | `ExportForPrintDialog`, `ExportController`, File › Export menu, Original / After source, progress, cancel | `export_dialog_test`; manual desktop check |
 | **8.5** *(Revision 4: colour-preservation investigation; implementation ON HOLD)* Ghostscript backend + PostScript | Investigate alternative Ghostscript configurations and Poppler `pdftops` against the 8.0 fixtures; only then, if the owner authorises, `GhostscriptRunner`, multi-page PS, DSC, LL2/3 | Investigation report; `ps_export_test` PS part only after authorisation |

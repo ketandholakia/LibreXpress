@@ -1,0 +1,9 @@
+# libtiff 4.7.2 production dependency evidence
+
+* Official release archive used: `tiff-4.7.2.tar.gz` from `download.osgeo.org/libtiff/`, 4,083,368 bytes.
+* SHA-256: `672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a` (recomputed and pinned in `scripts/provision_libtiff.bat` and `CMakeLists.txt`). A matching checksum is an integrity check, not signer authentication.
+* Detached PGP signature: `VALIDSIG`; signer fingerprint `B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D` (Even Rouault). The key identity was cross-checked against the maintainer's GitHub key and the libtiff GitLab release-tag attribution. No web-of-trust path or out-of-band project-published fingerprint was available. The signer claim is therefore bounded by those independent public attributions.
+* Negative provisioning tests: an altered archive exited 3 before extraction; an altered signature exited 4 before build. `libtiff_provision_run.log` records the positive build; the installed `PROVENANCE.txt` is copied to `libtiff_PROVENANCE_stamp.txt`.
+* Static MSVC x64 `/MD` build: LZW, PackBits and zlib codecs enabled; CCITT, JPEG, JBIG, LERC, LZMA, ZSTD, WebP, libdeflate, old JPEG, ThunderScan, NeXT and LogLuv disabled. libtiff's undefined `deflate*`/`inflate*` references resolve against MuPDF's `libthirdparty.lib`. It defines zero zlib symbols itself (`libtiff_symbol_audit.txt`).
+* Licence: upstream `LICENSE.md` gives the Sam Leffler / Silicon Graphics permission and warranty text plus the Berkeley-derived `tif_lzw.c` notice. Both are reproduced in `THIRD_PARTY_NOTICES.md`. See `docs/prepress/PHASE8_2_DEPENDENCIES.md` for the build and redistribution details.
+* CMake requires the installed provenance stamp and matching version/checksum before linking; a fresh checkout never silently downloads a dependency. `PDFFIX_PHASE8_LIBTIFF_ROOT` is a separate Phase 8.0 spike variable and must remain unset in production gate builds.

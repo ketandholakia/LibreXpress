@@ -1,0 +1,8 @@
+cmyk_lzw_big_probe.tif page=1 big=True 4961x7016 bps=8 spp=4 comp=5 photo=5 pred=1 inkset=1 strips=540 res=600.0/600.0 unit=2 decoded=139225504 sha256=98427ac919c081f4ce9d8969219c2258cea80f3d7ebd681411b8339999c3c34b
+  cyan block @ (30,30) pt  = (255, 0, 0, 0)  magenta @ (208,30) = (0, 255, 0, 0)  paper @ (580,830) = (0, 0, 0, 0)
+cmyk_deflatep_big_probe.tif page=1 big=True 4961x7016 bps=8 spp=4 comp=8 photo=5 pred=2 inkset=1 strips=540 res=600.0/600.0 unit=2 decoded=139225504 sha256=98427ac919c081f4ce9d8969219c2258cea80f3d7ebd681411b8339999c3c34b
+  cyan block @ (30,30) pt  = (255, 0, 0, 0)  magenta @ (208,30) = (0, 255, 0, 0)  paper @ (580,830) = (0, 0, 0, 0)
+mixed_300_multipage_probe.tif page=1 big=False 2481x3508 bps=8 spp=4 comp=5 photo=5 pred=1 inkset=1 strips=135 res=300.0/300.0 unit=2 decoded=34813392 sha256=61946aa7b75d4b9a30f37fbae2ae9407bc79625ce33d432b8d2f81d2c1b5d8fd
+  cyan block @ (30,30) pt  = (255, 0, 0, 0)  magenta @ (208,30) = (0, 255, 0, 0)  paper @ (580,830) = (0, 0, 0, 0)
+mixed_300_multipage_probe.tif page=2 big=False 4961x3508 bps=8 spp=4 comp=5 photo=5 pred=1 inkset=1 strips=270 res=300.0/300.0 unit=2 decoded=69612752 sha256=f6126b35ce2915080f243270afb7f165640d69043212c26ab09a64bd33d22052
+mixed_300_multipage_probe.tif page=3 big=False 14044x9934 bps=8 spp=4 comp=5 photo=5 pred=1 inkset=1 strips=2484 res=300.0/300.0 unit=2 decoded=558052384 sha256=55d9b8996ac8c9bf1ff34567917086905b654a6a99f61ca8e3ab93807b6e928c
