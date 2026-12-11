@@ -1,6 +1,6 @@
 # Phase 8.2 composite TIFF implementation and acceptance notes
 
-Status: **Phase 8.2A fidelity, resource estimation, and unsafe-publication corrections implemented and verified (2026-12-11); ready for owner review and fresh-checkout gate.** See `PHASE8_2A_RENDERING_FIDELITY_REPORT.md` for full Phase 8.2A measurements. Phase 8.3 remains unauthorized until owner sign-off. Worktree `D:\ketan\github\pdffix_export`, branch `phase8-print-export`, starting commit `1790d2b`; Phase 8.2 commits `f30a919`, `f2a4fb2`, `cd6bcb5`, `2a64657`.
+Status: **Phase 8.2A fidelity, resource estimation, unsafe-publication, and fresh-checkout verification complete (2026-12-11); ready for owner review.** See `PHASE8_2A_RENDERING_FIDELITY_REPORT.md` for full Phase 8.2A measurements. Phase 8.3 remains unauthorized until owner sign-off. Worktree `D:\ketan\github\pdffix_export`, branch `phase8-print-export`, starting commit `1790d2b`; Phase 8.2 commits `f30a919`, `f2a4fb2`, `cd6bcb5`, `2a64657`; Phase 8.2A commits `e28d11e`, `b8f0c88`, `8b6e29e`, `c0f6668` (plus fresh-checkout closure).
 
 ## 1. Phase 8.1 closure and dependency
 
@@ -59,10 +59,10 @@ The separate pure-Python TIFF decoder also fully decoded a 600 dpi LZW BigTIFF, 
 
 ## 7. Verification status and recommendation
 
-In Phase 8.2A, the full Release CTest suite passed **29/29 targets** (`spikes/evidence/phase8_2a/ctest_release.log`, 147.46 s), including `tiff_composite_export_test` (**6,539 checks, 0 failed**), `render_golden_test` (23/23 cases; `render_hashes.txt` SHA-256 `8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C` unchanged), and `validate_tiff_suite.py` (**21/21 checks passed**).
+In Phase 8.2A, the full Release CTest suite passed **29/29 targets** (`spikes/evidence/phase8_2a/ctest_release.log`, 147.46 s), including `tiff_composite_export_test` (**6,539 checks, 0 failed**), `render_golden_test` (23/23 cases; `render_hashes.txt` SHA-256 `8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C` unchanged), `validate_tiff_suite.py` (**21/21 checks passed**), and fresh-checkout verification of `c0f6668` (**29/29 CTest**, **23/23 goldens**, **21/21 TIFF validation**).
 
-Real RIP, CorelDRAW and other prepress interoperability testing, genuine disk-full testing, ICC redistribution, libtiff signer-key out-of-band confirmation, and fresh-checkout verification of the Phase 8.2A commits remain pending. Vector EPS/PS remains on hold due the Phase 8.0 colour-loss findings; raster EPS/PS has its own future feasibility gate.
+Real RIP, CorelDRAW and other prepress interoperability testing, genuine disk-full testing, ICC redistribution, and libtiff signer-key out-of-band confirmation remain pending. Vector EPS/PS remains on hold due the Phase 8.0 colour-loss findings; raster EPS/PS has its own future feasibility gate.
 
-**Recommendation for Phase 8.3: GO (conditional on fresh-checkout verification and owner review).**
+**Recommendation for Phase 8.3: GO (conditional on owner review).**
 
 Suggested updates for the protected `pdffix_desktop` worktree (not applied): set the checklist's Phase 8 roadmap line to "Composite TIFF implementation under fidelity verification; Phase 8.3 not started" and leave all production-export feature checkboxes unticked until the band gate is met. Add the same status and the image-band mismatch to `DEVELOPMENT_PLAN.md`; keep `README.md` aligned. No checklist items were changed in that worktree during this stage.
