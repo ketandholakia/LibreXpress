@@ -306,11 +306,23 @@ void testWriterIccAndErrors() {
         TiffFileSpec spec; spec.container = TiffContainer::Auto; spec.colorMode = TiffColorMode::Gray; spec.samplesPerPixel = 1;
         CHECK(!w->begin(join(sb.dest, "s2.tif"), spec).isOk());     // unresolved container
         spec.container = TiffContainer::Classic; spec.compression = TiffCompression::CcittG4;
-        CHECK(!w->begin(join(sb.dest, "s3.tif"), spec).isOk());     // G4 unavailable in 8.2
+        CHECK(!w->begin(join(sb.dest, "s3.tif"), spec).isOk());     // G4 with 8-bit samples: bit-depth mismatch
         spec.compression = TiffCompression::None; spec.samplesPerPixel = 2;
         CHECK(!w->begin(join(sb.dest, "s4.tif"), spec).isOk());     // spp mismatch
         spec.colorMode = TiffColorMode::Plates; spec.samplesPerPixel = 1;
-        CHECK(!w->begin(join(sb.dest, "s5.tif"), spec).isOk());     // plates are 8.3
+        CHECK(w->begin(join(sb.dest, "s5.tif"), spec).isOk());      // 8-bit plates are Phase 8.3 and write like gray
+        TiffPageSpec ps5; ps5.widthPx = 4; ps5.heightPx = 4; ps5.inkName = "PANTONE 485 C";
+        CHECK(w->beginPage(ps5).isOk());
+        tt::Bytes pl(4 * 4, 0);
+        CHECK(w->writeRows(pl.data(), 4, 4).isOk());
+        CHECK(w->endPage().isOk());
+        CHECK(w->finish().isOk());
+        TiffReadback rb5;
+        CHECK(readTiffBack(join(sb.dest, "s5.tif"), &rb5, CancellationToken()).isOk());
+        CHECK(rb5.pages.size() == 1 && rb5.pages[0].description == "Ink: PANTONE 485 C");
+        TiffFileSpec b1; b1.container = TiffContainer::Classic; b1.colorMode = TiffColorMode::Gray; b1.samplesPerPixel = 1;
+        b1.compression = TiffCompression::LzwPredictor; b1.bitsPerSample = 1;
+        CHECK(!makeTiffWriter()->begin(join(sb.dest, "s6.tif"), b1).isOk());  // predictor is 8-bit only
         TiffFileSpec ok; ok.container = TiffContainer::Classic; ok.colorMode = TiffColorMode::Gray; ok.samplesPerPixel = 1; ok.compression = TiffCompression::None;
         CHECK(!w->beginPage(TiffPageSpec{}).isOk());                // before begin
     }
@@ -891,8 +903,8 @@ void testRenderPolicies() {
         CHECK_MSG(e.r.res.error.code == code, std::string(what) + ": " + e.r.res.error.code);
         CHECK_MSG(listTifs(e.dest).empty(), what);
     };
-    refused("plates", "backend.unsupported.plates", [](ExportSettings& s) { s.colorMode = TiffColorMode::Plates; s.layout = TiffLayout::FilePerInk; });
-    refused("1-bit", "backend.unsupported.one_bit", [](ExportSettings& s) { s.colorMode = TiffColorMode::Gray; s.bitDepth = TiffBitDepth::Bits1; s.compression = TiffCompression::None; });
+    // plates and 1-bit are Phase 8.3 output modes with their own suite (tiff_separation_export_test); the refusals that
+    // remain are composite-colour policies
     refused("negative composite", "backend.unsupported.negative_composite", [](ExportSettings& s) { s.polarity = Polarity::Negative; });
     refused("rgb proof", "backend.unsupported.rgb_proof", [](ExportSettings& s) { s.colorMode = TiffColorMode::CompositeRgb; s.color.rgb = RgbDerivation::ProofFromCmyk; });
     refused("perceptual intent", "backend.unsupported.intent_override", [](ExportSettings& s) { s.color.intent = RenderingIntent::Perceptual; });
@@ -901,8 +913,10 @@ void testRenderPolicies() {
     {
         ExportSettings s; s.colorMode = TiffColorMode::CompositeCmyk;
         CHECK(checkBackendCapabilities(s).empty());
-        s.compression = TiffCompression::CcittG4; s.colorMode = TiffColorMode::Gray; s.bitDepth = TiffBitDepth::Bits1;
+        s.compression = TiffCompression::CcittG4; s.colorMode = TiffColorMode::Gray;  // G4 with 8-bit gray stays a capability error
         CHECK(hasIssue(checkBackendCapabilities(s), "unsupported.ccitt"));
+        s.bitDepth = TiffBitDepth::Bits1;
+        CHECK(checkBackendCapabilities(s).empty());  // G4 + 1-bit is the Phase 8.3 default pairing
     }
     // a non-PDF / damaged source is a clean failure
     {

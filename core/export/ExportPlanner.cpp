@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "export/ExportFileOps.h"  // samePathCaseInsensitive
+#include "export/ExportManifest.h"
 #include "export/ExportValidation.h"
 
 namespace pdffix::pexport {
@@ -158,6 +159,26 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
         err(plan, "ink.inventory_unavailable", "Plate export needs an ink inventory of the document; none was supplied.");
         return plan;
     }
+    if (plates) {
+        // Phase 8.3 identity gates. Unknown PRESENCE stays a warning (the 8.1 rule: never skipped silently; plate pixels
+        // are still rendered faithfully from MuPDF's own separation metadata). Broken IDENTITY or content is a refusal:
+        // damaged measurement, colorants MuPDF folds into the process plates, and names that cannot be preserved.
+        for (int pg : pages) {
+            const PageInkReport* r = nullptr;
+            for (const auto& rr : facts.pageInks) if (rr.pageIndex == pg) { r = &rr; break; }
+            if (r && r->measurementErrors > 0)
+                err(plan, "ink.measurement_errors", "Page " + std::to_string(pg + 1) + ": MuPDF reported " + std::to_string(r->measurementErrors) +
+                        " content-affecting error(s) while measuring ink coverage; the page content is damaged and is not exported.");
+            if (r)
+                for (const auto& issue : r->issues) {
+                    if (issue.code == "ink.folded_by_renderer" || issue.code == "ink.name_too_long")
+                        err(plan, issue.code.c_str(), issue.message);
+                    else
+                        warn(plan, issue.code.c_str(), issue.message);
+                }
+        }
+        if (hasErrors(plan.issues)) return plan;
+    }
     bool anyUnavailable = false;
     for (const auto& e : plan.inventory.inks)
         for (auto p : e.presence)
@@ -206,7 +227,17 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
     struct Draft { std::string stem; std::vector<PlannedPlane> planes; };
     std::vector<Draft> drafts;
     auto pageName = [&](int pg) { return "_p" + pad(pg + 1, pageNumWidth); };
-    auto inkName = [&](const InkIdentity& i) { return "_" + sanitizeFileComponent(i.name, 40); };
+    // Process inks always get their one-letter printing convention; spot/technical inks keep their (sanitised) name.
+    auto inkName = [&](const InkIdentity& i) {
+        switch (i.channel) {
+            case ProcessChannel::Cyan: return std::string("_C");
+            case ProcessChannel::Magenta: return std::string("_M");
+            case ProcessChannel::Yellow: return std::string("_Y");
+            case ProcessChannel::Black: return std::string("_K");
+            case ProcessChannel::None: break;
+        }
+        return "_" + sanitizeFileComponent(i.name, 40);
+    };
 
     if (!plates) {
         if (s.layout == TiffLayout::SingleFile) {
@@ -248,6 +279,8 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
     std::vector<std::string> stems;
     for (auto& d : drafts) stems.push_back(d.stem);
     makeUniqueCaseInsensitive(&stems);
+
+    if (plates) plan.manifestFileName = manifestFileNameFor(base);
 
     std::string folder = s.destination.folder;
     while (folder.size() > 3 && (folder.back() == '\\' || folder.back() == '/')) folder.pop_back();
@@ -333,11 +366,22 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
     std::uint32_t maxW = 0, maxH = 0;
     for (auto& p : plan.pages) { maxW = std::max(maxW, p.raster.widthPx); maxH = std::max(maxH, p.raster.heightPx); }
     int comps = 4;
-    if (!plates) comps = s.colorMode == TiffColorMode::CompositeRgb ? 3 : (s.colorMode == TiffColorMode::Gray ? 1 : 4);
-    else for (const auto& i : plan.outputInks) if (!i.isProcess()) {
-        bool inDoc = false;
-        for (const auto& e : plan.inventory.inks) if (e.ink.sameInk(i)) inDoc = true;
-        if (inDoc) ++comps;
+    if (!plates) {
+        comps = s.colorMode == TiffColorMode::CompositeRgb ? 3 : (s.colorMode == TiffColorMode::Gray ? 1 : 4);
+    } else {
+        // The rendered pixmap carries 4 + EVERY separation the page declares (all spots render as planes; the selection
+        // is applied afterwards, by channel), so the band memory must count declared separations, not selected ones.
+        int maxSeps = 0;
+        for (int pg : pages) {
+            const PageInkReport* r = nullptr;
+            for (const auto& rr : facts.pageInks) if (rr.pageIndex == pg) { r = &rr; break; }
+            int seps = 0;
+            if (r)
+                for (const auto& pi : r->inks)
+                    if (!pi.ink.isProcess()) ++seps;  // count by identity; origin is informational
+            maxSeps = std::max(maxSeps, seps);
+        }
+        comps = 4 + maxSeps;
     }
     plan.renderedComponents = comps;
     std::uint64_t bytesPerRow = 0;
@@ -361,7 +405,12 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
         if (!checkedAdd(interBase, kDisplayListAllowance, &m.intermediateAllocBytes)) return false;
         m.mupdfCacheBytes = s.limits.mupdfStoreBytes;
         const std::uint64_t stripBytes = std::max<std::uint64_t>(kStripTargetBytes, bytesPerRow);
-        m.encoderBufferBytes = stripBytes * 2 + bytesPerRow + (2ULL << 20);  // strip + row flip + LZW/Deflate state
+        // Plate export streams one rendered band into several open TIFF writers at once (one per output file, bounded by
+        // maxOpenWriters); each writer owns its strip buffer plus compression state.
+        const int maxOpenWriters = s.limits.maxOpenWriters > 0 ? s.limits.maxOpenWriters : 1;
+        const int nWriters = std::clamp<int>(static_cast<int>(drafts.size()), 1, maxOpenWriters);
+        m.encoderBufferBytes = stripBytes * 2 + bytesPerRow + (2ULL << 20) +                 // strip + row flip + LZW/Deflate state
+                              static_cast<std::uint64_t>(nWriters) * (stripBytes + (64ULL << 10));
         m.verificationBufferBytes = stripBytes + (1ULL << 20);
         m.baselineProcessBytes = 48ULL << 20;  // executable, DLLs, PDF handles
         std::uint64_t sum = 0;
@@ -433,6 +482,12 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
                 err(plan, "plan.memory", "Neither full-page nor banded rendering fits the memory limit (" + std::to_string(memLimit) + " bytes).");
         }
     }
+    // Phase 8.3: thresholded output has no partial tolerance. A banded 1-bit render equals a full-page 1-bit render only
+    // for flat fills, and binary output has no 2/255 slack to fall back on, so 1-bit output requires full-page rendering.
+    if (s.bitDepth == TiffBitDepth::Bits1 && plan.selectedStrategy == RenderStrategy::VerifiedBanded)
+        err(plan, "plan.banded_one_bit",
+            "1-bit output needs a single full-page render per page: band seams can flip individual binary pixels in ways the "
+            "8-bit tolerance does not cover. Raise the memory limit (or the band budget) so full-page rendering fits.");
 
     // 7. advisory warnings
     if (s.bitDepth == TiffBitDepth::Bits1 && s.compositeAntialias == Antialias::On && s.separationAntialias == Antialias::On)

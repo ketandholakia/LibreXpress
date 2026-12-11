@@ -73,6 +73,7 @@ struct ExportPlan {
     std::vector<std::string> compositeFolded;   // names folded into composite (informational)
     std::vector<std::string> compositeOmitted;  // names left out of composite
     std::vector<PlannedFile> files;
+    std::string manifestFileName;          // plates: "<base>_manifest.json", published with the files ("" otherwise)
 
     // resources
     RenderStrategy requestedStrategy = RenderStrategy::Automatic;

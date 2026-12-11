@@ -163,6 +163,7 @@ struct ExportLimits {
     std::uint64_t classicTiffLimitBytes = 3584ULL << 20;  // 3.5 GiB: classic TIFF stays below its 4 GiB offset ceiling
     int maxPages = 100000;
     int maxOutputFiles = 4096;
+    int maxOpenWriters = 256;                     // Phase 8.3: bound on TIFF writers (files) open at the same time
     int overlapMarginPx = 16;                     // plan F1: text-seam margin
     double bandPeakFactor = 4.0;                  // legacy estimate multiplier; see MemoryBreakdown in ExportPlanner.h
 };
@@ -217,27 +218,52 @@ bool hasIssue(const std::vector<ExportIssue>& v, const std::string& code);
 
 // ---- helpers (pure) ---------------------------------------------------------------------------------------------
 const char* toString(ExportFormat);
+const char* toString(SourceKind);
 const char* toString(PageBoxKind);
+const char* toString(TiffColorMode);
+const char* toString(TiffBitDepth);
 const char* toString(TiffCompression);
+const char* toString(TiffContainer);
+const char* toString(TiffLayout);
+const char* toString(Photometric);
+const char* toString(Polarity);
 const char* toString(InkCategory);
+const char* toString(InkSelectionMode);
+const char* toString(MissingInkPolicy);
 const char* toString(RenderStrategy);
+const char* toString(IccConversionPolicy);
 
 /** Number of samples per pixel written for a colour mode (Plates and Gray = 1). */
 int samplesPerPixel(TiffColorMode);
 
+// ---- plate output transform (Phase 8.3) --------------------------------------------------------------------------
+// Canonical coverage is the rendered ink amount: 0 = no ink, 255 = solid ink. The transform to stored TIFF data is a
+// FIXED ORDER of independent steps; each step is one pure function below and nothing else may combine them:
+//   1. output coverage    = outputCoverageFor(coverage, polarity)          Negative inverts, Positive keeps
+//   2. 8-bit stored sample = storedSampleForOutputCoverage(outputCoverage, photometric)
+//      1-bit decision      = outputCoverageIsInk(outputCoverage, thresholdPercent), then
+//          stored bit      = storedBitForInk(decision, photometric)
+// Negation therefore acts on the coverage BEFORE the threshold comparison, never on the final bit. Mirroring is a
+// geometric step (pixel positions) and is independent of all of this.
+std::uint8_t outputCoverageFor(std::uint8_t coverage, Polarity);
+std::uint8_t storedSampleForOutputCoverage(std::uint8_t outputCoverage, Photometric);
+bool outputCoverageIsInk(std::uint8_t outputCoverage, int thresholdPercent);
+/** Smallest output coverage (0..255) that thresholds to ink for thresholdPercent 1..100. */
+int thresholdBoundary(int thresholdPercent);
+int storedBitForInk(bool ink, Photometric);
+
 /**
- * The single place where coverage (0..255, 255 = solid ink) becomes a stored sample value.
+ * Compatibility form of steps 1 and 2 for 8-bit output.
  *   Positive + MinIsBlack: stored = 255 - coverage   (ink is dark: solid ink reads as black)
  *   Positive + MinIsWhite: stored = coverage         (ink is dark: solid ink reads as black)
- *   Negative inverts the result of the positive rule.
- * Mirroring is not involved: it moves pixels, never values.
+ *   Negative inverts the coverage before the photometric conversion.
  */
 std::uint8_t storedSampleForCoverage(std::uint8_t coverage, Photometric, Polarity);
 
 /** Inverse of the above (used by verification). */
 std::uint8_t coverageForStoredSample(std::uint8_t stored, Photometric, Polarity);
 
-/** 1-bit decision: coverage 0..255 against thresholdPercent 1..100. True = ink present. */
+/** 1-bit decision on canonical (positive) coverage. True = ink present. */
 bool thresholdIsInk(std::uint8_t coverage, int thresholdPercent);
 
 }  // namespace pdffix::pexport

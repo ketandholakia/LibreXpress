@@ -13,6 +13,8 @@ public:
     /** Finishes and returns lower-case hex. The object must not be reused afterwards. */
     std::string hexDigest();
     static std::string hashHex(const void* data, size_t len);
+    /** Raw 32-byte digest without allocating (usable where no C++ object may be alive across a longjmp). */
+    static void hash(const void* data, size_t len, std::uint8_t out[32]);
 
 private:
     void block(const std::uint8_t* p);

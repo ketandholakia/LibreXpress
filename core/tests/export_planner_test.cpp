@@ -186,12 +186,21 @@ void testLimitsAndOverflow() {
     g.limits.maxPixelsPerPage = 1000000000000ULL;
     DocumentFacts huge; huge.pageCount = 1; huge.pages.push_back(box(7200, 7200));  // 240000 x 240000 px
     p = planExport(g, source(), huge);
-    CHECK_MSG(p.ok(), p.describe());
-    CHECK(p.files[0].container == TiffContainer::BigTiff && !p.files[0].outputBound.proven && hasIssue(p.issues, "plan.disk_unbounded"));
-    CHECK(p.files[0].uncompressedPayloadBytes == 30000ULL * 240000);
+    // Phase 8.3: 1-bit output refuses banded rendering (binary pixels have no band tolerance) and full-page rendering
+    // does not fit this page, so the plan is refused instead of silently producing seam-flipped binary output.
+    CHECK_MSG(!p.ok() && hasIssue(p.issues, "plan.banded_one_bit"), p.describe());
     g.container = TiffContainer::Classic;
     p = planExport(g, source(), huge);
-    CHECK(hasIssue(p.issues, "tiff.classic_unbounded") && p.ok());  // warning only: no bound exists to prove it wrong
+    CHECK(!p.ok() && hasIssue(p.issues, "plan.banded_one_bit"));
+    // a small 1-bit G4 job still plans: full-page rendering fits, and the G4 size bound stays heuristic
+    DocumentFacts small; small.pageCount = 1; small.pages.push_back(box(612, 792));
+    g.container = TiffContainer::Auto;
+    g.dpi = 600;
+    p = planExport(g, source(), small);
+    CHECK_MSG(p.ok() && p.selectedStrategy == RenderStrategy::FullPage && !p.files[0].outputBound.proven, p.describe());
+    CHECK(p.files[0].uncompressedPayloadBytes == (5100 / 8 + 1) * 6600ULL);
+    p = planExport(g, source(), small);
+    CHECK(hasIssue(p.issues, "plan.disk_unbounded"));
 
     // 64-bit arithmetic overflow: (2^32-1)^2 px x 4 samples; detected without allocating anything
     ExportSettings o = composite();
@@ -358,12 +367,12 @@ void testInventoryAndPolicies() {
     std::vector<std::string> order;
     for (auto& e : p.inventory.inks) order.push_back(e.ink.name);
     CHECK((order == std::vector<std::string>{"Cyan", "Magenta", "Yellow", "Black", "PANTONE 485 C", "Varnish", "White"}));
-    CHECK(p.files.size() == 7 && p.renderedComponents == 4 + 3);
+    CHECK(p.files.size() == 7 && p.renderedComponents == 4 + 2);  // rendered pixmap: 4 + the widest page's 2 declared spots
     const PlannedFile* var = fileNamed(p, "job_Varnish.tif");
     CHECK(var && var->planes.size() == 3 && !var->planes[0].blank && var->planes[1].blank && var->planes[2].blank);  // page correspondence kept
     const PlannedFile* wh = fileNamed(p, "job_White.tif");
     CHECK(wh && wh->planes[0].blank && wh->planes[1].blank && !wh->planes[2].blank);  // zero coverage counts as PRESENT, not blank/absent
-    CHECK(fileNamed(p, "job_PANTONE 485 C.tif") != nullptr && fileNamed(p, "job_Cyan.tif") != nullptr);
+    CHECK(fileNamed(p, "job_PANTONE 485 C.tif") != nullptr && fileNamed(p, "job_C.tif") != nullptr);  // process inks use C/M/Y/K stems
     // presence states recorded
     for (auto& e : p.inventory.inks)
         if (e.ink.name == "White") CHECK(e.presence[0] == InkPresence::Absent && e.presence[2] == InkPresence::PresentZeroCoverage);
@@ -388,7 +397,7 @@ void testInventoryAndPolicies() {
     s = plates(); s.layout = TiffLayout::FilePerInkPerPage; s.missingInk = MissingInkPolicy::SkipAbsentPlates;
     p = planExport(s, source(), f);
     CHECK(p.ok() && p.files.size() == 12 + 2 + 1 + 1);
-    CHECK(fileNamed(p, "job_p001_Cyan.tif") && fileNamed(p, "job_p003_White.tif") && !fileNamed(p, "job_p002_White.tif"));
+    CHECK(fileNamed(p, "job_p001_C.tif") && fileNamed(p, "job_p003_White.tif") && !fileNamed(p, "job_p002_White.tif"));
     s.missingInk = MissingInkPolicy::WriteBlankPlates;
     p = planExport(s, source(), f);
     CHECK(p.files.size() == 21 && fileNamed(p, "job_p002_White.tif")->planes[0].blank);
@@ -398,7 +407,7 @@ void testInventoryAndPolicies() {
     u.pageCount = 4; u.pages.push_back(box(612, 792));  // page 3 has no report
     s = plates(); s.layout = TiffLayout::FilePerInkPerPage; s.missingInk = MissingInkPolicy::SkipAbsentPlates;
     p = planExport(s, source(), u);
-    CHECK(p.ok() && hasIssue(p.issues, "ink.unavailable") && fileNamed(p, "job_p004_Cyan.tif") && fileNamed(p, "job_p004_White.tif"));
+    CHECK(p.ok() && hasIssue(p.issues, "ink.unavailable") && fileNamed(p, "job_p004_C.tif") && fileNamed(p, "job_p004_White.tif"));
     CHECK(!fileNamed(p, "job_p004_White.tif")->planes[0].blank);
     DocumentFacts u2 = inkFacts();
     u2.pageInks[1].identityAvailable = false; u2.pageInks[1].inks.clear();
@@ -409,17 +418,17 @@ void testInventoryAndPolicies() {
     // selections
     s = plates(); s.inks.mode = InkSelectionMode::ProcessOnly;
     p = planExport(s, source(), f);
-    CHECK(p.files.size() == 4 && p.renderedComponents == 4);
+    CHECK(p.files.size() == 4 && p.renderedComponents == 4 + 2);  // all declared spots still render; selection extracts channels
     s.inks.mode = InkSelectionMode::SpotsOnly;
     p = planExport(s, source(), f);
-    CHECK(p.files.size() == 3 && fileNamed(p, "job_Varnish.tif") && !fileNamed(p, "job_Cyan.tif"));
+    CHECK(p.files.size() == 3 && fileNamed(p, "job_Varnish.tif") && !fileNamed(p, "job_C.tif"));
     s.inks.mode = InkSelectionMode::Explicit;
     s.inks.explicitInks = {makeProcessInk(ProcessChannel::Cyan), makeSpotInk("Gold")};
     p = planExport(s, source(), f);
     CHECK(p.ok() && p.files.size() == 2 && hasIssue(p.issues, "ink.explicit_not_found") && fileNamed(p, "job_Gold.tif")->planes[0].blank);
     s.missingInk = MissingInkPolicy::SkipAbsentPlates;
     p = planExport(s, source(), f);
-    CHECK(p.ok() && p.files.size() == 1 && fileNamed(p, "job_Cyan.tif"));
+    CHECK(p.ok() && p.files.size() == 1 && fileNamed(p, "job_C.tif"));
     s.inks.explicitInks = {makeSpotInk("Gold")};
     p = planExport(s, source(), f);
     CHECK(!p.ok() && hasIssue(p.issues, "plan.no_output"));
@@ -435,7 +444,11 @@ void testInventoryAndPolicies() {
     c.pageInks = {rep(0, a), rep(1, a), rep(2, a)};
     p = planExport(plates(), source(), c);
     CHECK(p.ok() && p.files.size() == 4 + 5);
-    CHECK(fileNamed(p, "job_Cyan.tif") && fileNamed(p, "job_Cyan-2.tif") && fileNamed(p, "job_cyan-3.tif") && fileNamed(p, "job_CYAN-4.tif"));
+    // process Cyan gets the C stem; the three case variants are distinct spot inks (exact identity) and now also
+    // distinct case-insensitively, so no "-2" suffixes are needed
+    // process Cyan gets the C stem; the three case variants are distinct spot inks (exact identity) but their file names
+    // collide on a case-insensitive file system and get "-2"/"-3" suffixes; originals stay in outputInks
+    CHECK_MSG(fileNamed(p, "job_C.tif") && fileNamed(p, "job_Cyan.tif") && fileNamed(p, "job_cyan-2.tif") && fileNamed(p, "job_CYAN-3.tif"), p.describe());
     CHECK(fileNamed(p, "job_Spot_1.tif") && fileNamed(p, "job_Spot_1-2.tif"));
     CHECK(p.outputInks[4].name == "Cyan" && !p.outputInks[4].isProcess() && p.outputInks[0].isProcess());
     CHECK(p.outputInks[7].name == "Spot/1" && p.outputInks[8].name == "Spot:1");
@@ -473,13 +486,16 @@ void testInventoryAndPolicies() {
 
 }  // namespace
 
-int main() {
-    testCompositeArithmetic();
-    testLayoutsScopesAndRotation();
-    testLimitsAndOverflow();
-    testGatesAndIdentity();
-    testNaming();
-    testClassification();
-    testInventoryAndPolicies();
+int main(int argc, char** argv) {
+    // TEMPORARY Phase 8.3 debugging aid: "export_planner_test <name>" runs one test (e.g. "naming").
+    const std::string only = argc > 1 ? argv[1] : "";
+    auto run = [&](const char* n) { return only.empty() || only == n; };
+    if (run("composite")) testCompositeArithmetic();
+    if (run("layouts")) testLayoutsScopesAndRotation();
+    if (run("limits")) testLimitsAndOverflow();
+    if (run("gates")) testGatesAndIdentity();
+    if (run("naming")) testNaming();
+    if (run("classification")) testClassification();
+    if (run("inventory")) testInventoryAndPolicies();
     return finishTest("export_planner_test");
 }

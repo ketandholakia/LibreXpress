@@ -11,22 +11,31 @@ namespace pdffix::pexport {
 
 /** Per-page presence of an ink (Phase 8.1 brief section 10). */
 enum class InkPresence {
-    Present,               // declared on the page and (as far as known) inked
+    Present,               // declared on the page and inked (non-zero coverage measured)
     PresentZeroCoverage,   // declared on the page but renders no ink; still PRESENT for policy purposes
     Absent,                // known not to occur on the page
     Unavailable            // the scanner could not determine inks for this page (identity unavailable)
 };
 const char* toString(InkPresence);
 
+/** Where a colorant comes from on a page (Phase 8.3). */
+enum class ColorantOrigin { Process, Separation, DeviceN };
+
 /** What a page scanner reports for one ink on one page. maxCoverage < 0 means "not measured". */
 struct PageInk {
     InkIdentity ink;
-    double maxCoverage = -1.0;  // 0..100
+    double maxCoverage = -1.0;      // 0..100 of full ink, at the measurement resolution; negative = not measured
+    ColorantOrigin origin = ColorantOrigin::Process;
+    int separationIndex = -1;       // position in MuPDF's page separation list (process inks: -1)
+    std::string definitionKey;      // structural key of the colour space that declares this colorant ("" = not scanned);
+                                    // two different keys for one Separation name = conflicting alternate definitions
 };
 struct PageInkReport {
     int pageIndex = 0;
     bool identityAvailable = true;  // false => every ink is Unavailable on this page
     std::vector<PageInk> inks;      // inks DECLARED on the page
+    int measurementErrors = 0;      // MuPDF content-affecting errors seen while measuring this page (0 = clean)
+    std::vector<ExportIssue> issues;  // page-level ink identity problems (warnings), e.g. inks MuPDF does not declare
 };
 
 struct InkInventoryEntry {
@@ -59,6 +68,13 @@ InkInventory buildInkInventory(const std::vector<int>& pages, const std::vector<
 
 /** True if `ink` is chosen by `sel`. */
 bool inkSelected(const InkSelection& sel, const InkIdentity& ink);
+
+/**
+ * Phase 8.3 identity checks over all page reports (document-wide). Returns warnings only; it never merges or drops an
+ * ink. Detected: one Separation name declared with different alternate definitions (on a page or across pages), and
+ * distinct inks whose names differ only by letter case (separate inks that collide in case-insensitive file names).
+ */
+std::vector<ExportIssue> inkIdentityIssues(const std::vector<PageInkReport>& reports);
 
 // ---- naming -------------------------------------------------------------------------------------------------------
 /** Windows-safe single path component (no separators). Preserves valid Unicode; see ExportInk.cpp for the rules. */

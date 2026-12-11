@@ -1,0 +1,5 @@
+# 8.3 WIP fc3c1a5: 8.1 tests after planner/job/manifest changes
+export_geometry_test: 1191 checks, 0 failed
+/usr/bin/bash: line 3:  1583 Segmentation fault         ./build/export_planner_test.exe
+export_job_test: 280 checks, 0 failed
+# exits: geometry=0 planner=139 job=0

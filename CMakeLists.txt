@@ -135,6 +135,7 @@ add_library(pdffix_core STATIC
     core/export/ExportOutputTransaction.cpp
     core/export/ExportSource.cpp
     core/export/ExportJob.cpp
+    core/export/ExportManifest.cpp
     core/export/IccProfile.cpp
     core/export/ExportRasterizer.cpp
     core/export/TiffWriter.cpp

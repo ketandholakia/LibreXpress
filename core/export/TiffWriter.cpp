@@ -96,10 +96,18 @@ int compressionTag(TiffCompression c) {
         case TiffCompression::Lzw: case TiffCompression::LzwPredictor: return COMPRESSION_LZW;
         case TiffCompression::Deflate: case TiffCompression::DeflatePredictor: return COMPRESSION_ADOBE_DEFLATE;
         case TiffCompression::PackBits: return COMPRESSION_PACKBITS;
+        case TiffCompression::CcittG4: return COMPRESSION_CCITTFAX4;
         default: return -1;
     }
 }
 bool usesPredictor(TiffCompression c) { return c == TiffCompression::LzwPredictor || c == TiffCompression::DeflatePredictor; }
+
+/** Reads a defaulted SHORT tag through the runtime tag id (used for tags with no dedicated local above). */
+std::uint16_t defaultedU16(TIFF* t, int tag, std::uint16_t def) {
+    std::uint16_t v = def;
+    TIFFGetFieldDefaulted(t, static_cast<std::uint32_t>(tag), &v);
+    return v;
+}
 
 class Writer final : public ITiffWriter {
 public:
@@ -110,10 +118,17 @@ public:
         if (tif_ || finished_) return BackendStatus::failed("tiff.state", "The writer is already open.");
         spec_ = spec;
         if (spec.container == TiffContainer::Auto) return BackendStatus::failed("tiff.container", "The container must be resolved to Classic or BigTIFF.");
-        if (spec.bitsPerSample != 8) return BackendStatus::failed("tiff.unsupported", "Only 8-bit samples are implemented in Phase 8.2.");
+        if (spec.bitsPerSample != 8 && spec.bitsPerSample != 1) return BackendStatus::failed("tiff.unsupported", "Only 8-bit and 1-bit samples are supported.");
+        if (spec.bitsPerSample == 1 && spec.colorMode != TiffColorMode::Plates && spec.colorMode != TiffColorMode::Gray)
+            return BackendStatus::failed("tiff.unsupported", "1-bit output is only supported for Gray and Plates.");
         const int wantSpp = spec.colorMode == TiffColorMode::CompositeCmyk ? 4 : spec.colorMode == TiffColorMode::CompositeRgb ? 3 : 1;
-        if (spec.colorMode == TiffColorMode::Plates) return BackendStatus::failed("tiff.unsupported", "Plate output is Phase 8.3.");
         if (spec.samplesPerPixel != wantSpp) return BackendStatus::failed("tiff.spp", "Samples per pixel do not match the colour mode.");
+        if (spec.bitsPerSample == 1 && spec.compression == TiffCompression::LzwPredictor)
+            return BackendStatus::failed("tiff.predictor_bitdepth", "A horizontal predictor is only valid for 8-bit samples.");
+        if (spec.bitsPerSample == 1 && spec.compression == TiffCompression::DeflatePredictor)
+            return BackendStatus::failed("tiff.predictor_bitdepth", "A horizontal predictor is only valid for 8-bit samples.");
+        if (spec.bitsPerSample == 8 && spec.compression == TiffCompression::CcittG4)
+            return BackendStatus::failed("tiff.compression_bitdepth", "CCITT Group 4 is only valid for 1-bit data.");
         if (compressionTag(spec.compression) < 0) return BackendStatus::failed("tiff.compression_unavailable", std::string("Compression ") + toString(spec.compression) + " is not available in this build.");
 
         io_.faults = &faults_;
@@ -140,7 +155,9 @@ public:
         if (!tif_ || inPage_) return BackendStatus::failed("tiff.state", "beginPage called in the wrong state.");
         if (p.widthPx == 0 || p.heightPx == 0) return BackendStatus::failed("tiff.size", "A page must have positive dimensions.");
         page_ = p;
-        rowBytes_ = static_cast<std::size_t>(p.widthPx) * static_cast<std::size_t>(spec_.samplesPerPixel);
+        rowBytes_ = spec_.bitsPerSample == 1
+            ? (static_cast<std::size_t>(p.widthPx) + 7) / 8
+            : static_cast<std::size_t>(p.widthPx) * static_cast<std::size_t>(spec_.samplesPerPixel);
         rowsPerStrip_ = static_cast<std::uint32_t>(std::clamp<std::size_t>(kStripTargetBytes / std::max<std::size_t>(rowBytes_, 1), 1, p.heightPx));
         try {
             strip_.assign(rowBytes_ * rowsPerStrip_, 0);
@@ -152,8 +169,8 @@ public:
 
         TIFFSetField(tif_, TIFFTAG_IMAGEWIDTH, p.widthPx);
         TIFFSetField(tif_, TIFFTAG_IMAGELENGTH, p.heightPx);
-        TIFFSetField(tif_, TIFFTAG_BITSPERSAMPLE, 8);
-        TIFFSetField(tif_, TIFFTAG_SAMPLESPERPIXEL, spec_.samplesPerPixel);
+        TIFFSetField(tif_, TIFFTAG_BITSPERSAMPLE, static_cast<std::uint16_t>(spec_.bitsPerSample));
+        TIFFSetField(tif_, TIFFTAG_SAMPLESPERPIXEL, static_cast<std::uint16_t>(spec_.samplesPerPixel));
         int photo = PHOTOMETRIC_MINISBLACK;
         switch (spec_.colorMode) {
             case TiffColorMode::CompositeCmyk: photo = PHOTOMETRIC_SEPARATED; break;
@@ -163,7 +180,14 @@ public:
         TIFFSetField(tif_, TIFFTAG_PHOTOMETRIC, photo);
         TIFFSetField(tif_, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG);
         TIFFSetField(tif_, TIFFTAG_COMPRESSION, compressionTag(spec_.compression));
-        if (usesPredictor(spec_.compression)) TIFFSetField(tif_, TIFFTAG_PREDICTOR, PREDICTOR_HORIZONTAL);
+        if (usesPredictor(spec_.compression) && spec_.bitsPerSample == 8) TIFFSetField(tif_, TIFFTAG_PREDICTOR, PREDICTOR_HORIZONTAL);
+        if (spec_.bitsPerSample == 1) TIFFSetField(tif_, TIFFTAG_FILLORDER, FILLORDER_MSB2LSB);  // bit 7 = leftmost pixel (A1)
+        if (!p.inkName.empty() || !p.description.empty()) {
+            std::string desc;
+            if (!p.inkName.empty()) desc = "Ink: " + p.inkName;
+            if (!p.description.empty()) desc += (desc.empty() ? "" : " | ") + p.description;
+            TIFFSetField(tif_, TIFFTAG_IMAGEDESCRIPTION, desc.c_str());
+        }
         if (spec_.compression == TiffCompression::Deflate || spec_.compression == TiffCompression::DeflatePredictor)
             TIFFSetField(tif_, TIFFTAG_ZIPQUALITY, 6);
         TIFFSetField(tif_, TIFFTAG_ROWSPERSTRIP, rowsPerStrip_);
@@ -316,6 +340,7 @@ BackendStatus readTiffBack(const std::string& path, TiffReadback* out, const Can
         TIFFGetField(t, TIFFTAG_YRESOLUTION, &yr);
         p.width = w; p.height = h; p.bitsPerSample = bps; p.samplesPerPixel = spp; p.photometric = photo; p.compression = comp;
         p.planar = planar; p.orientation = orient; p.rowsPerStrip = rps; p.predictor = pred; p.resolutionUnit = resu; p.xres = xr; p.yres = yr;
+        p.fillOrder = defaultedU16(t, TIFFTAG_FILLORDER, FILLORDER_MSB2LSB);  // 1 = MSB2LSB is the TIFF default when absent
         {
             std::uint16_t n = 0; const std::uint16_t* ex = nullptr;
             if (TIFFGetField(t, TIFFTAG_EXTRASAMPLES, &n, &ex)) p.extraSamples = n;
@@ -325,15 +350,16 @@ BackendStatus readTiffBack(const std::string& path, TiffReadback* out, const Can
             if (TIFFGetField(t, TIFFTAG_PAGENUMBER, &a, &b)) { p.pageNumber = a; p.pageTotal = b; }
             char* s = nullptr;
             if (TIFFGetField(t, TIFFTAG_PAGENAME, &s) && s) p.pageName = s;
+            if (TIFFGetField(t, TIFFTAG_IMAGEDESCRIPTION, &s) && s) p.description = s;
             if (TIFFGetField(t, TIFFTAG_SOFTWARE, &s) && s) p.software = s;
             std::uint32_t n = 0; void* d = nullptr;
             if (TIFFGetField(t, TIFFTAG_ICCPROFILE, &n, &d) && d) { p.iccProfileBytes = n; p.iccSha256 = Sha256::hashHex(d, n); }
         }
-        if (planar != PLANARCONFIG_CONTIG || bps != 8 || w == 0 || h == 0 || spp == 0) {
+        if (planar != PLANARCONFIG_CONTIG || (bps != 8 && bps != 1) || w == 0 || h == 0 || spp == 0) {
             result = BackendStatus::failed("readback.unsupported", "Unsupported or invalid TIFF layout in directory " + std::to_string(out->pages.size()) + ".");
             break;
         }
-        const std::size_t rowBytes = static_cast<std::size_t>(w) * spp;
+        const std::size_t rowBytes = bps == 1 ? (static_cast<std::size_t>(w) + 7) / 8 : static_cast<std::size_t>(w) * spp;
         const tmsize_t stripMax = TIFFStripSize(t);
         if (stripMax <= 0 || static_cast<std::uint64_t>(stripMax) > (512ULL << 20)) {
             result = BackendStatus::failed("readback.strip", "Invalid or oversized strip buffer (" + std::to_string(stripMax) + " bytes).");

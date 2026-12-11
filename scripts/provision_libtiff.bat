@@ -67,7 +67,9 @@ if /I not "%GOT%"=="%TIFF_SHA256%" (
 echo SHA-256 matches the pinned value.
 
 rem ---- optional publisher authentication ------------------------------------------------------------------------
-set "SIGSTATUS=not requested (checksum only)"
+rem No parentheses in this text: it is echoed inside a parenthesised batch block that writes PROVENANCE.txt,
+rem and an unescaped ')' there would end the block early and leave the stamp incomplete.
+set "SIGSTATUS=not requested - checksum only"
 if "%DO_SIG%"=="1" (
   if not exist "%ARCHIVE%.sig" (echo ERROR: signature file missing: %ARCHIVE%.sig & exit /b 4)
   set "GPGDIR=%TEMP%\lx_gpg_%RANDOM%%RANDOM%"
@@ -113,13 +115,13 @@ mkdir "%WORK%\src" || exit /b 6
 tar -xzf "%ARCHIVE%" -C "%WORK%\src" || (echo ERROR: extraction failed & exit /b 6)
 
 rem zlib is MuPDF's own bundled zlib (libthirdparty.lib) so that exactly ONE zlib is linked into the program.
-rem Only LZW, PackBits and Deflate are compiled in. Everything else is off; CCITT G4 stays off until Phase 8.3 needs it.
+rem Only LZW, PackBits, Deflate and CCITT G4 are compiled in. Everything else is off.
 "%CMAKE%" -S "%WORK%\src\tiff-%TIFF_VERSION%" -B "%WORK%\build" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" ^
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL -DBUILD_SHARED_LIBS=OFF ^
   -DCMAKE_INSTALL_PREFIX="%WORK%\install" ^
   -Dtiff-tools=OFF -Dtiff-tests=OFF -Dtiff-contrib=OFF -Dtiff-docs=OFF -Dtiff-opengl=OFF -Dcxx=OFF ^
   -Dzlib=ON -DZLIB_INCLUDE_DIR="%PDFFIX_MUPDF_ROOT:\=/%/thirdparty/zlib" -DZLIB_LIBRARY="%MUPDF_LIBDIR:\=/%/libthirdparty.lib" ^
-  -Dlzw=ON -Dpackbits=ON -Dccitt=OFF -Dmdi=OFF ^
+  -Dlzw=ON -Dpackbits=ON -Dccitt=ON -Dmdi=OFF ^
   -Dlibdeflate=OFF -Djpeg=OFF -Djpeg12=OFF -Djbig=OFF -Dlerc=OFF -Dlzma=OFF -Dzstd=OFF -Dwebp=OFF -Dpixarlog=OFF ^
   -Dold-jpeg=OFF -Dlogluv=OFF -Dthunder=OFF -Dnext=OFF > "%WORK%\configure.log" 2>&1
 if errorlevel 1 (type "%WORK%\configure.log" & exit /b 7)
@@ -134,7 +136,7 @@ rem ---- provenance stamp: build/CMake refuses a libtiff root without a matching
   echo archive_sha256=%TIFF_SHA256%
   echo signature=%SIGSTATUS%
   echo signer_fingerprint=%TIFF_SIGNER_FPR%
-  echo codecs=lzw,packbits,zlib^(deflate^)
+  echo codecs=lzw,packbits,zlib^(deflate^),ccitt
   echo zlib=MuPDF bundled libthirdparty.lib
   echo runtime=/MD static
 ) > "%WORK%\install\PROVENANCE.txt"

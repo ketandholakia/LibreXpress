@@ -19,6 +19,14 @@ const char* toString(ExportFormat f) {
     return "?";
 }
 
+const char* toString(SourceKind k) {
+    switch (k) {
+        case SourceKind::OriginalPdf: return "OriginalPdf";
+        case SourceKind::AcceptedAfterPreview: return "AcceptedAfterPreview";
+    }
+    return "?";
+}
+
 const char* toString(PageBoxKind b) {
     switch (b) {
         case PageBoxKind::Media: return "MediaBox";
@@ -57,6 +65,86 @@ const char* toString(InkCategory c) {
     return "?";
 }
 
+const char* toString(TiffColorMode m) {
+    switch (m) {
+        case TiffColorMode::CompositeCmyk: return "CompositeCmyk";
+        case TiffColorMode::CompositeRgb: return "CompositeRgb";
+        case TiffColorMode::Gray: return "Gray";
+        case TiffColorMode::Plates: return "Plates";
+    }
+    return "?";
+}
+
+const char* toString(TiffBitDepth b) {
+    switch (b) {
+        case TiffBitDepth::Bits8: return "8";
+        case TiffBitDepth::Bits1: return "1";
+    }
+    return "?";
+}
+
+const char* toString(TiffContainer c) {
+    switch (c) {
+        case TiffContainer::Auto: return "Auto";
+        case TiffContainer::Classic: return "Classic";
+        case TiffContainer::BigTiff: return "BigTIFF";
+    }
+    return "?";
+}
+
+const char* toString(TiffLayout l) {
+    switch (l) {
+        case TiffLayout::SingleFile: return "SingleFile";
+        case TiffLayout::FilePerPage: return "FilePerPage";
+        case TiffLayout::FilePerInk: return "FilePerInk";
+        case TiffLayout::FilePerInkPerPage: return "FilePerInkPerPage";
+    }
+    return "?";
+}
+
+const char* toString(Photometric p) {
+    switch (p) {
+        case Photometric::MinIsBlack: return "BlackIsZero";
+        case Photometric::MinIsWhite: return "WhiteIsZero";
+    }
+    return "?";
+}
+
+const char* toString(Polarity p) {
+    switch (p) {
+        case Polarity::Positive: return "Positive";
+        case Polarity::Negative: return "Negative";
+    }
+    return "?";
+}
+
+const char* toString(InkSelectionMode m) {
+    switch (m) {
+        case InkSelectionMode::AllInks: return "AllInks";
+        case InkSelectionMode::ProcessOnly: return "ProcessOnly";
+        case InkSelectionMode::SpotsOnly: return "SpotsOnly";
+        case InkSelectionMode::Explicit: return "Explicit";
+    }
+    return "?";
+}
+
+const char* toString(MissingInkPolicy p) {
+    switch (p) {
+        case MissingInkPolicy::SkipAbsentPlates: return "SkipAbsentPlates";
+        case MissingInkPolicy::WriteBlankPlates: return "WriteBlankPlates";
+    }
+    return "?";
+}
+
+const char* toString(IccConversionPolicy p) {
+    switch (p) {
+        case IccConversionPolicy::DeviceValuesUnchanged: return "DeviceValuesUnchanged";
+        case IccConversionPolicy::UseOutputIntentOrDefault: return "UseOutputIntentOrDefault";
+        case IccConversionPolicy::ExplicitProfile: return "ExplicitProfile";
+    }
+    return "?";
+}
+
 const char* toString(RenderStrategy s) {
     switch (s) {
         case RenderStrategy::Automatic: return "Automatic";
@@ -76,9 +164,37 @@ int samplesPerPixel(TiffColorMode m) {
     return 1;
 }
 
+// ---- plate output transform: see the comment above the declarations in ExportTypes.h -------------------------------
+
+std::uint8_t outputCoverageFor(std::uint8_t coverage, Polarity polarity) {
+    return polarity == Polarity::Positive ? coverage : static_cast<std::uint8_t>(255 - coverage);
+}
+
+std::uint8_t storedSampleForOutputCoverage(std::uint8_t outputCoverage, Photometric photometric) {
+    // Both interpretations show ink as dark: BlackIsZero stores paper as 255, WhiteIsZero stores paper as 0.
+    return photometric == Photometric::MinIsWhite ? outputCoverage : static_cast<std::uint8_t>(255 - outputCoverage);
+}
+
+bool outputCoverageIsInk(std::uint8_t outputCoverage, int thresholdPercent) {
+    // outputCoverage*100 >= thresholdPercent*255, in integers: no floating-point rounding, identical on every platform.
+    return static_cast<int>(outputCoverage) * 100 >= thresholdPercent * 255;
+}
+
+int thresholdBoundary(int thresholdPercent) {
+    if (thresholdPercent < 1) thresholdPercent = 1;
+    if (thresholdPercent > 100) thresholdPercent = 100;
+    // ceil(t*255/100) in integers: the smallest c with c*100 >= t*255.
+    return (thresholdPercent * 255 + 99) / 100;
+}
+
+int storedBitForInk(bool ink, Photometric photometric) {
+    // WhiteIsZero: 0 = white, 1 = black, so ink is bit 1. BlackIsZero: 0 = black, 1 = white, so ink is bit 0.
+    if (photometric == Photometric::MinIsWhite) return ink ? 1 : 0;
+    return ink ? 0 : 1;
+}
+
 std::uint8_t storedSampleForCoverage(std::uint8_t coverage, Photometric p, Polarity pol) {
-    std::uint8_t positive = (p == Photometric::MinIsWhite) ? coverage : static_cast<std::uint8_t>(255 - coverage);
-    return pol == Polarity::Positive ? positive : static_cast<std::uint8_t>(255 - positive);
+    return storedSampleForOutputCoverage(outputCoverageFor(coverage, pol), p);
 }
 
 std::uint8_t coverageForStoredSample(std::uint8_t stored, Photometric p, Polarity pol) {
@@ -87,8 +203,7 @@ std::uint8_t coverageForStoredSample(std::uint8_t stored, Photometric p, Polarit
 }
 
 bool thresholdIsInk(std::uint8_t coverage, int thresholdPercent) {
-    // coverage*100 >= threshold*255, in integers, so the decision has no floating-point edge cases.
-    return static_cast<long>(coverage) * 100 >= static_cast<long>(thresholdPercent) * 255;
+    return outputCoverageIsInk(coverage, thresholdPercent);
 }
 
 }  // namespace pdffix::pexport

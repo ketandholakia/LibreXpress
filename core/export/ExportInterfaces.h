@@ -19,6 +19,13 @@
 
 namespace pdffix::pexport {
 
+/** One output of a batch export: a planned file and the reserved temporary path it must be written to. */
+struct StagedOutput {
+    size_t fileIndex = 0;
+    std::string finalName;
+    std::string tempPath;
+};
+
 struct BackendStatus {
     enum class Kind { Ok, Cancelled, Failed } kind = Kind::Ok;
     std::string code;     // stable id for Failed, e.g. "render.failed"
@@ -30,6 +37,8 @@ struct BackendStatus {
 };
 
 using FileProgressFn = std::function<void(std::uint64_t done, std::uint64_t total)>;
+/** Progress of a batch export: the file currently receiving data and, when known, its done/total units. */
+using BatchProgressFn = std::function<void(size_t fileIndex, std::uint64_t done, std::uint64_t total)>;
 
 class IExportBackend {
 public:
@@ -40,6 +49,21 @@ public:
     /** Produces plan.files[fileIndex] at tempPath (a path in the job's owned temp directory). Poll `token` at band boundaries. */
     virtual BackendStatus exportFile(const ExportPlan& plan, size_t fileIndex, const std::string& tempPath, const CancellationToken& token,
                                      const FileProgressFn& progress) = 0;
+    /**
+     * Produces several planned files in one call (Phase 8.3). Plate export renders every page ONCE and streams each
+     * selected ink channel to its own open writer, which is impossible file by file. The default implementation calls
+     * exportFile for each output in order, so backends that only implement exportFile keep their behaviour.
+     */
+    virtual BackendStatus exportFiles(const ExportPlan& plan, const std::vector<StagedOutput>& outputs, const CancellationToken& token,
+                                      const BatchProgressFn& progress) {
+        for (const auto& o : outputs) {
+            if (token.isCancellationRequested()) return BackendStatus::cancelled();
+            BackendStatus s = exportFile(plan, o.fileIndex, o.tempPath, token,
+                                         [&](std::uint64_t d, std::uint64_t t) { if (progress) progress(o.fileIndex, d, t); });
+            if (!s.isOk()) return s;
+        }
+        return BackendStatus::ok();
+    }
     /** Independent read-back verification of the staged file (dimensions, page count, samples...). */
     virtual BackendStatus verifyFile(const ExportPlan& plan, size_t fileIndex, const std::string& tempPath, const CancellationToken& token) = 0;
     /** Non-fatal conditions found while exporting (e.g. untagged output, overprint not simulated). Drained by the job after each file. */
@@ -57,7 +81,10 @@ struct BandRequest {
     Antialias antialias = Antialias::On;
     TiffColorMode colorMode = TiffColorMode::CompositeCmyk;
     bool requireVerifiedBanded = false;    // when true, rasterizer enforces VerifiedBanded safe envelope & overlap >= 16
-    std::vector<InkIdentity> inks;         // Plates only (Phase 8.3); composite modes must leave it empty
+    bool requireExactBanded = false;       // Phase 8.3 (1-bit output): additionally only flat-fill content, whose banded render
+                                           // is binary-identical to a full-page render; anything else is refused
+    std::vector<InkIdentity> inks;         // informational (Plates): the inks the caller will extract. Every declared spot is
+                                           // always rendered as its own plate (see TiffExportBackend.cpp), never only these.
 };
 
 /** A view of rendered rows. Valid only during the sink call: the rasterizer owns the pixmap (zero-copy, one band in memory). */
@@ -68,6 +95,9 @@ struct BandView {
     int components = 0;
     size_t rowBytes = 0;
     int firstRow = 0;                       // raster row index of samples[0]
+    // Ink identity of every component, read from the page's separation metadata (never inferred from position):
+    // component i < 4 is processChannels[i]; component 4 + j is the spot named (*spotNames)[j].
+    const std::vector<std::string>* spotNames = nullptr;  // nullptr when the band has no spot components
 };
 using BandSink = std::function<BackendStatus(const BandView&)>;
 
@@ -97,6 +127,8 @@ struct TiffPageSpec {
     double dpi = 300;
     std::vector<std::uint8_t> iccProfile;              // empty unless embedding was authorised (policy D10)
     std::string pageName;                              // optional PageName tag (ASCII/UTF-8)
+    std::string inkName;                               // optional original ink name (Plates: ImageDescription "Ink: <name>")
+    std::string description;                           // optional further ImageDescription text, appended after " | "
     int pageNumber = 0, pageTotal = 0;                 // 0-based position inside this file / pages in this file (multiPage only)
 };
 

@@ -75,4 +75,19 @@ std::string Sha256::hashHex(const void* data, size_t len) {
     return s.hexDigest();
 }
 
+void Sha256::hash(const void* data, size_t len, std::uint8_t out[32]) {
+    Sha256 s;
+    s.update(data, len);
+    const std::uint64_t bits = s.total_ * 8;
+    std::uint8_t pad = 0x80;
+    s.update(&pad, 1);
+    std::uint8_t z = 0;
+    while (s.bufLen_ != 56) s.update(&z, 1);
+    std::uint8_t lenBytes[8];
+    for (int i = 0; i < 8; ++i) lenBytes[i] = static_cast<std::uint8_t>(bits >> (56 - 8 * i));
+    s.update(lenBytes, 8);
+    for (int i = 0; i < 8; ++i)
+        for (int k = 0; k < 4; ++k) out[i * 4 + k] = static_cast<std::uint8_t>(s.h_[i] >> (24 - 8 * k));
+}
+
 }  // namespace pdffix::pexport

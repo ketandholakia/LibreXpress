@@ -2,6 +2,7 @@
 
 #include <exception>
 
+#include "export/ExportManifest.h"
 #include "export/ExportValidation.h"
 
 namespace pdffix::pexport {
@@ -134,21 +135,31 @@ ExportResult ExportJob::execute() {
         if (!tx) return setFailed(te.code, te.message);
         if (!tx->checkFreeSpace(r.plan.tempDisk.bytes, &te)) return setFailed(te.code, te.message);
         const int nFiles = static_cast<int>(r.plan.files.size());
+        // Reserve every output name (and the manifest) before any writing starts, then produce all files in ONE backend
+        // call: plate export renders each page once and streams the bands to several open writers, which is only possible
+        // as a batch. Backends that do not implement batching fall back to per-file export internally.
+        std::vector<StagedOutput> staged;
         for (int i = 0; i < nFiles; ++i) {
-            if (cancelled()) return setCancelled("Cancelled between files.");
             const PlannedFile& f = r.plan.files[static_cast<size_t>(i)];
             std::string tmp;
             if (!tx->stage(f.fileName, &tmp, &te)) return setFailed(te.code, te.message);
-            bs = cfg_.backend->exportFile(r.plan, static_cast<size_t>(i), tmp, token, [&](std::uint64_t d, std::uint64_t t) {
-                ExportProgress p;
-                p.jobId = cfg_.jobId; p.state = ExportState::Exporting; p.fileIndex = i; p.fileCount = nFiles; p.unitsDone = d; p.unitsTotal = t;
-                std::lock_guard<std::recursive_mutex> l(cbMu_);
-                if (cfg_.onProgress && callbacksEnabled_) { try { cfg_.onProgress(p); } catch (...) {} }
-            });
-            for (auto& w : cfg_.backend->takeWarnings()) r.issues.push_back(std::move(w));  // surfaced even when the file then fails
-            if (bs.kind == BackendStatus::Kind::Cancelled) return setCancelled("Cancelled by the backend.");
-            if (!bs.isOk()) return setFailed("backend." + bs.code, bs.message);
-            if (!tx->markWritten(f.fileName, 0, &te)) return setFailed(te.code, te.message);
+            staged.push_back({static_cast<size_t>(i), f.fileName, tmp});
+        }
+        std::string manifestTmp;
+        if (!r.plan.manifestFileName.empty()) {
+            if (!tx->stage(r.plan.manifestFileName, &manifestTmp, &te)) return setFailed(te.code, te.message);
+        }
+        bs = cfg_.backend->exportFiles(r.plan, staged, token, [&](size_t fileIndex, std::uint64_t d, std::uint64_t t) {
+            ExportProgress p;
+            p.jobId = cfg_.jobId; p.state = ExportState::Exporting; p.fileIndex = static_cast<int>(fileIndex); p.fileCount = nFiles; p.unitsDone = d; p.unitsTotal = t;
+            std::lock_guard<std::recursive_mutex> l(cbMu_);
+            if (cfg_.onProgress && callbacksEnabled_) { try { cfg_.onProgress(p); } catch (...) {} }
+        });
+        for (auto& w : cfg_.backend->takeWarnings()) r.issues.push_back(std::move(w));  // surfaced even when the batch then fails
+        if (bs.kind == BackendStatus::Kind::Cancelled) return setCancelled("Cancelled by the backend.");
+        if (!bs.isOk()) return setFailed("backend." + bs.code, bs.message);
+        for (const auto& sOut : staged) {
+            if (!tx->markWritten(sOut.finalName, 0, &te)) return setFailed(te.code, te.message);
         }
 
         // ---- Verifying ----
@@ -166,6 +177,89 @@ ExportResult ExportJob::execute() {
             bs = cfg_.backend->verifyFile(r.plan, static_cast<size_t>(i), tmp, token);
             if (bs.kind == BackendStatus::Kind::Cancelled) return setCancelled("Cancelled during verification.");
             if (!bs.isOk()) return setFailed("verify.failed", f.fileName + ": " + bs.message);
+        }
+
+        // ---- manifest (plates only): written only after EVERY file was exported and verified, so a published manifest
+        // never describes a failed or cancelled run. It is staged with the files and published by the same commit.
+        if (!r.plan.manifestFileName.empty()) {
+            ExportManifest mf;
+            mf.source = r.plan.source;
+            mf.requestedScope = r.plan.requestedScope;
+            mf.dpi = cfg_.settings.dpi;
+            mf.pageBox = toString(cfg_.settings.pageBox);
+            mf.antialias = cfg_.settings.compositeAntialias == Antialias::On;
+            mf.separationAntialias = cfg_.settings.separationAntialias == Antialias::On;
+            mf.renderingStrategy = toString(r.plan.selectedStrategy);
+            mf.missingInkPolicy = toString(cfg_.settings.missingInk);
+            auto plannedPage = [&](int idx) -> const PlannedPage* {
+                for (const auto& p : r.plan.pages) if (p.pageIndex == idx) return &p;
+                return nullptr;
+            };
+            for (const auto& e : r.plan.inventory.inks) {
+                ManifestInk k;
+                k.name = e.ink.name;
+                k.channel = e.ink.isProcess() ? e.ink.name : std::string();
+                k.category = toString(e.ink.category);
+                bool exported = false;
+                for (const auto& oi : r.plan.outputInks) if (oi.sameInk(e.ink)) exported = true;
+                k.selection = exported ? "exported" : "not selected";
+                for (size_t j = 0; j < e.pages.size(); ++j)
+                    k.pagePresence.push_back("p" + std::to_string(e.pages[j] + 1) + ":" + toString(e.presence[j]));
+                mf.inks.push_back(std::move(k));
+            }
+            for (size_t i = 0; i < r.plan.files.size(); ++i) {
+                const PlannedFile& f = r.plan.files[i];
+                const std::string tmp = tx->stagedPath(f.fileName);
+                ManifestFile out;
+                out.fileName = f.fileName;
+                out.container = toString(f.container);
+                out.compression = toString(cfg_.settings.compression);
+                out.bitsPerSample = cfg_.settings.bitDepth == TiffBitDepth::Bits1 ? 1 : 8;
+                out.photometric = toString(cfg_.settings.photometric);
+                out.polarity = toString(cfg_.settings.polarity);
+                out.mirrorHorizontal = cfg_.settings.mirror.horizontal;
+                out.mirrorVertical = cfg_.settings.mirror.vertical;
+                out.thresholdPercent = cfg_.settings.thresholdPercent;
+                out.renderingStrategy = toString(r.plan.selectedStrategy);
+                if (!f.planes.empty() && f.planes.front().inkIndex >= 0 && static_cast<size_t>(f.planes.front().inkIndex) < r.plan.outputInks.size()) {
+                    const InkIdentity& ink = r.plan.outputInks[static_cast<size_t>(f.planes.front().inkIndex)];
+                    out.inkName = ink.name;
+                    out.inkKind = ink.isProcess() ? "Process" : toString(ink.category);
+                    out.processChannel = ink.isProcess() ? std::string(1, "CMYK"[static_cast<int>(ink.channel) - 1]) : std::string();
+                }
+                std::string sha;
+                std::uint64_t bytes = 0;
+                FsResult hr = cfg_.fileOps->hashFile(tmp, token, &sha, &bytes);
+                if (!hr.ok) return setFailed("manifest.hash", "Could not hash the staged output " + f.fileName + ": " + hr.message);
+                out.sizeBytes = bytes;
+                out.sha256 = sha;
+                for (const auto& pl : f.planes) {
+                    ManifestPage mp;
+                    mp.pageIndex = pl.pageIndex;
+                    mp.originalPageNumber = pl.pageIndex + 1;
+                    mp.blank = pl.blank;
+                    if (const PlannedPage* pp = plannedPage(pl.pageIndex)) {
+                        mp.effectiveBox = std::string(toString(pp->box.actual)) + (pp->box.fellBack ? " (fallback)" : "");
+                        mp.widthPt = pp->box.widthPt;
+                        mp.heightPt = pp->box.heightPt;
+                        mp.widthPx = pp->raster.widthPx;
+                        mp.heightPx = pp->raster.heightPx;
+                    }
+                    out.pages.push_back(std::move(mp));
+                }
+                mf.files.push_back(std::move(out));
+            }
+            for (const auto& issue : r.issues)
+                mf.warnings.push_back(std::string(issue.severity == IssueSeverity::Warning ? "warning " : "error ") + issue.code + ": " + issue.message);
+            mf.limitations.push_back("Plate TIFFs carry raw ink coverage: no ICC profile is attached (coverage is not colorimetric).");
+            mf.limitations.push_back("Ink categories are advisory name patterns and never change pixel values.");
+            if (cfg_.settings.bitDepth == TiffBitDepth::Bits1)
+                mf.limitations.push_back("1-bit output is a fixed threshold, not screened halftone output; it is not a calibrated RIP result.");
+            if (r.plan.selectedStrategy == RenderStrategy::VerifiedBanded)
+                mf.limitations.push_back("Banded rendering is restricted to verified content; see the phase 8.2A fidelity report.");
+            FsResult wr = cfg_.fileOps->createFileExclusive(manifestTmp, manifestJson(mf));
+            if (!wr.ok) return setFailed("manifest.write", "Could not write the export manifest: " + wr.message);
+            if (!tx->markWritten(r.plan.manifestFileName, 0, &te)) return setFailed(te.code, te.message);
         }
 
         // ---- Publishing ----

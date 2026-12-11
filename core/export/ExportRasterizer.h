@@ -65,6 +65,7 @@ public:
 
     const RasterColorInfo& colorInfo() const;
     const RasterStats& stats() const;
+    std::vector<std::string> currentPageSeparationNames() const;
     std::vector<ExportIssue> takeWarnings();
 
 private:

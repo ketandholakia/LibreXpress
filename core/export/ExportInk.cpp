@@ -155,6 +155,57 @@ bool inkSelected(const InkSelection& sel, const InkIdentity& ink) {
     return false;
 }
 
+std::vector<ExportIssue> inkIdentityIssues(const std::vector<PageInkReport>& reports) {
+    std::vector<ExportIssue> out;
+    auto warn = [&](const char* code, std::string m) { out.push_back({IssueSeverity::Warning, code, std::move(m)}); };
+    std::vector<const PageInkReport*> sorted;
+    for (const auto& r : reports) if (r.identityAvailable) sorted.push_back(&r);
+    std::stable_sort(sorted.begin(), sorted.end(), [](const PageInkReport* a, const PageInkReport* b) { return a->pageIndex < b->pageIndex; });
+
+    // ---- one Separation name, different alternate definitions ------------------------------------------------------
+    // MuPDF keeps the first definition of a name and copies the TINT VALUE to the plate of that name, so plate coverage
+    // does not depend on the alternate; the printed appearance the designer intended is ambiguous, and any composite
+    // simulation uses the first definition. Reported, never merged away.
+    struct Def { std::string key; int firstPage = 0; int count = 0; };
+    std::vector<std::pair<std::string, std::vector<Def>>> byName;  // insertion order = first appearance
+    for (const PageInkReport* r : sorted) {
+        for (const PageInk& pi : r->inks) {
+            if (pi.origin != ColorantOrigin::Separation || pi.definitionKey.empty()) continue;
+            std::vector<Def>* defs = nullptr;
+            for (auto& b : byName) if (b.first == pi.ink.name) { defs = &b.second; break; }
+            if (!defs) { byName.push_back({pi.ink.name, {}}); defs = &byName.back().second; }
+            bool known = false;
+            for (Def& d : *defs) if (d.key == pi.definitionKey) { ++d.count; known = true; break; }
+            if (!known) defs->push_back({pi.definitionKey, r->pageIndex + 1, 1});
+        }
+    }
+    for (const auto& b : byName) {
+        if (b.second.size() < 2) continue;
+        std::string pages;
+        for (const Def& d : b.second) pages += (pages.empty() ? "" : ", ") + std::to_string(d.firstPage);
+        warn("ink.conflicting_alternate", "Spot ink '" + b.first + "' is declared with " + std::to_string(b.second.size()) +
+              " different alternate definitions (first seen on page " + pages + "). Each plate carries the tint value of its own " +
+              "definition, so the plate coverage is not affected, but the intended printed appearance of this ink is ambiguous.");
+    }
+
+    // ---- distinct inks whose names differ only by letter case -------------------------------------------------------
+    std::vector<InkIdentity> seen;
+    for (const PageInkReport* r : sorted)
+        for (const PageInk& pi : r->inks) {
+            bool have = false;
+            for (const InkIdentity& s : seen) if (s.sameInk(pi.ink)) { have = true; break; }
+            if (!have) seen.push_back(pi.ink);
+        }
+    for (size_t i = 0; i < seen.size(); ++i)
+        for (size_t j = i + 1; j < seen.size(); ++j) {
+            const std::string a = asciiLower(seen[i].name), b = asciiLower(seen[j].name);
+            if (seen[i].name == seen[j].name || a != b) continue;
+            warn("ink.case_variant_names", "Inks '" + seen[i].name + "' and '" + seen[j].name +
+                  "' differ only by letter case. They are separate inks with separate plates; their file names are made distinct.");
+        }
+    return out;
+}
+
 // ---- naming -------------------------------------------------------------------------------------------------------
 namespace {
 // Returns the length of the valid UTF-8 sequence at s[i], or 0 if invalid.

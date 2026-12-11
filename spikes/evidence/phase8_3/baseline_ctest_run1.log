@@ -1,0 +1,66 @@
+# Baseline CTest at HEAD 822917780397a0e2d7045aa033099f22f1ce82b5 on the existing Release build (binaries predate the uncommitted 20:13 edits)
+# started 2026-12-11T20:51:02+05:30
+Test project D:/ketan/github/pdffix_export/build
+      Start  1: core_test
+ 1/29 Test  #1: core_test ........................   Passed    6.50 sec
+      Start  2: export_geometry_test
+ 2/29 Test  #2: export_geometry_test .............   Passed    1.14 sec
+      Start  3: export_planner_test
+ 3/29 Test  #3: export_planner_test ..............   Passed    1.01 sec
+      Start  4: export_job_test
+ 4/29 Test  #4: export_job_test ..................   Passed   13.03 sec
+      Start  5: tiff_composite_export_test
+ 5/29 Test  #5: tiff_composite_export_test .......   Passed   16.26 sec
+      Start  6: render_golden_test
+ 6/29 Test  #6: render_golden_test ...............   Passed    5.15 sec
+      Start  7: image_inspection_test
+ 7/29 Test  #7: image_inspection_test ............   Passed    3.37 sec
+      Start  8: scanner_equivalence_test
+ 8/29 Test  #8: scanner_equivalence_test .........   Passed    5.20 sec
+      Start  9: image_identity_test
+ 9/29 Test  #9: image_identity_test ..............   Passed    3.82 sec
+      Start 10: image_metadata_test
+10/29 Test #10: image_metadata_test ..............   Passed    4.11 sec
+      Start 11: image_inventory_test
+11/29 Test #11: image_inventory_test .............   Passed    4.13 sec
+      Start 12: image_preflight_test
+12/29 Test #12: image_preflight_test .............   Passed    3.40 sec
+      Start 13: settings_migration_test
+13/29 Test #13: settings_migration_test ..........   Passed    1.07 sec
+      Start 14: about_info_test
+14/29 Test #14: about_info_test ..................   Passed    1.12 sec
+      Start 15: splash_test
+15/29 Test #15: splash_test ......................   Passed    1.42 sec
+      Start 16: ui_smoke_test
+16/29 Test #16: ui_smoke_test ....................   Passed   20.39 sec
+      Start 17: theme_test
+17/29 Test #17: theme_test .......................   Passed    9.13 sec
+      Start 18: icons_test
+18/29 Test #18: icons_test .......................   Passed    3.47 sec
+      Start 19: segmented_control_test
+19/29 Test #19: segmented_control_test ...........   Passed    6.52 sec
+      Start 20: images_panel_test
+20/29 Test #20: images_panel_test ................   Passed    3.39 sec
+      Start 21: phase7_7_integration_test
+21/29 Test #21: phase7_7_integration_test ........   Passed    5.44 sec
+      Start 22: phase7_8_acceptance_test
+22/29 Test #22: phase7_8_acceptance_test .........   Passed    5.01 sec
+      Start 23: panels_test
+23/29 Test #23: panels_test ......................   Passed    5.86 sec
+      Start 24: workspace_test
+24/29 Test #24: workspace_test ...................   Passed    5.73 sec
+      Start 25: hover_card_test
+25/29 Test #25: hover_card_test ..................   Passed    5.87 sec
+      Start 26: combined_integration_test
+26/29 Test #26: combined_integration_test ........   Passed    5.20 sec
+      Start 27: workspace_layout_test
+27/29 Test #27: workspace_layout_test ............   Passed   10.17 sec
+      Start 28: screen_geometry_test
+28/29 Test #28: screen_geometry_test .............   Passed    3.58 sec
+      Start 29: accessibility_test
+29/29 Test #29: accessibility_test ...............   Passed    4.35 sec
+
+100% tests passed out of 29
+
+Total Test time (real) = 167.97 sec
+# ctest exit=0  finished 2026-12-11T20:53:51+05:30

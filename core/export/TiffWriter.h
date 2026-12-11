@@ -1,4 +1,4 @@
-// TiffWriter: production libtiff wrapper (Phase 8.2 Stage H). libtiff headers stay private to TiffWriter.cpp.
+// TiffWriter: production libtiff wrapper (Phase 8.2 Stage H; 8-bit + 1-bit plate data in Phase 8.3). libtiff headers stay private to TiffWriter.cpp.
 //
 // Compiled only when libtiff was provisioned (PDFFIX_HAVE_LIBTIFF, see scripts/provision_libtiff.bat and
 // docs/prepress/PHASE8_2_DEPENDENCIES.md). Without it `tiffAvailable()` is false and every factory returns an error status.
@@ -9,8 +9,13 @@
 //   * Strip based streaming: rows are buffered into one strip (~256 KiB raw) at a time; memory does not depend on the image size.
 //   * Classic TIFF or BigTIFF as resolved by the planner (never Auto here). Classic overflow (>4 GiB offsets) is an error from libtiff and
 //     is reported as tiff.offset_overflow; the planner is expected to prevent it.
-//   * Tags are written per colour mode only: CMYK = Photometric Separated + InkSet CMYK; RGB = Photometric RGB; Gray = MinIsBlack or
-//     MinIsWhite. No alpha/ExtraSamples. ICC profile tag only when the caller supplies a profile (embedding policy decided upstream).
+//   * Tags are written per colour mode only: CMYK = Photometric Separated + InkSet CMYK; RGB = Photometric RGB; Gray and Plates =
+//     MinIsBlack or MinIsWhite. 8-bit samples, or genuine packed 1-bit samples (BitsPerSample=1, one bit per pixel, rows padded to a
+//     whole byte with zero bits, FillOrder 2 = MSB first, bit 7 = leftmost pixel). Compression must match the bit depth (G4 only for
+//     1-bit, predictors only for 8-bit) and is validated in begin(). No alpha/ExtraSamples. ICC profile tag only when the caller
+//     supplies a profile (embedding policy decided upstream).
+//   * ImageDescription = "Ink: <original ink name>" when one is given (plates), optionally followed by " | <description>"
+//     (e.g. the 1-bit threshold rule). The original ink name is never sanitised here.
 //   * finish() = write last directory, TIFFFlush, FlushFileBuffers, close; any failure is an error and the caller must NOT publish.
 //
 // Test hooks (TiffWriteFaults) SIMULATE write/finalisation failures; they are not real device failures.
@@ -43,11 +48,12 @@ struct TiffPageReadback {
     std::uint32_t width = 0, height = 0;
     int bitsPerSample = 0, samplesPerPixel = 0, photometric = -1, compression = 0, planar = 0, orientation = 0;
     std::uint32_t rowsPerStrip = 0;
+    int fillOrder = 1;
     int predictor = 1, inkSet = 0, resolutionUnit = 0, subFileType = 0;
     int extraSamples = 0;
     double xres = 0, yres = 0;
     int pageNumber = -1, pageTotal = -1;
-    std::string pageName, software;
+    std::string pageName, description, software;
     std::uint64_t iccProfileBytes = 0;
     std::string iccSha256;
     std::string sampleSha256;     // SHA-256 of the DECODED rows, top to bottom

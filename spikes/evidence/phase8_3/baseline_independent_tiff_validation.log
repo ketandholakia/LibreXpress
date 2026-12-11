@@ -1,0 +1,25 @@
+# baseline 822917780397a0e2d7045aa033099f22f1ce82b5 existing build: independent Python TIFF validation (21 expected)
+written C:\Users\Ketan\AppData\Local\Temp\lx82a_tiffval_p2tgtio8\pdfs
+PASS tiff_check_rejects_empty_input (exit=2)
+PASS cmyk_none_classic_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_channel_order_cyan (got=(255, 0, 0, 0))
+PASS cmyk_channel_order_magenta (got=(0, 255, 0, 0))
+PASS cmyk_channel_order_paper (got=(0, 0, 0, 0))
+PASS cmyk_lzw_classic_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_lzwp_classic_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_deflate_classic_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_deflatep_classic_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_packbits_classic_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_lzw_bigtiff_tags_and_strips (1241x1754 strips=34 sha=2c5c042825e7)
+PASS cmyk_lossless_hashes_match (count=7)
+PASS rgb_lzw_tags_and_strips (1241x1754 strips=26)
+PASS rgb_deflatep_tags_and_strips (1241x1754 strips=26)
+PASS rgb_lossless_hashes_match (sha=62211b0367d5)
+PASS gray_none_tags_and_strips (1241x1754 strips=9)
+PASS gray_lzw_tags_and_strips (1241x1754 strips=9)
+PASS gray_lossless_hashes_match (sha=592312f9ccad)
+PASS multipage_directory_ordering (827x1170, 1654x1170, 4682x3312)
+PASS corrupt_truncated_file_rejected
+PASS corrupt_strip_data_rejected_or_detected
+SUMMARY executed=21 pass=21 fail=0
+# exit=0
