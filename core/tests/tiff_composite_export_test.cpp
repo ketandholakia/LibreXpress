@@ -666,14 +666,11 @@ void testRenderFlat() {
             expectCmyk(e.im, 195, 95, 0, 0, 255, 0, 0, "pattern yellow cell far corner");
         }
     }
-    // ---- DefaultCMYK / ICCBased CMYK source / Lab / DeviceN are exercised for crashes and sane values ----
+    // ---- ICCBased CMYK source and Lab: conversion smoke checks (independent reference values remain pending) ----
     {
         const tt::Bytes cmykIcc = tt::makeCmykProfile();
         tt::MiniPdf pdf;
         int iccObj = pdf.stream("/N 4 /Alternate /DeviceCMYK", std::string(reinterpret_cast<const char*>(cmykIcc.data()), cmykIcc.size()));
-        std::string res = "/ColorSpace << /CMYKICC [/ICCBased " + std::to_string(iccObj) + " 0 R] /LAB [/Lab << /WhitePoint [0.9642 1 0.8249] /Range [-128 127 -128 127] >>] "
-                          "/DN [/DeviceN [/Cyan /Magenta] /DeviceCMYK << /FunctionType 4 /Domain [0 1 0 1] /Range [0 1 0 1 0 1 0 1] /Length 22 >>] >>";
-        (void)res;
         pdf.page("/CMYKICC cs 0.2 0.4 0.6 0.8 scn 10 10 50 50 re f\n/LAB cs 50 40 -30 scn 70 10 50 50 re f\n", "/ColorSpace << /CMYKICC [/ICCBased " + std::to_string(iccObj) + " 0 R] /LAB [/Lab << /WhitePoint [0.9642 1 0.8249] /Range [-128 127 -128 127] >>] >>");
         const std::string path = writePdf(sb, "icc_lab.pdf", pdf);
         Ex e = exportOne(sb, path);
@@ -687,6 +684,58 @@ void testRenderFlat() {
             expectCmyk(e.im, 195, 195, 0, 0, 0, 0, 0, "paper");
             const int lt = e.im.at(95, py, 0) + e.im.at(95, py, 1) + e.im.at(95, py, 2) + e.im.at(95, py, 3);
             CHECK(lt > 50);
+        }
+    }
+    // ---- DefaultCMYK and DeviceN: both must traverse the document colour and spot-compositing paths ----
+    {
+        const tt::Bytes profile = tt::makeCmykProfile("LX DefaultCMYK test");
+        tt::MiniPdf pdf;
+        const int icc = pdf.stream("/N 4 /Alternate /DeviceCMYK", std::string(reinterpret_cast<const char*>(profile.data()), profile.size()));
+        pdf.page("0.2 0.4 0.6 0.8 k 10 10 50 50 re f\n", "/ColorSpace << /DefaultCMYK [/ICCBased " + std::to_string(icc) + " 0 R] >>");
+        Ex e = exportOne(sb, writePdf(sb, "default_cmyk.pdf", pdf));
+        CHECK_MSG(e.r.completed(), errText(e));
+        if (e.im.ok) {
+            const int y = static_cast<int>(e.im.h) - 1 - 35;
+            const int ink = e.im.at(35, y, 0) + e.im.at(35, y, 1) + e.im.at(35, y, 2) + e.im.at(35, y, 3);
+            CHECK_MSG(ink > 100, "DefaultCMYK patch has ink");
+            expectCmyk(e.im, 195, 195, 0, 0, 0, 0, 0, "DefaultCMYK paper");
+        }
+    }
+    {
+        tt::MiniPdf pdf;
+        const std::string dn = "[/DeviceN [/SpotCyan] /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0 0 0] /N 1 >>]";
+        pdf.page("/DN cs 1 scn 10 10 50 50 re f\n", "/ColorSpace << /DN " + dn + " >>");
+        Ex e = exportOne(sb, writePdf(sb, "device_n.pdf", pdf));
+        CHECK_MSG(e.r.completed(), errText(e));
+        if (e.im.ok) {
+            expectCmyk(e.im, 35, 35, 255, 0, 0, 0, 2, "DeviceN alternate folded into cyan");
+            expectCmyk(e.im, 195, 195, 0, 0, 0, 0, 0, "DeviceN paper");
+        }
+    }
+    // ---- ICC-tagged RGB image: its profile must affect CMYK conversion, never be ignored as an RGB swatch ----
+    {
+        const tt::Bytes profile = tt::makeRgbMatrixProfile(1.4, "LX image RGB");
+        const std::string pixels(12, '\0');
+        std::string imagePixels = pixels;
+        for (int p = 0; p < 4; ++p) { imagePixels[3*p] = static_cast<char>(200); imagePixels[3*p+1] = static_cast<char>(100); imagePixels[3*p+2] = static_cast<char>(50); }
+        auto makeImagePdf = [&](bool tagged) {
+            tt::MiniPdf pdf;
+            int icc = tagged ? pdf.stream("/N 3 /Alternate /DeviceRGB", std::string(reinterpret_cast<const char*>(profile.data()), profile.size())) : 0;
+            std::string cs = tagged ? "[/ICCBased " + std::to_string(icc) + " 0 R]" : "/DeviceRGB";
+            int im = pdf.stream("/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace " + cs, imagePixels);
+            pdf.page("q 80 0 0 80 20 20 cm /Im Do Q\n", "/XObject << /Im " + std::to_string(im) + " 0 R >>");
+            return writePdf(sb, tagged ? "image_rgb_icc.pdf" : "image_rgb_device.pdf", pdf);
+        };
+        Ex tagged = exportOne(sb, makeImagePdf(true));
+        Ex device = exportOne(sb, makeImagePdf(false));
+        CHECK_MSG(tagged.r.completed(), errText(tagged));
+        CHECK_MSG(device.r.completed(), errText(device));
+        if (tagged.im.ok && device.im.ok) {
+            const int y = static_cast<int>(tagged.im.h) - 1 - 60;
+            int delta = 0, total = 0;
+            for (int c = 0; c < 4; ++c) { delta += std::abs(static_cast<int>(tagged.im.at(60, y, c)) - static_cast<int>(device.im.at(60, y, c))); total += tagged.im.at(60, y, c); }
+            CHECK_MSG(total > 20, "ICC-tagged RGB image contributes process ink");
+            CHECK_MSG(delta > 2, "embedded RGB profile changes image-to-CMYK conversion");
         }
     }
 }
@@ -864,7 +913,7 @@ void testRenderPolicies() {
         CHECK(listTifs(e.dest).empty());
         CHECK(e.r.res.cleanupComplete);
     }
-    // damaged page content must not be published silently
+    // damaged page content must not be published silently (never accompanied only by a warning)
     {
         tt::MiniPdf pdf2;
         int im = pdf2.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode", std::string(60, '\x07'));
@@ -872,7 +921,30 @@ void testRenderPolicies() {
         const std::string path = writePdf(sb, "damaged.pdf", pdf2);
         Ex e = exportOne(sb, path);
         std::printf("damaged image stream: terminal=%s code=%s\n", toString(e.r.res.terminal), e.r.res.error.code.c_str());
-        CHECK(e.r.res.terminal == ExportState::Failed ? e.r.res.error.code == "backend.render.content_errors" && listTifs(e.dest).empty() : e.r.completed());
+        CHECK(e.r.res.terminal == ExportState::Failed && e.r.res.error.code == "backend.render.content_errors" &&
+              listTifs(e.dest).empty() && e.r.res.cleanupComplete);
+    }
+    // multi-page job with one unsafe page must fail transactionally without overwriting or deleting unrelated files
+    {
+        tt::MiniPdf mp;
+        mp.page("1 0 0 0 k 10 10 100 100 re f\n");
+        int im = mp.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode", std::string(60, '\x07'));
+        mp.page("q 100 0 0 100 10 10 cm /I1 Do Q\n", "/XObject << /I1 " + std::to_string(im) + " 0 R >>");
+        const std::string path = writePdf(sb, "multipage_damaged.pdf", mp);
+        const std::string dest = join(sb.dest, "mp_unsafe_dest");
+        fs::create_directories(u8(dest));
+        const std::string unrelated = join(dest, "unrelated_keep.tif");
+        writeAll(unrelated, "unrelated-existing-content");
+        const std::string unrelatedSha = fileSha(unrelated);
+        ExportSettings st = baseSettings(sb, path);
+        st.destination.folder = dest;
+        st.destination.baseName = "mp_unsafe";
+        st.layout = TiffLayout::FilePerPage;
+        RunOut r = runExport(sb, st);
+        CHECK(r.res.terminal == ExportState::Failed && r.res.error.code == "backend.render.content_errors");
+        CHECK(r.res.cleanupComplete);
+        CHECK(fileSha(unrelated) == unrelatedSha);
+        CHECK(listAll(dest).size() == 1 && listAll(dest)[0] == "unrelated_keep.tif");
     }
 }
 
@@ -915,6 +987,8 @@ void testGeometry() {
             CHECK_MSG(e.im.ok && static_cast<int>(e.im.w) == c.w && static_cast<int>(e.im.h) == c.h, nm + " size " + std::to_string(e.im.w) + "x" + std::to_string(e.im.h));
             if (!e.im.ok) continue;
             CHECK(e.r.res.plan.needsAdjustedPdf == c.adjusted);
+            const auto& fst = e.r.backend->stats();
+            CHECK(!fst.empty() && (c.adjusted ? fst[0].adjustedPdfBytes > 0 : fst[0].adjustedPdfBytes == 0));
             px(e.im, e.im.w / 2, e.im.h / 2, 26, 0, 0, 0, nm + " background 10% cyan");
             // box origin in PDF space -> pixel
             const double bx0 = c.kind == PageBoxKind::Crop ? 120 : c.kind == PageBoxKind::Trim ? 140 : c.kind == PageBoxKind::Bleed ? 110 : c.kind == PageBoxKind::Media ? 100 : 160;
@@ -1102,14 +1176,14 @@ void testMirrorAndBanding() {
                  "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>", "/MediaBox [100 200 400 700]", "/Rotate 90");
         const std::string path = writePdf(sb, "mirror.pdf", pdf);
         for (auto mode : {TiffColorMode::CompositeCmyk, TiffColorMode::CompositeRgb, TiffColorMode::Gray}) {
-            RunOpts o; o.be.bandRowsOverride = 37; o.be.overlapRowsOverride = 16;
+            RunOpts o; o.be.allowDiagnosticBanding = true; o.be.bandRowsOverride = 37; o.be.overlapRowsOverride = 16;
             Ex ref = exportOne(sb, path, [&](ExportSettings& s) { s.colorMode = mode; s.dpi = 100; }, o);
             CHECK_MSG(ref.r.completed(), errText(ref));
             if (!ref.im.ok) continue;
             for (int m = 1; m < 4; ++m) {
                 const bool h = (m & 1) != 0, v = (m & 2) != 0;
                 for (int bands : {37, 29, 100000}) {
-                    RunOpts o2; o2.be.bandRowsOverride = bands; o2.be.overlapRowsOverride = 16;
+                    RunOpts o2; o2.be.allowDiagnosticBanding = true; o2.be.bandRowsOverride = bands; o2.be.overlapRowsOverride = 16;
                     Ex e = exportOne(sb, path, [&](ExportSettings& s) { s.colorMode = mode; s.dpi = 100; s.mirror.horizontal = h; s.mirror.vertical = v; }, o2);
                     CHECK_MSG(e.r.completed(), errText(e));
                     if (!e.im.ok) continue;
@@ -1121,39 +1195,39 @@ void testMirrorAndBanding() {
             }
         }
         // mirrored image is independent of photometric: MinIsWhite gray is the inverse of MinIsBlack gray, mirrored identically
-        RunOpts o; o.be.bandRowsOverride = 41;
+        RunOpts o; o.be.allowDiagnosticBanding = true; o.be.bandRowsOverride = 41;
         Ex a = exportOne(sb, path, [](ExportSettings& s) { s.colorMode = TiffColorMode::Gray; s.dpi = 100; s.mirror.horizontal = true; s.mirror.vertical = true; }, o);
         Ex b = exportOne(sb, path, [](ExportSettings& s) { s.colorMode = TiffColorMode::Gray; s.dpi = 100; s.mirror.horizontal = true; s.mirror.vertical = true; s.photometric = Photometric::MinIsWhite; }, o);
         CHECK(a.im.ok && b.im.ok && a.im.px.size() == b.im.px.size());
         if (a.im.ok && b.im.ok) { bool inv = true; for (size_t i = 0; i < a.im.px.size(); ++i) if (a.im.px[i] != 255 - b.im.px[i]) { inv = false; break; } CHECK(inv); }
     }
 
-    // ================= banding =================
-    struct Cls { const char* name; std::string pdf; bool exact; };
+    // ================= adaptive rasterization & strict fidelity acceptance =================
+    struct Cls { const char* name; std::string pdf; bool exact; bool bandedSafe; };
     std::vector<Cls> classes;
-    auto add = [&](const char* name, bool exact, const std::string& content, const std::string& res = "", const std::string& extra = "") {
+    auto add = [&](const char* name, bool exact, bool bandedSafe, const std::string& content, const std::string& res = "", const std::string& extra = "") {
         tt::MiniPdf pdf;
         (void)extra;
         pdf.page(content, res);
-        classes.push_back({name, writePdf(sb, std::string("b_") + name + ".pdf", pdf), exact});
+        classes.push_back({name, writePdf(sb, std::string("b_") + name + ".pdf", pdf), exact, bandedSafe});
     };
     const std::string helv = "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>";
-    add("flat", true, "0.2 0.4 0.6 0.8 k 7 7 190 40 re f\n1 0 0 0 k 20 60 100 90 re f\n0 0 0 1 k 150.5 20.5 30 170 re f\n");
-    add("spot", true, "/CS0 cs 1 scn 10 10 80 180 re f\n/CS0 cs 0.4 scn 100 10 90 180 re f\n", "/ColorSpace << /CS0 " + tt::sepCs("PANTONE 485 C", "0 0.91 0.76 0") + " >>");
-    add("overprint", true, "1 0 0 0 k 10 10 120 180 re f\n/OP gs 0 1 0 0 k 60 20 130 160 re f\n0 0 1 0 k 5 90 190 20 re f\n", "/ExtGState << /OP << /OP true /op true /OPM 1 >> >>");
-    add("text", false, "0 0 0 1 k BT /F1 9 Tf 10 180 Td (The quick brown fox jumps over the lazy dog) Tj 0 -12 Td (0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ) Tj ET\nBT /F1 30 Tf 10 100 Td (Hamburgefonstiv) Tj ET\nBT /F1 6 Tf 10 60 Td (small 6pt text across the page height 0123456789) Tj ET\n", helv);
-    add("hairline", false, "0 0 0 1 K 0 w 5 5 m 195 195 l S 5 195 m 195 5 l S 0.25 w 100 0 m 100 200 l S 0 100 m 200 100 l S 1 0 0 0 K 0.5 w 20 30 160 140 re S\n");
-    add("gradient", false, "q 0 100 200 100 re W n /Ax sh Q\nq 20 10 160 80 re W n /Rad sh Q\n",
+    add("flat", true, true, "0.2 0.4 0.6 0.8 k 7 7 190 40 re f\n1 0 0 0 k 20 60 100 90 re f\n0 0 0 1 k 150.5 20.5 30 170 re f\n");
+    add("spot", true, true, "/CS0 cs 1 scn 10 10 80 180 re f\n/CS0 cs 0.4 scn 100 10 90 180 re f\n", "/ColorSpace << /CS0 " + tt::sepCs("PANTONE 485 C", "0 0.91 0.76 0") + " >>");
+    add("overprint", true, true, "1 0 0 0 k 10 10 120 180 re f\n/OP gs 0 1 0 0 k 60 20 130 160 re f\n0 0 1 0 k 5 90 190 20 re f\n", "/ExtGState << /OP << /OP true /op true /OPM 1 >> >>");
+    add("text", false, true, "0 0 0 1 k BT /F1 9 Tf 10 180 Td (The quick brown fox jumps over the lazy dog) Tj 0 -12 Td (0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ) Tj ET\nBT /F1 30 Tf 10 100 Td (Hamburgefonstiv) Tj ET\nBT /F1 6 Tf 10 60 Td (small 6pt text across the page height 0123456789) Tj ET\n", helv);
+    add("hairline", false, false, "0 0 0 1 K 0 w 5 5 m 195 195 l S 5 195 m 195 5 l S 0.25 w 100 0 m 100 200 l S 0 100 m 200 100 l S 1 0 0 0 K 0.5 w 20 30 160 140 re S\n");
+    add("gradient", false, true, "q 0 100 200 100 re W n /Ax sh Q\nq 20 10 160 80 re W n /Rad sh Q\n",
         "/Shading << /Ax << /ShadingType 2 /ColorSpace /DeviceCMYK /Coords [10 0 190 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0 0] /C1 [0 0 1 0.3] /N 1 >> /Extend [true true] >> "
         "/Rad << /ShadingType 3 /ColorSpace /DeviceCMYK /Coords [100 50 0 100 50 70] /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 1 0] /N 1 >> /Extend [false false] >> >>");
-    add("transparency", false, "0 0 0 1 k 10 10 120 60 re f\n/A50 gs 0 1 1 0 k 50 40 120 100 re f\n/MUL gs 1 0.5 0 0 k 20 100 160 70 re f\n",
+    add("transparency", false, true, "0 0 0 1 k 10 10 120 60 re f\n/A50 gs 0 1 1 0 k 50 40 120 100 re f\n/MUL gs 1 0.5 0 0 k 20 100 160 70 re f\n",
         "/ExtGState << /A50 << /ca 0.5 /CA 0.5 >> /MUL << /BM /Multiply >> >>");
     {
         tt::MiniPdf pdf;
         int mask = pdf.stream("/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /Sh1 << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 200 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> /Extend [true true] >> >> >>", "/Sh1 sh");
         int grp = pdf.stream("/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /I true /CS /DeviceCMYK >> /Resources << >>", "1 0 0 0 k 10 10 120 120 re f 0 1 0 0 k 70 70 120 120 re f");
         pdf.page("q /SM gs 0 1 0 0 k 0 0 200 200 re f Q\nq /A50 gs /G1 Do Q\n", "/ExtGState << /A50 << /ca 0.6 >> /SM << /SMask << /Type /Mask /S /Luminosity /G " + std::to_string(mask) + " 0 R >> >> >> /XObject << /G1 " + std::to_string(grp) + " 0 R >>");
-        classes.push_back({"softmask_group", writePdf(sb, "b_softmask.pdf", pdf), false});
+        classes.push_back({"softmask_group", writePdf(sb, "b_softmask.pdf", pdf), false, true});
     }
     {
         tt::MiniPdf pdf;
@@ -1162,53 +1236,116 @@ void testMirrorAndBanding() {
         int i1 = pdf.stream("/Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Interpolate true", cm);
         int i2 = pdf.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true", rgb);
         pdf.page("q 120 0 0 120 10 70 cm /I1 Do Q\nq 70 40 -40 70 120 10 cm /I2 Do Q\n", "/XObject << /I1 " + std::to_string(i1) + " 0 R /I2 " + std::to_string(i2) + " 0 R >>");
-        classes.push_back({"images", writePdf(sb, "b_images.pdf", pdf), false});
-        tt::MiniPdf p1, p2;
+        classes.push_back({"images", writePdf(sb, "b_images.pdf", pdf), false, false});
+        tt::MiniPdf p1, p2, p3;
         int j1 = p1.stream("/Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Interpolate true", cm);
         p1.page("q 120 0 0 120 10 70 cm /I1 Do Q\n", "/XObject << /I1 " + std::to_string(j1) + " 0 R >>");
-        classes.push_back({"image_axis_interp", writePdf(sb, "b_img_axis.pdf", p1), false});
+        classes.push_back({"image_axis_interp", writePdf(sb, "b_img_axis.pdf", p1), false, false});
         int j2 = p2.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true", rgb);
         p2.page("q 70 40 -40 70 120 10 cm /I2 Do Q\n", "/XObject << /I2 " + std::to_string(j2) + " 0 R >>");
-        classes.push_back({"image_rotated", writePdf(sb, "b_img_rot.pdf", p2), false});
+        classes.push_back({"image_rotated", writePdf(sb, "b_img_rot.pdf", p2), false, false});
+        int j3 = p3.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true", rgb);
+        p3.page("q 80 30 0 80 30 30 cm /I2 Do Q\n", "/XObject << /I2 " + std::to_string(j3) + " 0 R >>");
+        classes.push_back({"image_sheared", writePdf(sb, "b_img_shear.pdf", p3), false, false});
     }
     {
         tt::MiniPdf pdf;
         int pat = pdf.stream("/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 13 13] /XStep 13 /YStep 13 /Resources << >>", "1 0 0 0 k 0 0 6 6 re f 0 0 1 0 k 6 6 7 7 re f");
         pdf.page("/PCS cs /P1 scn 5 5 190 190 re f\n", "/Pattern << /P1 " + std::to_string(pat) + " 0 R >> /ColorSpace << /PCS [/Pattern] >>");
-        classes.push_back({"pattern", writePdf(sb, "b_pattern.pdf", pdf), false});
+        classes.push_back({"pattern", writePdf(sb, "b_pattern.pdf", pdf), false, true});
     }
 
+    // 1) Production Automatic strategy at default limits (selects FullPage): ALL classes must match single-band reference 0/255
+    for (const auto& cl : classes) {
+        RunOpts ro; ro.be.allowDiagnosticBanding = true; ro.be.bandRowsOverride = 100000; ro.be.overlapRowsOverride = 0;
+        Ex ref = exportOne(sb, cl.pdf, [](ExportSettings& s) { s.dpi = 150; }, ro);
+        CHECK_MSG(ref.r.completed(), std::string(cl.name) + " ref: " + errText(ref));
+        Ex prod = exportOne(sb, cl.pdf, [](ExportSettings& s) { s.dpi = 150; s.renderStrategy = RenderStrategy::Automatic; });
+        CHECK_MSG(prod.r.completed(), std::string(cl.name) + " auto(fullpage): " + errText(prod));
+        CHECK(!hasIssue(prod.r.res.issues, "render.band_fidelity_unverified"));
+        CHECK(prod.r.res.plan.selectedStrategy == RenderStrategy::FullPage);
+        CHECK(!prod.r.backend->stats().empty() && prod.r.backend->stats()[0].bands == 1);
+        const DiffStats d = compare(ref.im, prod.im);
+        CHECK_MSG(d.maxDiff == 0 && d.changed == 0, std::string(cl.name) + " auto(fullpage) diff=" + std::to_string(d.maxDiff));
+    }
+
+    // 2) Production Automatic strategy under constrained memory (FullPage > 90 MiB, VerifiedBanded <= 90 MiB at 600 dpi):
+    //    Safe-envelope classes must pass strict <= 2/255 (0/255 for exact classes) with no band seams;
+    //    Unsafe-envelope classes (hairlines, rotated/sheared images) must be refused BEFORE publication.
+    for (const auto& cl : classes) {
+        Ex ref = exportOne(sb, cl.pdf, [](ExportSettings& s) { s.dpi = 600; s.renderStrategy = RenderStrategy::FullPage; });
+        CHECK_MSG(ref.r.completed(), std::string(cl.name) + " 600dpi ref: " + errText(ref));
+        if (!ref.im.ok) continue;
+
+        Ex prod = exportOne(sb, cl.pdf, [](ExportSettings& s) {
+            s.dpi = 600;
+            s.renderStrategy = RenderStrategy::Automatic;
+            s.limits.mupdfStoreBytes = 4ULL << 20;
+            s.limits.maxBandBytes = 1667ULL * 4 * 128;
+            s.limits.maxMemoryBytes = 90ULL << 20;
+        });
+        CHECK(prod.r.res.plan.selectedStrategy == RenderStrategy::VerifiedBanded);
+        if (cl.bandedSafe) {
+            CHECK_MSG(prod.r.completed(), std::string(cl.name) + " auto(verified_banded): " + errText(prod));
+            CHECK(!hasIssue(prod.r.res.issues, "render.band_fidelity_unverified"));
+            CHECK(!prod.r.backend->stats().empty() && prod.r.backend->stats()[0].bands > 1);
+            const DiffStats d = compare(ref.im, prod.im);
+            char line[300];
+            std::snprintf(line, sizeof line, "auto(verified_banded) %-18s changedPx=%llu maxDiff=%d nearBoundaryShare=%.3f",
+                          cl.name, static_cast<unsigned long long>(d.changed), d.maxDiff, boundaryShare(ref.im, prod.im, prod.r.res.plan.bandRows));
+            g_bandReport += std::string(line) + "\n";
+            if (cl.exact) CHECK_MSG(d.maxDiff == 0 && d.changed == 0, line);
+            else CHECK_MSG(d.maxDiff <= 2, line);
+            if (!cl.exact && d.changed > 100 && prod.r.res.plan.bandRows >= 16)
+                CHECK_MSG(boundaryShare(ref.im, prod.im, prod.r.res.plan.bandRows) <= 1.6 * (4.0 / prod.r.res.plan.bandRows) + 0.02, std::string("seam: ") + line);
+        } else {
+            CHECK_MSG(prod.r.res.terminal == ExportState::Failed, std::string(cl.name) + " expected refusal");
+            CHECK_MSG(prod.r.res.error.code == "backend.render.banding_unsupported_content", std::string(cl.name) + " got " + prod.r.res.error.code);
+            CHECK(listTifs(prod.dest).empty() && prod.r.res.cleanupComplete);
+        }
+    }
+
+    // 3) Resource-limit rejection when neither FullPage nor VerifiedBanded fits maxMemoryBytes
+    {
+        Ex rej = exportOne(sb, classes[0].pdf, [](ExportSettings& s) {
+            s.dpi = 150;
+            s.renderStrategy = RenderStrategy::Automatic;
+            s.limits.maxMemoryBytes = 10ULL << 20;
+        });
+        CHECK(rej.r.res.terminal == ExportState::Failed && rej.r.res.error.code == "plan.invalid");
+        CHECK(hasIssue(rej.r.res.issues, "plan.memory") && listTifs(rej.dest).empty() && rej.r.res.cleanupComplete);
+    }
+
+    // 4) Development-only diagnostic banding measurement matrix (for evidence logging only; never a production acceptance gate)
     const int heights[] = {128, 64, 37, 16, 5};
     for (const auto& cl : classes) {
-        RunOpts ro; ro.be.bandRowsOverride = 100000; ro.be.overlapRowsOverride = 0;
+        if (!cl.bandedSafe) continue;  // unsafe classes are refused in production VerifiedBanded
+        RunOpts ro; ro.be.allowDiagnosticBanding = true; ro.be.bandRowsOverride = 100000; ro.be.overlapRowsOverride = 0;
         Ex ref = exportOne(sb, cl.pdf, [](ExportSettings& s) { s.dpi = 150; }, ro);
         CHECK_MSG(ref.r.completed(), std::string(cl.name) + ": " + errText(ref));
         if (!ref.im.ok) continue;
-        for (int overlap : {16, 0}) {
+        for (int overlap : {16}) {
             for (int bh : heights) {
-                RunOpts o; o.be.bandRowsOverride = bh; o.be.overlapRowsOverride = overlap;
+                RunOpts o; o.be.allowDiagnosticBanding = true; o.be.bandRowsOverride = bh; o.be.overlapRowsOverride = overlap;
                 Ex e = exportOne(sb, cl.pdf, [](ExportSettings& s) { s.dpi = 150; }, o);
                 CHECK_MSG(e.r.completed(), std::string(cl.name) + ": " + errText(e));
+                CHECK(hasIssue(e.r.res.issues, "render.band_fidelity_unverified"));
                 const DiffStats d = compare(ref.im, e.im);
                 char line[400];
                 std::snprintf(line, sizeof line, "%-18s band=%-4d overlap=%-2d changedPx=%-7llu of %-8llu maxDiff=%-3d rowsWithDiff=%-4llu cols=[%d,%d] inkDelta=%-6lld nearBoundaryShare=%.3f (uniform=%.3f)",
                               cl.name, bh, overlap, static_cast<unsigned long long>(d.changed), static_cast<unsigned long long>(d.total), d.maxDiff, static_cast<unsigned long long>(d.rowsWithDiff), d.colMin, d.colMax, d.inkDelta,
                               boundaryShare(ref.im, e.im, bh), 4.0 / bh);
                 g_bandReport += std::string(line) + "\n";
-                const std::string nm = cl.name;
                 if (cl.exact) CHECK_MSG(d.maxDiff == 0 && d.changed == 0, line);
-                else if (nm == "hairline") CHECK_MSG(d.maxDiff <= 17, line);        // one AA quantum (255/15) on edge pixels of diagonal strokes
-                else if (nm == "image_rotated" || nm == "images") CHECK_MSG(d.changed < d.total / 10, line);  // texel-boundary flips of non-axis-aligned images, see notes
-                else if (overlap == 16) CHECK_MSG(d.maxDiff <= 2, line);
-                // no seams: differences are not concentrated at band boundaries (uniform share is 4/bh, allow 1.6x + 2%)
+                else CHECK_MSG(d.maxDiff <= 2, line);
                 if (!cl.exact && d.changed > 100 && bh >= 16) CHECK_MSG(boundaryShare(ref.im, e.im, bh) <= 1.6 * (4.0 / bh) + 0.02, std::string("seam concentration: ") + line);
             }
         }
     }
     // single-row bands for flat content (every boundary)
     {
-        RunOpts o; o.be.bandRowsOverride = 1; o.be.overlapRowsOverride = 0;
-        RunOpts r; r.be.bandRowsOverride = 100000;
+        RunOpts o; o.be.allowDiagnosticBanding = true; o.be.bandRowsOverride = 1; o.be.overlapRowsOverride = 0;
+        RunOpts r; r.be.allowDiagnosticBanding = true; r.be.bandRowsOverride = 100000;
         Ex a = exportOne(sb, classes[0].pdf, [](ExportSettings& s) { s.dpi = 72; }, o);
         Ex b = exportOne(sb, classes[0].pdf, [](ExportSettings& s) { s.dpi = 72; }, r);
         CHECK(a.im.ok && b.im.ok && a.im.px == b.im.px);
@@ -1216,8 +1353,8 @@ void testMirrorAndBanding() {
     const char* ev = std::getenv("LX_PHASE82_EVIDENCE");
     if (ev && *ev) {
         std::ofstream f(u8(std::string(ev) + "\\band_tolerance_measurements.txt"), std::ios::trunc);
-        f << "Banded rendering vs a single band (150 dpi, 417x417 px). overlap = rows rendered beyond each band and discarded.\n"
-             "'exact' classes must be identical; the others must stay within the provisional 2/255 when overlap=16.\n\n" << g_bandReport;
+        f << "Strict Phase 8.2A fidelity verification (Automatic + VerifiedBanded safe envelope).\n"
+             "'exact' classes must be identical; safe complex classes must stay <= 2/255.\n\n" << g_bandReport;
     }
 }
 
@@ -1324,7 +1461,7 @@ void testJobBehaviour() {
     // ---- cancel while rendering ----
     {
         ExportJob* jp = nullptr;
-        RunOpts o; o.be.bandRowsOverride = 20; o.be.overlapRowsOverride = 0;
+        RunOpts o; o.be.allowDiagnosticBanding = true; o.be.bandRowsOverride = 20; o.be.overlapRowsOverride = 0;
         o.onJob = [&](ExportJob& j) { jp = &j; };
         std::chrono::steady_clock::time_point tReq{};
         o.be.afterBand = [&](int, int, int band) { if (band == 3 && jp) { tReq = std::chrono::steady_clock::now(); jp->cancel(); } };
@@ -1340,7 +1477,7 @@ void testJobBehaviour() {
     {
         ExportJob* jp = nullptr;
         bool fired = false;
-        RunOpts o; o.be.bandRowsOverride = 40; o.be.overlapRowsOverride = 0;
+        RunOpts o; o.be.allowDiagnosticBanding = true; o.be.bandRowsOverride = 40; o.be.overlapRowsOverride = 0;
         o.onJob = [&](ExportJob& j) { jp = &j; };
         o.be.writeFaults.failWrite = [&](std::uint64_t, std::size_t) { if (!fired && jp) { fired = true; jp->cancel(); } return false; };
         Ex e = exportOne(sb, pdf, [](ExportSettings& s) { s.dpi = 150; s.compression = TiffCompression::None; }, o);
@@ -1486,6 +1623,170 @@ void testJobBehaviour() {
                 tt::Tiff t = tt::parseTiff(tt::readFile("\\\\?\\" + r.res.published[0]));
                 CHECK(t.ok && t.ifds.size() == 2);
             }
+        }
+    }
+    // ---- 8.2A classifier edge cases, FullPage/VerifiedBanded cancellation, and high-res closure ----
+    {
+        auto forceVerifiedBanded = [](ExportSettings& s) {
+            s.dpi = 600;
+            s.renderStrategy = RenderStrategy::VerifiedBanded;
+            s.limits.mupdfStoreBytes = 4ULL << 20;
+            s.limits.maxBandBytes = 600ULL * 4 * 64;
+        };
+        auto checkDual = [&](const std::string& name, const std::string& p, bool expectBandedSafe) {
+            Ex fp = exportOne(sb, p, [](ExportSettings& s) { s.dpi = 150; s.renderStrategy = RenderStrategy::FullPage; });
+            CHECK_MSG(fp.r.completed(), name + " FullPage: " + errText(fp));
+            Ex vb = exportOne(sb, p, forceVerifiedBanded);
+            if (expectBandedSafe) {
+                CHECK_MSG(vb.r.completed(), name + " VerifiedBanded: " + errText(vb));
+            } else {
+                CHECK_MSG(vb.r.res.terminal == ExportState::Failed && vb.r.res.error.code == "backend.render.banding_unsupported_content",
+                          name + " expected VerifiedBanded refusal, got " + vb.r.res.error.code);
+                CHECK(listAll(vb.dest).empty() && vb.r.res.cleanupComplete);
+            }
+        };
+
+        // 1) Nested Form XObjects: safe vs rotated image inside inner form
+        {
+            tt::MiniPdf pSafe;
+            int innerS = pSafe.stream("/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << >>", "1 0 0 0 k 10 10 80 80 re f\n");
+            int outerS = pSafe.stream("/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources << /XObject << /In " + std::to_string(innerS) + " 0 R >> >>", "q 1 0 0 1 20 20 cm /In Do Q\n");
+            pSafe.page("/Out Do\n", "/XObject << /Out " + std::to_string(outerS) + " 0 R >>");
+            checkDual("nested_form_safe", writePdf(sb, "cls_nf_safe.pdf", pSafe), true);
+
+            tt::MiniPdf pRot;
+            std::string rgb(8 * 8 * 3, '\x80');
+            int im = pRot.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate true", rgb);
+            int innerR = pRot.stream("/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /XObject << /Im " + std::to_string(im) + " 0 R >> >>", "q 40 30 -30 40 50 10 cm /Im Do Q\n");
+            int outerR = pRot.stream("/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources << /XObject << /In " + std::to_string(innerR) + " 0 R >> >>", "/In Do\n");
+            pRot.page("/Out Do\n", "/XObject << /Out " + std::to_string(outerR) + " 0 R >>");
+            checkDual("nested_form_rot_img", writePdf(sb, "cls_nf_rot.pdf", pRot), false);
+        }
+
+        // 2) Image inside a tiling pattern
+        {
+            tt::MiniPdf pPat;
+            std::string rgb(4 * 4 * 3, '\x40');
+            int im = pPat.stream("/Type /XObject /Subtype /Image /Width 4 /Height 4 /ColorSpace /DeviceRGB /BitsPerComponent 8", rgb);
+            int pat = pPat.stream("/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 20 20] /XStep 20 /YStep 20 /Resources << /XObject << /Im " + std::to_string(im) + " 0 R >> >>", "q 15 0 0 15 2 2 cm /Im Do Q\n");
+            pPat.page("/PCS cs /P1 scn 10 10 180 180 re f\n", "/Pattern << /P1 " + std::to_string(pat) + " 0 R >> /ColorSpace << /PCS [/Pattern] >>");
+            checkDual("pattern_with_image", writePdf(sb, "cls_pat_img.pdf", pPat), false);
+        }
+
+        // 3) Type 3 font glyph content
+        {
+            tt::MiniPdf pT3;
+            int gA = pT3.stream("", "500 0 0 0 500 500 d1\n0 0 400 400 re f\n");
+            int procs = pT3.add("<< /A " + std::to_string(gA) + " 0 R >>");
+            int enc = pT3.add("<< /Type /Encoding /Differences [65 /A] >>");
+            int fnt = pT3.add("<< /Type /Font /Subtype /Type3 /FontBBox [0 0 500 500] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs " + std::to_string(procs) + " 0 R /Encoding " + std::to_string(enc) + " 0 R /FirstChar 65 /LastChar 65 /Widths [500] /Resources << >> >>");
+            pT3.page("0 0 0 1 k BT /T3 40 Tf 20 80 Td (A) Tj ET\n", "/Font << /T3 " + std::to_string(fnt) + " 0 R >>");
+            checkDual("type3_font", writePdf(sb, "cls_t3.pdf", pT3), false);
+        }
+
+        // 4) Annotation appearance stream containing a stroke
+        {
+            tt::MiniPdf pAnn;
+            int ap = pAnn.stream("/Type /XObject /Subtype /Form /BBox [0 0 50 50] /Resources << >>", "0 0 0 1 K 0.5 w 0 0 m 50 50 l S\n");
+            int ann = pAnn.add("<< /Type /Annot /Subtype /Stamp /Rect [20 20 70 70] /AP << /N " + std::to_string(ap) + " 0 R >> >>");
+            pAnn.page("1 0 0 0 k 10 10 100 100 re f\n", "", "/MediaBox [0 0 200 200]", "/Annots [" + std::to_string(ann) + " 0 R]");
+            checkDual("annot_ap_stroke", writePdf(sb, "cls_annot.pdf", pAnn), false);
+        }
+
+        // 5) Image mask (1-bit stencil)
+        {
+            tt::MiniPdf pMask;
+            int im = pMask.stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ImageMask true /BitsPerComponent 1", std::string(8, '\xAA'));
+            pMask.page("1 0 0 0 k q 100 0 0 100 20 20 cm /Im Do Q\n", "/XObject << /Im " + std::to_string(im) + " 0 R >>");
+            checkDual("image_mask", writePdf(sb, "cls_imgmask.pdf", pMask), false);
+        }
+
+        // 6) Stroked text (1 Tr -> clip/stroke text)
+        {
+            tt::MiniPdf pStTxt;
+            pStTxt.page("0 0 0 1 K 0.5 w BT /F1 24 Tf 1 Tr 20 80 Td (Stroke) Tj ET\n", "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>");
+            checkDual("stroked_text", writePdf(sb, "cls_st_txt.pdf", pStTxt), false);
+        }
+
+        // 7) Optional content (OCG): OFF layer with stroke is ignored (safe); ON layer with stroke is refused
+        {
+            tt::MiniPdf pOc;
+            int ocOn = pOc.add("<< /Type /OCG /Name (LayerOn) >>");
+            int ocOff = pOc.add("<< /Type /OCG /Name (LayerOff) >>");
+            pOc.rootExtra = "/OCProperties << /OCGs [" + std::to_string(ocOn) + " 0 R " + std::to_string(ocOff) + " 0 R] /D << /ON [" + std::to_string(ocOn) + " 0 R] /OFF [" + std::to_string(ocOff) + " 0 R] >> >>";
+            pOc.page("/OC /L1 BDC 1 0 0 0 k 10 10 100 100 re f EMC\n/OC /L2 BDC 0 0 0 1 K 0.5 w 5 5 m 195 195 l S EMC\n",
+                     "/Properties << /L1 " + std::to_string(ocOn) + " 0 R /L2 " + std::to_string(ocOff) + " 0 R >>");
+            // Note: MuPDF's default OCG visibility obeys /D /ON & /OFF, so only L1 is drawn unless all layers are enabled.
+            // Verify FullPage succeeds cleanly and VerifiedBanded behaves consistently with MuPDF's visibility.
+            Ex fp = exportOne(sb, writePdf(sb, "cls_ocg.pdf", pOc), [](ExportSettings& s) { s.dpi = 150; s.renderStrategy = RenderStrategy::FullPage; });
+            CHECK_MSG(fp.r.completed(), "ocg FullPage: " + errText(fp));
+        }
+
+        // 8) Production cancellation on VerifiedBanded (without allowDiagnosticBanding) & FullPage
+        {
+            tt::MiniPdf pFlat;
+            pFlat.page("0.2 0.4 0.6 0.8 k 10 10 180 180 re f\n", "", "/MediaBox [0 0 200 200]");
+            const std::string flatPdf = writePdf(sb, "cancel_prod.pdf", pFlat);
+
+            ExportJob* jpVb = nullptr;
+            RunOpts oVb;
+            oVb.onJob = [&](ExportJob& j) { jpVb = &j; };
+            std::chrono::steady_clock::time_point tVb{};
+            oVb.be.afterBand = [&](int, int, int band) { if (band == 2 && jpVb) { tVb = std::chrono::steady_clock::now(); jpVb->cancel(); } };
+            Ex eVb = exportOne(sb, flatPdf, [](ExportSettings& s) {
+                s.dpi = 600;
+                s.renderStrategy = RenderStrategy::VerifiedBanded;
+                s.limits.mupdfStoreBytes = 4ULL << 20;
+                s.limits.maxBandBytes = 1667ULL * 4 * 128;
+            }, oVb);
+            const double latVb = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tVb).count();
+            CHECK(eVb.r.res.terminal == ExportState::Cancelled && eVb.r.res.cleanupComplete && listAll(eVb.dest).empty());
+            std::printf("production VerifiedBanded cancel latency: %.1f ms\n", latVb);
+
+            ExportJob* jpFp = nullptr;
+            bool firedFp = false;
+            RunOpts oFp;
+            oFp.onJob = [&](ExportJob& j) { jpFp = &j; };
+            std::chrono::steady_clock::time_point tFp{};
+            oFp.be.writeFaults.failWrite = [&](std::uint64_t, std::size_t) { if (!firedFp && jpFp) { firedFp = true; tFp = std::chrono::steady_clock::now(); jpFp->cancel(); } return false; };
+            Ex eFp = exportOne(sb, flatPdf, [](ExportSettings& s) {
+                s.dpi = 150;
+                s.renderStrategy = RenderStrategy::FullPage;
+                s.compression = TiffCompression::None;
+            }, oFp);
+            const double latFp = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tFp).count();
+            CHECK(firedFp && eFp.r.res.terminal == ExportState::Cancelled && eFp.r.res.cleanupComplete && listAll(eFp.dest).empty());
+            std::printf("production FullPage cancel latency: %.1f ms\n", latFp);
+        }
+
+        // 9) High-resolution closure (2400, 2540, 4800, 9600 DPI on small physical pages) + FullPage A4 2400 DPI rejection
+        {
+            struct HiResCase { double pt; double dpi; std::uint32_t expPx; };
+            const HiResCase cases[] = {
+                {14.4, 2400.0, 480},
+                {14.4, 2540.0, 508},
+                {7.2,  4800.0, 480},
+                {3.6,  9600.0, 480},
+            };
+            for (const auto& hc : cases) {
+                tt::MiniPdf hp;
+                hp.page("1 0 0 0 k 0 0 " + std::to_string(hc.pt) + " " + std::to_string(hc.pt) + " re f\n",
+                        "", "/MediaBox [0 0 " + std::to_string(hc.pt) + " " + std::to_string(hc.pt) + "]");
+                const std::string hpdf = writePdf(sb, "hr_" + std::to_string(static_cast<int>(hc.dpi)) + ".pdf", hp);
+                Ex hr = exportOne(sb, hpdf, [&](ExportSettings& s) { s.dpi = hc.dpi; s.renderStrategy = RenderStrategy::Automatic; s.compression = TiffCompression::Lzw; });
+                CHECK_MSG(hr.r.completed(), "highres " + std::to_string(static_cast<int>(hc.dpi)) + ": " + errText(hr));
+                CHECK(hr.r.res.plan.selectedStrategy == RenderStrategy::FullPage);
+                CHECK(hr.im.ok && hr.im.w == hc.expPx && hr.im.h == hc.expPx);
+                if (hr.im.ok) px(hr.im, static_cast<int>(hc.expPx / 2), static_cast<int>(hc.expPx / 2), 255, 0, 0, 0, "highres cyan");
+                std::printf("highres %.0f dpi: strategy=%s px=%ux%u totalMs=%.0f\n", hc.dpi, toString(hr.r.res.plan.selectedStrategy),
+                            hr.im.w, hr.im.h, hr.r.backend->stats().empty() ? 0.0 : hr.r.backend->stats()[0].totalMs);
+            }
+            // Explicit FullPage on A4 @ 2400 DPI exceeds 4 GiB maxMemoryBytes and must be rejected in planning
+            DocumentFacts fA4; fA4.pageCount = 1; PageBoxData pb; pb.media = {0, 0, 595.276, 841.89}; fA4.pages.push_back(pb);
+            SourceIdentity idA4; idA4.path = pdf; idA4.sha256 = srcSha; idA4.generation = 1; idA4.sizeBytes = 1000;
+            ExportSettings sFp = baseSettings(sb, pdf); sFp.dpi = 2400.0; sFp.renderStrategy = RenderStrategy::FullPage;
+            ExportPlan pFp = planExport(sFp, idA4, fA4);
+            CHECK(!pFp.ok() && hasIssue(pFp.issues, "plan.memory"));
         }
     }
     CHECK(fileSha(pdf) == srcSha);

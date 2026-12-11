@@ -79,9 +79,16 @@ void testCompositeArithmetic() {
     CHECK(p.files[0].container == TiffContainer::Classic);
     CHECK(p.files[0].outputBound.proven && p.files[0].outputBound.bytes == 8 + 3 * (pay + 64 + 4096));
     CHECK(p.tempDisk.proven && p.tempDisk.bytes == p.files[0].outputBound.bytes);
-    // band: one full-page band fits the 64 MiB budget
-    CHECK(p.renderedComponents == 4 && p.bandRows == 792 && p.overlapRows == 16 && p.bandBytes == (792 + 32) * 2448ULL);
-    CHECK(p.estimatedPeakMemoryBytes == p.bandBytes * 4);
+    // Automatic selects FullPage when full-page memory fits the 4 GiB budget; VerifiedBanded uses 16-row overlap
+    CHECK(p.renderedComponents == 4 && p.selectedStrategy == RenderStrategy::FullPage && p.bandRows == 792 && p.overlapRows == 0 && p.bandBytes == 792 * 2448ULL);
+    CHECK(p.estimatedPeakMemoryBytes == p.memory.totalWorkingSetBytes && p.memory.rawRasterBytes == p.bandBytes);
+    CHECK(p.memory.mupdfCacheBytes == composite().limits.mupdfStoreBytes && p.memory.totalWorkingSetBytes > p.memory.rawRasterBytes);
+    {
+        auto sb = composite(); sb.renderStrategy = RenderStrategy::VerifiedBanded;
+        ExportPlan pb = planExport(sb, source(), facts3());
+        CHECK(pb.ok() && pb.selectedStrategy == RenderStrategy::VerifiedBanded && pb.bandRows == 792 && pb.overlapRows == 16 &&
+              pb.bandBytes == (792 + 32) * 2448ULL && pb.estimatedPeakMemoryBytes == pb.memory.totalWorkingSetBytes);
+    }
     // forced BigTIFF: 16 byte header, 8-byte strip tables
     auto s = composite(); s.container = TiffContainer::BigTiff;
     p = planExport(s, source(), facts3());
@@ -209,12 +216,20 @@ void testLimitsAndOverflow() {
     s2 = composite(); s2.limits.maxMemoryBytes = 1000;
     p = planExport(s2, source(), facts3());
     CHECK(!p.ok() && hasIssue(p.issues, "plan.memory"));
-    s2 = composite(); s2.limits.maxBandBytes = 100;
+    s2 = composite(); s2.renderStrategy = RenderStrategy::VerifiedBanded; s2.limits.maxBandBytes = 100;
     p = planExport(s2, source(), facts3());
     CHECK(!p.ok() && hasIssue(p.issues, "band.row_too_large"));
-    s2 = composite(); s2.limits.maxBandBytes = 612 * 4 * 10;  // exactly 10 rows
+    s2 = composite(); s2.renderStrategy = RenderStrategy::VerifiedBanded; s2.limits.maxBandBytes = 612 * 4 * 10;  // exactly 10 rows
     p = planExport(s2, source(), facts3());
-    CHECK(p.ok() && p.bandRows == 10 && p.bandBytes == (10 + 32) * 2448ULL);
+    CHECK(p.ok() && p.selectedStrategy == RenderStrategy::VerifiedBanded && p.bandRows == 10 && p.bandBytes == (10 + 32) * 2448ULL);
+    // FullPage refuses when full-page working set exceeds maxMemoryBytes; Automatic falls back to VerifiedBanded
+    {
+        auto sf = composite(); sf.renderStrategy = RenderStrategy::FullPage; sf.limits.maxMemoryBytes = 120ULL << 20;
+        // 612x792x4 = 1.85 MiB raw, + ~115+ MiB cache/overhead > 120 MiB if store=64M; use 60 MiB to guarantee FullPage exceeds
+        sf.limits.maxMemoryBytes = 60ULL << 20;
+        ExportPlan pf = planExport(sf, source(), facts3());
+        CHECK(!pf.ok() && hasIssue(pf.issues, "plan.memory"));
+    }
     s2 = composite(); s2.limits.maxOutputFiles = 2; s2.layout = TiffLayout::FilePerPage;
     p = planExport(s2, source(), facts3());
     CHECK(!p.ok() && hasIssue(p.issues, "plan.too_many_files"));
