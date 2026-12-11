@@ -328,7 +328,8 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
     }
     if (!proven) warn(plan, "plan.disk_unbounded", "Required disk space cannot be bounded for this compression; the free-space check uses the uncompressed size as a heuristic.");
 
-    // 6. band memory (estimate)
+    // 6. adaptive rasterization strategy & decomposed memory estimate
+    plan.requestedStrategy = s.renderStrategy;
     std::uint32_t maxW = 0, maxH = 0;
     for (auto& p : plan.pages) { maxW = std::max(maxW, p.raster.widthPx); maxH = std::max(maxH, p.raster.heightPx); }
     int comps = 4;
@@ -340,20 +341,98 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
     }
     plan.renderedComponents = comps;
     std::uint64_t bytesPerRow = 0;
-    if (!checkedMul(maxW, static_cast<std::uint64_t>(comps), &bytesPerRow) || bytesPerRow > s.limits.maxBandBytes) {
-        err(plan, "band.row_too_large", "One rendered row (" + std::to_string(bytesPerRow) + " bytes) exceeds the band budget; lower the DPI or raise the band limit.");
+    if (!checkedMul(maxW, static_cast<std::uint64_t>(comps), &bytesPerRow)) {
+        err(plan, "plan.size_overflow", "Row size overflows 64-bit arithmetic.");
         return plan;
     }
-    const std::uint64_t rows = std::min<std::uint64_t>(maxH, s.limits.maxBandBytes / bytesPerRow);
-    plan.bandRows = static_cast<int>(std::max<std::uint64_t>(1, std::min<std::uint64_t>(rows, 2000000000ULL)));
-    plan.overlapRows = s.limits.overlapMarginPx;
-    std::uint64_t renderedRows = static_cast<std::uint64_t>(plan.bandRows) + 2ULL * static_cast<std::uint64_t>(plan.overlapRows);
-    if (!checkedMul(renderedRows, bytesPerRow, &plan.bandBytes)) { err(plan, "plan.size_overflow", "Band size overflow."); return plan; }
-    const long double peak = std::ceil(static_cast<long double>(plan.bandBytes) * static_cast<long double>(s.limits.bandPeakFactor));
-    if (peak >= 1.8e19L) { err(plan, "plan.size_overflow", "Peak memory estimate overflow."); return plan; }
-    plan.estimatedPeakMemoryBytes = static_cast<std::uint64_t>(peak);
-    if (s.limits.maxMemoryBytes != 0 && plan.estimatedPeakMemoryBytes > s.limits.maxMemoryBytes)
-        err(plan, "plan.memory", "The estimated peak memory (" + std::to_string(plan.estimatedPeakMemoryBytes) + " bytes) exceeds the limit.");
+
+    auto buildMemEstimate = [&](std::uint64_t renderedRows, MemoryEstimate* out) -> bool {
+        MemoryEstimate m;
+        if (!checkedMul(renderedRows, bytesPerRow, &m.rawRasterBytes)) return false;
+        // MuPDF draw/color-conversion intermediate buffers: at least 2x raw raster, and when comps < 4 (RGB/Gray)
+        // MuPDF converts CMYK/spot sources through a 4-component intermediate buffer of at least renderedRows * maxW * 4.
+        std::uint64_t twiceRaw = 0, twiceFourComp = 0, row4 = 0;
+        if (!checkedMul(m.rawRasterBytes, 2ULL, &twiceRaw) ||
+            !checkedMul(maxW, 4ULL, &row4) ||
+            !checkedMul(renderedRows, row4, &twiceFourComp) ||
+            !checkedMul(twiceFourComp, 2ULL, &twiceFourComp)) return false;
+        constexpr std::uint64_t kDisplayListAllowance = 16ULL << 20;  // 16 MiB display list & path/font buffers
+        const std::uint64_t interBase = std::max(twiceRaw, twiceFourComp);
+        if (!checkedAdd(interBase, kDisplayListAllowance, &m.intermediateAllocBytes)) return false;
+        m.mupdfCacheBytes = s.limits.mupdfStoreBytes;
+        const std::uint64_t stripBytes = std::max<std::uint64_t>(kStripTargetBytes, bytesPerRow);
+        m.encoderBufferBytes = stripBytes * 2 + bytesPerRow + (2ULL << 20);  // strip + row flip + LZW/Deflate state
+        m.verificationBufferBytes = stripBytes + (1ULL << 20);
+        m.baselineProcessBytes = 48ULL << 20;  // executable, DLLs, PDF handles
+        std::uint64_t sum = 0;
+        if (!checkedAdd(m.rawRasterBytes, m.intermediateAllocBytes, &sum) ||
+            !checkedAdd(sum, m.mupdfCacheBytes, &sum) ||
+            !checkedAdd(sum, m.encoderBufferBytes, &sum) ||
+            !checkedAdd(sum, m.verificationBufferBytes, &sum) ||
+            !checkedAdd(sum, m.baselineProcessBytes, &sum)) return false;
+        m.totalWorkingSetBytes = sum;
+        *out = m;
+        return true;
+    };
+
+    // Full-page estimate (always computed so Automatic and diagnostics know if FullPage fits)
+    MemoryEstimate fullMem;
+    const bool fullMemOk = (maxH <= 2000000000ULL) && buildMemEstimate(maxH, &fullMem);
+    if (fullMemOk) plan.fullPageMemory = fullMem;
+
+    auto planBanded = [&](int* outBandRows, int* outOverlap, std::uint64_t* outBandBytes, MemoryEstimate* outMem) -> bool {
+        if (bytesPerRow > s.limits.maxBandBytes) {
+            err(plan, "band.row_too_large", "One rendered row (" + std::to_string(bytesPerRow) + " bytes) exceeds the band budget; lower the DPI or raise the band limit.");
+            return false;
+        }
+        const std::uint64_t rows = std::min<std::uint64_t>(maxH, s.limits.maxBandBytes / bytesPerRow);
+        *outBandRows = static_cast<int>(std::max<std::uint64_t>(1, std::min<std::uint64_t>(rows, 2000000000ULL)));
+        *outOverlap = std::max(16, s.limits.overlapMarginPx);
+        std::uint64_t renderedRows = static_cast<std::uint64_t>(*outBandRows) + 2ULL * static_cast<std::uint64_t>(*outOverlap);
+        if (!checkedMul(renderedRows, bytesPerRow, outBandBytes) || !buildMemEstimate(renderedRows, outMem)) {
+            err(plan, "plan.size_overflow", "Band memory estimate overflow.");
+            return false;
+        }
+        return true;
+    };
+
+    const std::uint64_t memLimit = s.limits.maxMemoryBytes;
+    const bool fullFits = fullMemOk && (memLimit == 0 || fullMem.totalWorkingSetBytes <= memLimit);
+
+    if (s.renderStrategy == RenderStrategy::FullPage) {
+        if (!fullMemOk) { err(plan, "plan.size_overflow", "Full-page memory estimate overflow."); return plan; }
+        plan.selectedStrategy = RenderStrategy::FullPage;
+        plan.bandRows = static_cast<int>(maxH);
+        plan.overlapRows = 0;
+        plan.bandBytes = fullMem.rawRasterBytes;
+        plan.memory = fullMem;
+        plan.estimatedPeakMemoryBytes = fullMem.totalWorkingSetBytes;
+        if (!fullFits)
+            err(plan, "plan.memory", "Full-page estimated working set (" + std::to_string(plan.estimatedPeakMemoryBytes) + " bytes) exceeds the limit (" + std::to_string(memLimit) + " bytes).");
+    } else if (s.renderStrategy == RenderStrategy::VerifiedBanded) {
+        plan.selectedStrategy = RenderStrategy::VerifiedBanded;
+        if (!planBanded(&plan.bandRows, &plan.overlapRows, &plan.bandBytes, &plan.memory)) return plan;
+        plan.estimatedPeakMemoryBytes = plan.memory.totalWorkingSetBytes;
+        if (memLimit != 0 && plan.estimatedPeakMemoryBytes > memLimit)
+            err(plan, "plan.memory", "Banded estimated working set (" + std::to_string(plan.estimatedPeakMemoryBytes) + " bytes) exceeds the limit (" + std::to_string(memLimit) + " bytes).");
+    } else {
+        // Automatic: prefer faithful FullPage whenever resource limits permit; otherwise fall back to VerifiedBanded
+        // (which will verify at page-inspection time that every page is within the safe operating envelope).
+        if (fullFits) {
+            plan.selectedStrategy = RenderStrategy::FullPage;
+            plan.bandRows = static_cast<int>(maxH);
+            plan.overlapRows = 0;
+            plan.bandBytes = fullMem.rawRasterBytes;
+            plan.memory = fullMem;
+            plan.estimatedPeakMemoryBytes = fullMem.totalWorkingSetBytes;
+        } else {
+            plan.selectedStrategy = RenderStrategy::VerifiedBanded;
+            if (!planBanded(&plan.bandRows, &plan.overlapRows, &plan.bandBytes, &plan.memory)) return plan;
+            plan.estimatedPeakMemoryBytes = plan.memory.totalWorkingSetBytes;
+            if (memLimit != 0 && plan.estimatedPeakMemoryBytes > memLimit)
+                err(plan, "plan.memory", "Neither full-page nor banded rendering fits the memory limit (" + std::to_string(memLimit) + " bytes).");
+        }
+    }
 
     // 7. advisory warnings
     if (s.bitDepth == TiffBitDepth::Bits1 && s.compositeAntialias == Antialias::On && s.separationAntialias == Antialias::On)
@@ -385,8 +464,12 @@ std::string ExportPlan::describe() const {
         for (auto& pl : f.planes) o << pl.pageIndex << ":" << pl.inkIndex << (pl.blank ? "b" : "") << " ";
         o << "\n";
     }
-    o << "band rows=" << bandRows << " overlap=" << overlapRows << " comps=" << renderedComponents << " bytes=" << bandBytes
-      << " peak_est=" << estimatedPeakMemoryBytes << "\n";
+    o << "strategy req=" << toString(requestedStrategy) << " sel=" << toString(selectedStrategy)
+      << " band rows=" << bandRows << " overlap=" << overlapRows << " comps=" << renderedComponents << " bytes=" << bandBytes
+      << " peak_est=" << estimatedPeakMemoryBytes
+      << " (raw=" << memory.rawRasterBytes << " inter=" << memory.intermediateAllocBytes
+      << " cache=" << memory.mupdfCacheBytes << " enc=" << memory.encoderBufferBytes
+      << " ver=" << memory.verificationBufferBytes << " base=" << memory.baselineProcessBytes << ")\n";
     o << "disk bytes=" << tempDisk.bytes << (tempDisk.proven ? "(proven)" : "(heuristic)") << " uncompressed=" << uncompressedTotalBytes << "\n";
     for (auto& i : issues) o << (i.severity == IssueSeverity::Error ? "ERROR " : "WARN ") << i.code << ": " << i.message << "\n";
     return o.str();

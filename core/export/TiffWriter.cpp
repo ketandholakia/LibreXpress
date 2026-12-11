@@ -142,7 +142,11 @@ public:
         page_ = p;
         rowBytes_ = static_cast<std::size_t>(p.widthPx) * static_cast<std::size_t>(spec_.samplesPerPixel);
         rowsPerStrip_ = static_cast<std::uint32_t>(std::clamp<std::size_t>(kStripTargetBytes / std::max<std::size_t>(rowBytes_, 1), 1, p.heightPx));
-        strip_.assign(rowBytes_ * rowsPerStrip_, 0);
+        try {
+            strip_.assign(rowBytes_ * rowsPerStrip_, 0);
+        } catch (const std::bad_alloc&) {
+            return BackendStatus::failed("tiff.out_of_memory", "Out of memory allocating TIFF strip buffer.");
+        }
         stripFill_ = 0; rowsWritten_ = 0; stripIndex_ = 0;
         hasher_ = std::make_unique<Sha256>();
 
@@ -331,8 +335,16 @@ BackendStatus readTiffBack(const std::string& path, TiffReadback* out, const Can
         }
         const std::size_t rowBytes = static_cast<std::size_t>(w) * spp;
         const tmsize_t stripMax = TIFFStripSize(t);
-        if (stripMax <= 0) { result = BackendStatus::failed("readback.strip", "Invalid strip size."); break; }
-        buf.resize(static_cast<std::size_t>(stripMax));
+        if (stripMax <= 0 || static_cast<std::uint64_t>(stripMax) > (512ULL << 20)) {
+            result = BackendStatus::failed("readback.strip", "Invalid or oversized strip buffer (" + std::to_string(stripMax) + " bytes).");
+            break;
+        }
+        try {
+            buf.resize(static_cast<std::size_t>(stripMax));
+        } catch (const std::bad_alloc&) {
+            result = BackendStatus::failed("readback.out_of_memory", "Out of memory allocating readback strip buffer.");
+            break;
+        }
         Sha256 hasher;
         std::uint64_t total = 0;
         const std::uint32_t nStrips = TIFFNumberOfStrips(t);

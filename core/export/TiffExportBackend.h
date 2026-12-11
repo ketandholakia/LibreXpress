@@ -31,6 +31,7 @@ std::vector<ExportIssue> checkBackendCapabilities(const ExportSettings& settings
 struct ExportFileStats {
     std::string fileName;
     int pages = 0;
+    RenderStrategy usedStrategy = RenderStrategy::FullPage;
     std::uint64_t bands = 0;
     std::uint64_t rowsWritten = 0;
     double renderMs = 0, writeMs = 0, verifyMs = 0, totalMs = 0;
@@ -46,7 +47,8 @@ public:
         TiffWriteFaults writeFaults;       // test hook: SIMULATED write/finalisation failures
         /** Test hook, called after every band was written: (fileIndex, pageIndex, bandIndex). */
         std::function<void(int, int, int)> afterBand;
-        /** Test hook: overrides the plan's band height / overlap (0 = use the plan). */
+        /** Development-only diagnostic banding override (must remain false in production). */
+        bool allowDiagnosticBanding = false;
         int bandRowsOverride = 0;
         int overlapRowsOverride = -1;
         std::string software = "LibreXpress";

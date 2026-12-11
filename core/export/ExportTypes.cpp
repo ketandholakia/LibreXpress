@@ -57,6 +57,15 @@ const char* toString(InkCategory c) {
     return "?";
 }
 
+const char* toString(RenderStrategy s) {
+    switch (s) {
+        case RenderStrategy::Automatic: return "Automatic";
+        case RenderStrategy::FullPage: return "FullPage";
+        case RenderStrategy::VerifiedBanded: return "VerifiedBanded";
+    }
+    return "?";
+}
+
 int samplesPerPixel(TiffColorMode m) {
     switch (m) {
         case TiffColorMode::CompositeCmyk: return 4;

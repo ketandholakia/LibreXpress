@@ -66,6 +66,11 @@ enum class PageBoxKind { Media, Crop, Trim, Bleed, Art };
 
 // ---- raster -----------------------------------------------------------------------------------------------------
 enum class Antialias { On, Off };
+enum class RenderStrategy {
+    Automatic,      // selects FullPage when resource limits permit, else VerifiedBanded within its safe envelope
+    FullPage,       // renders each page once and encodes through TIFF strips
+    VerifiedBanded  // bounded-memory banded rendering, only within the demonstrated safe operating envelope
+};
 
 // ---- TIFF -------------------------------------------------------------------------------------------------------
 enum class TiffColorMode { CompositeCmyk, CompositeRgb, Gray, Plates };
@@ -153,12 +158,13 @@ struct ExportLimits {
     std::uint64_t maxPixelsPerPage = 20000000000ULL;     // 2e10 pixels
     std::uint64_t maxBandBytes = 64ULL << 20;     // rendered band budget (plan F3)
     std::uint64_t maxTempDiskBytes = 200ULL << 30;       // proven upper bound for staged files; 0 = no limit
-    std::uint64_t maxMemoryBytes = 4ULL << 30;    // band peak (estimated) must stay below this
+    std::uint64_t maxMemoryBytes = 4ULL << 30;    // estimated peak working set must stay below this
+    std::uint64_t mupdfStoreBytes = 64ULL << 20;  // MuPDF store cache budget (bounded, not FZ_STORE_DEFAULT)
     std::uint64_t classicTiffLimitBytes = 3584ULL << 20;  // 3.5 GiB: classic TIFF stays below its 4 GiB offset ceiling
     int maxPages = 100000;
     int maxOutputFiles = 4096;
     int overlapMarginPx = 16;                     // plan F1: text-seam margin
-    double bandPeakFactor = 4.0;                  // estimate multiplier; measured 3.2x in the 8.0 spike
+    double bandPeakFactor = 4.0;                  // legacy estimate multiplier; see MemoryBreakdown in ExportPlanner.h
 };
 
 // ---- the settings object ----------------------------------------------------------------------------------------
@@ -169,6 +175,7 @@ struct ExportSettings {
     PageBoxKind pageBox = PageBoxKind::Crop;
 
     double dpi = 300.0;
+    RenderStrategy renderStrategy = RenderStrategy::Automatic;
     Antialias compositeAntialias = Antialias::On;    // D6
     Antialias separationAntialias = Antialias::On;   // explicit separate setting; AA-off is not "calibrated RIP output"
 
@@ -213,6 +220,7 @@ const char* toString(ExportFormat);
 const char* toString(PageBoxKind);
 const char* toString(TiffCompression);
 const char* toString(InkCategory);
+const char* toString(RenderStrategy);
 
 /** Number of samples per pixel written for a colour mode (Plates and Gray = 1). */
 int samplesPerPixel(TiffColorMode);

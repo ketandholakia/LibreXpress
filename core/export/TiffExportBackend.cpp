@@ -125,8 +125,8 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
         BackendStatus a = makeBoxAdjustedPdf(snapshotPath_, adjGuard.path, adjust, token);
         if (!a.isOk()) return a;
         sourcePath = adjGuard.path;
-        ExportFileStats tmp;
-        (void)tmp;
+        FileStat adjStat;
+        if (makeWinFileOps()->stat(adjGuard.path, &adjStat).ok) fs.adjustedPdfBytes = adjStat.size;
     }
 
     MupdfRasterizer rast;
@@ -177,6 +177,9 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     Clock::time_point cancelAt{};
     auto noteCancel = [&] { if (!cancelSeen) { cancelSeen = true; cancelAt = Clock::now(); } };
 
+    const bool diagnosticBanding = opt_.allowDiagnosticBanding && (opt_.bandRowsOverride > 0 || opt_.overlapRowsOverride >= 0);
+    fs.usedStrategy = plan.selectedStrategy;
+
     for (size_t pi = 0; pi < pages.size(); ++pi) {
         const PlannedPage& pg = *pages[pi];
         if (token.isCancellationRequested()) { noteCancel(); fs.cancelLatencyMs = msSince(cancelAt); stats_.push_back(fs); return failOut(BackendStatus::cancelled()); }
@@ -190,12 +193,36 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
         s = writer->beginPage(ps);
         if (!s.isOk()) return failOut(s);
 
-        const int bandRows = std::max(1, std::min<int>(opt_.bandRowsOverride > 0 ? opt_.bandRowsOverride : plan.bandRows, static_cast<int>(H)));
-        const int overlap = opt_.overlapRowsOverride >= 0 ? opt_.overlapRowsOverride : plan.overlapRows;
+        int bandRows = static_cast<int>(H);
+        int overlap = 0;
+        bool requireVerified = false;
+        if (diagnosticBanding) {
+            bandRows = std::max(1, std::min<int>(opt_.bandRowsOverride > 0 ? opt_.bandRowsOverride : plan.bandRows, static_cast<int>(H)));
+            overlap = opt_.overlapRowsOverride >= 0 ? opt_.overlapRowsOverride : plan.overlapRows;
+        } else if (plan.selectedStrategy == RenderStrategy::VerifiedBanded) {
+            bandRows = std::max(1, std::min<int>(plan.bandRows, static_cast<int>(H)));
+            overlap = std::max(16, plan.overlapRows);
+            requireVerified = true;
+        } else {
+            // FullPage: render once, encode through TIFF strips.
+            bandRows = static_cast<int>(std::min<std::uint32_t>(H, 2000000000U));
+            overlap = 0;
+        }
         const int nBands = static_cast<int>((H + static_cast<std::uint32_t>(bandRows) - 1) / static_cast<std::uint32_t>(bandRows));
+        if (diagnosticBanding && nBands > 1)
+            warnings_.push_back(warn("render.band_fidelity_unverified",
+                                     "Diagnostic banding is active; unrestricted banded rendering has not met the Phase 8.2 fidelity limit for all content."));
         const size_t rowBytes = static_cast<size_t>(W) * static_cast<size_t>(comps);
         std::vector<std::uint8_t> rowBuf;
-        if (flipH || invert) rowBuf.resize(rowBytes);
+        if (flipH || invert) {
+            if (st.limits.maxMemoryBytes != 0 && rowBytes > st.limits.maxMemoryBytes)
+                return failOut(BackendStatus::failed("render.out_of_memory", "Row transform buffer exceeds memory limit."));
+            try {
+                rowBuf.resize(rowBytes);
+            } catch (const std::bad_alloc&) {
+                return failOut(BackendStatus::failed("render.out_of_memory", "Out of memory allocating row transform buffer."));
+            }
+        }
 
         // Output rows are produced top to bottom. With a vertical mirror the LAST raster band is the first one written (rows reversed).
         for (int k = 0; k < nBands; ++k) {
@@ -211,6 +238,7 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
             rq.overlapRows = overlap;
             rq.antialias = st.compositeAntialias;
             rq.colorMode = st.colorMode;
+            rq.requireVerifiedBanded = requireVerified && (nBands > 1);
             double writeMsBand = 0;
             BandSink sink = [&](const BandView& v) -> BackendStatus {
                 const auto tw = Clock::now();
@@ -260,14 +288,14 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     rast.close();
     s = writer->finish();
     if (!s.isOk()) { deleteFileBestEffort(tempPath); return s; }
+    {
+        FileStat outStat;
+        if (makeWinFileOps()->stat(tempPath, &outStat).ok) fs.fileBytes = outStat.size;
+    }
     writtenHashes_[file.fileName] = writer->pageSampleHashes();
     embeddedIcc_[file.fileName] = !embed.empty();
     embeddedIccSha_[file.fileName] = embed.empty() ? std::string() : Sha256::hashHex(embed.data(), embed.size());
     fs.totalMs = msSince(tStart);
-    if (adjGuard.path.size()) {
-        // size recorded before the guard removes it
-        fs.adjustedPdfBytes = 0;
-    }
     stats_.push_back(fs);
     return BackendStatus::ok();
 }

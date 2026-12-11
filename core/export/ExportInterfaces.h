@@ -56,6 +56,7 @@ struct BandRequest {
     int overlapRows = 0;
     Antialias antialias = Antialias::On;
     TiffColorMode colorMode = TiffColorMode::CompositeCmyk;
+    bool requireVerifiedBanded = false;    // when true, rasterizer enforces VerifiedBanded safe envelope & overlap >= 16
     std::vector<InkIdentity> inks;         // Plates only (Phase 8.3); composite modes must leave it empty
 };
 

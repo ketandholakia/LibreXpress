@@ -53,6 +53,16 @@ struct PlannedFile {
     SizeBound outputBound;
 };
 
+struct MemoryEstimate {
+    std::uint64_t rawRasterBytes = 0;           // active pixmap (full page or 1 band + overlap)
+    std::uint64_t intermediateAllocBytes = 0;   // MuPDF draw/color-conversion/display-list intermediate allocations
+    std::uint64_t mupdfCacheBytes = 0;          // bounded MuPDF store cache (limits.mupdfStoreBytes)
+    std::uint64_t encoderBufferBytes = 0;       // libtiff strip buffer + compression state + row transform buffer
+    std::uint64_t verificationBufferBytes = 0;  // readTiffBack strip decode buffer + SHA-256 state
+    std::uint64_t baselineProcessBytes = 0;     // process/DLL/snapshot overhead
+    std::uint64_t totalWorkingSetBytes = 0;     // conservative sum of the components above
+};
+
 struct ExportPlan {
     SourceIdentity source;
     ExportFormat format = ExportFormat::Tiff;
@@ -65,12 +75,16 @@ struct ExportPlan {
     std::vector<PlannedFile> files;
 
     // resources
+    RenderStrategy requestedStrategy = RenderStrategy::Automatic;
+    RenderStrategy selectedStrategy = RenderStrategy::FullPage;  // resolved: FullPage or VerifiedBanded (never Automatic)
     std::uint64_t uncompressedTotalBytes = 0;
-    int bandRows = 0;                      // rows per rendered band under the band budget
-    int overlapRows = 0;                   // extra rows rendered on each side of a band
+    int bandRows = 0;                      // rows per rendered band (equals maxH for FullPage)
+    int overlapRows = 0;                   // extra rows rendered on each side of a band (0 for FullPage)
     int renderedComponents = 0;            // pixmap components rendered per band (process + spot planes)
     std::uint64_t bandBytes = 0;           // exact raw size of one rendered band (incl. overlap)
-    std::uint64_t estimatedPeakMemoryBytes = 0;  // ESTIMATE = bandBytes * bandPeakFactor (8.0 measured 3.2x)
+    MemoryEstimate memory;                 // decomposed memory estimate for the selected strategy
+    MemoryEstimate fullPageMemory;         // decomposed memory estimate for FullPage (for adaptive fallback decisions)
+    std::uint64_t estimatedPeakMemoryBytes = 0;  // equals memory.totalWorkingSetBytes
     SizeBound tempDisk;                    // staged files + adjusted-PDF copy
     bool needsAdjustedPdf = false;
     std::uint64_t adjustedPdfCopyBytes = 0;

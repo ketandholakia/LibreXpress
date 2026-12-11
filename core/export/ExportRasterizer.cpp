@@ -1,11 +1,14 @@
 #include "export/ExportRasterizer.h"
 
 #include <algorithm>
+#include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
 
 #include "export/ExportInk.h"
 #include "export/ExportFileOps.h"
@@ -39,6 +42,51 @@ void catchMsg(fz_context* ctx, Err* e) {
 
 constexpr int kMaxSepNames = 256;
 constexpr int kSepNameLen = 160;
+
+struct DiagnosticState {
+    std::atomic<unsigned> warnings{0};
+    std::atomic<unsigned> contentErrors{0};
+    bool allowOutputIntentCmsError = false;
+    std::mutex mu;
+    std::string firstError;
+};
+
+bool isContentAffectingWarning(const char* msg) {
+    if (!msg) return false;
+    std::string s(msg);
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    static constexpr const char* kNeedles[] = {
+        "premature end", "zlib", "flate", "corrupt", "truncated", "cannot decode",
+        "damaged", "jpx", "openjpeg", "dct", "jbig2", "ccitt", "lzw",
+        "padding", "out of range", "underflow", "overflow", "bad image"
+    };
+    for (const char* n : kNeedles) {
+        if (s.find(n) != std::string::npos) return true;
+    }
+    return false;
+}
+
+void onMupdfError(void* user, const char* msg) {
+    auto* ds = static_cast<DiagnosticState*>(user);
+    if (ds->allowOutputIntentCmsError && msg && std::strstr(msg, "cmsOpenProfileFromMem") != nullptr) {
+        ds->warnings.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+    ds->contentErrors.fetch_add(1, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> l(ds->mu);
+    if (ds->firstError.empty() && msg) ds->firstError = msg;
+}
+
+void onMupdfWarning(void* user, const char* msg) {
+    auto* ds = static_cast<DiagnosticState*>(user);
+    if (isContentAffectingWarning(msg)) {
+        ds->contentErrors.fetch_add(1, std::memory_order_relaxed);
+        std::lock_guard<std::mutex> l(ds->mu);
+        if (ds->firstError.empty() && msg) ds->firstError = msg;
+    } else {
+        ds->warnings.fetch_add(1, std::memory_order_relaxed);
+    }
+}
 
 struct RawPage {
     float media[4], crop[4], trim[4], bleed[4], art[4];
@@ -195,10 +243,103 @@ struct PageState {
     float boundW = 0, boundH = 0;
     int usesOverprint = 0;
     int interpretErrors = 0;
+    bool bandedSafe = true;
+    char bandedUnsafeReason[160] = {};
     int pageIndex = -1;
     int box = -1;
     double dpi = 0;
 };
+
+struct ClassifyDevice {
+    fz_device super;
+    bool safe = true;
+    char reason[160] = {};
+    void markUnsafe(const char* r) {
+        if (safe) {
+            safe = false;
+            std::snprintf(reason, sizeof reason, "%s", r);
+        }
+    }
+};
+
+void clsStrokePath(fz_context*, fz_device* dev, const fz_path*, const fz_stroke_state*, fz_matrix, fz_colorspace*, const float*, float, fz_color_params) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("stroked path or hairline");
+}
+void clsClipStrokePath(fz_context*, fz_device* dev, const fz_path*, const fz_stroke_state*, fz_matrix, fz_rect) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("stroked clip path");
+}
+void clsStrokeText(fz_context*, fz_device* dev, const fz_text*, const fz_stroke_state*, fz_matrix, fz_colorspace*, const float*, float, fz_color_params) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("stroked text");
+}
+void clsClipStrokeText(fz_context*, fz_device* dev, const fz_text*, const fz_stroke_state*, fz_matrix, fz_rect) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("stroked text clip");
+}
+void clsFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix, fz_colorspace*, const float*, float, fz_color_params) {
+    if (!text) return;
+    for (const fz_text_span* span = text->head; span; span = span->next) {
+        if (span->font && fz_font_t3_procs(ctx, span->font) != nullptr) {
+            reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("Type 3 font glyph content");
+            return;
+        }
+    }
+}
+void clsClipText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix, fz_rect) {
+    if (!text) return;
+    for (const fz_text_span* span = text->head; span; span = span->next) {
+        if (span->font && fz_font_t3_procs(ctx, span->font) != nullptr) {
+            reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("Type 3 font clip text");
+            return;
+        }
+    }
+}
+void clsFillImage(fz_context*, fz_device* dev, fz_image*, fz_matrix, float, fz_color_params) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("raster image");
+}
+void clsFillImageMask(fz_context*, fz_device* dev, fz_image*, fz_matrix, fz_colorspace*, const float*, float, fz_color_params) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("raster image mask");
+}
+void clsClipImageMask(fz_context*, fz_device* dev, fz_image*, fz_matrix, fz_rect) {
+    reinterpret_cast<ClassifyDevice*>(dev)->markUnsafe("raster image clip mask");
+}
+int clsBeginTile(fz_context*, fz_device*, fz_rect, fz_rect, float, float, fz_matrix, int, int) { return 0; }  // 0 = not cached; execute tile body
+
+void h_classifyDisplayList(fz_context* ctx, fz_display_list* list, fz_matrix ctm, PageState* st) {
+    ClassifyDevice* cd = nullptr;
+    fz_device* dev = nullptr;
+    fz_var(dev);
+    st->bandedSafe = true;
+    st->bandedUnsafeReason[0] = 0;
+    fz_try(ctx) {
+        cd = fz_new_derived_device(ctx, ClassifyDevice);
+        dev = &cd->super;
+        cd->safe = true;
+        cd->reason[0] = 0;
+        dev->stroke_path = clsStrokePath;
+        dev->clip_stroke_path = clsClipStrokePath;
+        dev->fill_text = clsFillText;
+        dev->clip_text = clsClipText;
+        dev->stroke_text = clsStrokeText;
+        dev->clip_stroke_text = clsClipStrokeText;
+        dev->fill_image = clsFillImage;
+        dev->fill_image_mask = clsFillImageMask;
+        dev->clip_image_mask = clsClipImageMask;
+        dev->begin_tile = clsBeginTile;
+        fz_cookie cookie;
+        std::memset(&cookie, 0, sizeof cookie);
+        fz_run_display_list(ctx, list, dev, ctm, fz_infinite_rect, &cookie);
+        fz_close_device(ctx, dev);
+        if (cookie.errors > 0 || cookie.incomplete) {
+            cd->markUnsafe("interrupted or errored display-list classification");
+        }
+        st->bandedSafe = cd->safe;
+        std::snprintf(st->bandedUnsafeReason, sizeof st->bandedUnsafeReason, "%s", cd->reason);
+    }
+    fz_always(ctx) { fz_drop_device(ctx, dev); }
+    fz_catch(ctx) {
+        st->bandedSafe = false;
+        std::snprintf(st->bandedUnsafeReason, sizeof st->bandedUnsafeReason, "content classification failed");
+    }
+}
 
 void h_dropPage(fz_context* ctx, PageState* s) {
     if (!s) return;
@@ -260,6 +401,7 @@ int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double
     }
     st->page = page; st->list = list; st->seps = seps;
     st->pageIndex = pageIndex; st->box = box; st->dpi = dpi;
+    h_classifyDisplayList(ctx, st->list, st->ctm, st);
     return 1;
 }
 
@@ -346,8 +488,27 @@ struct MupdfRasterizer::Impl {
     RasterColorInfo color;
     RasterStats stats;
     std::vector<ExportIssue> warnings;
+    DiagnosticState diag;
     int pageCount = 0;
     std::vector<bool> warnedOverprint;
+
+    void collectDiagnostics() {
+        const unsigned n = diag.warnings.exchange(0, std::memory_order_relaxed);
+        if (n) warnings.push_back(warn("render.source_diagnostics", "MuPDF reported " + std::to_string(n) +
+            " recoverable warning diagnostic(s) while reading or rendering the PDF. Check the exported artwork against the source before production use."));
+    }
+
+    bool takeContentErrors(unsigned* countOut, std::string* firstMsgOut) {
+        const unsigned n = diag.contentErrors.exchange(0, std::memory_order_relaxed);
+        if (n == 0) return false;
+        if (countOut) *countOut = n;
+        if (firstMsgOut) {
+            std::lock_guard<std::mutex> l(diag.mu);
+            *firstMsgOut = diag.firstError;
+            diag.firstError.clear();
+        }
+        return true;
+    }
 
     void release() {
         if (ctx) {
@@ -370,14 +531,22 @@ std::vector<ExportIssue> MupdfRasterizer::takeWarnings() { auto w = std::move(d_
 BackendStatus MupdfRasterizer::open(const std::string& path, const ExportSettings& settings, const CancellationToken& token) {
     Impl& d = *d_;
     d.release();
+    d.diag.warnings.store(0, std::memory_order_relaxed);
+    d.diag.contentErrors.store(0, std::memory_order_relaxed);
+    { std::lock_guard<std::mutex> l(d.diag.mu); d.diag.firstError.clear(); }
     d.settings = settings;
     d.color = RasterColorInfo{};
     d.stats = RasterStats{};
     d.warnings.clear();
     if (token.isCancellationRequested()) return BackendStatus::cancelled();
 
-    d.ctx = pdffix::newMupdfContext(FZ_STORE_DEFAULT);
+    const size_t storeBytes = settings.limits.mupdfStoreBytes > 0
+        ? static_cast<size_t>(std::min<std::uint64_t>(settings.limits.mupdfStoreBytes, static_cast<std::uint64_t>(SIZE_MAX)))
+        : FZ_STORE_DEFAULT;
+    d.ctx = pdffix::newMupdfContext(storeBytes);
     if (!d.ctx) return BackendStatus::failed("render.context", "MuPDF could not create a rendering context.");
+    fz_set_warning_callback(d.ctx, onMupdfWarning, &d.diag);
+    fz_set_error_callback(d.ctx, onMupdfError, &d.diag);
     Err err;
     int needsPw = 0, isPdf = 0, pages = 0;
     if (!h_registerHandlers(d.ctx, &err)) { const std::string m = err.msg; d.release(); return BackendStatus::failed("render.context", "MuPDF document handlers could not be registered: " + m); }
@@ -474,6 +643,7 @@ BackendStatus MupdfRasterizer::open(const std::string& path, const ExportSetting
             d.color.pixelSpace = rgb ? "DeviceRGB (MuPDF device RGB; untagged unless an explicit profile is chosen)" : "DeviceGray (untagged)";
         }
     }
+    d.collectDiagnostics();
     return BackendStatus::ok();
 }
 
@@ -522,6 +692,7 @@ BackendStatus MupdfRasterizer::facts(DocumentFacts* out, const CancellationToken
     if (truncatedSeps) {
         d.warnings.push_back(warn("ink.too_many_spots", "A page declares more than " + std::to_string(kMaxSepNames) + " spot colours; the inventory is incomplete (composite output is unaffected)."));
     }
+    d.collectDiagnostics();
     return BackendStatus::ok();
 }
 
@@ -540,13 +711,21 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
     if (d.page.pageIndex != rq.pageIndex || d.page.box != box || d.page.dpi != rq.dpi || !d.page.list) {
         h_dropPage(d.ctx, &d.page);
         Err err;
-        if (!h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, &d.page, &err))
+        d.diag.allowOutputIntentCmsError = (d.color.outputIntentCount > 0 && d.color.profileSource == RasterColorInfo::ProfileSource::None);
+        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, &d.page, &err);
+        d.diag.allowOutputIntentCmsError = false;
+        if (!loaded)
             return BackendStatus::failed("render.page", "Page " + std::to_string(rq.pageIndex + 1) + " could not be prepared: " + err.msg);
         ++d.stats.pagesPrepared;
         if (d.page.interpretErrors > 0) {
             const int n = d.page.interpretErrors;
             h_dropPage(d.ctx, &d.page);
             return BackendStatus::failed("render.content_errors", "MuPDF reported " + std::to_string(n) + " error(s) while interpreting page " + std::to_string(rq.pageIndex + 1) + "; the page content is damaged and is not exported silently.");
+        }
+        unsigned ce = 0; std::string ceMsg;
+        if (d.takeContentErrors(&ce, &ceMsg)) {
+            h_dropPage(d.ctx, &d.page);
+            return BackendStatus::failed("render.content_errors", "MuPDF reported " + std::to_string(ce) + " content-affecting error(s) while loading page " + std::to_string(rq.pageIndex + 1) + (ceMsg.empty() ? std::string() : ": " + ceMsg) + "; the page is not exported silently.");
         }
 
         // The planner's size and MuPDF's must agree exactly: the raster size is derived from the same box with the same rounding rule.
@@ -583,6 +762,14 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
         }
     }
 
+    if (rq.requireVerifiedBanded) {
+        if (rq.overlapRows < 16)
+            return BackendStatus::failed("render.banding_unsupported_content", "Verified banded rendering requires at least 16 overlap rows.");
+        if (!d.page.bandedSafe)
+            return BackendStatus::failed("render.banding_unsupported_content", "Page " + std::to_string(rq.pageIndex + 1) + " is outside the verified banded safe operating envelope (" +
+                                                                               d.page.bandedUnsafeReason + "); full-page rendering is required.");
+    }
+
     const int W = d.page.widthPx, H = d.page.heightPx;
     const int overlap = std::max(0, rq.overlapRows);
     const int y0 = std::max(0, rq.firstRow - overlap);
@@ -595,6 +782,9 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
     Err err;
     if (!h_renderBand(d.ctx, &d.page, d.cs, d.white ? 1 : 0, W, y0, y1, rq.antialias == Antialias::On ? 8 : 0, &cookie, &pix, &err))
         return BackendStatus::failed("render.failed", "Rendering failed on page " + std::to_string(rq.pageIndex + 1) + ": " + err.msg);
+    unsigned renderCe = 0; std::string renderCeMsg;
+    const bool hasRenderCe = d.takeContentErrors(&renderCe, &renderCeMsg);
+    d.collectDiagnostics();
     d.stats.renderMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     ++d.stats.bands;
 
@@ -607,9 +797,10 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
     } else if (comps != d.outComponents || pw != W || ph != y1 - y0 || stride != static_cast<size_t>(W) * static_cast<size_t>(comps)) {
         st = BackendStatus::failed("render.layout", "Unexpected pixmap layout (" + std::to_string(comps) + " components, " + std::to_string(pw) + "x" + std::to_string(ph) +
                                                     ", stride " + std::to_string(stride) + "); a separation plane may have leaked into the composite.");
-    } else if (cookie.errors > 0) {
-        st = BackendStatus::failed("render.content_errors", "MuPDF reported " + std::to_string(cookie.errors) + " error(s) while rendering page " + std::to_string(rq.pageIndex + 1) +
-                                                            "; the page content is damaged and is not exported silently.");
+    } else if (cookie.errors > 0 || hasRenderCe) {
+        const unsigned totalErr = static_cast<unsigned>(cookie.errors) + renderCe;
+        st = BackendStatus::failed("render.content_errors", "MuPDF reported " + std::to_string(totalErr) + " content-affecting error(s) while rendering page " + std::to_string(rq.pageIndex + 1) +
+                                                            (renderCeMsg.empty() ? std::string() : ": " + renderCeMsg) + "; the page content is damaged and is not exported silently.");
     } else {
         d.stats.peakPixmapBytes = std::max<std::uint64_t>(d.stats.peakPixmapBytes, static_cast<std::uint64_t>(stride) * static_cast<std::uint64_t>(ph));
         BandView v;
