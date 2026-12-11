@@ -213,4 +213,7 @@ if __name__ == '__main__':
         ok += good; fail += (not good)
         lines.append('%-4s %-42s %s' % ('PASS' if good else 'FAIL', m['name'], ','.join(bad)))
     print('\n'.join(lines)); print('pass=%d fail=%d' % (ok, fail))
+    if ok + fail == 0:
+        print('ERROR: no *.json test cases found in %s' % outdir, file=sys.stderr)
+        sys.exit(2)
     sys.exit(1 if fail else 0)

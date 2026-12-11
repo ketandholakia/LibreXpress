@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
     ExportJob* jp = nullptr;
     clk::time_point tCancel{};
     TiffExportBackend::Options bo;
-    bo.bandRowsOverride = bandRows;
+    if (bandRows > 0) { bo.allowDiagnosticBanding = true; bo.bandRowsOverride = bandRows; }
     if (cancelAfter > 0) bo.afterBand = [&](int, int, int band) { static int n = 0; if (++n == cancelAfter && jp) { tCancel = clk::now(); jp->cancel(); } (void)band; };
     auto backend = std::make_shared<TiffExportBackend>(bo);
     ExportJobConfig cfg;
@@ -76,12 +76,21 @@ int main(int argc, char** argv) {
     const double cancelLatMs = cancelAfter > 0 && tCancel.time_since_epoch().count() != 0 ? std::chrono::duration<double, std::milli>(t1 - tCancel).count() : -1.0;
     std::uint64_t w = 0, h = 0;
     if (!r.plan.pages.empty()) { w = r.plan.pages[0].raster.widthPx; h = r.plan.pages[0].raster.heightPx; }
-    std::printf("RESULT terminal=%s code=%s dpi=%.0f comp=%s mode=%s files=%zu pages=%d px=%llux%llu bands=%llu bandRowsPlan=%d peakBandMiB=%.1f "
-                "peakWorkingSetMiB=%.1f renderMs=%.0f writeMs=%.0f verifyMs=%.0f totalMs=%.0f wallMs=%.0f fileBytes=%llu cancelLatencyMs=%.1f cleanup=%d\n",
-                term, r.error.code.c_str(), s.dpi, comp.c_str(), mode.c_str(), r.published.size(), f0.pages, static_cast<unsigned long long>(w), static_cast<unsigned long long>(h),
+    std::printf("RESULT terminal=%s code=%s strategy=%s dpi=%.0f comp=%s mode=%s files=%zu pages=%d px=%llux%llu bands=%llu bandRowsPlan=%d peakBandMiB=%.1f "
+                "estPeakMiB=%.1f (raw=%.1f inter=%.1f cache=%.1f enc=%.1f ver=%.1f base=%.1f) peakWorkingSetMiB=%.1f "
+                "renderMs=%.0f writeMs=%.0f verifyMs=%.0f totalMs=%.0f wallMs=%.0f fileBytes=%llu adjustedPdfBytes=%llu cancelLatencyMs=%.1f cleanup=%d\n",
+                term, r.error.code.c_str(), toString(r.plan.selectedStrategy), s.dpi, comp.c_str(), mode.c_str(), r.published.size(), f0.pages, static_cast<unsigned long long>(w), static_cast<unsigned long long>(h),
                 static_cast<unsigned long long>(f0.bands), r.plan.bandRows, static_cast<double>(f0.peakPixmapBytes) / 1048576.0,
+                static_cast<double>(r.plan.estimatedPeakMemoryBytes) / 1048576.0,
+                static_cast<double>(r.plan.memory.rawRasterBytes) / 1048576.0,
+                static_cast<double>(r.plan.memory.intermediateAllocBytes) / 1048576.0,
+                static_cast<double>(r.plan.memory.mupdfCacheBytes) / 1048576.0,
+                static_cast<double>(r.plan.memory.encoderBufferBytes) / 1048576.0,
+                static_cast<double>(r.plan.memory.verificationBufferBytes) / 1048576.0,
+                static_cast<double>(r.plan.memory.baselineProcessBytes) / 1048576.0,
                 static_cast<double>(pmc.PeakWorkingSetSize) / 1048576.0, f0.renderMs, f0.writeMs, f0.verifyMs, f0.totalMs,
-                std::chrono::duration<double, std::milli>(t1 - t0).count(), static_cast<unsigned long long>(bytes), cancelLatMs, r.cleanupComplete ? 1 : 0);
+                std::chrono::duration<double, std::milli>(t1 - t0).count(), static_cast<unsigned long long>(bytes),
+                static_cast<unsigned long long>(f0.adjustedPdfBytes), cancelLatMs, r.cleanupComplete ? 1 : 0);
     if (!r.error.message.empty()) std::printf("ERROR %s\n", r.error.message.c_str());
     for (auto& i : r.issues) std::printf("ISSUE %s %s: %s\n", i.severity == IssueSeverity::Error ? "error" : "warn", i.code.c_str(), i.message.c_str());
     for (auto& f : r.published) std::printf("FILE %s\n", f.c_str());
