@@ -69,8 +69,11 @@ requested Phase 8.4A checks. Status is about evidence, not presumed correctness:
 
 ## Application export and independent verification matrix
 
-The following matrix is **not executed** through the real interactive Qt application for this
-qualification. Existing core test coverage is intentionally not represented as application evidence.
+The Phase 8.4B replacement build passed CTest and the backend/golden gates, but the 22-case matrix
+was **not executed** through the real interactive Qt application. The app was launched with a
+representative PDF during staged startup verification, but no export was submitted. Existing core
+test coverage is intentionally not represented as application evidence. See
+`PHASE8_4B_DEPLOYMENT_REPORT.md` for the package identity, test evidence, and remaining gaps.
 
 | # | Scenario | Current 8.4A evidence | Status |
 |---:|---|---|---|

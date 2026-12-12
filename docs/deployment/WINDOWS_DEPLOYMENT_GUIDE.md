@@ -1,5 +1,19 @@
 # LibreXpress Windows Deployment Guide (v0.1.0)
 
+## Phase 8.4B internal QA2 candidate (not for distribution)
+
+The replacement artifact passed the strict package audit and a same-host staged minimal-PATH
+launch/open/normal-close check. It has **not** passed the actual application TIFF export matrix or
+independent app-output decoding. It is not production qualified and must remain internal.
+
+| Artifact | Path | Size (bytes) | SHA-256 |
+|---|---|---:|---|
+| Staged folder | `dist/LibreXpress-win64-tiff-qa2/` | — | — |
+| Internal QA ZIP | `dist/LibreXpress-0.1.0-win64-portable-tiff-qa2.zip` | 61,554,705 | `bd2eabf2b14be3a32e967e744f9a402ca12c6a2023d7b482beccf74a06c83d5a` |
+
+See `docs/prepress/PHASE8_4B_DEPLOYMENT_REPORT.md` for disposition and the remaining acceptance
+gaps. The prior `...-qa.zip` remains quarantined and unchanged.
+
 ## Phase 8.4A internal TIFF QA candidate (not a release)
 
 Candidate built with `scripts/package_zip.ps1` from the current Release build:

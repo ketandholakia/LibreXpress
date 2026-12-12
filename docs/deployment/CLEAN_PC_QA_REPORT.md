@@ -1,5 +1,27 @@
 # LibreXpress Clean-PC & Package QA Report
 
+## Phase 8.4B QA2 deployment remediation (2026-12-12)
+
+- Replacement internal candidate:
+  `dist/LibreXpress-0.1.0-win64-portable-tiff-qa2.zip`, **61,554,705 bytes**,
+  SHA-256 `bd2eabf2b14be3a32e967e744f9a402ca12c6a2023d7b482beccf74a06c83d5a`.
+- The strict audit passed all **26 staged files**, including development-path scans, artifact and
+  runtime DLL allowlists, notices/guide, Qt plugins, and icon resources. The rebuilt executable and
+  runtime PE set had no matches for the reported development roots.
+- Extracted outside the repository after verifying the ZIP hash. With
+  `PATH=C:\Windows\System32;C:\Windows`, it opened `cmyk_spot_test.pdf`; closing the visible window
+  yielded process exit code 0.
+- This is only same-host launch/open/close evidence. No application export, preset, output-safety,
+  or independent TIFF decode was completed. No second PC was used. **Not a clean-PC pass and not a
+  qualified export candidate.**
+- Regression gate on the isolated Release build: 221/221 build steps; CTest 31/31; separation TIFF
+  1,002,074 checks with zero failures; golden 23/23. Golden hash file SHA-256 matched the supplied
+  `8fb4953f837a141b173645c30b33c2f2345e8f1f9ca63cf331c0be28a5f15d9c`.
+- See `docs/prepress/PHASE8_4B_DEPLOYMENT_REPORT.md` and
+  `spikes/evidence/phase8_4b/OWNER_EXTERNAL_ACCEPTANCE_CHECKLIST.md`. Actual-app 22-case matrix,
+  independent app-output decoding, lifecycle, visual/accessibility/DPI, second-PC, RIP/CorelDRAW,
+  >4 GiB BigTIFF, and screen-reader checks remain open. **NO-GO** pending those gates.
+
 ## 0. Phase 8.4A internal TIFF QA candidate (2026-12-12)
 
 - Candidate: `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip`

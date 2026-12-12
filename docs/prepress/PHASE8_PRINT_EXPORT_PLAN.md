@@ -1,6 +1,6 @@
 # Phase 8 — Professional Print Export (EPS, PostScript, TIFF): Feasibility and Plan
 
-Status: **Revision 5 - Phase 8.2 composite TIFF implementation under verification.** Written 2026-12-10, updated 2026-12-11 on branch
+Status: **Revision 5 - TIFF implementation present; Phase 8.4B deployment remediation completed but acceptance remains open (NO-GO).** Written 2026-12-10, updated 2026-12-12 on branch
 `phase8-print-export` (worktree `D:\ketan\github\pdffix_export`), created from verified main
 `60862ce5d03df3cbc061fe5349f06e6e8db1b055`.
 

@@ -1,0 +1,12 @@
+Required package file missing: TIFF_EXPORT_USER_GUIDE.md
+Forbidden repository/source root string in LibreXpress.exe (matched 'D:\ketan\github\pdffix_export')
+Forbidden MuPDF source/dependency root string in LibreXpress.exe (matched 'C:\src\mupdf')
+Forbidden libtiff source root string in LibreXpress.exe (matched 'D:\ketan\github\pdffix_export_deps\libtiff_prod\src\tiff-4.7.2')
+Forbidden local source tree path string in LibreXpress.exe (matched 'C:\src\')
+Forbidden local developer workspace path string in LibreXpress.exe (matched 'D:\ketan\')
+Forbidden MuPDF source/dependency root string in README.md (matched 'C:\src\mupdf')
+Forbidden local source tree path string in README.md (matched 'C:\src\')
+Unexpected root package file: README.md
+Unexpected root package file: RELEASE_QA_CHECKLIST.md
+Unexpected root package file: USER_GUIDE.md
+Portable package audit failed with 11 finding(s). Fix each finding; do not add broad exclusions.

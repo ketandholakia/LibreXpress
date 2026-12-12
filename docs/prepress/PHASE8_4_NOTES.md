@@ -66,6 +66,18 @@ unverified.
 
 **NO-GO for Phase 8.5 authorization on the evidence collected here.** This is not a rejection of the
 8.4 implementation: its automated gate passed. It means the additional qualification requested in
-8.4A—interactive lifecycle, actual application export matrix, independent read-back, screenshots/
-accessibility/DPI, and staged candidate verification—must be completed and reviewed by the owner
+8.4A-interactive lifecycle, actual application export matrix, independent read-back, screenshots/
+accessibility/DPI, and staged candidate verification-must be completed and reviewed by the owner
 before Phase 8.5. This report itself does not authorize 8.5.
+
+## Phase 8.4B deployment remediation update (2026-12-12)
+
+The deployment-path remediation, isolated pinned dependency rebuilds, strict package audit, fresh
+out-of-tree Release build (221/221), CTest (31/31), separation TIFF suite (1,002,074 checks, zero
+failures), and golden rendering (23/23; supplied `render_hashes.txt` hash verified) are recorded in
+`PHASE8_4B_DEPLOYMENT_REPORT.md`. QA2 passed package audit and staged minimal-PATH startup/open/close
+with exit code 0. It is internal QA only.
+
+**Acceptance remains NO-GO.** No actual-app matrix export was performed, no app-generated TIFF was
+independently decoded, and lifecycle, real-desktop, accessibility, mixed-DPI, fresh-checkout, and
+external qualifications remain open. Do not begin Phase 8.5.

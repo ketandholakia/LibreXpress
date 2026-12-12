@@ -1,0 +1,11 @@
+Test project D:/ketan/github/pdffix_export_deps/phase8_4b_app_final
+    Start 18: export_dialog_test (run 1/3)
+    Test #18: export_dialog_test ...............   Passed    3.34 sec
+    Start 18: export_dialog_test (run 2/3)
+    Test #18: export_dialog_test ...............   Passed    0.12 sec
+    Start 18: export_dialog_test (run 3/3)
+1/1 Test #18: export_dialog_test ...............   Passed    0.12 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   3.60 sec
