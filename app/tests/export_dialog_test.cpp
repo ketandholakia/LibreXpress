@@ -56,6 +56,27 @@ int main(int argc, char** argv) {
     sources.currentPageIndex = 0;
 
     {
+        pdffix::GenerationCounter staleGeneration;
+        ExportController staleController(&staleGeneration);
+        auto staleSource = sources.original;
+        staleSource.generation = staleGeneration.current();
+        bool staleFinished = false;
+        ExportController::Inspection staleResult;
+        QObject::connect(&staleController, &ExportController::inspectionFinished, &app,
+                         [&](const ExportController::Inspection& result) {
+            staleResult = result;
+            staleFinished = true;
+        });
+        staleController.inspect(staleSource);
+        CHECK(waitFor([&] { return staleFinished; }));
+        CHECK(staleResult.ok);
+        staleGeneration.bump();
+        CHECK(!staleController.inspectionCurrent());
+        CHECK(!staleController.startExport(pdffix::pexport::ExportSettings{}));
+        staleController.cancelAndWait();
+    }
+
+    {
         librexpress::ui::ExportForPrintDialog dialog(sources, &generations);
         CHECK(dialog.objectName() == QStringLiteral("exportForPrintDialog"));
         CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource")) != nullptr);

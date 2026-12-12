@@ -956,6 +956,8 @@ void testDeclaredZeroCoverage() {
     CHECK_MSG(allZero, "the declared-but-unpainted plate must be blank, not dropped");
     const std::string mf = manifestText(st);
     CHECK_MSG(jsonContains(mf, "p1:PresentZeroCoverage"), "declared zero coverage must be reported as PresentZeroCoverage");
+    CHECK_MSG(jsonContains(mf, "preliminary reduced-resolution measurement"),
+              "manifest must state that zero coverage is preliminary, not export-resolution proof");
     CHECK_MSG(jsonContains(mf, "p2:Absent"), "an undeclared ink must be reported as Absent");
 }
 

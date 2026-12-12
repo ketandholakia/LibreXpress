@@ -36,32 +36,32 @@ void ExportController::inspect(const SourceRef& source) {
         auto result = std::make_shared<Inspection>();
         result->requestId = requestId;
         try {
-        std::unique_ptr<SourceSnapshot> uniqueSnapshot;
-        std::string error;
-        const SnapshotStatus ss = acquireSnapshot(makeWinFileOps(), source, tempRoot, generations,
-                                                  token, &uniqueSnapshot, &error);
-        if (ss != SnapshotStatus::Ok) {
-            result->errorCode = std::string("source.") + toString(ss);
-            result->error = std::move(error);
-            return result;
-        }
-        result->snapshot = std::shared_ptr<SourceSnapshot>(std::move(uniqueSnapshot));
-        result->source = result->snapshot->identity();
-        ExportSettings settings;
-        settings.source = source;
-        settings.source.path = result->snapshot->path();
-        settings.source.expectedSha256 = result->source.sha256;
-        TiffExportBackend backend;
-        const BackendStatus status = backend.inspect(result->snapshot->path(), settings,
-                                                     &result->facts, token);
-        result->issues = backend.takeWarnings();
-        if (!status.isOk()) {
-            result->errorCode = status.code;
-            result->error = status.message;
-            result->snapshot.reset();
-            return result;
-        }
-        result->ok = true;
+            std::unique_ptr<SourceSnapshot> uniqueSnapshot;
+            std::string error;
+            const SnapshotStatus ss = acquireSnapshot(makeWinFileOps(), source, tempRoot, generations,
+                                                      token, &uniqueSnapshot, &error);
+            if (ss != SnapshotStatus::Ok) {
+                result->errorCode = std::string("source.") + toString(ss);
+                result->error = std::move(error);
+                return result;
+            }
+            result->snapshot = std::shared_ptr<SourceSnapshot>(std::move(uniqueSnapshot));
+            result->source = result->snapshot->identity();
+            ExportSettings settings;
+            settings.source = source;
+            settings.source.path = result->snapshot->path();
+            settings.source.expectedSha256 = result->source.sha256;
+            TiffExportBackend backend;
+            const BackendStatus status = backend.inspect(result->snapshot->path(), settings,
+                                                         &result->facts, token);
+            result->issues = backend.takeWarnings();
+            if (!status.isOk()) {
+                result->errorCode = status.code;
+                result->error = status.message;
+                result->snapshot.reset();
+                return result;
+            }
+            result->ok = true;
         } catch (const std::exception& e) {
             result->errorCode = "inspection.exception";
             result->error = e.what();
@@ -76,7 +76,8 @@ void ExportController::inspect(const SourceRef& source) {
 }
 
 bool ExportController::startExport(const ExportSettings& requested) {
-    if (isRunning() || !inspection_ || !inspection_->ok || !inspection_->snapshot) return false;
+    if (isRunning() || !inspection_ || !inspection_->ok || !inspection_->snapshot ||
+        !inspectionCurrent()) return false;
 
     ExportSettings settings = requested;
     // ExportJob creates its own verified snapshot from this already immutable, inspected source.
@@ -100,6 +101,10 @@ bool ExportController::startExport(const ExportSettings& requested) {
     const auto job = job_;
     jobWatcher_.setFuture(QtConcurrent::run([job]() { return job->run(); }));
     return true;
+}
+
+bool ExportController::inspectionCurrent() const {
+    return inspection_ && (!generations_ || inspection_->source.generation == generations_->current());
 }
 
 void ExportController::cancel() {
@@ -127,9 +132,15 @@ void ExportController::cancelAndWait() {
 }
 
 void ExportController::onInspectionFinished() {
-    const auto result = inspectWatcher_.result();
+    auto result = inspectWatcher_.result();
     if (!result) return;
     if (result->requestId + 1 != nextRequestId_) return;
+    if (result->ok && generations_ && result->source.generation != generations_->current()) {
+        result->ok = false;
+        result->errorCode = "source.stale_generation";
+        result->error = "The document changed during source inspection. Close and reopen Export for Print.";
+        result->snapshot.reset();
+    }
     if (result->ok) inspection_ = result;
     emit inspectionFinished(*result);
 }

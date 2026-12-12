@@ -30,6 +30,7 @@
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTableWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -107,6 +108,12 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
             this, &ExportForPrintDialog::onInspectionFinished);
     connect(controller_, &ExportController::progressUpdated, this, &ExportForPrintDialog::onProgress);
     connect(controller_, &ExportController::exportFinished, this, &ExportForPrintDialog::onExportFinished);
+    auto* sourceFreshnessTimer = new QTimer(this);
+    sourceFreshnessTimer->setInterval(250);
+    connect(sourceFreshnessTimer, &QTimer::timeout, this, [this]() {
+        if (controller_->inspection() && !controller_->inspectionCurrent()) updatePlan();
+    });
+    sourceFreshnessTimer->start();
 
     auto* root = new QVBoxLayout(this);
     pages_ = new QStackedWidget(this);
@@ -156,7 +163,10 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
     }
     sourceForm->addRow(tr("Source"), sourceCombo_);
     contentLayout->addLayout(sourceForm);
-    auto* sourceNote = new QLabel(tr("Export source is independent of viewer selection, hover, proof profile, theme, and page navigation."),
+    const QString documentName = QFileInfo(QString::fromUtf8(sources_.original.path.data(),
+        static_cast<int>(sources_.original.path.size()))).fileName();
+    auto* sourceNote = new QLabel(tr("Document: %1. Source and current-page scope are captured when this dialog opens; viewer selection, hover, proof profile, theme, and later page navigation do not change this export.")
+                                      .arg(documentName),
                                   content);
     sourceNote->setWordWrap(true);
     contentLayout->addWidget(sourceNote);
@@ -166,6 +176,7 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
     auto* scopeLayout = new QHBoxLayout(scopeRow);
     scopeLayout->setContentsMargins(0, 0, 0, 0);
     currentPage_ = new QRadioButton(tr("Current page"), scopeRow);
+    currentPage_->setText(tr("Current page (%1 at dialog open)").arg(sources_.currentPageIndex + 1));
     allPages_ = new QRadioButton(tr("All pages"), scopeRow);
     rangePages_ = new QRadioButton(tr("Page range"), scopeRow);
     currentPage_->setChecked(true);
@@ -870,6 +881,11 @@ void ExportForPrintDialog::updateModeControls() {
 void ExportForPrintDialog::updatePlan() {
     if (!controller_ || !controller_->inspection() || !controller_->inspection()->ok) return;
     const auto* inspection = controller_->inspection();
+    if (!controller_->inspectionCurrent()) {
+        planSummary_->setText(tr("The open document changed after this source was inspected. Close and reopen Export for Print to inspect the current document."));
+        exportButton_->setEnabled(false);
+        return;
+    }
     ExportSettings settings = settingsFromControls();
     const ExportPlan plan = planExport(settings, inspection->source, inspection->facts);
     QStringList errors, warnings, names;

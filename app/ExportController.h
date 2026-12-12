@@ -33,6 +33,7 @@ public:
     bool isExporting() const { return jobWatcher_.isRunning(); }
     bool isRunning() const { return isInspecting() || isExporting(); }
     const Inspection* inspection() const { return inspection_.get(); }
+    bool inspectionCurrent() const;
 
     void inspect(const pdffix::pexport::SourceRef& source);
     bool startExport(const pdffix::pexport::ExportSettings& settings);

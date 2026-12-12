@@ -253,6 +253,7 @@ ExportResult ExportJob::execute() {
                 mf.warnings.push_back(std::string(issue.severity == IssueSeverity::Warning ? "warning " : "error ") + issue.code + ": " + issue.message);
             mf.limitations.push_back("Plate TIFFs carry raw ink coverage: no ICC profile is attached (coverage is not colorimetric).");
             mf.limitations.push_back("Ink categories are advisory name patterns and never change pixel values.");
+            mf.limitations.push_back("PresentZeroCoverage is based on preliminary reduced-resolution measurement; it does not prove zero coverage at export resolution.");
             if (cfg_.settings.bitDepth == TiffBitDepth::Bits1)
                 mf.limitations.push_back("1-bit output is a fixed threshold, not screened halftone output; it is not a calibrated RIP result.");
             if (r.plan.selectedStrategy == RenderStrategy::VerifiedBanded)
