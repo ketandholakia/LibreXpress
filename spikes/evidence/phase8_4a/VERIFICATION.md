@@ -25,6 +25,9 @@ Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
   verification and does not replace independent decoding of application-generated outputs.
 - Full Release CTest: **31/31 passed**, including `phase7_7_integration_test` and
   `render_golden_test`.
+- A separate clean detached worktree at code commit `0dde4347cee3def5c1ec9b7854bfdf06f05a96a5`
+  configured with pinned local dependencies, completed a full 221-step Release build, passed
+  **31/31 CTest tests**, and passed all 23 golden cases with the same unchanged hash.
 - Golden file SHA-256:
   `8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`; `git diff --quiet` reported
   unchanged.
@@ -66,6 +69,7 @@ Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
 No real-desktop screenshots or Light/Dark comparison; no Narrator/NVDA or keyboard-only review; no
 100/125/150/200% scaling review; no full actual-application 22-case export matrix; no independent
 read-back of a TIFF produced by that matrix; no accepted-After/lifecycle stress; no staged export;
-no staged graceful exit or export; and no clean-checkout verification of the final amended source
-commit yet. See `docs/prepress/PHASE8_EXPORT_UI_SPEC.md` for each requirement's status and
+and no staged graceful exit or export. Clean-checkout build/test was performed at
+`0dde4347cee3def5c1ec9b7854bfdf06f05a96a5`; subsequent changes are documentation-only. See
+`docs/prepress/PHASE8_EXPORT_UI_SPEC.md` for each requirement's status and
 `docs/prepress/PHASE8_4_NOTES.md` for the qualification disposition.

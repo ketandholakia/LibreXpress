@@ -112,7 +112,7 @@ evidence remains useful core-level evidence only.
 | Package scripts, dependency and licensing audit | Candidate created; file list/dependencies inspected; strict byte scan found build-machine paths in the executable and README, so candidate quarantined | Partially implemented |
 | Staged isolated launch/export/preset persistence | Isolated process launched against a PDF with minimal PATH, but offscreen close was not graceful; no TIFF export or preset persistence run | Partially implemented |
 | Another Windows PC/clean-PC | Not performed for this candidate; prior clean-PC report is an older artifact | Deferred |
-| Fresh checkout from final Phase 8.4 commit | Clean worktree configured and built from prior local commit; final amended source commit still requires fresh verification | Partially implemented |
+| Fresh checkout from final Phase 8.4 code commit | Detached clean worktree at `0dde4347cee3def5c1ec9b7854bfdf06f05a96a5` configured and built all 221 steps; CTest 31/31 and golden 23/23 passed. Later changes are documentation-only | Implemented and verified |
 | Full CTest and golden checksum | 31/31 pass; direct golden test 23/23; checksum unchanged | Implemented and verified |
 | BigTIFF >4 GiB and external RIP/CorelDRAW | Not qualified | Deferred |
 | Phase 8.5 / EPS/PS | Explicitly out of scope | Not applicable |
