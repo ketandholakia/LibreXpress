@@ -19,9 +19,13 @@ present untested features as production-supported.
   **23/23 golden** cases. The reference file
   `testdata/golden/render_hashes.txt` SHA-256 was independently checked:
   `8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`.
-  Separate independent-build verification is launched by
-  `spikes/evidence/object_editing/run_independent_baseline.cmd`; record its
-  final result separately. No golden hashes were regenerated.
+  The independent Release build completed 225/225 steps; its initial
+  CTest attempt was 31/32 because Python was absent from the test
+  process PATH, then the full retry of the **same binaries passed 32/32**,
+  including `export_app_integration_test`. `render_golden_test` passed
+  all 23 cases. See
+  [`BASELINE.md`](../../spikes/evidence/object_editing_m1a/BASELINE.md)
+  for both attempts. No golden hashes were regenerated.
 
 ## M1 — operator mapping
 
