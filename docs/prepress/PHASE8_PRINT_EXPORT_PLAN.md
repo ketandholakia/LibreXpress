@@ -576,6 +576,13 @@ Proposed files:
 
 ## 12. Proposed Qt6 dialog
 
+> **Implementation status (2026-12-12):** Phase 8.4 currently implements a TIFF-only native Qt
+> dialog/controller over the shared snapshot/planner/job/backend path. EPS/PostScript remain
+> unavailable. The actual option set and 8.4A evidence classifications are in
+> `PHASE8_EXPORT_UI_SPEC.md`; automated implementation results and remaining qualification are in
+> `PHASE8_4_NOTES.md`. The proposal below is the original design record and includes options that
+> are not implemented.
+
 Menu: **File › Export › Export for Print…** (action id `file.exportForPrint`, registered in
 `ActionRegistry`; shortcut chosen against the existing list in `KeyboardShortcutsDialog`).
 Built with native Qt Widgets, `DesignTokens`, `ThemeManager`, `SegmentedControl`, `CollapsibleSection`.

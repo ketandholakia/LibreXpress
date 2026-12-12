@@ -1,5 +1,36 @@
 # LibreXpress Clean-PC & Package QA Report
 
+## 0. Phase 8.4A internal TIFF QA candidate (2026-12-12)
+
+- Candidate: `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip`
+- Size: **66,177,715 bytes**; SHA-256:
+  `f7af4d7efbc5f7d8a59258ebc0809a891030dd24d31242fe26466e4b39c3736f`
+- Package audit: staged `LibreXpress.exe`, Qt runtime DLLs and platform/image-format plugins, and
+  `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, README and user guide. No test executable, PDF/ICC
+  fixture, local dependency archive, Ghostscript binary, or libtiff DLL was found in the package.
+- Isolated staged copy was placed outside the source tree under
+  `%LOCALAPPDATA%\Temp\opencode\LibreXpress-0.1.0-win64-portable-tiff-qa`; process launched with a
+  minimal `PATH` and `--no-splash` against `cmyk_spot_test.pdf`. In the offscreen environment the
+  process remained alive after startup, but `CloseMainWindow()` did not close it; the harness had to
+  force-stop it. This is **not** a graceful-exit pass, and no staged TIFF export or preset persistence
+  was exercised. Do not call this clean-PC qualification.
+- No other Windows PC was used.
+
+### Owner's other-PC TIFF QA checklist
+
+Use a non-development Windows 10/11 x64 PC (record OS build, standard-user/admin status, and whether
+Qt/Visual Studio/MuPDF SDK/CorelDRAW are installed). Extract the candidate to a new folder; do not
+overwrite another installation. Open a fixture PDF, then perform and record:
+
+1. Composite CMYK/LZW and RGB exports; decode and record dimensions, DPI, sample order, bit depth,
+   photometric, compression, orientation, and SHA-256.
+2. A selected spot separation, a white/varnish/technical plate, and 1-bit threshold/CCITT Group 4;
+   inspect the manifest and verify declared-zero versus genuinely absent behavior.
+3. Verify collision refusal (existing file unchanged), cancellation (no partial publication), and
+   a controlled failure/cleanup result.
+4. Close/relaunch; verify saved print-export options/presets. Close normally and record exit status.
+5. Record any Windows security/runtime dialogs. Do not install development SDKs to make the test pass.
+
 ## 1. User-Confirmed Portable Deployment (Completed)
 
 - **Confirmation**: The project owner confirmed that the earlier LibreXpress `0.1.0` portable ZIP (`SHA-256 d1ea509ae957935b0ae64d62f036433d59c9a37acf9ded91074a835d11d3e682`, pre-`703d222`) **successfully launched and is working on another Windows PC**.

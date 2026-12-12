@@ -1,5 +1,22 @@
 # LibreXpress Windows Deployment Guide (v0.1.0)
 
+## Phase 8.4A internal TIFF QA candidate (not a release)
+
+Candidate built with `scripts/package_zip.ps1` from the current Release build:
+
+| Artifact | Path | Size (bytes) | SHA-256 |
+|---|---|---:|---|
+| Staged folder | `dist/LibreXpress-win64-tiff-qa/` | — | — |
+| Internal QA ZIP | `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip` | 66,177,715 | `f7af4d7efbc5f7d8a59258ebc0809a891030dd24d31242fe26466e4b39c3736f` |
+
+This is an internal candidate only: it is not a public release, and this repository-side ZIP hash
+does not imply clean-PC, TIFF export-matrix, accessibility, or external RIP qualification. The
+package includes the application, Qt runtime/plugins, and repository license notices; it contains no
+test executables, PDF fixtures, ICC profiles, local dependency archives, or Ghostscript binaries.
+The static libtiff/CCITT claim is based on the pinned dependency/build configuration and runtime
+codec query, not on a clean-PC execution. See `CLEAN_PC_QA_REPORT.md` for the staged launch result
+and owner checklist.
+
 ## 1. Distribution Artifacts
 
 | Artifact | Path | Size (bytes) | SHA-256 |

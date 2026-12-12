@@ -1,6 +1,12 @@
-# Phase 8 export architecture (Phase 8.1 foundation + Phase 8.2 composite TIFF)
+# Phase 8 export architecture (Phases 8.1–8.4 TIFF track)
 
-Code: `core/export/` (namespace `pdffix::pexport`, part of the static library `pdffix_core`, **Qt-free**). Tests: `core/tests/export_geometry_test.cpp`, `export_planner_test.cpp`, `export_job_test.cpp`. Nothing here renders pixels or writes TIFF/EPS/PS yet; the backends are interfaces plus a fake used by the tests.
+Core code: `core/export/` (namespace `pdffix::pexport`, part of the static library `pdffix_core`,
+**Qt-free**). The native Phase 8.4 UI/controller is in `app/ExportController.*` and
+`app/ui/dialogs/ExportForPrintDialog.*`; it delegates to the existing planner, immutable snapshots,
+`ExportJob`, and TIFF backend rather than introducing another renderer. The implemented UI is
+TIFF-only. EPS/PostScript remain deferred. Tests include the export geometry/planner/job and TIFF
+backend suites plus the Qt `export_dialog_test`; 8.4A qualification gaps are tracked in
+`PHASE8_4_NOTES.md` and `PHASE8_EXPORT_UI_SPEC.md`.
 
 ## 1. Layers and ownership
 

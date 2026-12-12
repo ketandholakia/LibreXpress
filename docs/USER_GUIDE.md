@@ -67,6 +67,39 @@ Sections remember their expanded/collapsed state.
   `PREVIEW - changes not saved (Ctrl+B: original)` while the temporary preview is displayed.
 - `Ctrl+B` toggles between original and preview.
 
+## Export for Print (TIFF)
+
+Choose **File → Export → Export for Print…** to create verified TIFF output. The dialog inspects
+the selected source in the background and previews the core export plan before writing anything.
+It exports a private immutable copy of the **Original** PDF by default; **Accepted After preview**
+appears only when a current, accepted preview exists and shows its revision. Viewer selection,
+hover, page zoom, canvas, proof profile and plate visibility never change exported pixels.
+
+- Select the current page, all pages, or a validated range (`1-3,5,8-`); choose Media, Crop, Trim,
+  Bleed or Art box. Mixed page sizes are planned per page.
+- TIFF outputs include composite CMYK, direct RGB, grayscale, or separated process/spot/technical
+  plates. Plate names remain exact identities; classification is advisory. Ink selection defaults
+  to all reported inks. **Copy visible viewer inks** only copies the current visibility as an
+  initial selection.
+- Choose DPI, layout, TIFF compression/container, rendering strategy, antialiasing, polarity,
+  photometric interpretation and mirroring. The planner refuses unsupported/unsafe combinations;
+  requested DPI is never silently reduced. Memory and temporary-disk values are estimates, not OS
+  resource guarantees; the displayed temporary-disk total includes both immutable source snapshots,
+  while the planner's output-staging limit covers staged outputs/adjusted copies only.
+- 1-bit plates use a fixed threshold and are explicitly labelled **Threshold — Not Screened**.
+  They are not halftone screening, calibrated film, minimum-dot control or RIP output. If a page
+  requires full-page rendering, the selected strategy and memory limits are validated before export.
+- Existing files are never overwritten. Files are staged, decoded/verified and transactionally
+  published. Progress reports job state and file/band work; cancellation waits for a safe render
+  checkpoint. A late cancellation does not remove already committed files.
+- Named presets store TIFF options in user settings. Import/export use versioned JSON and omit source
+  paths, output folders/names, and document-specific ink selections.
+
+Pending qualification: ICC profile embedding and destination-profile CMYK conversion are not
+available; RGB is not a CMYK soft proof. BigTIFF completed outputs above 4 GiB and compatibility
+with third-party RIPs/CorelDRAW are not qualified. These limitations are repeated in the export
+plan/result and the Phase 8.3/8.4 reports.
+
 ## Zoom controls
 
 Status-bar zoom control: zoom out, a logarithmic slider (1%–6400%), zoom in, an editable
