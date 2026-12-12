@@ -14,9 +14,16 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#include "MupdfContext.h"
+
+extern "C" {
+#include <mupdf/fitz.h>
+}
 
 namespace tt {
 
@@ -422,6 +429,111 @@ inline Bytes makeCmykProfile(const std::string& name = "LX test CMYK") {
     ramp(b2a, 4);
     return makeIcc("prtr", "CMYK", "Lab ", {{"desc", descTag(name)}, {"cprt", textTag("public domain test profile")}, {"wtpt", xyzTag(0.9642, 1.0, 0.8249)},
                                            {"A2B0", a2b}, {"B2A0", b2a}});
+}
+
+}  // namespace tt
+
+// ===================================================================================================== CCITT Group 4 (T.6)
+// Independent decoding of the plate output's G4 strips, through MuPDF's own fax decoder (fz_open_faxd, source/
+// fitz/filter-fax.c) - a decoding path with no code in common with the libtiff writer. Bit-order notes, all verified
+// against libtiff 4.7.2 outputs and MuPDF (see spikes/evidence/phase8_3/g4_bitorder_investigation.txt):
+//   * libtiff's fax codec consumes and emits both code stream and raster samples LSB-first per byte, regardless of
+//     the file's FillOrder tag; our writer therefore tags G4 files FillOrder 2 (see TiffWriter.cpp).
+//   * A canonical MSB-first T.6 stream for faxd is the per-byte reversal of the strip.
+//   * faxd outputs the writer's MSB-first-packed rows 1:1 (verified for full and partial bytes, both photometrics).
+namespace tt {
+namespace {
+
+/** Byte-reverses each byte (bit 7 <-> bit 0): a FillOrder 2 strip becomes the canonical MSB-first T.6 stream. */
+inline Bytes reverseBytes(const Bytes& in) {
+    Bytes out(in.size());
+    for (size_t i = 0; i < in.size(); ++i) {
+        std::uint8_t b = in[i];
+        b = static_cast<std::uint8_t>(((b & 0x55) << 1) | ((b & 0xAA) >> 1));
+        b = static_cast<std::uint8_t>(((b & 0x33) << 2) | ((b & 0xCC) >> 2));
+        b = static_cast<std::uint8_t>(((b & 0x0F) << 4) | ((b & 0xF0) >> 4));
+        out[i] = b;
+    }
+    return out;
+}
+
+}  // namespace
+
+/** MuPDF prints every caught fax error to stderr by default. The negative controls below provoke errors on purpose,
+ *  and g4Decode reports them through its return value and `err`, so the decoder context stays quiet. */
+inline void g4SilentCallback(void*, const char*) {}
+
+/**
+ * Decodes a libtiff-produced CCITT Group 4 strip (FillOrder 2, `height` rows of `width` pixels) into packed rows
+ * (MSB first, bit 7 = leftmost) exactly as the writer was given them. Returns false on any decode error.
+ * fz_try discipline: only POD locals are alive across the try; results leave through out-parameters.
+ */
+inline bool g4Decode(const std::uint8_t* data, size_t n, std::uint32_t width, std::uint32_t height,
+                     Bytes& outRows, std::string* err = nullptr, bool reverseStrip = true) {
+    if (width == 0 || height == 0) { if (err) *err = "empty image"; return false; }
+    const size_t rowBytes = (static_cast<size_t>(width) + 7) / 8;
+    const size_t expect = rowBytes * height;
+    // reverseStrip=false is the NEGATIVE control: a FillOrder 2 strip is bit-reversed by libtiff on write, so feeding it
+    // to a canonical (MSB-first) fax decoder without undoing that reversal must not reproduce the packed input.
+    const Bytes canonical = reverseStrip ? reverseBytes(Bytes(data, data + n)) : Bytes(data, data + n);
+
+    struct FaxCtx {
+        fz_context* ctx = nullptr;
+        ~FaxCtx() { if (ctx) fz_drop_context(ctx); }
+    };
+    FaxCtx fc;
+    fc.ctx = pdffix::newMupdfContext(1 << 20);  // tiny store: the filter allocates almost nothing
+    if (!fc.ctx) { if (err) *err = "no MuPDF context for the fax decoder"; return false; }
+    fz_set_error_callback(fc.ctx, g4SilentCallback, nullptr);
+    fz_set_warning_callback(fc.ctx, g4SilentCallback, nullptr);
+
+    std::unique_ptr<std::uint8_t[]> decoded(new std::uint8_t[expect + 16]());
+    fz_stream* chain = nullptr;
+    fz_stream* fax = nullptr;
+    size_t got = 0;
+    bool truncated = false;
+    fz_var(chain);
+    fz_var(fax);
+    fz_try(fc.ctx) {
+        chain = fz_open_memory(fc.ctx, canonical.data(), canonical.size());
+        fax = fz_open_faxd(fc.ctx, chain,
+                           -1,                        // k: Group 4 (2-D MMR)
+                           0, 0,                      // no EOL markers, no byte alignment (libtiff G4 output)
+                           static_cast<int>(width), static_cast<int>(height),
+                           0,                         // no end-of-block handling; we stop after `height` rows
+                           1);                        // black_is_1: output bit 1 = black, matching our storage
+        while (got < expect + 16) {
+            const int c = fz_read_byte(fc.ctx, fax);
+            if (c == EOF) break;
+            decoded[got++] = static_cast<std::uint8_t>(c);
+        }
+        if (got < expect) truncated = true;
+    }
+    fz_always(fc.ctx) {
+        fz_drop_stream(fc.ctx, fax);
+        fz_drop_stream(fc.ctx, chain);
+    }
+    fz_catch(fc.ctx) {
+        if (err) *err = std::string("faxd: ") + fz_caught_message(fc.ctx);
+        return false;
+    }
+    if (truncated) {
+        if (err) *err = "fax stream ended after " + std::to_string(got) + " of " + std::to_string(expect) + " bytes";
+        return false;
+    }
+    outRows.assign(decoded.get(), decoded.get() + expect);  // faxd output = the writer's MSB-packed rows, 1:1
+    return true;
+}
+
+/** Unpacks packed 1-bit rows (MSB first, bit 7 = leftmost) into one byte 0/1 per pixel. */
+inline void unpack1Bit(const std::uint8_t* packed, std::uint32_t width, std::uint32_t rows, std::vector<std::uint8_t>& out) {
+    const std::size_t rowBytes = (static_cast<std::size_t>(width) + 7) / 8;
+    out.assign(static_cast<size_t>(width) * rows, 0);
+    for (std::uint32_t r = 0; r < rows; ++r)
+        for (std::uint32_t x = 0; x < width; ++x) {
+            const unsigned bit = (packed[static_cast<std::size_t>(r) * rowBytes + (x >> 3)] >> (7 - (x & 7))) & 1u;
+            out[static_cast<std::size_t>(r) * width + x] = static_cast<std::uint8_t>(bit);
+        }
 }
 
 }  // namespace tt

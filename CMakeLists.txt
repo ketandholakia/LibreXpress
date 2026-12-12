@@ -188,6 +188,11 @@ if(PDFFIX_BUILD_TESTS)
         add_executable(tiff_composite_export_test core/tests/tiff_composite_export_test.cpp)
         target_link_libraries(tiff_composite_export_test PRIVATE pdffix_core)
         add_test(NAME tiff_composite_export_test COMMAND tiff_composite_export_test)
+        # Phase 8.3 separation (plate) TIFF export: analytical plate coverage, polarity/photometric matrix, 1-bit
+        # threshold + independent G4 decode, absent-ink policies, manifest, refusal gates, band fidelity.
+        add_executable(tiff_separation_export_test core/tests/tiff_separation_export_suite.cpp)
+        target_link_libraries(tiff_separation_export_test PRIVATE pdffix_core)
+        add_test(NAME tiff_separation_export_test COMMAND tiff_separation_export_test)
         # Phase 8.2 development probe: one real export + peak working set / timings / cancel latency. Not a CTest target; the packaging
         # scripts exclude "*probe*.exe" and never copy anything but LibreXpress.exe and its Qt runtime.
         add_executable(phase8_2_export_probe spikes/phase8/phase8_2_export_probe.cpp)
