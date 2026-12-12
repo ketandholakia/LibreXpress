@@ -1,14 +1,14 @@
 # Phase 8.4A verification record
 
-Date: 2026-12-12  
-Worktree: `D:\ketan\github\pdffix_export`  
-Branch: `phase8-print-export`  
-Starting source commit: `3678b8cbb9f3e4399b9c45d95ea03227b1777d4d`  
+Date: 2026-12-12
+Worktree: `D:\ketan\github\pdffix_export`
+Branch: `phase8-print-export`
+Starting source commit: `3678b8cbb9f3e4399b9c45d95ea03227b1777d4d`
 Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
 
 ## Repository and protection checks
 
-- Started at the expected Phase 8.3 commit; source changes were unstaged/unstaged and new 8.4 files
+- Started at the expected Phase 8.3 commit; source changes were unstaged and new 8.4 files
   untracked (see recorded `git status --short` in the session; no staged diff).
 - No active `cmake`, `ninja`, `cl`, `link`, or LibreXpress process was found before qualification.
 - `pdffix_desktop` remained on `phase5-images-barcodes` with pre-existing modified barcode files and
