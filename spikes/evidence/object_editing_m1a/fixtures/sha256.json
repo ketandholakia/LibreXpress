@@ -1,0 +1,12 @@
+{
+  "arbitrary_path.pdf": "35a4d4f27e85b7ad463a4ab08f06c7930b6d6fd4ae2f63104b3e8b6ec5953049",
+  "clip_excludes.pdf": "a6c0889b21ae45f5caa91c1f918e47065b2a10123aa99dcde1dd66f0c1b471ab",
+  "identical_geometry.pdf": "6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe",
+  "multiple_streams.pdf": "496ec0403665f1672bdf82d03609d6f1d9b25ecdc8bc949a1aa76fa69d2454f2",
+  "nested_form.pdf": "721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c",
+  "nested_state.pdf": "a305e417dd36f88455f8f57a13c555048a90a7b8a512bfc45f4995fff777e3c8",
+  "shared_form_pages.pdf": "d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4",
+  "text_clip.pdf": "c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7",
+  "text_fill_stroke.pdf": "baf1c100725d0217844f3ae966f182c6c2cfe37178ad98de8ceb216f474ecccd",
+  "truncated_stream.pdf": "a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273"
+}
