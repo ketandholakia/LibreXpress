@@ -45,11 +45,11 @@ requested Phase 8.4A checks. Status is about evidence, not presumed correctness:
 | Immutable source snapshot and production controller/job/backend | Dialog integration test inspects a PDF and exports grayscale TIFF | Implemented and verified |
 | Progress and cancellation | Integration test cancels a second production job and checks no final TIFF; direct interactive cancellation timing not measured | Partially implemented |
 | Main window usable while dialog open | Smoke test verifies modeless dialog and enabled main window | Implemented and verified |
-| Open another PDF/change page/refresh preview/change proof while open | Captured source is fixed at dialog creation; not tested interactively; source identity is not prominent | Partially implemented |
+| Open another PDF/change page/refresh preview/change proof while open | Filename/current-page label states captured scope; generation guard invalidates an old inspection and blocks submit; stale-submit test passed. Other lifecycle permutations not run interactively | Partially implemented |
 | Before/After switching | Source combo re-inspects chosen source; accepted preview creation/refresh lifecycle not tested | Partially implemented |
 | Close/reopen and second export | Not covered beyond one dialog integration flow | Implemented but unverified |
 | Shutdown during planning/render/verify/publication | Main-window destructor joins worker; dialog close requests cancellation; no phase-specific shutdown test | Implemented but unverified |
-| Old planning result after newer request | Controller request IDs discard stale completed inspection; UI disables source selector while inspecting, so overlapping UI request path is not exercised | Implemented but unverified |
+| Old planning result after newer request / changed generation | Request IDs discard stale request completions; generation guard rejects a changed-document inspection and blocks stale submission; stale-submit test passed. Overlapping requests are disallowed by UI | Implemented and verified (controller test) |
 | Exactly one terminal result/rollback failure readability | Core job tests cover transaction paths; UI result rendering exists; no Phase 8.4 GUI error/rollback injection evidence | Partially implemented |
 | Preset built-in/user Save/Load/Rename/Delete/Default | User presets can be saved, loaded, deleted, imported/exported; no built-in preset catalog, rename is not an operation (save under another name), and no explicit default-restore control | Partially implemented |
 | Preset schema, invalid/unknown/unsupported/obsolete JSON, duplicate names | Import checks schema version and required object; values are applied only when recognized. Invalid import warns. Unknown fields are ignored. Duplicate names overwrite by QSettings key. Not all recovery branches tested | Partially implemented |
@@ -64,7 +64,7 @@ requested Phase 8.4A checks. Status is about evidence, not presumed correctness:
 | Zero preliminary reading is not called confirmed empty | UI says “preview measured 0 (not authoritative)” and tooltip says reduced-resolution inventory is not proof | Implemented and verified by code review |
 | Declared-zero versus genuinely absent policy | Planner uses declared per-page ink presence; absent policy applies only to `Absent`; not driven by preview `PresentZeroCoverage` | Implemented and verified at core level |
 | Thin technical lines, small spots, white art, varnish | Requested edge-case UI/application matrix not run for 8.4A | Implemented but unverified |
-| Manifest evidence semantics | Versioned manifest records source, per-page presence, output file hashes, limitations and missing-ink policy; no application-generated manifest independently checked in this qualification | Implemented but unverified |
+| Manifest evidence semantics | Versioned manifest records source, per-page presence, output hashes and policy; limitation states `PresentZeroCoverage` is preliminary reduced-resolution measurement. Core separation suite passed; no app-generated manifest independently checked | Implemented and verified at core test level |
 | No synthetic blank for nonzero export-resolution plates | Backend exports rendered bands and blanking is driven by absent declarations; edge fixture qualification requested by user not performed | Partially implemented |
 
 ## Application export and independent verification matrix
@@ -109,10 +109,10 @@ evidence remains useful core-level evidence only.
 | Screenshots of settings/selection/threshold/mirror/warning/progress/success/failure, Light and Dark | Not captured on a real desktop; offscreen screenshot is not substituted | Deferred |
 | Keyboard, tab order, accessible names/focus, long strings, resize, small display | Partial widget names exist; real interaction review not performed | Implemented but unverified |
 | 100/125/150/200% DPI | Not performed | Deferred |
-| Package scripts, dependency and licensing audit | Existing infrastructure inspected; no 8.4A candidate results recorded yet | Implemented but unverified |
-| Staged isolated launch/export/preset persistence | Not performed | Deferred |
+| Package scripts, dependency and licensing audit | Candidate created; file list/dependencies inspected; strict byte scan found build-machine paths in the executable and README, so candidate quarantined | Partially implemented |
+| Staged isolated launch/export/preset persistence | Isolated process launched against a PDF with minimal PATH, but offscreen close was not graceful; no TIFF export or preset persistence run | Partially implemented |
 | Another Windows PC/clean-PC | Not performed for this candidate; prior clean-PC report is an older artifact | Deferred |
-| Fresh checkout from final Phase 8.4 commit | No final Phase 8.4 commit exists yet | Deferred |
-| Full CTest and golden checksum | 31/31 pass; checksum unchanged | Implemented and verified |
+| Fresh checkout from final Phase 8.4 commit | Clean worktree configured and built from prior local commit; final amended source commit still requires fresh verification | Partially implemented |
+| Full CTest and golden checksum | 31/31 pass; direct golden test 23/23; checksum unchanged | Implemented and verified |
 | BigTIFF >4 GiB and external RIP/CorelDRAW | Not qualified | Deferred |
 | Phase 8.5 / EPS/PS | Explicitly out of scope | Not applicable |

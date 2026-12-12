@@ -21,6 +21,8 @@ Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
   using the existing configured build directory.
 - `export_dialog_test.exe`: passed (Qt offscreen).
 - `ui_smoke_test.exe`: passed; printed `0 unlabelled interactive widget(s)`.
+- `tiff_separation_export_test.exe`: **1,002,074 checks, 0 failed**. This is core production-backend
+  verification and does not replace independent decoding of application-generated outputs.
 - Full Release CTest: **31/31 passed**, including `phase7_7_integration_test` and
   `render_golden_test`.
 - Golden file SHA-256:
@@ -29,6 +31,12 @@ Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
 - `git diff --check`: passed.
 - Existing Phase 8.3 independent TIFF evidence is 21/21 from
   `spikes/evidence/phase8_3/`; this was not re-run as application-generated UI evidence.
+- Clean-checkout setup retry log: initial configure could not find Ninja/compiler; the next attempt
+  cached the literal `$ninja` token. The following attempt found MSVC but CMake selected a missing
+  `mt.exe` and an Embarcadero `rc.exe`. The successful configure explicitly supplied the installed
+  Ninja, Windows SDK `mt.exe`/`rc.exe`, and VC/SDK environment paths. The pinned local libtiff
+  provenance showed a valid signature for the documented fingerprint; no dependency download or
+  shared dependency-tree rebuild was performed.
 
 ## Portable candidate evidence
 
@@ -36,12 +44,18 @@ Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
   destinations (no existing `dist` directory was overwritten).
 - Candidate:
   `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip`
-- Size: 66,177,715 bytes.
-- SHA-256: `f7af4d7efbc5f7d8a59258ebc0809a891030dd24d31242fe26466e4b39c3736f`.
+- Size: 66,179,392 bytes.
+- SHA-256: `2a7f209b03925478eb1c1ca6d892844092f617a0704e3969afe9606ce73b087f`.
 - Package scan found the app executable, Qt runtime DLLs/plugins, and license/documentation files;
   no test executable, PDF, ICC/ICM file, local dependency archive, Ghostscript binary, or separate
   libtiff DLL was present. Package policy/script and pinned dependency evidence support static
   libtiff; this scan alone does not prove a clean-machine codec run.
+- `dumpbin /dependents` showed Qt and Windows/runtime dependencies and no separate libtiff DLL.
+  A byte-string scan then found development paths from `D:\ketan\github\pdffix_export_deps` and
+  `C:\src\mupdf` in `LibreXpress.exe`, plus `C:\src\mupdf` in the copied README. This fails the
+  requested portable-path gate; candidate is quarantined, not distributed. An initial scan script
+  had a Python raw-string syntax error on a trailing backslash; the corrected scan completed and
+  produced the findings above.
 - Isolated copy launched against `cmyk_spot_test.pdf` with a minimal PATH and Qt offscreen. It
   remained running after startup; `CloseMainWindow()` failed to close it in this offscreen session,
   so the process was force-stopped. This is a **failed graceful-shutdown attempt**, not a graceful
@@ -52,5 +66,6 @@ Stable main reference: `60862ce5d03df3cbc061fe5349f06e6e8db1b055`
 No real-desktop screenshots or Light/Dark comparison; no Narrator/NVDA or keyboard-only review; no
 100/125/150/200% scaling review; no full actual-application 22-case export matrix; no independent
 read-back of a TIFF produced by that matrix; no accepted-After/lifecycle stress; no staged export;
-no fresh checkout from a final source commit. See `docs/prepress/PHASE8_EXPORT_UI_SPEC.md` for each
-requirement's status and `docs/prepress/PHASE8_4_NOTES.md` for the qualification disposition.
+no staged graceful exit or export; and no clean-checkout verification of the final amended source
+commit yet. See `docs/prepress/PHASE8_EXPORT_UI_SPEC.md` for each requirement's status and
+`docs/prepress/PHASE8_4_NOTES.md` for the qualification disposition.

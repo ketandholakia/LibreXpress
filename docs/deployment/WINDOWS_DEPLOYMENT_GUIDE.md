@@ -7,15 +7,15 @@ Candidate built with `scripts/package_zip.ps1` from the current Release build:
 | Artifact | Path | Size (bytes) | SHA-256 |
 |---|---|---:|---|
 | Staged folder | `dist/LibreXpress-win64-tiff-qa/` | — | — |
-| Internal QA ZIP | `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip` | 66,177,715 | `f7af4d7efbc5f7d8a59258ebc0809a891030dd24d31242fe26466e4b39c3736f` |
+| Internal QA ZIP | `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip` | 66,179,392 | `2a7f209b03925478eb1c1ca6d892844092f617a0704e3969afe9606ce73b087f` |
 
-This is an internal candidate only: it is not a public release, and this repository-side ZIP hash
-does not imply clean-PC, TIFF export-matrix, accessibility, or external RIP qualification. The
-package includes the application, Qt runtime/plugins, and repository license notices; it contains no
-test executables, PDF fixtures, ICC profiles, local dependency archives, or Ghostscript binaries.
-The static libtiff/CCITT claim is based on the pinned dependency/build configuration and runtime
-codec query, not on a clean-PC execution. See `CLEAN_PC_QA_REPORT.md` for the staged launch result
-and owner checklist.
+This artifact is an internal QA candidate only, not a release, and is **quarantined / not for
+distribution**: a byte-string audit found development paths in the executable and developer README.
+Its repository-side ZIP hash does not imply clean-PC, TIFF export-matrix, accessibility, or external
+RIP qualification. It contains the application, Qt runtime/plugins, and repository license notices,
+without test executables, PDF fixtures, ICC profiles, local dependency archives, Ghostscript binaries,
+or a separate libtiff DLL. The static libtiff/CCITT claim is based on the pinned dependency/build
+configuration and runtime codec query, not on a clean-PC execution. See `CLEAN_PC_QA_REPORT.md`.
 
 ## 1. Distribution Artifacts
 
@@ -35,7 +35,9 @@ and owner checklist.
   - Qt plugin directories (`platforms/`, `styles/`, `imageformats/`, `iconengines/`, `tls/`, `networkinformation/`, `generic/`)
   - Documentation and legal notices (`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `README.md`, `USER_GUIDE.md`, `RELEASE_QA_CHECKLIST.md`)
 - **Excluded (enforced by `scripts/package_zip.ps1`)**:
-  - Test executables (`*_test.exe`), spike/probe executables, build intermediates, test PDFs (`*.pdf`), screenshot baselines, restricted ICC fixtures (`*.icc`, `*.icm`), development paths, and private user settings.
+  - Test executables (`*_test.exe`), spike/probe executables, build intermediates, test PDFs (`*.pdf`), screenshot baselines, restricted ICC fixtures (`*.icc`, `*.icm`), and private user settings.
+- The current candidate's executable/README path-string scan failed; package file-type exclusions do
+  not establish that binaries are free of embedded build paths.
 
 ## 3. Target PC Prerequisites
 

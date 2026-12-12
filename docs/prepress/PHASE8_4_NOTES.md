@@ -6,16 +6,18 @@ This is a qualification record for the TIFF-only Phase 8.4 UI/controller work. I
 authorization. EPS/PostScript work, release promotion, publication, and external RIP qualification
 remain out of scope.
 
-The code at baseline commit `3678b8cbb9f3e4399b9c45d95ea03227b1777d4d` is modified in the working tree;
-the Phase 8.4 implementation has not yet been committed. At the initial audit the branch was
-`phase8-print-export`, with no staged changes and these Phase 8.4 files untracked: controller,
-dialog, dialog test, and UI report. Other modified files are listed by `git status`; preserve all
-until reviewed. Stable main is `60862ce5d03df3cbc061fe5349f06e6e8db1b055`.
+The audit started at baseline `3678b8cbb9f3e4399b9c45d95ea03227b1777d4d` on
+`phase8-print-export`; that initial tree had unstaged modifications and untracked Phase 8.4 files.
+The implementation and qualification notes were committed locally in logical stages. The working
+branch remains separate from stable main `60862ce5d03df3cbc061fe5349f06e6e8db1b055`; no merge,
+push, tag, or publication was performed.
 
 ## Automated evidence
 
-- Release x64 build of `LibreXpress`, `export_dialog_test`, and `ui_smoke_test` succeeded.
-- `export_dialog_test` and `ui_smoke_test` passed directly using Qt's offscreen platform.
+- Release x64 build of `LibreXpress`, `export_dialog_test`, `ui_smoke_test`, and the separation suite
+  succeeded after stale-generation and manifest qualification changes.
+- `export_dialog_test` and `ui_smoke_test` passed directly using Qt's offscreen platform;
+  `tiff_separation_export_test` reported **1,002,074 checks, 0 failed**.
 - Full Release CTest run: **31/31 passed**. This verifies the registered tests only; it does not
   qualify every UI control, mode, actual-application export, screen-reader behavior, or deployment.
 - Rendering golden file SHA-256 is
@@ -33,30 +35,32 @@ screenshots are represented as real-desktop evidence. No application-generated f
 requested 22-case matrix has been independently decoded for this qualification. Existing core
 separation evidence is not a substitute for those checks.
 
-The current modeless dialog captures source paths, generation, accepted preview revision, and current
-page when it is opened. It snapshots asynchronously and submitted jobs use their own snapshot. The
-new-document/viewer-change lifecycle was not exercised interactively. In particular, the source is
-not prominently named in the dialog, and a dialog left open across document replacement requires
-manual qualification before the UI can be called stale-source-safe. The UI test only covers the
-tested open/inspect/export/cancel route.
+The modeless dialog captures source paths, generation, accepted preview revision, and current page
+when it opens; the displayed filename and current-page label state that captured scope. The
+generation guard rejects stale inspection completion and refuses submission when the document
+generation changes; a test verifies that an old inspection cannot start a job. The full
+new-document/preview/viewer lifecycle was not exercised interactively.
 
 The settings page is a scroll area and has a nominal minimum size of 880×640 logical pixels, but
 small-resolution fit, focus order, long colorant/filename rendering, and 100/125/150/200% scaling
 are unverified. No claim of accessibility or high-DPI qualification is made.
 
-The package scripts exist, but no Phase 8.4A candidate ZIP, isolated extraction launch, staged
-application export, or clean-PC run is evidenced by this document. Use the deployment documents for
-the pre-existing package baseline; do not treat an older ZIP hash as this candidate.
+An internal candidate was produced and launched from an isolated copy, but its portability audit
+found compiled-in development paths in `LibreXpress.exe` and `C:\src\mupdf` in the packaged README.
+It is quarantined and is **not suitable for distribution**. Offscreen shutdown did not complete
+gracefully; no staged TIFF export or preset persistence was exercised. See
+`docs/deployment/CLEAN_PC_QA_REPORT.md`; do not treat older ZIPs as this candidate.
 
 ## Ink semantics
 
 The ink table explicitly calls reduced-resolution values preliminary and says a preview zero is
 not authoritative. Core planning uses declared per-page ink identities; its absent-ink policy is
 not based on a zero preview sample. The separation backend renders selected plates and distinguishes
-undeclared from declared colorants. The manifest records the source snapshot, selected identities,
-per-page presence, files, hashes, and limitations. The requested new qualification fixtures for
-thin technical lines, tiny spots, white artwork, and varnish were not separately exercised here;
-therefore those edge cases remain unverified for the UI qualification.
+undeclared from declared colorants. The manifest now includes a limitation explaining that
+`PresentZeroCoverage` is only a preliminary reduced-resolution measurement; the separation suite
+passed after this change. The requested new UI qualification fixtures for thin technical lines, tiny
+spots, white artwork, and varnish were not separately exercised here; those UI edge cases remain
+unverified.
 
 ## Decision
 

@@ -3,11 +3,16 @@
 ## 0. Phase 8.4A internal TIFF QA candidate (2026-12-12)
 
 - Candidate: `dist/LibreXpress-0.1.0-win64-portable-tiff-qa.zip`
-- Size: **66,177,715 bytes**; SHA-256:
-  `f7af4d7efbc5f7d8a59258ebc0809a891030dd24d31242fe26466e4b39c3736f`
+- Size: **66,179,392 bytes**; SHA-256:
+  `2a7f209b03925478eb1c1ca6d892844092f617a0704e3969afe9606ce73b087f`
 - Package audit: staged `LibreXpress.exe`, Qt runtime DLLs and platform/image-format plugins, and
   `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, README and user guide. No test executable, PDF/ICC
   fixture, local dependency archive, Ghostscript binary, or libtiff DLL was found in the package.
+- `dumpbin /dependents` found Qt and OS/runtime DLL dependencies; no separate libtiff DLL is
+  required. A strict byte-string scan **did find** `D:\ketan\github\pdffix_export_deps\...` and
+  `C:\src\mupdf` embedded in `LibreXpress.exe`, plus `C:\src\mupdf` in the copied developer README.
+  This fails the requested no-development-path gate; the ZIP is **QUARANTINED / NOT FOR
+  DISTRIBUTION**. No shared dependency archive/install was modified to try to remove these strings.
 - Isolated staged copy was placed outside the source tree under
   `%LOCALAPPDATA%\Temp\opencode\LibreXpress-0.1.0-win64-portable-tiff-qa`; process launched with a
   minimal `PATH` and `--no-splash` against `cmyk_spot_test.pdf`. In the offscreen environment the
@@ -18,9 +23,11 @@
 
 ### Owner's other-PC TIFF QA checklist
 
-Use a non-development Windows 10/11 x64 PC (record OS build, standard-user/admin status, and whether
-Qt/Visual Studio/MuPDF SDK/CorelDRAW are installed). Extract the candidate to a new folder; do not
-overwrite another installation. Open a fixture PDF, then perform and record:
+After the development-path issue is remediated and a replacement ZIP passes package audit, use a
+non-development Windows 10/11 x64 PC (record OS build, standard-user/admin status, and whether
+Qt/Visual Studio/MuPDF SDK/CorelDRAW are installed). Do not give the currently quarantined candidate
+to another operator. Extract the replacement to a new folder; do not overwrite another installation.
+Open a fixture PDF, then perform and record:
 
 1. Composite CMYK/LZW and RGB exports; decode and record dimensions, DPI, sample order, bit depth,
    photometric, compression, orientation, and SHA-256.
