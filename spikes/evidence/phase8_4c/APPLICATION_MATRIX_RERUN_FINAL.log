@@ -1,0 +1,106 @@
+CASE 01: Composite CMYK
+independent-python-tiff [(2480, 3509)] 1 page(s) 34809280 decoded bytes compression 5 sha256-bytes 34809280
+
+CASE 02: Composite RGB
+independent-python-tiff [(4959, 7017)] 1 page(s) 104391909 decoded bytes compression 5 sha256-bytes 104391909
+
+CASE 03: Composite grayscale
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+CASE 04: Four process plates
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+CASE 05: Selected spot plates
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+independent-python-tiff [(596, 842)] 1 page(s) 501832 decoded bytes compression 5 sha256-bytes 501832
+
+CASE 06: White, varnish and technical inks
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+CASE 07: 8-bit positive output
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+CASE 08: 8-bit negative output
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+CASE 09: 1-bit threshold with Group 4
+CASE 10: Horizontal mirror
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+CASE 11: Vertical mirror
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+CASE 12: Both mirror axes
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+independent-python-tiff [(595, 842)] 1 page(s) 500990 decoded bytes compression 5 sha256-bytes 500990
+
+CASE 13: Multi-page composite TIFF
+independent-python-tiff [(360, 460), (500, 300), (400, 600), (612, 792)] 4 page(s) 3120912 decoded bytes compression 5 sha256-bytes 496800
+
+CASE 14: Multi-page TIFF per ink
+independent-python-tiff [(360, 460), (500, 300), (400, 600), (612, 792)] 4 page(s) 1040304 decoded bytes compression 5 sha256-bytes 165600
+
+independent-python-tiff [(360, 460), (500, 300), (400, 600), (612, 792)] 4 page(s) 1040304 decoded bytes compression 5 sha256-bytes 165600
+
+independent-python-tiff [(360, 460), (500, 300), (400, 600), (612, 792)] 4 page(s) 1040304 decoded bytes compression 5 sha256-bytes 165600
+
+independent-python-tiff [(360, 460), (500, 300), (400, 600), (612, 792)] 4 page(s) 1040304 decoded bytes compression 5 sha256-bytes 165600
+
+CASE 15: Mixed page dimensions
+independent-python-tiff [(360, 460), (500, 300), (400, 600), (612, 792)] 4 page(s) 1040304 decoded bytes compression 5 sha256-bytes 165600
+
+CASE 16: Explicit page range
+independent-python-tiff [(200, 200)] 1 page(s) 120000 decoded bytes compression 5 sha256-bytes 120000
+
+CASE 17: BleedBox export
+independent-python-tiff [(264, 372)] 1 page(s) 392832 decoded bytes compression 5 sha256-bytes 392832
+
+CASE 18: Accepted After preview
+independent-python-tiff [(596, 842)] 1 page(s) 2007328 decoded bytes compression 5 sha256-bytes 2007328
+
+CASE 19: Existing-file collision protection
+CASE 20: Unsupported high-resolution request
+CASE 21: Cancellation
+CASE 22: Controlled failure and transaction cleanup
+LIFECYCLE: modeless/reopen/navigation/stale-source/preset persistence
+Application integration: 22 scenarios; libtiff files=45; independent Python decodes=41; MuPDF fax decodes=4; decoded samples=169087295; nonzero bytes=126255060; failures=0

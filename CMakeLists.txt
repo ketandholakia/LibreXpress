@@ -460,6 +460,24 @@ if(PDFFIX_BUILD_APP)
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:export_dialog_test>/platforms/qoffscreen.dll")
         endif()
 
+        # Development-only, offscreen application-level export acceptance through MainWindow's
+        # registered action, the real dialog/controller, and the production TIFF backend.
+        qt_add_executable(export_app_integration_test app/tests/export_app_integration_test.cpp)
+        target_link_libraries(export_app_integration_test PRIVATE librexpress_app)
+        target_compile_definitions(export_app_integration_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata"
+            PDFFIX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME export_app_integration_test COMMAND export_app_integration_test)
+        set_tests_properties(export_app_integration_test PROPERTIES
+            TIMEOUT 900
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET export_app_integration_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:export_app_integration_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:export_app_integration_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:export_app_integration_test>/platforms/qoffscreen.dll")
+        endif()
+
         # Phase 1 design system, accessibility contrast, persistence and rendering-independence tests.
         qt_add_executable(theme_test app/tests/theme_test.cpp)
         target_link_libraries(theme_test PRIVATE librexpress_app)

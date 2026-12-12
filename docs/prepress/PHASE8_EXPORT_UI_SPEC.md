@@ -69,41 +69,45 @@ requested Phase 8.4A checks. Status is about evidence, not presumed correctness:
 
 ## Application export and independent verification matrix
 
-The Phase 8.4B replacement build passed CTest and the backend/golden gates, but the 22-case matrix
-was **not executed** through the real interactive Qt application. The app was launched with a
-representative PDF during staged startup verification, but no export was submitted. Existing core
-test coverage is intentionally not represented as application evidence. See
-`PHASE8_4B_DEPLOYMENT_REPORT.md` for the package identity, test evidence, and remaining gaps.
+Phase 8.4C adds a development-only Qt integration harness that opens fixtures in `MainWindow`,
+triggers its registered `file.exportForPrint` action, drives the real modeless dialog/controller,
+and uses the production TIFF backend. This is application-path evidence under Qt's offscreen
+platform plugin, not desktop, accessibility, second-PC, or RIP qualification. Exact run output and
+remaining qualifications are recorded in
+`../../spikes/evidence/phase8_4c/APPLICATION_MATRIX_RERUN_FINAL.log` and
+`../../spikes/evidence/phase8_4c/PHASE8_4C_APPLICATION_REPORT.md`.
 
-| # | Scenario | Current 8.4A evidence | Status |
+| # | Scenario | Phase 8.4C application evidence | Status |
 |---:|---|---|---|
-| 1 | Composite CMYK, 300 DPI, LZW | Core composite tests exist; not interactively exported here | Implemented but unverified |
-| 2 | Composite RGB, 600 DPI | Not run through app | Implemented but unverified |
-| 3 | Composite grayscale | `export_dialog_test` runs production grayscale TIFF at low resolution; requested settings not exact | Partially implemented |
-| 4 | Four process plates | Core separation tests exist; not app UI route | Implemented but unverified |
-| 5 | Selected spot plates | Core separation tests exist; not app UI route | Implemented but unverified |
-| 6 | White, varnish, technical plates | No full app matrix; special edge content unverified | Partially implemented |
-| 7 | 8-bit positive separation | Backend supports it; app-generated output not independently decoded | Implemented but unverified |
-| 8 | 8-bit negative separation | Not app verified | Implemented but unverified |
-| 9 | 1-bit threshold + CCITT G4 | Runtime availability queried; not app verified in this qualification | Implemented but unverified |
-| 10 | Horizontal mirror | Not app verified | Implemented but unverified |
-| 11 | Vertical mirror | Not app verified | Implemented but unverified |
-| 12 | Both mirrors | Not app verified | Implemented but unverified |
-| 13 | Multi-page composite TIFF | Not app verified | Implemented but unverified |
-| 14 | Multi-page TIFF per ink | Not app verified | Implemented but unverified |
-| 15 | Mixed page sizes | Planner handles page geometry; not app verified | Implemented but unverified |
-| 16 | Explicit page range | Planner parses ranges; not UI app matrix | Implemented but unverified |
-| 17 | BleedBox | UI/planner support; not app verified | Implemented but unverified |
-| 18 | Accepted After preview | UI accepts supplied source; not end-to-end verified | Partially implemented |
-| 19 | Existing destination collision | UI checks and transaction reserves names; not app-injected | Implemented but unverified |
-| 20 | Unsupported high-resolution request | Planner refuses unsafe/over-budget request; not UI refusal screenshot verified | Implemented but unverified |
-| 21 | Cancellation | Production integration test cancels and checks no final TIFF | Implemented and verified (test route) |
-| 22 | Controlled failure and cleanup | Core job test exists; no UI-controlled backend failure run | Partially implemented |
+| 1 | Composite CMYK, 300 DPI, LZW | App export; libtiff and independent Python decode; analytical cyan/white samples | Implemented and verified (offscreen app path) |
+| 2 | Composite RGB, 600 DPI | App export; libtiff and independent Python decode | Implemented and verified (offscreen app path) |
+| 3 | Composite grayscale | App export; libtiff and independent Python decode | Implemented and verified (offscreen app path) |
+| 4 | Four process plates | App exports; all four decoded and ink metadata checked | Implemented and verified (offscreen app path) |
+| 5 | Selected spot plates | App exports; selected-ink outputs decoded | Implemented and verified (offscreen app path) |
+| 6 | White, varnish, technical plates | App exports; special-ink outputs decoded | Implemented and verified (offscreen app path) |
+| 7 | 8-bit positive separation | App exports; TIFF tags and decoded data checked | Implemented and verified (offscreen app path) |
+| 8 | 8-bit negative separation | App exports; TIFF tags and polarity samples checked | Implemented and verified (offscreen app path) |
+| 9 | 1-bit threshold + CCITT G4 | Four app exports; libtiff plus independent MuPDF Group 4 decoding | Implemented and verified (offscreen app path) |
+| 10 | Horizontal mirror | Four per-ink app outputs; analytical samples checked | Implemented and verified (offscreen app path) |
+| 11 | Vertical mirror | Four per-ink app outputs; analytical samples checked | Implemented and verified (offscreen app path) |
+| 12 | Both mirrors | Four per-ink app outputs; analytical samples checked | Implemented and verified (offscreen app path) |
+| 13 | Multi-page composite TIFF | Four directories; dimensions/order/resolution and decoded samples checked | Implemented and verified (offscreen app path) |
+| 14 | Multi-page TIFF per ink | Four multi-page files; directories and decoded samples checked | Implemented and verified (offscreen app path) |
+| 15 | Mixed page sizes | Four distinct page geometries independently decoded | Implemented and verified (offscreen app path) |
+| 16 | Explicit page range | Single expected page independently decoded | Implemented and verified (offscreen app path) |
+| 17 | BleedBox | App export; expected geometry and decoded data checked | Implemented and verified (offscreen app path) |
+| 18 | Accepted After preview | Actual accepted-preview source selected and exported through dialog | Implemented and verified (offscreen app path) |
+| 19 | Existing destination collision | Owned sentinel preserved byte-for-byte; submit refused | Implemented and verified (offscreen app path) |
+| 20 | Unsupported high-resolution request | Unsafe request refused; no output published | Implemented and verified (offscreen app path) |
+| 21 | Cancellation | Cancellation reached terminal state; no partial TIFF or extra job | Implemented and verified (offscreen app path) |
+| 22 | Controlled failure and cleanup | Injected reservation failure; no partial publication and cleanup verified | Implemented and verified (offscreen app path) |
 
-No new application-generated file was independently read back for pixel dimensions, resolution,
-channel order, bit depth, photometric interpretation, compression, orientation, transforms, threshold
-samples, registration, page order, manifest, or hashes. Existing Phase 8.3 independent decoder
-evidence remains useful core-level evidence only.
+The final run decoded 45 TIFF files with libtiff; 41 also decoded through the independent Python
+decoder and four Group 4 files through MuPDF. It checked dimensions, resolution, channels, bit depth,
+photometric interpretation, compression, orientation, nonzero data, analytical samples, multipage
+structure, and the listed lifecycle/failure cases. This test harness does not independently decode
+Group 4 with a second independent implementation: MuPDF is a separate library from libtiff, while
+the pure-Python Group 4 decoder remains reserved for the supervised owner procedure.
 
 ## Desktop, deployment, and fresh checkout
 
@@ -115,7 +119,7 @@ evidence remains useful core-level evidence only.
 | Package scripts, dependency and licensing audit | Candidate created; file list/dependencies inspected; strict byte scan found build-machine paths in the executable and README, so candidate quarantined | Partially implemented |
 | Staged isolated launch/export/preset persistence | Isolated process launched against a PDF with minimal PATH, but offscreen close was not graceful; no TIFF export or preset persistence run | Partially implemented |
 | Another Windows PC/clean-PC | Not performed for this candidate; prior clean-PC report is an older artifact | Deferred |
-| Fresh checkout from final Phase 8.4 code commit | Detached clean worktree at `0dde4347cee3def5c1ec9b7854bfdf06f05a96a5` configured and built all 221 steps; CTest 31/31 and golden 23/23 passed. Later changes are documentation-only | Implemented and verified |
-| Full CTest and golden checksum | 31/31 pass; direct golden test 23/23; checksum unchanged | Implemented and verified |
+| Fresh checkout from final Phase 8.4 code commit | Detached checkout at `d2bcf1d53f80d46e2467ebe49e0ebaeffd3d7974` with candidate CMake/test changes applied; Release build 225/225 and CTest 32/32 passed | Implemented and verified (candidate source) |
+| Full CTest and golden checksum | Fresh-checkout CTest 32/32 passed, including app integration and 23-case render golden test; see Phase 8.4C report | Implemented and verified |
 | BigTIFF >4 GiB and external RIP/CorelDRAW | Not qualified | Deferred |
 | Phase 8.5 / EPS/PS | Explicitly out of scope | Not applicable |

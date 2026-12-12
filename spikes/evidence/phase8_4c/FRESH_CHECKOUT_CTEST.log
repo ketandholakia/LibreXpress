@@ -1,0 +1,69 @@
+Test project D:/ketan/github/pdffix_export_deps/phase8_4c_fresh
+      Start  1: core_test
+ 1/32 Test  #1: core_test ........................   Passed    6.38 sec
+      Start  2: export_geometry_test
+ 2/32 Test  #2: export_geometry_test .............   Passed    0.98 sec
+      Start  3: export_planner_test
+ 3/32 Test  #3: export_planner_test ..............   Passed    0.67 sec
+      Start  4: export_job_test
+ 4/32 Test  #4: export_job_test ..................   Passed   12.42 sec
+      Start  5: tiff_composite_export_test
+ 5/32 Test  #5: tiff_composite_export_test .......   Passed   15.44 sec
+      Start  6: tiff_separation_export_test
+ 6/32 Test  #6: tiff_separation_export_test ......   Passed    4.99 sec
+      Start  7: render_golden_test
+ 7/32 Test  #7: render_golden_test ...............   Passed    4.37 sec
+      Start  8: image_inspection_test
+ 8/32 Test  #8: image_inspection_test ............   Passed    3.37 sec
+      Start  9: scanner_equivalence_test
+ 9/32 Test  #9: scanner_equivalence_test .........   Passed    4.69 sec
+      Start 10: image_identity_test
+10/32 Test #10: image_identity_test ..............   Passed    4.04 sec
+      Start 11: image_metadata_test
+11/32 Test #11: image_metadata_test ..............   Passed    4.59 sec
+      Start 12: image_inventory_test
+12/32 Test #12: image_inventory_test .............   Passed    3.63 sec
+      Start 13: image_preflight_test
+13/32 Test #13: image_preflight_test .............   Passed    3.15 sec
+      Start 14: settings_migration_test
+14/32 Test #14: settings_migration_test ..........   Passed    0.89 sec
+      Start 15: about_info_test
+15/32 Test #15: about_info_test ..................   Passed    0.65 sec
+      Start 16: splash_test
+16/32 Test #16: splash_test ......................   Passed    1.36 sec
+      Start 17: ui_smoke_test
+17/32 Test #17: ui_smoke_test ....................   Passed   18.80 sec
+      Start 18: export_dialog_test
+18/32 Test #18: export_dialog_test ...............   Passed    3.16 sec
+      Start 19: export_app_integration_test
+19/32 Test #19: export_app_integration_test ......   Passed   23.58 sec
+      Start 20: theme_test
+20/32 Test #20: theme_test .......................   Passed    8.52 sec
+      Start 21: icons_test
+21/32 Test #21: icons_test .......................   Passed    2.69 sec
+      Start 22: segmented_control_test
+22/32 Test #22: segmented_control_test ...........   Passed    5.63 sec
+      Start 23: images_panel_test
+23/32 Test #23: images_panel_test ................   Passed    2.98 sec
+      Start 24: phase7_7_integration_test
+24/32 Test #24: phase7_7_integration_test ........   Passed    5.26 sec
+      Start 25: phase7_8_acceptance_test
+25/32 Test #25: phase7_8_acceptance_test .........   Passed    4.45 sec
+      Start 26: panels_test
+26/32 Test #26: panels_test ......................   Passed    4.81 sec
+      Start 27: workspace_test
+27/32 Test #27: workspace_test ...................   Passed    5.10 sec
+      Start 28: hover_card_test
+28/32 Test #28: hover_card_test ..................   Passed    5.40 sec
+      Start 29: combined_integration_test
+29/32 Test #29: combined_integration_test ........   Passed    4.31 sec
+      Start 30: workspace_layout_test
+30/32 Test #30: workspace_layout_test ............   Passed    9.80 sec
+      Start 31: screen_geometry_test
+31/32 Test #31: screen_geometry_test .............   Passed    2.82 sec
+      Start 32: accessibility_test
+32/32 Test #32: accessibility_test ...............   Passed    3.31 sec
+
+100% tests passed out of 32
+
+Total Test time (real) = 183.89 sec
