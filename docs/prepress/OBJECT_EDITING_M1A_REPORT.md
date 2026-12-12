@@ -74,6 +74,17 @@ fixture counts align.
 
 ## Regression gate closed
 
+Branch `feature/object-ink-editing` in
+`D:\ketan\github\pdffix_objectedit`, derived from planning commit
+`fce9e401bfeb730d496de0cedcdf3b86f4c58bcf`
+(Phase 8 baseline `f59ba6ad721e186fefe761c98995a6d704eaef0c`).
+Reviewable checkpoints: baseline/environment evidence `e33c154`,
+development-only probe/fixtures `f4fa0a0`, M1A report and architecture
+`da5c884`. Stable `main` remains `60862ce5d03df3cbc061fe5349f06e6e8db1b055`.
+Only `docs/prepress/` and `spikes/` were changed on this branch.
+The Phase 8 export worktree is clean at planning commit `fce9e40`;
+QA2 and other worktrees were not modified by this investigation.
+
 Independent Release build: 225/225 steps. The first CTest run was
 31/32 due solely to a missing Python executable in the test PATH.
 After prepending the already-installed Python directory, a complete
