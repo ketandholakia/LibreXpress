@@ -35,6 +35,16 @@ two text shows, overlapping equal colours, and a shared Form invoked
 twice. `fixtures/sha256.json` records immutable input digests.
 This is a **starting set**, not the full required matrix.
 
+`python spikes/object_editing/m1_negative_gate.py
+spikes/evidence/object_editing/fixtures` returned:
+
+> M1 negative gate PASS: repeated Form xref paths alias; combined B paint
+> invokes fill+stroke. Unique mapping NOT proven.
+
+The generator was also run into two distinct approved temporary directories;
+both runs reproduced all four SHA-256 values in `fixtures/sha256.json`.
+This proves deterministic fixture bytes, **not** M1 mapping or raster fidelity.
+
 ## Decision
 
 **M1 NOT PASSED.** The current production image adapter cannot supply
