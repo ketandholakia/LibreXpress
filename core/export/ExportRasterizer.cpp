@@ -274,7 +274,13 @@ bool isSpecialColorant(const char* n) {
 /** Appends a structural description of a PDF object to `out`. Only POD locals live across MuPDF calls. */
 void appendKey(fz_context* ctx, fz_buffer* out, pdf_obj* obj, int depth, int* budget) {
     if (--*budget < 0 || depth > 16) { fz_append_data(ctx, out, "...", 3); return; }
+    pdf_obj* ref = obj;                       // the document-bound reference, needed by pdf_is_stream / pdf_load_stream
     const int refNum = pdf_to_num(ctx, obj);  // object number when `obj` is an indirect reference (0 once resolved)
+    // pdf_is_stream is a DOCUMENT-BOUND test: it inspects pdf_to_num(ref) through pdf_get_bound_document, so it must
+    // be asked BEFORE resolving. A resolved stream object has no bound document and always answers false here; the
+    // stream would then be hashed as its dictionary (same /Length for different tint transforms) and an alternate
+    // definition conflict could go undetected.
+    const int isStream = pdf_is_stream(ctx, ref);
     obj = pdf_resolve_indirect_chain(ctx, obj);
     if (!obj) { fz_append_data(ctx, out, "null;", 5); return; }
     if (pdf_is_name(ctx, obj)) {
@@ -295,7 +301,7 @@ void appendKey(fz_context* ctx, fz_buffer* out, pdf_obj* obj, int depth, int* bu
         fz_append_data(ctx, out, "]", 1);
         return;
     }
-    if (pdf_is_stream(ctx, obj)) {
+    if (isStream) {
         // Small streams (tint transforms) are identified by their decoded bytes; large ones (ICC profiles) by object
         // identity and length so that megabyte profiles are never decoded just to compare definitions.
         fz_buffer* b = nullptr;
@@ -303,7 +309,7 @@ void appendKey(fz_context* ctx, fz_buffer* out, pdf_obj* obj, int depth, int* bu
         const int len = pdf_to_int(ctx, pdf_dict_get(ctx, obj, PDF_NAME(Length)));
         if (len > 65536) { fz_append_printf(ctx, out, "stream(%d:%d);", refNum, len); return; }
         fz_try(ctx) {
-            b = pdf_load_stream(ctx, obj);
+            b = pdf_load_stream(ctx, ref);
             unsigned char* p = nullptr;
             const size_t n = fz_buffer_storage(ctx, b, &p);
             std::uint8_t dg[32];
@@ -416,9 +422,15 @@ void scanAppearance(fz_context* ctx, pdf_obj* ap, InkScan* s, int depth, int* bu
     if (!pdf_is_dict(ctx, ap)) return;
     const int n = pdf_dict_len(ctx, ap);
     for (int i = 0; i < n; ++i) {
-        pdf_obj* v = pdf_resolve_indirect_chain(ctx, pdf_dict_get_val(ctx, ap, i));
-        if (pdf_is_stream(ctx, v)) scanResources(ctx, pdf_dict_get(ctx, v, PDF_NAME(Resources)), s, 1, budget);
-        else scanAppearance(ctx, v, s, depth + 1, budget);
+        // pdf_is_stream must see the DOCUMENT-BOUND reference: a resolved object loses its binding and would
+        // always answer false here.
+        pdf_obj* v = pdf_dict_get_val(ctx, ap, i);
+        if (pdf_is_stream(ctx, v)) {
+            pdf_obj* resolved = pdf_resolve_indirect_chain(ctx, v);
+            scanResources(ctx, pdf_dict_get(ctx, resolved, PDF_NAME(Resources)), s, 1, budget);
+        } else {
+            scanAppearance(ctx, v, s, depth + 1, budget);
+        }
     }
 }
 
@@ -465,21 +477,29 @@ void scanResources(fz_context* ctx, pdf_obj* res, InkScan* s, int depth, int* bu
 
 /** Walks everything page `pageIndex` renders from and records every Separation / DeviceN colorant with its definition key. */
 int h_scanPageInks(fz_context* ctx, fz_document* doc, int pageIndex, InkScan* out, Err* e) {
-    fz_page* page = nullptr;
-    fz_var(page);
     std::memset(out, 0, sizeof *out);
     out->complete = 1;
     int budget = kScanBudget;
     fz_try(ctx) {
         pdf_document* pdoc = pdf_specifics(ctx, doc);
         if (!pdoc) fz_throw(ctx, FZ_ERROR_ARGUMENT, "not a PDF document");
-        page = fz_load_page(ctx, doc, pageIndex);
-        scanResources(ctx, pdf_page_resources(ctx, reinterpret_cast<pdf_page*>(page)), out, 0, &budget);
-        for (pdf_annot* a = pdf_first_annot(ctx, reinterpret_cast<pdf_page*>(page)); a; a = pdf_next_annot(ctx, a))
-            scanAppearance(ctx, pdf_dict_get(ctx, pdf_annot_obj(ctx, a), PDF_NAME(AP)), out, 0, &budget);
+        // Borrowed pointers throughout (Phase 4 rule): pdf_lookup_page_obj / pdf_dict_get results belong to the
+        // document and are NEVER dropped.
+        pdf_obj* pageObj = pdf_lookup_page_obj(ctx, pdoc, pageIndex);
+        if (!pageObj) fz_throw(ctx, FZ_ERROR_ARGUMENT, "page %d has no page object", pageIndex);
+        pageObj = pdf_resolve_indirect_chain(ctx, pageObj);
+        scanResources(ctx, pdf_dict_get_inheritable(ctx, pageObj, PDF_NAME(Resources)), out, 0, &budget);
+        // Annotations: walked directly in the page dictionary (the pdf_annot list loads lazily and would be
+        // empty here; the /AP appearance streams are what the renderer actually draws).
+        pdf_obj* annots = pdf_dict_get(ctx, pageObj, PDF_NAME(Annots));
+        const int n = pdf_is_array(ctx, annots) ? pdf_array_len(ctx, annots) : 0;
+        for (int i = 0; i < n; ++i) {
+            pdf_obj* annot = pdf_resolve_indirect_chain(ctx, pdf_array_get(ctx, annots, i));
+            if (pdf_is_dict(ctx, annot))
+                scanAppearance(ctx, pdf_dict_get(ctx, annot, PDF_NAME(AP)), out, 0, &budget);
+        }
         out->ok = 1;
     }
-    fz_always(ctx) { fz_drop_page(ctx, page); }
     fz_catch(ctx) { catchMsg(ctx, e); return 0; }
     return 1;
 }
@@ -1219,8 +1239,9 @@ BackendStatus MupdfRasterizer::facts(DocumentFacts* out, const CancellationToken
                     rep.inks.push_back(pi);
                 }
                 // Colorants the scan found but MuPDF does not render as spot planes: they fold into the process plates.
+                // Both Separation and DeviceN colorants must be checked; DeviceN names declared only in an annotation,
+                // pattern or soft-mask resource are just as invisible to fz_page_separations.
                 for (int k = 0; k < scan.count; ++k) {
-                    if (scan.origin[k] != 1) continue;
                     bool declared = false;
                     for (int s = 0; s < m.spots; ++s) if (std::strcmp(m.names[s], scan.name[k]) == 0) { declared = true; break; }
                     if (declared) continue;
