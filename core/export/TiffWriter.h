@@ -11,9 +11,12 @@
 //     is reported as tiff.offset_overflow; the planner is expected to prevent it.
 //   * Tags are written per colour mode only: CMYK = Photometric Separated + InkSet CMYK; RGB = Photometric RGB; Gray and Plates =
 //     MinIsBlack or MinIsWhite. 8-bit samples, or genuine packed 1-bit samples (BitsPerSample=1, one bit per pixel, rows padded to a
-//     whole byte with zero bits, FillOrder 2 = MSB first, bit 7 = leftmost pixel). Compression must match the bit depth (G4 only for
-//     1-bit, predictors only for 8-bit) and is validated in begin(). No alpha/ExtraSamples. ICC profile tag only when the caller
-//     supplies a profile (embedding policy decided upstream).
+//     whole byte, bit 7 = leftmost pixel in the row buffer). The row buffer's MSB-first packing is declared as FillOrder 1
+//     (MSB2LSB) for every 1-bit codec except CCITT G4: libtiff's fax encoder emits the T.6 stream and then reverses the bits of
+//     the compressed strip for FillOrder 2, so G4 files are tagged FillOrder 2 (LSB2MSB) to match the bytes actually written
+//     (verified by an independent MuPDF fax decode in tiff_separation_export_test). Compression must match the bit depth (G4
+//     only for 1-bit, predictors only for 8-bit) and is validated in begin(). No alpha/ExtraSamples. ICC profile tag only when
+//     the caller supplies a profile (embedding policy decided upstream).
 //   * ImageDescription = "Ink: <original ink name>" when one is given (plates), optionally followed by " | <description>"
 //     (e.g. the 1-bit threshold rule). The original ink name is never sanitised here.
 //   * finish() = write last directory, TIFFFlush, FlushFileBuffers, close; any failure is an error and the caller must NOT publish.

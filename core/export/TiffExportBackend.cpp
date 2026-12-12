@@ -596,22 +596,28 @@ BackendStatus TiffExportBackend::exportPlates(const ExportPlan& plan, const std:
                             ITiffWriter* w = slots[i].writer.get();
                             std::uint8_t* out = slots[i].rowBuf.data();
                             for (int r = 0; r < v.rows; ++r) {
-                                const std::uint8_t* row = v.samples + static_cast<size_t>(r) * v.rowBytes;
+                                // vertical mirror reverses the ROW ORDER inside the band (a full-page band is the
+                                // whole raster; with several bands the band order is reversed by the caller)
+                                const int src = flipV ? (v.rows - 1 - r) : r;
+                                const std::uint8_t* row = v.samples + static_cast<size_t>(src) * v.rowBytes;
                                 if (oneBit) {
                                     std::memset(out, 0, packedRowBytes);
                                     for (std::uint32_t x = 0; x < W; ++x) {
-                                        const std::uint8_t cov = declared ? row[static_cast<size_t>(comp)] : 0;
+                                        // the SAME horizontal mirror as the 8-bit path: the source column is reversed,
+                                        // the destination packed bit stays in natural left-to-right order
+                                        const std::uint32_t sx = flipH ? (W - 1 - x) : x;
+                                        const std::uint8_t cov = declared ? row[static_cast<size_t>(sx) * static_cast<size_t>(v.components) + static_cast<size_t>(comp)] : 0;
                                         if (storedBitForInk(outputCoverageIsInk(outputCoverageFor(cov, polarity), threshold), photo))
                                             out[x >> 3] |= static_cast<std::uint8_t>(0x80u >> (x & 7));
                                     }
                                 } else if (declared) {
-                                    const std::uint8_t* src = row + static_cast<size_t>(comp);
+                                    const std::uint8_t* srcPx = row + static_cast<size_t>(comp);
                                     if (!flipH) {
                                         for (std::uint32_t x = 0; x < W; ++x)
-                                            out[x] = storedSampleForCoverage(src[static_cast<size_t>(x) * static_cast<size_t>(v.components)], photo, polarity);
+                                            out[x] = storedSampleForCoverage(srcPx[static_cast<size_t>(x) * static_cast<size_t>(v.components)], photo, polarity);
                                     } else {
                                         for (std::uint32_t x = 0; x < W; ++x)
-                                            out[x] = storedSampleForCoverage(src[static_cast<size_t>(W - 1 - x) * static_cast<size_t>(v.components)], photo, polarity);
+                                            out[x] = storedSampleForCoverage(srcPx[static_cast<size_t>(W - 1 - x) * static_cast<size_t>(v.components)], photo, polarity);
                                     }
                                 } else {
                                     const std::uint8_t paper = storedSampleForCoverage(0, photo, polarity);
@@ -627,6 +633,10 @@ BackendStatus TiffExportBackend::exportPlates(const ExportPlan& plan, const std:
                     s = rast.renderBand(rq, sink, token);
                     if (s.kind == BackendStatus::Kind::Cancelled) return failOut(s);
                     if (!s.isOk()) return failOut(s);
+                    if (opt_.afterBand) {
+                        for (size_t i = 0; i < slots.size(); ++i)
+                            if (ctx[i].needsPage && !ctx[i].blank) { opt_.afterBand(static_cast<int>(outputs[first + i].fileIndex), pg->pageIndex, k); break; }
+                    }
                     if (progress) {
                         for (size_t i = 0; i < slots.size(); ++i)
                             if (ctx[i].needsPage && !ctx[i].blank)
@@ -701,7 +711,7 @@ BackendStatus TiffExportBackend::verifyFile(const ExportPlan& plan, size_t fileI
     }
     const bool expectPredictor = st.compression == TiffCompression::LzwPredictor || st.compression == TiffCompression::DeflatePredictor;
     const bool expectIcc = embeddedIcc_.count(file.fileName) && embeddedIcc_.at(file.fileName);
-    // Plate identity: the file must carry the EXACT original ink name in ImageDescription (read back from the file).
+    // Plate identity: the file must carry the EXACT original ink name at the start of ImageDescription.
     std::string wantInkDesc;
     if (st.colorMode == TiffColorMode::Plates && !file.planes.empty() && file.planes.front().inkIndex >= 0 &&
         static_cast<size_t>(file.planes.front().inkIndex) < plan.outputInks.size())
@@ -719,14 +729,16 @@ BackendStatus TiffExportBackend::verifyFile(const ExportPlan& plan, size_t fileI
         if (p.compression != expectedComp) return bad(tag + "compression differs.");
         if ((p.predictor == 2) != expectPredictor) return bad(tag + "predictor differs.");
         if (p.planar != 1 || p.orientation != 1) return bad(tag + "planar configuration or orientation differs.");
-        if (wantBps == 1 && p.fillOrder != 1) return bad(tag + "FillOrder is not MSB-first (1).");
+        if (wantBps == 1 && p.fillOrder != (st.compression == TiffCompression::CcittG4 ? 2 : 1))
+            return bad(tag + "FillOrder does not match the compression (G4 strips are LSB-first, all other codecs MSB-first).");
         if (p.extraSamples != 0) return bad(tag + "unexpected extra samples (alpha).");
         if (st.colorMode == TiffColorMode::CompositeCmyk && p.inkSet != 1) return bad(tag + "InkSet is not CMYK.");
         if (st.colorMode != TiffColorMode::CompositeCmyk && p.inkSet != 0) return bad(tag + "InkSet written for a non-CMYK image.");
         if (p.resolutionUnit != 2 || std::fabs(p.xres - st.dpi) > 0.01 || std::fabs(p.yres - st.dpi) > 0.01) return bad(tag + "resolution differs from " + std::to_string(st.dpi) + " dpi.");
         if ((p.iccProfileBytes > 0) != expectIcc) return bad(tag + (expectIcc ? "the ICC profile is missing." : "an ICC profile is present although none was authorised."));
         if (expectIcc && p.iccSha256 != embeddedIccSha_[file.fileName]) return bad(tag + "the embedded ICC profile differs from the validated one.");
-        if (!wantInkDesc.empty() && p.description != wantInkDesc) return bad(tag + "ImageDescription does not carry the exact ink name ('" + p.description + "' instead of '" + wantInkDesc + "').");
+        if (!wantInkDesc.empty() && p.description.rfind(wantInkDesc, 0) != 0)
+            return bad(tag + "ImageDescription does not start with the exact ink name ('" + p.description + "' instead of '" + wantInkDesc + "').");
         if (file.planes.size() > 1 && (p.pageNumber != static_cast<int>(i) || p.pageTotal != static_cast<int>(file.planes.size()))) return bad(tag + "PageNumber tag differs.");
         if (p.sampleSha256 != hit->second[i]) return bad(tag + "decoded samples differ from the samples that were written (checksum mismatch).");
         const std::uint64_t want = wantBps == 1
