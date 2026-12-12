@@ -79,7 +79,7 @@ public:
 
 private:
     void enter(ExportState s, const std::string& message = {}, int fileIndex = 0, int fileCount = 0, std::uint64_t done = 0, std::uint64_t total = 0);
-    void emit(ExportState s, const std::string& message, int fileIndex, int fileCount, std::uint64_t done, std::uint64_t total);
+    void emitProgress(ExportState s, const std::string& message, int fileIndex, int fileCount, std::uint64_t done, std::uint64_t total);
     ExportResult execute();
 
     ExportJobConfig cfg_;

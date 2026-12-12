@@ -2,6 +2,7 @@
 
 #include <QFutureWatcher>
 #include <QMainWindow>
+#include <QPointer>
 #include <QPoint>
 #include <QRectF>
 #include <QPointF>
@@ -39,6 +40,7 @@
 class ImageInventoryController;
 namespace librexpress::ui {
 class ImagesPanel;
+class ExportForPrintDialog;
 }
 class PageView;
 class QAction;
@@ -98,6 +100,7 @@ protected:
 
 private slots:
     void chooseFile();
+    void exportForPrint();
     void onHoverPoint(const QPointF& imagePos);
     void onRenderFinished();
     void recomposite(bool resetView = false);
@@ -266,6 +269,7 @@ private:
     bool imagesWholeDocumentScope_ = false;
     QAction* canvasFocusAction_ = nullptr;
     QAction* shortcutsHelpAction_ = nullptr;
+    QPointer<librexpress::ui::ExportForPrintDialog> exportDialog_;
     QList<QAction*> panelToggleActions_;
 
     // --- live preview of pending edits ------------------------------------------

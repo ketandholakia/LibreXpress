@@ -35,6 +35,7 @@
 namespace pdffix::pexport {
 
 bool tiffAvailable();            // libtiff compiled in
+bool tiffCompressionAvailable(TiffCompression compression);  // queried from the linked libtiff build
 std::string tiffLibraryVersion();  // e.g. "LIBTIFF, Version 4.7.2" (empty when unavailable)
 
 struct TiffWriteFaults {

@@ -1,0 +1,146 @@
+#include <QApplication>
+#include <QComboBox>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QSettings>
+#include <QSpinBox>
+#include <QTableWidget>
+#include <QTemporaryDir>
+
+#include <cstdio>
+
+#include "ExportController.h"
+#include "ui/actions/ActionRegistry.h"
+#include "ui/dialogs/ExportForPrintDialog.h"
+
+namespace {
+
+int failures = 0;
+#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr); ++failures; } } while (0)
+
+template <typename Predicate>
+bool waitFor(Predicate predicate, int timeoutMs = 30000) {
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < timeoutMs) {
+        QApplication::processEvents(QEventLoop::AllEvents, 25);
+        if (predicate()) return true;
+    }
+    return predicate();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    QApplication app(argc, argv);
+    QApplication::setOrganizationName(QStringLiteral("LibreXpressExportTest"));
+    QApplication::setApplicationName(QStringLiteral("ExportDialogTest"));
+    QSettings().clear();
+    QSettings().setValue(QStringLiteral("printExport/presets/Test preset"),
+                         QJsonDocument(QJsonObject{{QStringLiteral("dpi"), 450}}).toJson(QJsonDocument::Compact));
+
+    const QString sourcePath = QDir(QStringLiteral(PDFFIX_TESTDATA_DIR))
+                                   .filePath(QStringLiteral("cmyk_spot_test.pdf"));
+    pdffix::GenerationCounter generations;
+    librexpress::ui::ExportForPrintDialog::Sources sources;
+    sources.original.kind = pdffix::pexport::SourceKind::OriginalPdf;
+    sources.original.path = sourcePath.toUtf8().toStdString();
+    sources.original.generation = generations.current();
+    sources.currentPageIndex = 0;
+
+    {
+        librexpress::ui::ExportForPrintDialog dialog(sources, &generations);
+        CHECK(dialog.objectName() == QStringLiteral("exportForPrintDialog"));
+        CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource")) != nullptr);
+        CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource"))->count() == 1);
+        auto* colorMode = dialog.findChild<QComboBox*>(QStringLiteral("exportColorMode"));
+        auto* bitDepth = dialog.findChild<QComboBox*>(QStringLiteral("exportBitDepth"));
+        CHECK(colorMode && colorMode->count() == 4);
+        CHECK(bitDepth && bitDepth->count() == 2);
+        for (int i = 0; colorMode && i < colorMode->count(); ++i)
+            CHECK(!colorMode->itemText(i).contains(QStringLiteral("EPS"), Qt::CaseInsensitive) &&
+                  !colorMode->itemText(i).contains(QStringLiteral("PostScript"), Qt::CaseInsensitive));
+        CHECK(dialog.findChild<QSpinBox*>(QStringLiteral("exportThreshold"))->toolTip()
+                  .contains(QStringLiteral("No screening")));
+        CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportPreset"))->count() >= 1);
+        auto* preset = dialog.findChild<QComboBox*>(QStringLiteral("exportPreset"));
+        preset->setCurrentText(QStringLiteral("Test preset"));
+        CHECK(dialog.findChild<QSpinBox*>(QStringLiteral("exportDpi"))->value() == 450);
+        CHECK(dialog.findChild<QPushButton*>(QStringLiteral("exportSubmit")) != nullptr);
+        CHECK(waitFor([&] {
+            const auto* controller = dialog.findChild<ExportController*>();
+            return controller && controller->inspection() && controller->inspection()->ok;
+        }));
+        auto* controller = dialog.findChild<ExportController*>();
+        CHECK(controller && controller->inspection() && controller->inspection()->facts.pageCount > 0);
+        CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource"))->isEnabled());
+        CHECK(dialog.findChild<QTableWidget*>(QStringLiteral("exportInkTable"))->rowCount() >= 4);
+        CHECK(!dialog.findChild<QLabel*>(QStringLiteral("exportResultHeading"))->isVisible());
+        CHECK(dialog.findChild<QPushButton*>(QStringLiteral("exportSubmit"))->isEnabled());
+    }
+
+    // Exercise the same controller and production job/backend end-to-end. No viewer state or
+    // current display raster is supplied; the job must snapshot, plan, render, verify, and publish.
+    QTemporaryDir output;
+    CHECK(output.isValid());
+    ExportController controller(&generations);
+    bool inspected = false;
+    QObject::connect(&controller, &ExportController::inspectionFinished, &app,
+                     [&](const ExportController::Inspection& r) { inspected = r.ok; });
+    controller.inspect(sources.original);
+    CHECK(waitFor([&] { return inspected; }));
+    if (inspected && output.isValid()) {
+        pdffix::pexport::ExportSettings settings;
+        settings.source = sources.original;
+        settings.pages.kind = pdffix::pexport::PageScopeKind::CurrentPage;
+        settings.pages.currentPageIndex = 0;
+        settings.pageBox = pdffix::pexport::PageBoxKind::Crop;
+        settings.dpi = 72;
+        settings.colorMode = pdffix::pexport::TiffColorMode::Gray;
+        settings.layout = pdffix::pexport::TiffLayout::SingleFile;
+        settings.destination.folder = output.path().toUtf8().toStdString();
+        settings.destination.baseName = "dialog-integration";
+        bool finished = false;
+        pdffix::pexport::ExportResult result;
+        QObject::connect(&controller, &ExportController::exportFinished, &app,
+                         [&](const pdffix::pexport::ExportResult& r) { result = r; finished = true; });
+        CHECK(controller.startExport(settings));
+        CHECK(waitFor([&] { return finished; }, 60000));
+        CHECK(result.terminal == pdffix::pexport::ExportState::Completed);
+        CHECK(result.published.size() == 1);
+        CHECK(QFileInfo::exists(QString::fromUtf8(result.published.front().data(),
+                                                   static_cast<int>(result.published.front().size()))));
+
+        finished = false;
+        result = {};
+        settings.dpi = 1200;
+        settings.destination.baseName = "dialog-cancel";
+        bool cancelSent = false;
+        const auto progressConnection = QObject::connect(
+            &controller, &ExportController::progressUpdated, &app,
+            [&](const pdffix::pexport::ExportProgress&) {
+                if (!cancelSent) {
+                    cancelSent = true;
+                    controller.cancel();
+                }
+            });
+        CHECK(controller.startExport(settings));
+        CHECK(waitFor([&] { return finished; }, 60000));
+        QObject::disconnect(progressConnection);
+        CHECK(cancelSent);
+        CHECK(result.terminal == pdffix::pexport::ExportState::Cancelled);
+        CHECK(result.published.empty());
+        CHECK(!QFileInfo::exists(output.filePath(QStringLiteral("dialog-cancel.tif"))));
+    }
+
+    if (failures) std::fprintf(stderr, "%d export dialog test(s) failed\n", failures);
+    else std::puts("export_dialog_test: all passed");
+    return failures ? 1 : 0;
+}

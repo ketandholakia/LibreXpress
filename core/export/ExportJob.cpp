@@ -33,10 +33,10 @@ void ExportJob::enter(ExportState s, const std::string& message, int fileIndex, 
         state_ = s;
         history_.push_back(s);
     }
-    emit(s, message, fileIndex, fileCount, done, total);
+    emitProgress(s, message, fileIndex, fileCount, done, total);
 }
 
-void ExportJob::emit(ExportState s, const std::string& message, int fileIndex, int fileCount, std::uint64_t done, std::uint64_t total) {
+void ExportJob::emitProgress(ExportState s, const std::string& message, int fileIndex, int fileCount, std::uint64_t done, std::uint64_t total) {
     ExportProgress p;
     p.jobId = cfg_.jobId;
     p.state = s;
@@ -68,7 +68,7 @@ ExportResult ExportJob::run() {
         result_ = r;
     }
     finished_.store(true, std::memory_order_release);
-    emit(r.terminal, r.terminal == ExportState::Failed ? r.error.message : std::string(), 0, 0, 0, 0);
+    emitProgress(r.terminal, r.terminal == ExportState::Failed ? r.error.message : std::string(), 0, 0, 0, 0);
     return r;
 }
 

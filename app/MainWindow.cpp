@@ -22,6 +22,8 @@
 
 #include "Bleed.h"
 #include "ImageInventoryController.h"
+#include "ui/dialogs/ExportForPrintDialog.h"
+#include "export/ExportInk.h"
 #include "ImagesPanel.h"
 #include "PageView.h"
 #include "PreflightReport.h"
@@ -189,6 +191,13 @@ MainWindow::MainWindow() {
 }
 
 MainWindow::~MainWindow() {
+    // Export workers borrow inventoryGeneration_ during source acquisition and own all rendering
+    // state after snapshotting. Join them before MainWindow members are destroyed.
+    if (exportDialog_) {
+        exportDialog_->cancelAndWait();
+        delete exportDialog_;
+        exportDialog_ = nullptr;
+    }
     // The inventory worker uses engine_; cancel and join it before anything goes away.
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
     // A render in flight uses engine_; wait for it before the members go away.
@@ -246,6 +255,16 @@ void MainWindow::buildUi() {
         tr("Choose a PDF file to inspect and prepare for press"),
     });
     connect(openAction, &QAction::triggered, this, &MainWindow::chooseFile);
+
+    QAction* exportForPrintAction = reg({
+        acts::kFileExportForPrint, tr("Export for &Print…"), tr("Export for Print"),
+        QStringLiteral("download"), QKeySequence(),
+        tr("Plan and export verified TIFF output for print production"),
+        tr("Export for Print"),
+        tr("Open the professional TIFF print-export planner"),
+        QStringLiteral("actionExportForPrint"), false, false, true,
+    });
+    connect(exportForPrintAction, &QAction::triggered, this, &MainWindow::exportForPrint);
 
     QAction* quitAction = reg({
         acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
@@ -484,6 +503,8 @@ void MainWindow::buildUi() {
     // --- menus (reusing registry QActions) -----------------------------
     QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
     fileMenu->addAction(openAction);
+    QMenu* exportMenu = fileMenu->addMenu(tr("&Export"));
+    exportMenu->addAction(exportForPrintAction);
     fileMenu->addSeparator();
     fileMenu->addAction(quitAction);
 
@@ -2116,6 +2137,60 @@ void MainWindow::applyImageLocator(const pdffix::PlacementLocator& locator, bool
 
 bool MainWindow::haveDocument() const {
     return pageCount_ > 0 && !currentPath_.isEmpty();
+}
+
+void MainWindow::exportForPrint() {
+    if (exportDialog_) {
+        exportDialog_->raise();
+        exportDialog_->activateWindow();
+        return;
+    }
+    if (busy_ || replaceBusy_ || docBusy_ || !haveDocument()) {
+        showStatusMessage(tr("Wait for document processing to finish before exporting."), 3500);
+        return;
+    }
+    librexpress::ui::ExportForPrintDialog::Sources sources;
+    sources.original.kind = pdffix::pexport::SourceKind::OriginalPdf;
+    sources.original.path = currentPath_.toUtf8().toStdString();
+    sources.original.generation = inventoryGeneration_.current();
+    sources.previewAvailable = previewLoaded_ && !previewStale_ && !previewPath_.isEmpty();
+    if (sources.previewAvailable) {
+        sources.acceptedPreview.kind = pdffix::pexport::SourceKind::AcceptedAfterPreview;
+        sources.acceptedPreview.path = previewPath_.toUtf8().toStdString();
+        sources.acceptedPreview.generation = inventoryGeneration_.current();
+        sources.acceptedPreview.previewRevision = previewRevision_;
+    }
+    sources.currentPageIndex = pageIndex_;
+    auto* dialog = new librexpress::ui::ExportForPrintDialog(sources, &inventoryGeneration_, this);
+    exportDialog_ = dialog;
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    std::vector<pdffix::pexport::InkIdentity> visibleInks;
+    const size_t count = std::min(page_.planes.size(), states_.size());
+    for (size_t i = 0; i < count; ++i) {
+        if (!states_[i].visible) continue;
+        const auto& plane = page_.planes[i];
+        switch (plane.kind) {
+            case pdffix::kInkCyan:
+                visibleInks.push_back(pdffix::pexport::makeProcessInk(pdffix::pexport::ProcessChannel::Cyan));
+                break;
+            case pdffix::kInkMagenta:
+                visibleInks.push_back(pdffix::pexport::makeProcessInk(pdffix::pexport::ProcessChannel::Magenta));
+                break;
+            case pdffix::kInkYellow:
+                visibleInks.push_back(pdffix::pexport::makeProcessInk(pdffix::pexport::ProcessChannel::Yellow));
+                break;
+            case pdffix::kInkBlack:
+                visibleInks.push_back(pdffix::pexport::makeProcessInk(pdffix::pexport::ProcessChannel::Black));
+                break;
+            case pdffix::kInkSpot:
+                visibleInks.push_back(pdffix::pexport::makeSpotInk(plane.name));
+                break;
+        }
+    }
+    dialog->setVisibleViewerInks(visibleInks);
+    dialog->setModal(false);
+    dialog->show();
+    dialog->raise();
 }
 
 pdffix::ImageDetail MainWindow::requiredImageDetail(const pdffix::PreflightProfile& profile) {

@@ -310,6 +310,10 @@ private:
 }  // namespace
 
 bool tiffAvailable() { return true; }
+bool tiffCompressionAvailable(TiffCompression compression) {
+    const int tag = compressionTag(compression);
+    return tag >= 0 && TIFFIsCODECConfigured(static_cast<std::uint16_t>(tag)) != 0;
+}
 std::string tiffLibraryVersion() { return TIFFGetVersion(); }
 std::unique_ptr<ITiffWriter> makeTiffWriter(const TiffWriteFaults& f) { return std::make_unique<Writer>(f); }
 
@@ -412,6 +416,7 @@ BackendStatus readTiffBack(const std::string& path, TiffReadback* out, const Can
 
 namespace pdffix::pexport {
 bool tiffAvailable() { return false; }
+bool tiffCompressionAvailable(TiffCompression) { return false; }
 std::string tiffLibraryVersion() { return {}; }
 std::unique_ptr<ITiffWriter> makeTiffWriter(const TiffWriteFaults&) { return nullptr; }
 BackendStatus readTiffBack(const std::string&, TiffReadback*, const CancellationToken&) {

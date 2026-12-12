@@ -309,6 +309,8 @@ if(PDFFIX_BUILD_APP)
         app/ImagesPanel.cpp
         app/ImageInventoryController.h
         app/ImageInventoryController.cpp
+        app/ExportController.h
+        app/ExportController.cpp
         app/MainWindow.h
         app/MainWindow.cpp
         app/SettingsMigration.h
@@ -352,6 +354,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/workspace/ScreenGeometryUtils.cpp
         app/ui/dialogs/KeyboardShortcutsDialog.h
         app/ui/dialogs/KeyboardShortcutsDialog.cpp
+        app/ui/dialogs/ExportForPrintDialog.h
+        app/ui/dialogs/ExportForPrintDialog.cpp
         app/ui/panels/OverlaysSection.h
         app/ui/panels/OverlaysSection.cpp
         app/ui/panels/SeparationsPanel.h
@@ -416,6 +420,19 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ui_smoke_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:ui_smoke_test>/platforms/qoffscreen.dll")
+        endif()
+
+        qt_add_executable(export_dialog_test app/tests/export_dialog_test.cpp)
+        target_link_libraries(export_dialog_test PRIVATE librexpress_app)
+        target_compile_definitions(export_dialog_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME export_dialog_test COMMAND export_dialog_test)
+        set_tests_properties(export_dialog_test PROPERTIES TIMEOUT 120)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET export_dialog_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:export_dialog_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:export_dialog_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:export_dialog_test>/platforms/qoffscreen.dll")
         endif()
 
         # Phase 1 design system, accessibility contrast, persistence and rendering-independence tests.
