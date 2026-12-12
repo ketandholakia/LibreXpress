@@ -20,8 +20,9 @@
 
 - **Inno Setup 6 (`ISCC.exe`)**: **Not installed** on the current build host (`C:\Program Files (x86)\Inno Setup 6\ISCC.exe` and `C:\Program Files\Inno Setup 6\ISCC.exe` are absent).
 - Per project policy, system-wide tools are not installed without explicit owner authorization.
-- Once Inno Setup 6 is installed/authorized, build the installer with:
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_zip.ps1
-  & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" scripts\LibreXpress.iss
-  ```
+- Inno Setup build is not part of Phase 8.4B and has not been run. The existing `.iss` file
+  references the repository's `dist\LibreXpress-win64\` staging path; reconcile that fixed path with
+  the fail-closed unique-path package workflow before any separately authorized installer build.
+- The packaging script fails closed and refuses to replace an existing stage, ZIP, or checksum.
+  Use new paths for every candidate. The portable stage intentionally contains
+  `TIFF_EXPORT_USER_GUIDE.md`, not the developer README.

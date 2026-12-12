@@ -55,6 +55,9 @@ int main(int argc, char** argv) {
     sources.original.generation = generations.current();
     sources.currentPageIndex = 0;
 
+    QTemporaryDir output;
+    CHECK(output.isValid());
+
     {
         pdffix::GenerationCounter staleGeneration;
         ExportController staleController(&staleGeneration);
@@ -78,6 +81,9 @@ int main(int argc, char** argv) {
 
     {
         librexpress::ui::ExportForPrintDialog dialog(sources, &generations);
+        for (auto* edit : dialog.findChildren<QLineEdit*>())
+            if (edit->accessibleName() == QStringLiteral("Output folder"))
+                edit->setText(output.path());
         CHECK(dialog.objectName() == QStringLiteral("exportForPrintDialog"));
         CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource")) != nullptr);
         CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource"))->count() == 1);
@@ -104,13 +110,17 @@ int main(int argc, char** argv) {
         CHECK(dialog.findChild<QComboBox*>(QStringLiteral("exportSource"))->isEnabled());
         CHECK(dialog.findChild<QTableWidget*>(QStringLiteral("exportInkTable"))->rowCount() >= 4);
         CHECK(!dialog.findChild<QLabel*>(QStringLiteral("exportResultHeading"))->isVisible());
-        CHECK(dialog.findChild<QPushButton*>(QStringLiteral("exportSubmit"))->isEnabled());
+        auto* exportSubmit = dialog.findChild<QPushButton*>(QStringLiteral("exportSubmit"));
+        CHECK(exportSubmit != nullptr);
+        if (exportSubmit && !exportSubmit->isEnabled()) {
+            for (const auto* label : dialog.findChildren<QLabel*>())
+                std::fprintf(stderr, "export dialog label: %s\n", label->text().toUtf8().constData());
+        }
+        CHECK(exportSubmit && exportSubmit->isEnabled());
     }
 
     // Exercise the same controller and production job/backend end-to-end. No viewer state or
     // current display raster is supplied; the job must snapshot, plan, render, verify, and publish.
-    QTemporaryDir output;
-    CHECK(output.isValid());
     ExportController controller(&generations);
     bool inspected = false;
     QObject::connect(&controller, &ExportController::inspectionFinished, &app,

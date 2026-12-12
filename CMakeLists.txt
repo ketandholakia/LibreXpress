@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.21)
 
 project(LibreXpress VERSION 0.1.0 LANGUAGES CXX)
 
+if(MSVC)
+    file(TO_CMAKE_PATH "${CMAKE_SOURCE_DIR}" _pdffix_source_path)
+    file(TO_CMAKE_PATH "${CMAKE_BINARY_DIR}" _pdffix_build_path)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -30,7 +35,7 @@ if(PDFFIX_MUPDF_ROOT AND EXISTS "${PDFFIX_MUPDF_ROOT}/include/mupdf/fitz.h")
     set(_search_dirs "${PDFFIX_MUPDF_LIB_DIR}" "${PDFFIX_MUPDF_ROOT}/lib")
     foreach(_name IN LISTS PDFFIX_MUPDF_LIB_NAMES)
         find_library(_mupdf_${_name} NAMES ${_name} PATHS ${_search_dirs} NO_DEFAULT_PATH)
-        if(_mupdf_${_name})
+        if(_mupdf_${_name} AND NOT "${_mupdf_${_name}}" IN_LIST PDFFIX_MUPDF_LINK_LIBS)
             list(APPEND PDFFIX_MUPDF_LINK_LIBS "${_mupdf_${_name}}")
         endif()
     endforeach()
@@ -62,6 +67,7 @@ endif()
 # MuPDF's zlib). Configuration NEVER downloads anything: without a root the TIFF export is compiled out and the app reports it unavailable.
 # A root is only accepted together with the PROVENANCE.txt stamp the script writes.
 set(PDFFIX_LIBTIFF_ROOT "" CACHE PATH "libtiff install prefix made by scripts/provision_libtiff.bat (include/tiffio.h, lib/tiff.lib, PROVENANCE.txt)")
+set(PDFFIX_LIBTIFF_SOURCE_ROOT "" CACHE PATH "Optional source root used to remap libtiff diagnostic paths")
 set(PDFFIX_LIBTIFF_EXPECTED_VERSION "4.7.2")
 set(PDFFIX_LIBTIFF_EXPECTED_SHA256 "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a")
 set(PDFFIX_HAVE_LIBTIFF 0)
@@ -164,7 +170,21 @@ if(PDFFIX_HAVE_LCMS2)
 endif()
 
 if(MSVC)
-    target_compile_options(pdffix_core PUBLIC /utf-8 /permissive-)
+    # MSVC 19.44 requires deterministic mode for /pathmap. This maps source,
+    # build, and dependency prefixes in __FILE__/debug records; the paired probe
+    # is recorded in spikes/evidence/phase8_4b/STAGE_A_PATH_AUDIT_AND_REBUILD_PLAN.md.
+    target_compile_options(pdffix_core PUBLIC
+        /utf-8 /permissive-
+        /experimental:deterministic
+        "/pathmap:${_pdffix_source_path}=/_/librexpress"
+        "/pathmap:${_pdffix_build_path}=/_/build")
+    foreach(_path_var PDFFIX_MUPDF_ROOT PDFFIX_LIBTIFF_ROOT PDFFIX_LIBTIFF_SOURCE_ROOT)
+        if(${_path_var})
+            file(TO_CMAKE_PATH "${${_path_var}}" _pdffix_dependency_path)
+            target_compile_options(pdffix_core PUBLIC
+                "/pathmap:${_pdffix_dependency_path}=/_/dependency/${_path_var}")
+        endif()
+    endforeach()
     target_compile_definitions(pdffix_core PUBLIC _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 
@@ -375,6 +395,11 @@ if(PDFFIX_BUILD_APP)
 
     qt_add_executable(LibreXpress WIN32 app/main.cpp app/resources/librexpress.rc)
     target_link_libraries(LibreXpress PRIVATE librexpress_app)
+    if(MSVC)
+        # Keep the useful PDB beside the local build while recording only its basename
+        # in the PE image, not the developer's absolute build directory.
+        target_link_options(LibreXpress PRIVATE "/PDBALTPATH:%_PDB%")
+    endif()
 
     if(WIN32)
         find_program(PDFFIX_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
