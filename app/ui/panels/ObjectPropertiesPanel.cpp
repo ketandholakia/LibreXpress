@@ -4,6 +4,7 @@
 #include "ui/icons/IconProvider.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/widgets/CollapsibleSection.h"
+#include "ui/widgets/InkComponentInspector.h"
 
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -419,11 +420,16 @@ void ObjectPropertiesPanel::buildUi() {
                         QStringLiteral("oe1aImageBits"));
     contentLayout->addWidget(imageSection_);
 
-    // Reserved OE-2 extension point. Intentionally empty and hidden.
-    inkInspectorSlot_ = new QWidget(content);
+    // OE-2 occupies the accepted extension point, inside the existing scroll
+    // area. It is not another dock and never participates in canvas layout.
+    auto* inkSection = new CollapsibleSection(tr("Ink Components"),
+                                              QStringLiteral("properties.inkComponents"), true, content);
+    inkInspectorSlot_ = inkSection;
     inkInspectorSlot_->setObjectName(QStringLiteral("oe1aInkInspectorSlot"));
+    inkInspector_ = new InkComponentInspector(inkSection);
+    inkSection->contentLayout()->addWidget(inkInspector_);
     inkInspectorSlot_->hide();
-    contentLayout->addWidget(inkInspectorSlot_);
+    contentLayout->insertWidget(0, inkInspectorSlot_);
 
     contentLayout->addStretch(1);
     scroll_->setWidget(content);
@@ -441,6 +447,8 @@ void ObjectPropertiesPanel::updateTheme() {
 }
 
 void ObjectPropertiesPanel::clear() {
+    if (inkInspector_) inkInspector_->clear();
+    if (inkInspectorSlot_) inkInspectorSlot_->hide();
     valid_ = false;
     summary_ = {};
     display_ = nullptr;
@@ -457,6 +465,19 @@ void ObjectPropertiesPanel::clear() {
 }
 
 QString ObjectPropertiesPanel::summaryText() const { return summaryLabel_->text(); }
+
+void ObjectPropertiesPanel::setInkInspection(
+    const pdffix::InkSelectionInspection& inspection,
+    const pdffix::InkInspectionInventory& inventory,
+    const pdffix::CmykDisplayTransform* display, double profileLimit) {
+    if (!valid_ || !(summary_.context == inspection.context) || inspection.observationIds.empty()) {
+        inkInspector_->clear();
+        inkInspectorSlot_->hide();
+        return;
+    }
+    inkInspector_->setInspection(inspection, inventory, display, profileLimit);
+    inkInspectorSlot_->show();
+}
 
 QString ObjectPropertiesPanel::emptyText() const { return emptyLabel_->text(); }
 

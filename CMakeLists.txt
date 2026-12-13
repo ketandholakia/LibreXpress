@@ -11,6 +11,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# The development machine has 16 GB RAM. Ninja parallelism alone does not
+# serialize linkers, so define and attach explicit compile/link pools.
+if(CMAKE_GENERATOR MATCHES "Ninja")
+    set(CMAKE_JOB_POOLS "compile_pool=4;link_pool=1" CACHE STRING "Build resource pools")
+    set(CMAKE_JOB_POOL_COMPILE compile_pool CACHE STRING "Compile pool")
+    set(CMAKE_JOB_POOL_LINK link_pool CACHE STRING "Link pool")
+endif()
+
 option(PDFFIX_BUILD_APP "Build the Qt desktop application" ON)
 option(PDFFIX_BUILD_TESTS "Build the Qt-free core tests" ON)
 option(PDFFIX_USE_LCMS2 "Link LittleCMS 2 for Lab->sRGB swatches (else analytic fallback)" OFF)
@@ -112,6 +120,7 @@ add_library(pdffix_core STATIC
     core/CmykDisplay.cpp
     core/ObjectModel.cpp
     core/ObjectProperties.cpp
+    core/InkComponentModel.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
     core/PageGeometry.cpp
@@ -200,6 +209,13 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(oe1_properties_test PRIVATE pdffix_core)
     target_compile_definitions(oe1_properties_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME oe1_properties_test COMMAND oe1_properties_test)
+    add_executable(ink_component_model_test core/tests/ink_component_model_test.cpp)
+    target_link_libraries(ink_component_model_test PRIVATE pdffix_core)
+    add_test(NAME ink_component_model_test COMMAND ink_component_model_test)
+    add_executable(ink_component_scanner_test core/tests/ink_component_scanner_test.cpp)
+    target_link_libraries(ink_component_scanner_test PRIVATE pdffix_core)
+    target_compile_definitions(ink_component_scanner_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME ink_component_scanner_test COMMAND ink_component_scanner_test)
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
     foreach(_t export_geometry_test export_planner_test export_job_test)
@@ -358,6 +374,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/actions/ActionRegistry.cpp
         app/ui/widgets/SegmentedControl.h
         app/ui/widgets/SegmentedControl.cpp
+        app/ui/widgets/InkComponentInspector.h
+        app/ui/widgets/InkComponentInspector.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -451,6 +469,10 @@ if(PDFFIX_BUILD_APP)
         target_link_libraries(oe1a_properties_panel_test PRIVATE librexpress_app)
         target_compile_definitions(oe1a_properties_panel_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME oe1a_properties_panel_test COMMAND oe1a_properties_panel_test)
+        qt_add_executable(ink_component_inspector_test app/tests/ink_component_inspector_test.cpp)
+        target_link_libraries(ink_component_inspector_test PRIVATE librexpress_app)
+        target_compile_definitions(ink_component_inspector_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME ink_component_inspector_test COMMAND ink_component_inspector_test)
         set_tests_properties(oe1a_properties_panel_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET oe1a_properties_panel_test POST_BUILD

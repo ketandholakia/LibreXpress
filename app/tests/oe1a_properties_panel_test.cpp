@@ -26,6 +26,7 @@
 #include "ui/panels/ObjectPropertiesPanel.h"
 #include "ui/theme/ThemeManager.h"
 #include "ui/widgets/CollapsibleSection.h"
+#include "ui/widgets/InkComponentInspector.h"
 #include "ui/workspace/WorkspaceManager.h"
 
 #include <QAction>
@@ -317,6 +318,26 @@ void runFullSelectionMatrix(MainWindow& window, QDockWidget* properties, QDockWi
             runSelectionSequence(window, properties, objects, anchor, other,
                                  kind + QLatin1Char(' ') + stateName +
                                      QStringLiteral(" mode %1").arg(mode));
+            auto* panel = window.objectPropertiesPanelForTest();
+            auto* inspector = panel->inkInspector();
+            CHECK(inspector);
+            auto* section = panel->findChild<CollapsibleSection*>(QStringLiteral("oe1aInkInspectorSlot"));
+            CHECK(section);
+            const auto before = stableSnapshot(window, properties, objects);
+            inspector->setChannel(1);
+            inspector->setShowAll(true);
+            section->setExpanded(false, false);
+            const auto collapsed = stableSnapshot(window, properties, objects);
+            CHECK(sameCanvas(before, collapsed));
+            CHECK(before.activeTabs == collapsed.activeTabs);
+            CHECK(before.propertiesVisible == collapsed.propertiesVisible);
+            section->setExpanded(true, false);
+            inspector->setChannel(0);
+            inspector->setShowAll(false);
+            const auto expanded = stableSnapshot(window, properties, objects);
+            CHECK(sameCanvas(before, expanded));
+            CHECK(before.activeTabs == expanded.activeTabs);
+            CHECK(before.propertiesVisible == expanded.propertiesVisible);
         }
     }
 }
@@ -629,6 +650,13 @@ int main(int argc, char** argv) {
     const ViewSnapshot visibleCanvasAfter = stableSnapshot(window, propertiesDock, objectsDock);
     CHECK(sameCanvas(visibleCanvasBefore, visibleCanvasAfter));
     saveWidget(view, QStringLiteral("canvas_after_selection.png"));
+    saveWidget(view, QStringLiteral("canvas_before_inspector_update.png"));
+    panel->inkInspector()->setChannel(1);
+    panel->inkInspector()->setShowAll(true);
+    CHECK(sameCanvas(visibleCanvasAfter, stableSnapshot(window, propertiesDock, objectsDock)));
+    saveWidget(view, QStringLiteral("canvas_after_inspector_update.png"));
+    panel->inkInspector()->setChannel(0);
+    panel->inkInspector()->setShowAll(false);
     std::printf("canvas-stability: %dx%d view, zoom %.3f, visible %.1fx%.1f px at %.1f,%.1f "
                 "unchanged by selection\n",
                 visibleCanvasBefore.geometry.width(), visibleCanvasBefore.geometry.height(),

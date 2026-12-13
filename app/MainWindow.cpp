@@ -956,6 +956,7 @@ void MainWindow::buildUi() {
                                        preflightPanel_->limits().profileValue(field));
                 syncImagesThresholds();
                 runPreflightChecks();
+                updateObjectProperties();
             });
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::tacHighlightChanged, this,
             [this]() { recomposite(); });
@@ -2291,6 +2292,7 @@ void MainWindow::applyProfileToControls() {
     docReports_.clear();
     syncImagesThresholds();
     runPreflightChecks();
+    updateObjectProperties();
     refreshOverlays();
     schedulePreview();
 }
@@ -3092,6 +3094,11 @@ void MainWindow::updateObjectProperties() {
         return;
     }
     propertiesPanel_->setSummary(summary, cmykDisplay_.get());
+    const auto inventory = pdffix::inkInventoryFromPage(page_);
+    pdffix::InkSelectionInspection inks;
+    if (pdffix::inspectInkComponents(objects_, current, selection, inventory, true, &inks))
+        propertiesPanel_->setInkInspection(inks, inventory, cmykDisplay_.get(),
+                                           activeProfile_.limits.maxTacPercent);
 }
 
 // ---------------------------------------------------------------------------

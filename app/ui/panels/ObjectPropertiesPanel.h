@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ObjectProperties.h"
+#include "InkComponentModel.h"
 
 #include <QString>
 #include <QWidget>
@@ -18,6 +19,7 @@ class CmykDisplayTransform;
 namespace librexpress::ui {
 
 class CollapsibleSection;
+class InkComponentInspector;
 
 /**
  * Read-only Properties dock panel for the current object selection.
@@ -46,6 +48,10 @@ public:
 
     void setSummary(const pdffix::ObjectPropertySummary& summary,
                     const pdffix::CmykDisplayTransform* display);
+    void setInkInspection(const pdffix::InkSelectionInspection& inspection,
+                          const pdffix::InkInspectionInventory& inventory,
+                          const pdffix::CmykDisplayTransform* display, double profileLimit);
+    InkComponentInspector* inkInspector() const { return inkInspector_; }
     /** Shows the compact empty state; never hides or resizes the panel/dock. */
     void clear();
 
@@ -116,6 +122,7 @@ private:
     QLabel* imageBits_ = nullptr;
 
     QWidget* inkInspectorSlot_ = nullptr;
+    InkComponentInspector* inkInspector_ = nullptr;
 };
 
 }  // namespace librexpress::ui
