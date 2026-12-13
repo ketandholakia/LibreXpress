@@ -49,6 +49,17 @@ int main() {
     // Metadata survives engine close/destruction; there are no borrowed pointers.
     auto owned=p.objects[1].fill.observedSpace;
     e.closeDocument(); CHECK(owned->names[0]=="PANTONE 300 C");
+    p=scan(e,"spot_process_cyan");
+    PropertyContext processContext{1,0,1,0,0};
+    InkInspectionInventory processInventory;
+    processInventory.inks.push_back({"Cyan",0});
+    InkSelectionInspection processInspection;
+    CHECK(inspectInkComponents(p,processContext,{processContext,{1}},processInventory,true,&processInspection));
+    CHECK(processInspection.fill.components.size()==1);
+    CHECK(processInspection.fill.components[0].processIndex==0);
+    CHECK(processInspection.fill.components[0].state==InkValueState::Known);
+    CHECK(near(static_cast<float>(processInspection.fill.components[0].value),.25f));
+    CHECK(processInspection.fill.processSum.state==PropertyState::NotApplicable);
     p=scan(e,"long_name");
     CHECK(p.objects[0].fill.observedSpace->names[0].size()>200);
     CHECK(p.objects[0].fill.observedSpace->names[0].find("# slash /")!=std::string::npos);

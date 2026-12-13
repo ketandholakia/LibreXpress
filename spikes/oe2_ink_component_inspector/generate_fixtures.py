@@ -74,7 +74,7 @@ for key, values in [
 add("cmyk_stroke", fixture(b".1 .2 .3 .4 K 2 w" + rect(b"S")), [.1, .2, .3, .4])
 add("combined", fixture(b"1 0 0 0 k 0 1 0 0 K 3 w" + rect(b"B")),
     note="Two independent observations: fill then stroke, never paired.")
-for key, ink in [("spot", "PANTONE 300 C"), ("white", "Opaque White"),
+for key, ink in [("spot", "PANTONE 300 C"), ("spot_process_cyan", "Cyan"), ("white", "Opaque White"),
                  ("varnish", "Varnish"), ("dieline", "DIE-LINE"),
                  ("long_name", LONG), ("case_name", "cyan"),
                  ("special_all", "All"), ("special_none", "None")]:

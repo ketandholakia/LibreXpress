@@ -98,7 +98,7 @@ Paint inspectPaint(const PageObject& o, ColorRole role) {
                                    "Native component " + std::to_string(i + 1);
         if (c.space == ObservedSpaceClass::DeviceCMYK) r.processIndex = i;
         // Canonical subtractive names only; no fuzzy/hue/alternate inference.
-        if (c.space == ObservedSpaceClass::DeviceN)
+        if (c.space == ObservedSpaceClass::DeviceN || c.space == ObservedSpaceClass::Separation)
             for (int j = 0; j < 4; ++j)
                 if (r.name == processNames[j]) r.processIndex = j;
         if (r.processIndex >= 0) r.kind = InkComponentKind::Process;

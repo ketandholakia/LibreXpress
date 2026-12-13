@@ -66,6 +66,15 @@ int main() {
     CHECK(row(s.fill,"Cyan").state == InkValueState::Absent);
     CHECK(s.fill.processSum.state != PropertyState::Known);
     CHECK(s.fill.components.back().value != .99);
+    p.objects[0].fill = color(ObservedSpaceClass::Separation,{.25f},{"Cyan"},3);
+    s = inspect(p,{0},inv);
+    CHECK(row(s.fill,"Cyan").kind == InkComponentKind::Process);
+    CHECK(row(s.fill,"Cyan").state == InkValueState::Known);
+    CHECK(row(s.fill,"Cyan").value == .25 && row(s.fill,"Cyan").index == 0);
+    int cyanRows=0;
+    for(const auto& r:s.fill.components) if(r.name=="Cyan") ++cyanRows;
+    CHECK(cyanRows==1); // no contradictory inventory-only "Cyan absent"
+    CHECK(s.fill.processSum.state == PropertyState::NotApplicable);
     p.objects[0].fill = color(ObservedSpaceClass::DeviceN,{1,.15f,0,0,.25f,1},
                               {"Cyan","Magenta","Yellow","Black","Opaque White","Varnish"});
     s = inspect(p,{0},inv);

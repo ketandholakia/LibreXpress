@@ -327,6 +327,18 @@
     "note": "None may be suppressed by interpreter; no callback means no claimed value.",
     "sha256": "f5b4d16c8bb36119f01a100c58a17c22f270a54644b6a9d094e4191d1e2bbece"
   },
+  "spot_process_cyan.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "Cyan"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "898841b8f39e21592f513d73ec0390ad487eefd402d13f65c55b85d3a85d91c1"
+  },
   "text.pdf": {
     "components": null,
     "names": null,
