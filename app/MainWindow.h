@@ -66,7 +66,7 @@ class OverlaysSection;
 class SegmentedControl;
 class SeparationsPanel;
 class StatusInfoBar;
-class ObjectPropertiesBar;
+class ObjectPropertiesPanel;
 }  // namespace librexpress::ui
 
 class MainWindow : public QMainWindow {
@@ -88,7 +88,14 @@ public:
     int selectedCountForTest() const { return static_cast<int>(selected_.size()); }
     int findingsCountForTest() const { return static_cast<int>(findings_.size()); }
     PageView* pageViewForTest() const { return view_; }
-    librexpress::ui::ObjectPropertiesBar* objectPropertiesBarForTest() const { return propertiesBar_; }
+    librexpress::ui::ObjectPropertiesPanel* objectPropertiesPanelForTest() const { return propertiesPanel_; }
+    /** Test-only deterministic selection mutation through the production selection path. */
+    void selectObjectIdsForTest(const std::vector<int>& ids) {
+        selected_ = ids;
+        primary_ = ids.empty() ? -1 : ids.back();
+        updateSelectionUi();
+    }
+    const pdffix::PageObjects& objectsForTest() const { return objects_; }
     librexpress::ui::ImagesPanel* imagesPanelForTest() const { return imagesPanel_; }
     ImageInventoryController* imageInventoryControllerForTest() const { return imageInventoryController_; }
     int currentPageIndexForTest() const { return pageIndex_; }
@@ -238,6 +245,7 @@ private:
     QString cmykProfilePath_;
     librexpress::ui::ActionRegistry* actionRegistry_ = nullptr;
     QToolBar* mainToolBar_ = nullptr;
+    QMenu* panelsMenu_ = nullptr;
     QMenu* toolbarModeMenu_ = nullptr;
     QList<librexpress::ui::ToolbarGroup*> toolbarGroups_;
     librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
@@ -270,6 +278,7 @@ private:
     QAction* panelPreflightAction_ = nullptr;
     QAction* panelFixupsAction_ = nullptr;
     QAction* panelImagesAction_ = nullptr;
+    QAction* panelPropertiesAction_ = nullptr;
     librexpress::ui::ImagesPanel* imagesPanel_ = nullptr;
     bool imagesWholeDocumentScope_ = false;
     QAction* canvasFocusAction_ = nullptr;
@@ -341,7 +350,7 @@ private:
     QString activeProfilePath_;
     bool syncingProfileControls_ = false;
     std::vector<int> selected_;
-    librexpress::ui::ObjectPropertiesBar* propertiesBar_ = nullptr;
+    librexpress::ui::ObjectPropertiesPanel* propertiesPanel_ = nullptr;
     pdffix::PropertyContext propertyContext_;
     std::uint64_t scannerRevision_ = 0;
     int primary_ = -1;  // object whose colours "select same ..." uses

@@ -85,11 +85,22 @@ bool summarizeObjectProperties(const PageObjects& page, const PropertyContext& c
         Property<std::string> cs = image
             ? (!o.imageColorspace.empty() ? known(o.imageColorspace) : Property<std::string>{})
             : missing<std::string>();
+        Property<int> pxW = image
+            ? (o.imageWidthPx > 0 ? known(o.imageWidthPx) : Property<int>{})
+            : missing<int>();
+        Property<int> pxH = image
+            ? (o.imageHeightPx > 0 ? known(o.imageHeightPx) : Property<int>{})
+            : missing<int>();
+        Property<int> bits = image
+            ? (o.imageBitsPerComponent > 0 ? known(o.imageBitsPerComponent) : Property<int>{})
+            : missing<int>();
         if (first) {
             result.fill = fill; result.stroke = stroke; result.strokeWidthPt = width;
             result.opacity = alpha; result.fillOverprint = fillOp;
             result.strokeOverprint = strokeOp; result.sharedOpm = opm;
             result.imagePpiX = ppiX; result.imagePpiY = ppiY; result.imageColorspace = cs;
+            result.imageWidthPx = pxW; result.imageHeightPx = pxH;
+            result.imageBitsPerComponent = bits;
             result.blendMode = {}; // scanner does not provide effective blend mode
         } else {
             merge(result.fill, fill, colorEqual);
@@ -102,6 +113,9 @@ bool summarizeObjectProperties(const PageObjects& page, const PropertyContext& c
             merge(result.imagePpiX, ppiX, numberEqual);
             merge(result.imagePpiY, ppiY, numberEqual);
             merge(result.imageColorspace, cs, std::equal_to<std::string>{});
+            merge(result.imageWidthPx, pxW, std::equal_to<int>{});
+            merge(result.imageHeightPx, pxH, std::equal_to<int>{});
+            merge(result.imageBitsPerComponent, bits, std::equal_to<int>{});
         }
         first = false;
     }

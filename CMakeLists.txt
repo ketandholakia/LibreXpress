@@ -371,8 +371,6 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/ZoomControl.cpp
         app/ui/widgets/HoverInfoCard.h
         app/ui/widgets/HoverInfoCard.cpp
-        app/ui/widgets/ObjectPropertiesBar.h
-        app/ui/widgets/ObjectPropertiesBar.cpp
         app/ui/widgets/StatusInfoBar.h
         app/ui/widgets/StatusInfoBar.cpp
         app/ui/workspace/WorkspaceManager.h
@@ -389,6 +387,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/panels/SeparationsPanel.cpp
         app/ui/panels/ObjectsPanel.h
         app/ui/panels/ObjectsPanel.cpp
+        app/ui/panels/ObjectPropertiesPanel.h
+        app/ui/panels/ObjectPropertiesPanel.cpp
         app/ui/panels/PreflightPanel.h
         app/ui/panels/PreflightPanel.cpp
         app/ui/panels/FixupsPanel.h
@@ -447,17 +447,6 @@ if(PDFFIX_BUILD_APP)
         target_link_libraries(ui_smoke_test PRIVATE librexpress_app)
         target_compile_definitions(ui_smoke_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME ui_smoke_test COMMAND ui_smoke_test)
-        qt_add_executable(oe1_toolbar_test app/tests/oe1_toolbar_test.cpp)
-        target_link_libraries(oe1_toolbar_test PRIVATE librexpress_app)
-        target_compile_definitions(oe1_toolbar_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
-        add_test(NAME oe1_toolbar_test COMMAND oe1_toolbar_test)
-        set_tests_properties(oe1_toolbar_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-        if(WIN32 AND PDFFIX_WINDEPLOYQT)
-            add_custom_command(TARGET oe1_toolbar_test POST_BUILD
-                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:oe1_toolbar_test>"
-                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:oe1_toolbar_test>/platforms"
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:oe1_toolbar_test>/platforms/qoffscreen.dll")
-        endif()
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET ui_smoke_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"

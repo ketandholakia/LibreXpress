@@ -95,6 +95,7 @@ void WorkspaceManager::applyPreset(WorkspacePreset preset) {
     QDockWidget* preflight = dock(QStringLiteral("dockPreflight"));
     QDockWidget* fixups = dock(QStringLiteral("dockFixups"));
     QDockWidget* images = dock(QStringLiteral("dockImages"));  // Phase 7.6: optional fifth dock
+    QDockWidget* properties = dock(QStringLiteral("dockProperties"));  // OE-1A: optional sixth dock
     if (!seps || !objects || !preflight || !fixups) return;
 
     // Participants per preset; every other dock stays hidden.
@@ -107,8 +108,11 @@ void WorkspaceManager::applyPreset(WorkspacePreset preset) {
             break;
         case WorkspacePreset::Inspect:
             left = {seps};
-            right = images ? (QList<QDockWidget*>{objects, images, preflight})
-                           : (QList<QDockWidget*>{objects, preflight});
+            // Properties is tabified with Objects (Objects stays the active tab).
+            right = {objects};
+            if (properties) right.append(properties);
+            if (images) right.append(images);
+            right.append(preflight);
             break;
         case WorkspacePreset::Fixups:
             left = {seps};

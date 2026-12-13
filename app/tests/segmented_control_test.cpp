@@ -218,7 +218,7 @@ void testStateV2BackwardCompatibility() {
     CHECK(bar != nullptr);
     if (bar) CHECK(win.toolBarArea(bar) == Qt::TopToolBarArea);
     if (auto* wm = win.workspaceManager()) {
-        CHECK(wm->docks().size() == 5);
+        CHECK(wm->docks().size() == 6);
         bool anyVisible = false;
         for (QDockWidget* d : wm->docks()) {
             anyVisible = anyVisible || (d && d->isVisible());

@@ -5,12 +5,12 @@
 #include "ui/dialogs/KeyboardShortcutsDialog.h"
 #include "ui/icons/IconProvider.h"
 #include "ui/panels/ObjectsPanel.h"
+#include "ui/panels/ObjectPropertiesPanel.h"
 #include "ui/panels/OverlaysSection.h"
 #include "ui/panels/PreflightPanel.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
-#include "ui/widgets/ObjectPropertiesBar.h"
 #include "ui/widgets/EmptyState.h"
 #include "ui/widgets/HoverInfoCard.h"
 #include "ui/widgets/InkRowDelegate.h"
@@ -232,8 +232,6 @@ void MainWindow::buildUi() {
     auto* canvasLayout = new QVBoxLayout(canvasHost);
     canvasLayout->setContentsMargins(0, 0, 0, 0);
     canvasLayout->setSpacing(0);
-    propertiesBar_ = new librexpress::ui::ObjectPropertiesBar(canvasHost);
-    canvasLayout->addWidget(propertiesBar_);
     view_ = new PageView(canvasHost);
     view_->setObjectName(QStringLiteral("pageView"));
     view_->setCanvasBackground(librexpress::ui::ThemeManager::instance().resolvedCanvasColor());
@@ -738,12 +736,8 @@ void MainWindow::buildUi() {
     });
 
     workspaceMenu->addSeparator();
-    QMenu* panelsMenu = workspaceMenu->addMenu(tr("&Panels"));
-    panelsMenu->setObjectName(QStringLiteral("panelsMenu"));
-    if (panelSeparationsAction_) panelsMenu->addAction(panelSeparationsAction_);
-    if (panelObjectsAction_) panelsMenu->addAction(panelObjectsAction_);
-    if (panelPreflightAction_) panelsMenu->addAction(panelPreflightAction_);
-    if (panelFixupsAction_) panelsMenu->addAction(panelFixupsAction_);
+    panelsMenu_ = workspaceMenu->addMenu(tr("&Panels"));
+    panelsMenu_->setObjectName(QStringLiteral("panelsMenu"));
     if (canvasFocusAction_) {
         viewMenu->addSeparator();
         viewMenu->addAction(canvasFocusAction_);
@@ -1159,6 +1153,27 @@ void MainWindow::buildUi() {
                     updateImageHighlight();
                 }
             });
+    // --- Properties dock (OE-1A: read-only selected-object inspector) -----
+    propertiesPanel_ = new librexpress::ui::ObjectPropertiesPanel(this);
+    QKeySequence propertiesShortcut(Qt::CTRL | Qt::SHIFT | Qt::Key_6);
+    makeToolDock(QStringLiteral("dockProperties"), tr("Properties"), propertiesPanel_,
+                 acts::kPanelsProperties, tr("Show or hide the read-only Properties panel"),
+                 QKeySequence::UnknownKey, propertiesShortcut, &panelPropertiesAction_);
+    if (auto* propertiesDock = workspaceManager_->dock(QStringLiteral("dockProperties"))) {
+        // Available but hidden until the user opens it (or the Inspect preset tabifies it).
+        propertiesDock->hide();
+        connect(propertiesDock, &QDockWidget::visibilityChanged, this,
+                [this](bool visible) {
+                    if (visible) updateObjectProperties();
+                });
+    }
+    connect(propertiesPanel_, &librexpress::ui::ObjectPropertiesPanel::clearSelectionRequested,
+            this, &MainWindow::clearSelection);
+    if (panelsMenu_) {
+        for (QAction* action : panelToggleActions_) {
+            if (action) panelsMenu_->addAction(action);
+        }
+    }
     syncImagesThresholds();
     syncPanelActions();
 
@@ -1263,7 +1278,7 @@ void MainWindow::openPath(const QString& path) {
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
     // loadDocument closes the previous engine before attempting the new file.
     // A failed open must not leave properties from that now-stale scan visible.
-    if (propertiesBar_) propertiesBar_->clear();
+    if (propertiesPanel_) propertiesPanel_->clear();
     propertyContext_ = {};
 
     std::string error;
@@ -1306,7 +1321,7 @@ void MainWindow::openPath(const QString& path) {
     selected_.clear();
     primary_ = -1;
     propertyContext_ = {};
-    if (propertiesBar_) propertiesBar_->clear();
+    if (propertiesPanel_) propertiesPanel_->clear();
     colorTable_.clear();
     if (objectsPanel_) {
         objectsPanel_->clear();
@@ -1346,7 +1361,7 @@ void MainWindow::renderCurrentPage() {
     }
 
     busy_ = true;
-    if (propertiesBar_) propertiesBar_->clear(); // no old scan data during async render
+    if (propertiesPanel_) propertiesPanel_->clear(); // no old scan data during async render
     pendingRender_ = false;
     showStatusMessage(tr("Rendering page %1...").arg(pageIndex_ + 1));
     setCursor(Qt::BusyCursor);
@@ -3063,17 +3078,17 @@ void MainWindow::updateSelectionUi() {
 }
 
 void MainWindow::updateObjectProperties() {
-    if (!propertiesBar_) return;
+    if (!propertiesPanel_) return;
     pdffix::PropertyContext current{
         inventoryGeneration_.current(), previewRevision_, scannerRevision_,
         static_cast<int>(activeDocumentVersion()), pageIndex_};
     pdffix::PropertySelection selection{propertyContext_, selected_};
     pdffix::ObjectPropertySummary summary;
     if (!havePage_ || busy_ || !pdffix::summarizeObjectProperties(objects_, current, selection, &summary)) {
-        propertiesBar_->clear();
+        propertiesPanel_->clear();
         return;
     }
-    propertiesBar_->setSummary(summary, cmykDisplay_.get());
+    propertiesPanel_->setSummary(summary, cmykDisplay_.get());
 }
 
 // ---------------------------------------------------------------------------
@@ -3727,7 +3742,7 @@ void MainWindow::setPreviewView(bool after) {
     }
     updateViewTitle();
     if (changed) {
-        if (propertiesBar_) propertiesBar_->clear();
+        if (propertiesPanel_) propertiesPanel_->clear();
         activeImageLocator_ = pdffix::PlacementLocator{};
         pendingImageLocator_ = pdffix::PlacementLocator{};
         pendingImageZoom_ = false;
@@ -3949,7 +3964,7 @@ void MainWindow::finishPreviewSwap() {
         if (wasShowing) {
             // Same view, new content: force a re-render from the fresh document and rescan preview inventory.
             inventoryGeneration_.bump();
-            if (propertiesBar_) propertiesBar_->clear();
+            if (propertiesPanel_) propertiesPanel_->clear();
             activeImageLocator_ = pdffix::PlacementLocator{};
             pendingImageLocator_ = pdffix::PlacementLocator{};
             pendingImageZoom_ = false;
@@ -4141,6 +4156,10 @@ void MainWindow::syncPanelActions() {
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockPreflight")) : nullptr);
     sync(panelFixupsAction_,
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockFixups")) : nullptr);
+    sync(panelImagesAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockImages")) : nullptr);
+    sync(panelPropertiesAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockProperties")) : nullptr);
 }
 
 void MainWindow::chooseCustomCanvasColor() {

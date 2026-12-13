@@ -44,6 +44,7 @@ struct ObjectPropertySummary {
     Property<std::string> blendMode;
     Property<float> imagePpiX, imagePpiY;
     Property<std::string> imageColorspace;
+    Property<int> imageWidthPx, imageHeightPx, imageBitsPerComponent;
 };
 
 // Returns false for empty, truncated, duplicate/invalid IDs or mismatched
