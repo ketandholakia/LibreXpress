@@ -43,6 +43,7 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSpinBox>
+#include <QTabBar>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -166,6 +167,7 @@ struct ViewSnapshot {
     bool propertiesVisible = false;
     bool propertiesTabActive = false;
     bool objectsVisible = false;
+    QStringList activeTabs;
 };
 
 ViewSnapshot snapshot(MainWindow& window, QDockWidget* properties, QDockWidget* objects) {
@@ -177,6 +179,10 @@ ViewSnapshot snapshot(MainWindow& window, QDockWidget* properties, QDockWidget* 
     s.propertiesVisible = properties && properties->isVisible();
     s.propertiesTabActive = properties && !properties->isHidden();
     s.objectsVisible = objects && objects->isVisible();
+    for (auto* tabs : window.findChildren<QTabBar*>()) {
+        if (tabs->isVisible())
+            s.activeTabs << tabs->tabText(tabs->currentIndex());
+    }
     return s;
 }
 
@@ -238,6 +244,8 @@ void checkSelectionPreservesCanvas(MainWindow& window, QDockWidget* properties, 
               qPrintable(context + QStringLiteral(" changed Properties dock activation")));
     CHECK_MSG(before.objectsVisible == after.objectsVisible,
               qPrintable(context + QStringLiteral(" changed sidebar activation")));
+    CHECK_MSG(before.activeTabs == after.activeTabs,
+              qPrintable(context + QStringLiteral(" changed active dock tab")));
 }
 
 std::vector<int> idsOfKind(const MainWindow& window, pdffix::ObjKind kind, int limit = 1) {
@@ -283,6 +291,34 @@ void runSelectionSequence(MainWindow& window, QDockWidget* properties, QDockWidg
                                   context + QStringLiteral(" repeat 1"));
     checkSelectionPreservesCanvas(window, properties, objects, anchor,
                                   context + QStringLiteral(" repeat 2"));
+}
+
+void runFullSelectionMatrix(MainWindow& window, QDockWidget* properties, QDockWidget* objects,
+                            const std::vector<int>& anchor, const std::vector<int>& other,
+                            const QString& kind) {
+    auto* view = window.pageViewForTest();
+    for (int state = 0; state < 3; ++state) {
+        window.workspaceManager()->applyPreset(state == 2 ? WorkspacePreset::Inspect
+                                                         : WorkspacePreset::Default);
+        if (state == 1) {
+            properties->show();
+            properties->raise();
+        }
+        if (state == 2) objects->raise();
+        settle(200);
+        const QString stateName = state == 0 ? QStringLiteral("hidden")
+                                  : state == 1 ? QStringLiteral("visible")
+                                               : QStringLiteral("tabified-inactive");
+        for (int mode = 0; mode < 3; ++mode) {
+            if (mode == 0) view->fitToWindow();
+            if (mode == 1) view->fitToWidth();
+            if (mode == 2) view->setZoom(1.8);
+            settle(120);
+            runSelectionSequence(window, properties, objects, anchor, other,
+                                 kind + QLatin1Char(' ') + stateName +
+                                     QStringLiteral(" mode %1").arg(mode));
+        }
+    }
 }
 
 }  // namespace
@@ -544,6 +580,10 @@ int main(int argc, char** argv) {
     settle(40);
     const std::vector<int> pathIds = idsOfKind(window, pdffix::ObjKind::Path, 3);
     CHECK(pathIds.size() >= 2);
+    runFullSelectionMatrix(window, propertiesDock, objectsDock, {pathIds.front()},
+                           {pathIds.at(1)}, QStringLiteral("vector"));
+    window.workspaceManager()->applyPreset(WorkspacePreset::Default);
+    settle(200);
     window.selectObjectIdsForTest(pathIds);
     settle(40);
     const QString hoverBefore = panel->summaryText();
@@ -661,6 +701,10 @@ int main(int argc, char** argv) {
                          QStringLiteral("image"));
     CHECK(panel->hasSelection());
     CHECK(panel->summaryText().contains(QStringLiteral("Image")));
+    runFullSelectionMatrix(window, propertiesDock, objectsDock, {imageIds.front()},
+                           imageIds.size() > 1 ? std::vector<int>{imageIds.at(1)}
+                                               : std::vector<int>{},
+                           QStringLiteral("image"));
 
     auto* pageSpin = window.findChild<QSpinBox*>(QStringLiteral("pageSpin"));
     CHECK(pageSpin && pageSpin->maximum() > 1);
@@ -693,6 +737,11 @@ int main(int argc, char** argv) {
                          QStringLiteral("text"));
     CHECK(panel->hasSelection());
     CHECK(panel->summaryText().contains(QStringLiteral("Text")));
+    runFullSelectionMatrix(window, propertiesDock, objectsDock, textIds, textOther,
+                           QStringLiteral("text"));
+    propertiesDock->show();
+    propertiesDock->raise();
+    settle(120);
 
     // --- stale async / failed open: never shows the old selection -----------
     {
