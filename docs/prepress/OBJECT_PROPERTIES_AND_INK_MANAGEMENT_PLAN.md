@@ -1,6 +1,7 @@
 # Object Properties & Ink Management — gated development plan
 
-**Planning only, not implementation authorization.** Research closure:
+**Planning record; OE-1 implementation authorized separately, OE-2–OE-6
+not authorized.** Research closure:
 `OBJECT_EDITING_RESEARCH_CLOSURE.md`. Selection is an observation, not an
 editable PDF operator. Existing colour replacement operates by **colour
 value** in a page or document, never by selected object. The six OE gates
@@ -58,7 +59,7 @@ unless independently explained and approved.
 
 | Milestone | Deliverable and acceptance gate | Current decision |
 |---|---|---|
-| **OE-1 — persistent properties** | Read-only toolbar: count/type, X/Y/W/H + unit, fill/stroke swatches, width, fill OP, stroke OP, shared OPM, opacity, blend mode where known, image effective PPI X/Y and colour space. Single/multi/mixed/missing/unknown/stale and resize/DPI/keyboard/Alt-hover test matrix. Do not show scanner's combined OP bool as channel-specific. | **GO to design/review only**; implementation awaits approval. |
+| **OE-1 — persistent properties** | Read-only toolbar: count/type, X/Y/W/H + unit, fill/stroke swatches, width, fill OP, stroke OP, shared OPM, opacity, blend mode where known, image effective PPI X/Y and colour space. Single/multi/mixed/missing/unknown/stale and resize/DPI/keyboard/Alt-hover test matrix. Do not show scanner's combined OP bool as channel-specific. | **Implementation authorized separately; pending owner acceptance** (`OE1_OBJECT_PROPERTIES_REPORT.md`). |
 | **OE-2 — ink component inspector** | Read-only Fill/Stroke tabs with exact original colour-space/component rows, document ink names, process/spot/technical inks, zero vs absent, TAC for original DeviceCMYK only, effective overprint/OPM only if independently supported, ICC soft-proof swatch. Mixed/unknown/unsupported states tested. | **GO to design/review only**; effective state extraction requires separate read-only validation. |
 | **OE-3 — Replace Colour redesign** | Adapt existing CMYK `SetCmyk` and narrowly verified `ConvertToCmyk` options only; scope and tolerance explicit; show prominent **not selected-object** warning. Both only until engine proves role filtering. Counts labelled “colour settings rewritten” after an actual preview; affected-object count only after separate scanner↔filter verification. Spot-preserving tint replacements require separate independent source/resource/plate gate; do **not** offer as currently implemented. | **Conditional GO for UI design**, **NO-GO for new replacement capabilities**. |
 | **OE-4 — separation-aware preview** | Extend existing Before/After temporary-file flow with composite/process/spot plane diffs, verified counts, expected ink changes, unsupported warnings, untouched original and new-file-only Save As; shared Forms and cross-page scope regression. Never silently flatten spots. | **Conditional GO for design**, implementation requires plate/transaction gate. |
@@ -98,4 +99,4 @@ DPI and narrow-window wrapping. Never regenerate approved goldens to
 hide differences; no phase 8.5 or unrelated worktree changes.
 
 See `INK_COLOUR_EDITOR_UI_SPEC.md` for concrete Light/Dark wireframes and
-interaction details. **Stop for owner approval before implementing OE-1.**
+interaction details. **Stop after OE-1 for owner acceptance; do not begin OE-2.**

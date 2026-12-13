@@ -60,3 +60,8 @@ Practical replacement roadmap:
 `OBJECT_PROPERTIES_AND_INK_MANAGEMENT_PLAN.md`; visual interaction spec:
 `INK_COLOUR_EDITOR_UI_SPEC.md`. This closure is a planning record, not
 permission to ship or change product behavior.
+
+**OE-1 follow-up (separate track):** read-only properties toolbar implementation
+is recorded in `OE1_OBJECT_PROPERTIES_REPORT.md` for owner acceptance.
+It observes scanner paint properties, not editable source operators.
+The selected-object rewriting NO-GO and the M1C/M2–M6 stop remain in force.
