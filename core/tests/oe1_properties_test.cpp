@@ -48,12 +48,26 @@ int main() {
     auto& image = page.objects.back();
     image.kind = ObjKind::Image; image.imagePpiX = 187; image.imagePpiY = 92;
     image.imageColorspace = "DeviceCMYK";
+    image.imageWidthPx = 640; image.imageHeightPx = 480; image.imageBitsPerComponent = 8;
     sel.ids = {4};
     assert(summarizeObjectProperties(page,ctx,sel,&s));
     assert(s.imagePpiX.state == PropertyState::Known && s.imagePpiY.value == 92);
+    assert(s.imageWidthPx.state == PropertyState::Known && s.imageWidthPx.value == 640);
+    assert(s.imageHeightPx.state == PropertyState::Known && s.imageHeightPx.value == 480);
+    assert(s.imageBitsPerComponent.state == PropertyState::Known &&
+           s.imageBitsPerComponent.value == 8);
     assert(s.fill.state == PropertyState::NotApplicable && s.blendMode.state == PropertyState::Unknown);
-    PageObject shade; shade.id = 5; shade.kind = ObjKind::Shading;
-    page.objects.push_back(shade); sel.ids = {5};
+    PageObject noPixels = image;
+    noPixels.id = 5; noPixels.imageWidthPx = 0; noPixels.imageHeightPx = 0;
+    noPixels.imageBitsPerComponent = 0;
+    page.objects.push_back(noPixels); sel.ids = {5};
+    assert(summarizeObjectProperties(page,ctx,sel,&s));
+    assert(s.imagePpiX.state == PropertyState::Known);
+    assert(s.imageWidthPx.state == PropertyState::Unknown &&
+           s.imageHeightPx.state == PropertyState::Unknown &&
+           s.imageBitsPerComponent.state == PropertyState::Unknown);
+    PageObject shade; shade.id = 6; shade.kind = ObjKind::Shading;
+    page.objects.push_back(shade); sel.ids = {6};
     assert(summarizeObjectProperties(page,ctx,sel,&s));
     assert(s.fill.state == PropertyState::Unknown && s.fillOverprint.state == PropertyState::Unknown);
     sel.ids = {0,2};

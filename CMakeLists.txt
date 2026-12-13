@@ -447,6 +447,17 @@ if(PDFFIX_BUILD_APP)
         target_link_libraries(ui_smoke_test PRIVATE librexpress_app)
         target_compile_definitions(ui_smoke_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME ui_smoke_test COMMAND ui_smoke_test)
+        qt_add_executable(oe1a_properties_panel_test app/tests/oe1a_properties_panel_test.cpp)
+        target_link_libraries(oe1a_properties_panel_test PRIVATE librexpress_app)
+        target_compile_definitions(oe1a_properties_panel_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME oe1a_properties_panel_test COMMAND oe1a_properties_panel_test)
+        set_tests_properties(oe1a_properties_panel_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET oe1a_properties_panel_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:oe1a_properties_panel_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:oe1a_properties_panel_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:oe1a_properties_panel_test>/platforms/qoffscreen.dll")
+        endif()
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET ui_smoke_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"
