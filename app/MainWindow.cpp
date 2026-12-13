@@ -1361,6 +1361,7 @@ void MainWindow::renderCurrentPage() {
     }
 
     busy_ = true;
+    objectScanBusy_ = true;
     if (propertiesPanel_) propertiesPanel_->clear(); // no old scan data during async render
     pendingRender_ = false;
     showStatusMessage(tr("Rendering page %1...").arg(pageIndex_ + 1));
@@ -1401,6 +1402,7 @@ void MainWindow::renderCurrentPage() {
 
 void MainWindow::onRenderFinished() {
     busy_ = false;
+    objectScanBusy_ = false;
     unsetCursor();
     clearStatusMessage();
 
@@ -3084,7 +3086,8 @@ void MainWindow::updateObjectProperties() {
         static_cast<int>(activeDocumentVersion()), pageIndex_};
     pdffix::PropertySelection selection{propertyContext_, selected_};
     pdffix::ObjectPropertySummary summary;
-    if (!havePage_ || busy_ || !pdffix::summarizeObjectProperties(objects_, current, selection, &summary)) {
+    if (!havePage_ || objectScanBusy_ ||
+        !pdffix::summarizeObjectProperties(objects_, current, selection, &summary)) {
         propertiesPanel_->clear();
         return;
     }

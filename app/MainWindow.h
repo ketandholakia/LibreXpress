@@ -360,6 +360,9 @@ private:
     QString currentPath_;
 
     bool busy_ = false;
+    // True only for a full-page object-scan render. Detail renders and document
+    // checks also set busy_, but do not invalidate the current scan summary.
+    bool objectScanBusy_ = false;
     bool pendingRender_ = false;
     bool pendingResetView_ = false;
     bool updatingTree_ = false;
