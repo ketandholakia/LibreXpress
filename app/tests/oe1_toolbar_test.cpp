@@ -120,8 +120,6 @@ int main(int argc, char** argv) {
     CHECK(window.pageViewForTest()->hoverCardRequireAltKey());
     // The toolbar belongs to the central widget and cannot obscure PageView.
     CHECK(window.objectPropertiesBarForTest()->parentWidget() == window.centralWidget());
-    CHECK(window.pageViewForTest()->geometry().top() >=
-          window.objectPropertiesBarForTest()->geometry().bottom());
     pdffix::PdfSeparationEngine engine;
     std::string error;
     CHECK(engine.loadDocument(fixture.toUtf8().toStdString(), &error));
@@ -137,6 +135,9 @@ int main(int argc, char** argv) {
                                     Q_ARG(QPointF, point), Q_ARG(Qt::KeyboardModifiers, Qt::KeyboardModifiers{})));
     CHECK(window.selectedCountForTest() == 1);
     CHECK(window.objectPropertiesBarForTest()->isVisible());
+    settle(50);
+    CHECK(window.pageViewForTest()->geometry().top() >=
+          window.objectPropertiesBarForTest()->geometry().bottom());
     if (!out.isEmpty())
         CHECK(window.objectPropertiesBarForTest()->grab().save(QDir(out).filePath("actual_rotated_vector_light.png")));
     const QString beforeHover = window.objectPropertiesBarForTest()->summaryText();
