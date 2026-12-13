@@ -118,7 +118,9 @@ int main(int argc,char** argv) {
     render({color(ObservedSpaceClass::Unsupported,{.5f})});
     grab("unsupported");
     render({color(ObservedSpaceClass::Separation,{1},{std::string(240,'W')+" exact full ink name"})});
-    CHECK(rows->topLevelItem(0)->toolTip(0).contains(QString::fromStdString(std::string(240,'W'))));
+    const QString longName=QString::fromStdString(std::string(240,'W')+" exact full ink name");
+    const auto longRows=rows->findItems(longName,Qt::MatchExactly,0);
+    CHECK(longRows.size()==1 && longRows.front()->toolTip(0).contains(longName));
     for(auto mode:{ThemeMode::Light,ThemeMode::Dark,ThemeMode::System}) {
         ThemeManager::instance().setThemeMode(mode,false);settle();
         render({combined});

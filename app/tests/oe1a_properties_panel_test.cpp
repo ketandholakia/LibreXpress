@@ -259,6 +259,7 @@ std::vector<int> idsOfKind(const MainWindow& window, pdffix::ObjKind kind, int l
 }
 
 bool openAndWait(MainWindow& window, const QString& path, int timeoutMs = 30000) {
+    CHECK(waitFor([&] { return !window.engineBusyForTest(); }, timeoutMs));
     window.openPath(path);
     return waitFor(
         [&] {
@@ -773,6 +774,7 @@ int main(int argc, char** argv) {
 
     // --- stale async / failed open: never shows the old selection -----------
     {
+        CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
         // A failed open returns through a modal warning; close it from the timer.
         QTimer::singleShot(40, [] {
             for (QWidget* w : QApplication::topLevelWidgets()) {
@@ -830,6 +832,9 @@ int main(int argc, char** argv) {
 
     // --- floating layout persistence and Focus snapshot restore ------------
     {
+        CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
+        window.selectObjectIdsForTest(idsOfKind(window, pdffix::ObjKind::Path));
+        CHECK(panel->hasSelection());
         window.workspaceManager()->applyPreset(WorkspacePreset::Default);
         settle(120);
         propertiesDock->setFloating(true);
@@ -838,6 +843,7 @@ int main(int argc, char** argv) {
         settle(100);
         CHECK(propertiesDock->isFloating());
         saveWidget(&window, QStringLiteral("properties_floating.png"));
+        saveWidget(propertiesDock, QStringLiteral("properties_floating_dock.png"));
         CHECK(window.workspaceManager()->saveCurrentLayout());
 
         window.workspaceManager()->applyPreset(WorkspacePreset::Default);

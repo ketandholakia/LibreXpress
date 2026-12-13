@@ -114,7 +114,8 @@ Paint inspectPaint(const PageObject& o, ColorRole role) {
             r.state = r.value == 0 ? InkValueState::Zero : InkValueState::Known;
             r.presentCount = 1;
         }
-        if (c.space == ObservedSpaceClass::Unsupported || c.space == ObservedSpaceClass::Unknown) {
+        if (c.space == ObservedSpaceClass::Unsupported || c.space == ObservedSpaceClass::Unknown ||
+            c.space == ObservedSpaceClass::Pattern) {
             r.state = InkValueState::Unsupported;
             r.reason = "Native colour-space semantics could not be qualified.";
             allValid = false;
@@ -135,6 +136,8 @@ Paint inspectPaint(const PageObject& o, ColorRole role) {
     if (c.space == ObservedSpaceClass::DeviceN && process.size() != 4)
         c.explanation += " Incomplete process mapping: no complete CMYK sum.";
     if (special) c.explanation += " All/None are special PDF colourants, not ordinary spot inks.";
+    if (c.space == ObservedSpaceClass::Pattern)
+        c.explanation = "Unsupported uniform pattern tint; native callback values cannot qualify a source pattern.";
     return p;
 }
 using Key = std::tuple<uint64_t, int, std::string>;
@@ -217,6 +220,8 @@ InkChannelInspection aggregate(const std::vector<Paint>& paints,
         InkComponent r;
         r.name = e.name; r.processIndex = e.processIndex;
         r.kind = e.processIndex >= 0 ? InkComponentKind::Process : InkComponentKind::Named;
+        if (e.name == "All") r.kind = InkComponentKind::SpecialAll;
+        if (e.name == "None") r.kind = InkComponentKind::SpecialNone;
         r.inInventory = true;
         r.state = InkValueState::Absent;
         if (std::all_of(paints.begin(), paints.end(), [](const Paint& p) { return p.notApplicable; }))

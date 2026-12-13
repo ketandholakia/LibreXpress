@@ -99,6 +99,7 @@ public:
     librexpress::ui::ImagesPanel* imagesPanelForTest() const { return imagesPanel_; }
     ImageInventoryController* imageInventoryControllerForTest() const { return imageInventoryController_; }
     int currentPageIndexForTest() const { return pageIndex_; }
+    bool engineBusyForTest() const { return busy_; }
     const pdffix::PlacementLocator& activeImageLocatorForTest() const { return activeImageLocator_; }
     void setPreviewViewForTest(bool after) { setPreviewView(after); }
 

@@ -10,6 +10,7 @@ from pathlib import Path
 import statistics
 import subprocess
 import sys
+import threading
 import time
 
 
@@ -27,7 +28,7 @@ def peak_working_set(process):
     query = ctypes.WinDLL("psapi").GetProcessMemoryInfo
     query.argtypes = [ctypes.c_void_p, ctypes.POINTER(Counters), ctypes.c_ulong]
     query.restype = ctypes.c_int
-    if query(int(process._handle), ctypes.byref(counters), counters.cb):
+    if query(int(process._handle), ctypes.byref(counters), counters.cb) and counters.peak:
         return counters.peak
     return None
 
@@ -36,11 +37,28 @@ def run(executable):
     start = time.perf_counter()
     p = subprocess.Popen([executable], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          cwd=str(Path(executable).parent))
+    peaks = []
+    stop = threading.Event()
+
+    def sample_memory():
+        while not stop.is_set():
+            value = peak_working_set(p)
+            if value:
+                peaks.append(value)
+            stop.wait(0.02)
+
+    sampler = threading.Thread(target=sample_memory)
+    sampler.start()
     stdout, stderr = p.communicate()
+    stop.set()
+    sampler.join()
     elapsed = (time.perf_counter() - start) * 1000
     if p.returncode:
         raise RuntimeError(f"{executable}: {p.returncode}\n{stdout.decode(errors='replace')}\n{stderr.decode(errors='replace')}")
-    return {"wall_ms": elapsed, "peak_working_set_bytes": peak_working_set(p),
+    last_peak = peak_working_set(p)
+    if last_peak:
+        peaks.append(last_peak)
+    return {"wall_ms": elapsed, "peak_working_set_bytes": max(peaks) if peaks else None,
             "output_tail": stdout.decode(errors="replace").splitlines()[-3:]}
 
 
