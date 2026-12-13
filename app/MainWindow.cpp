@@ -1261,6 +1261,10 @@ void MainWindow::openPath(const QString& path) {
     }
 
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
+    // loadDocument closes the previous engine before attempting the new file.
+    // A failed open must not leave properties from that now-stale scan visible.
+    if (propertiesBar_) propertiesBar_->clear();
+    propertyContext_ = {};
 
     std::string error;
     // MuPDF takes UTF-8 paths; on Windows its fz_open_document converts them to wide chars.
