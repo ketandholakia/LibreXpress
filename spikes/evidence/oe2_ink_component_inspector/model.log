@@ -1,0 +1,2 @@
+ink_component_model_test: passed; 10000 single summaries 52.81 ms (synthetic only)
+100 summaries of 1000 equal synthetic observations: 239.56 ms; 32 bytes ObjColor handle overhead per object

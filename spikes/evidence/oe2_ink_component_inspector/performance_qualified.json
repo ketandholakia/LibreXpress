@@ -1,0 +1,103 @@
+{
+  "metric": "whole scanner-equivalence regression workload, not scanner-only CPU",
+  "baseline_executable": "C:\\Users\\Ketan\\AppData\\Local\\Temp\\opencode\\oe1a_fresh_build\\scanner_equivalence_test.exe",
+  "current_executable": "D:\\ketan\\github\\pdffix_objectedit_deps\\oe1\\scanner_equivalence_test.exe",
+  "baseline": [
+    {
+      "wall_ms": 1439.1774000250734,
+      "peak_working_set_bytes": 13512704,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1412.293400033377,
+      "peak_working_set_bytes": 13230080,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1399.1962000145577,
+      "peak_working_set_bytes": 13307904,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1412.6373999752104,
+      "peak_working_set_bytes": 13815808,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1397.7007999783382,
+      "peak_working_set_bytes": 12992512,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    }
+  ],
+  "current": [
+    {
+      "wall_ms": 1450.7955000153743,
+      "peak_working_set_bytes": 13520896,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1387.189999979455,
+      "peak_working_set_bytes": 13549568,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1383.960200008005,
+      "peak_working_set_bytes": 14671872,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1396.9580000266433,
+      "peak_working_set_bytes": 13586432,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    },
+    {
+      "wall_ms": 1386.9220999768004,
+      "peak_working_set_bytes": 13529088,
+      "output_tail": [
+        "-- phase7_5_shear.pdf (Phase 7.5 fixture, outside the 63-file baseline): 1 page x 3 image modes identical to the plain scan, 432 hit probes",
+        "-- phase7_metadata.pdf (Phase 7.3 fixture, outside the 63-file baseline): 58 pages x 3 image modes identical to the plain scan, 25056 hit probes",
+        "10634 checks, 0 failures"
+      ]
+    }
+  ],
+  "baseline_median_wall_ms": 1412.293400033377,
+  "baseline_median_peak_working_set_bytes": 13307904,
+  "current_median_wall_ms": 1387.189999979455,
+  "current_median_peak_working_set_bytes": 13549568
+}

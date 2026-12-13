@@ -1,6 +1,8 @@
 # Ink Colour Editor — Qt6 interaction and wireframe spec
 
-**Design only.** `OBJECT_PROPERTIES_AND_INK_MANAGEMENT_PLAN.md` owns
+**OE-1/OE-1A and read-only OE-2 are implemented on the dedicated track;
+remaining editor wireframes are design only.**
+`OBJECT_PROPERTIES_AND_INK_MANAGEMENT_PLAN.md` owns
 capability gates. In particular the proposed colour replacement is
 **colour-value scoped**, not selected-object scoped. All OE-1/OE-2
 properties are read-only. The wireframe labels are semantic; `[swatch]`
@@ -104,6 +106,28 @@ Swatches are ICC display previews, not printing ink values. The reserved
 `inkInspectorSlot` is empty in OE-1A and is the OE-2 extension point.
 
 ## OE-2 — compact ink component inspector
+
+**OE-2 implementation contract (owner authorized after OE-1A visual
+acceptance):** use the existing Properties scroll area and collapsible
+Ink Components section, not a new dock or top bar. Fill/Stroke selects
+independent scanner observations. Show all available inks uses only the
+cached current-page rendered inventory and labels it as possibly partial,
+not document-wide. Tint rows are read-only. Exact full names and mapping
+identities remain accessible in tooltips when elided.
+
+The historical source-oriented wireframes below are qualified by
+`INK_COMPONENT_INSPECTION_SEMANTICS.md`: production metadata establishes
+**observed callback components**, not original PDF resource/operator
+identity. Process sum requires four valid unambiguous process components;
+spots/technical inks/alternates do not contribute. It is not final page
+TAC. Individual identification swatches and tint-dependent ICC paint
+preview are separately labelled. Unknown, Unsupported, Absent, Zero,
+Mixed and Mixed presence are not interchangeable. There are no per-ink
+OP checkboxes, editable tints, Apply or replacement actions.
+
+Implementation and automated qualification are recorded in
+`OE2_INK_COMPONENT_INSPECTOR_REPORT.md`. OE-2 owner visual acceptance is
+pending; this does not authorize OE-3.
 
 **Light:**
 

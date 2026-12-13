@@ -1,5 +1,9 @@
 # OE-1A — dockable Properties sidebar
 
+**Subsequent owner decision:** OE-1/OE-1A visually accepted at `e4d254a`;
+the owner separately authorized read-only OE-2. The pending-acceptance
+wording below is the original completion record, retained as history.
+
 **Owner visual acceptance pending.** This is the read-only relocation of
 OE-1, not authorization for OE-2 or selected-object rewriting.
 
