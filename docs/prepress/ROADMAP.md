@@ -11,6 +11,7 @@ Updated 2026-12-12 for the Phase 8.4 native TIFF export UI implementation.
 | 9 | Barcode inspection (was Phase 8) | Not started on this line; unfinished spike lives on branch `phase5-images-barcodes` |
 | 10 | ICC-aware display (was Phase 9) | Largely delivered by the hover/ICC integration; remaining scope to be reviewed |
 | 12 | PDF/X conformance rules (was Phase 11) | Not started |
+| Object Properties & Ink Management (OE-1–OE-6, separate gated track) | Read-only properties/ink inspection, existing colour-value replacement UX, separation-aware preview, optional general overprint feasibility | **Planning only; owner review required.** See `OBJECT_PROPERTIES_AND_INK_MANAGEMENT_PLAN.md` and `INK_COLOUR_EDITOR_UI_SPEC.md`. Selected-object PDF rewriting **DEFERRED / NO-GO** after M1/M1A/M1B; exact same-run source operator→scanner identity, `/Contents` state continuity, clipping/unsupported rejection and Form isolation remain unproven (`OBJECT_EDITING_RESEARCH_CLOSURE.md`). No M1C or M2–M6; reopen only on separate owner approval and stated proof gates. |
 
 `PHASE7_IMAGE_INSPECTION_PLAN.md` keeps its original wording (Phase 8 = barcodes, 9 = ICC display, 11 = PDF/X) as a
 historical record; this file supersedes it. The untracked `DEVELOPMENT_PLAN.md` in the `pdffix_desktop` worktree uses a
