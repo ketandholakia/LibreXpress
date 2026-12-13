@@ -446,6 +446,10 @@ void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOd
         o.fill = toObjColor(raw);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.fillOverprintKnown = true;
+        o.fillOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
         o.evenOdd = evenOdd != 0;
 
         Flattener f;
@@ -478,6 +482,10 @@ void cbStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path,
         o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.strokeOverprintKnown = true;
+        o.strokeOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
 
         Flattener f;
         f.polys = &o.polys;
@@ -525,6 +533,10 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
         o.fill = toObjColor(raw);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.fillOverprintKnown = true;
+        o.fillOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
         for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
             const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
@@ -554,6 +566,10 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
         o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.strokeOverprintKnown = true;
+        o.strokeOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
         for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
             const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
@@ -630,6 +646,8 @@ void cbFillImage(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm, 
             o.kind = ObjKind::Image;
             o.alpha = alpha;
             o.overprint = cp.op != 0;
+            o.opmKnown = cp.opm <= 1;
+            o.opm = cp.opm;
             fillImageInfo(ctx, img, ctm, &o);
             commit(st, std::move(o), bounds, false);
         } catch (...) {
@@ -654,6 +672,10 @@ void cbFillImageMask(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix c
             o.fill = toObjColor(raw);
             o.alpha = alpha;
             o.overprint = cp.op != 0;
+            o.fillOverprintKnown = true;
+            o.fillOverprint = cp.op != 0;
+            o.opmKnown = cp.opm <= 1;
+            o.opm = cp.opm;
             fillImageInfo(ctx, img, ctm, &o);
             commit(st, std::move(o), bounds, false);
         } catch (...) {

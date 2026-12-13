@@ -72,6 +72,14 @@ struct PageObject {
     float strokeWidthPt = 0.f;
     float alpha = 1.f;
     bool overprint = false;
+    // OE-1 observation metadata: the actual paint callback's effective channel
+    // params. Do not infer the other channel or a source operator identity.
+    bool fillOverprintKnown = false;
+    bool fillOverprint = false;
+    bool strokeOverprintKnown = false;
+    bool strokeOverprint = false;
+    bool opmKnown = false;
+    int opm = 0;
     float fontSizePt = 0.f;
     /** Text only: the font is a Type 3 font (glyph programs, not a simple/CID font). */
     bool type3Font = false;
