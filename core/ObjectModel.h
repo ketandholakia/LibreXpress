@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "PdfSeparationEngine.h"  // RgbF
+#include "ObservedColor.h"
 
 // MuPDF's own typedef names; forward-declared so this header needs no MuPDF include.
 struct fz_context;
@@ -44,6 +46,9 @@ struct ObjColor {
     /** sRGB-ish device RGB equivalent (0..1). */
     bool hasRgb = false;
     RgbF rgb;
+    // OE-2: owned immutable callback provenance; independent of legacy display/
+    // matching fields above. No borrowed interpreter pointers leave the scan.
+    std::shared_ptr<const ObservedColorSpace> observedSpace;
 };
 
 enum class ObjKind { Path, Text, Image, ImageMask, Shading };
@@ -101,6 +106,8 @@ struct PageObject {
     ColorSpaceKind imageColorSpaceKind = ColorSpaceKind::Other;
     bool imageIccBased = false;
     bool imageIndexed = false;
+    /** OE-2: callback inside a runtime tile container, not a uniform pattern tint. */
+    bool inPatternTile = false;
 };
 
 struct PageObjects {
