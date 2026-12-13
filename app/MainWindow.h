@@ -21,6 +21,7 @@
 #include "ColorReplace.h"
 #include "ImageInspection.h"
 #include "ObjectModel.h"
+#include "ObjectProperties.h"
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
@@ -65,6 +66,7 @@ class OverlaysSection;
 class SegmentedControl;
 class SeparationsPanel;
 class StatusInfoBar;
+class ObjectPropertiesBar;
 }  // namespace librexpress::ui
 
 class MainWindow : public QMainWindow {
@@ -86,6 +88,7 @@ public:
     int selectedCountForTest() const { return static_cast<int>(selected_.size()); }
     int findingsCountForTest() const { return static_cast<int>(findings_.size()); }
     PageView* pageViewForTest() const { return view_; }
+    librexpress::ui::ObjectPropertiesBar* objectPropertiesBarForTest() const { return propertiesBar_; }
     librexpress::ui::ImagesPanel* imagesPanelForTest() const { return imagesPanel_; }
     ImageInventoryController* imageInventoryControllerForTest() const { return imageInventoryController_; }
     int currentPageIndexForTest() const { return pageIndex_; }
@@ -150,6 +153,7 @@ private:
         bool ok = false;
         std::string error;
         int pageIndex = 0;
+        pdffix::PropertyContext propertyContext;
         pdffix::PageSeparation page;
         bool objectsOk = false;
         std::string objectsError;
@@ -211,6 +215,7 @@ private:
     void addConvertRuleFor(const pdffix::ObjColor& source);
     bool askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4]);
     void updateSelectionUi();
+    void updateObjectProperties();
     /** Updates the hover outline and "Under cursor" panel; returns the hit object index or -1. */
     int updateHoverObject(const QPointF& imagePos);
     static librexpress::ui::HoverCardContent hoverCardFor(const pdffix::PageObject& object);
@@ -336,6 +341,9 @@ private:
     QString activeProfilePath_;
     bool syncingProfileControls_ = false;
     std::vector<int> selected_;
+    librexpress::ui::ObjectPropertiesBar* propertiesBar_ = nullptr;
+    pdffix::PropertyContext propertyContext_;
+    std::uint64_t scannerRevision_ = 0;
     int primary_ = -1;  // object whose colours "select same ..." uses
     int pageIndex_ = 0;
     int pageCount_ = 0;

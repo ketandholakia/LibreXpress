@@ -111,6 +111,7 @@ add_library(pdffix_core STATIC
     core/PlateCompositor.cpp
     core/CmykDisplay.cpp
     core/ObjectModel.cpp
+    core/ObjectProperties.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
     core/PageGeometry.cpp
@@ -195,6 +196,10 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+    add_executable(oe1_properties_test core/tests/oe1_properties_test.cpp)
+    target_link_libraries(oe1_properties_test PRIVATE pdffix_core)
+    target_compile_definitions(oe1_properties_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME oe1_properties_test COMMAND oe1_properties_test)
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
     foreach(_t export_geometry_test export_planner_test export_job_test)
@@ -366,6 +371,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/ZoomControl.cpp
         app/ui/widgets/HoverInfoCard.h
         app/ui/widgets/HoverInfoCard.cpp
+        app/ui/widgets/ObjectPropertiesBar.h
+        app/ui/widgets/ObjectPropertiesBar.cpp
         app/ui/widgets/StatusInfoBar.h
         app/ui/widgets/StatusInfoBar.cpp
         app/ui/workspace/WorkspaceManager.h
@@ -440,6 +447,17 @@ if(PDFFIX_BUILD_APP)
         target_link_libraries(ui_smoke_test PRIVATE librexpress_app)
         target_compile_definitions(ui_smoke_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME ui_smoke_test COMMAND ui_smoke_test)
+        qt_add_executable(oe1_toolbar_test app/tests/oe1_toolbar_test.cpp)
+        target_link_libraries(oe1_toolbar_test PRIVATE librexpress_app)
+        target_compile_definitions(oe1_toolbar_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME oe1_toolbar_test COMMAND oe1_toolbar_test)
+        set_tests_properties(oe1_toolbar_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET oe1_toolbar_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:oe1_toolbar_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:oe1_toolbar_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:oe1_toolbar_test>/platforms/qoffscreen.dll")
+        endif()
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET ui_smoke_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"

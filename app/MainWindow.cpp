@@ -10,6 +10,7 @@
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/theme/OverlayColors.h"
 #include "ui/theme/ThemeManager.h"
+#include "ui/widgets/ObjectPropertiesBar.h"
 #include "ui/widgets/EmptyState.h"
 #include "ui/widgets/HoverInfoCard.h"
 #include "ui/widgets/InkRowDelegate.h"
@@ -226,10 +227,18 @@ MainWindow::~MainWindow() {
 }
 
 void MainWindow::buildUi() {
-    view_ = new PageView(this);
+    auto* canvasHost = new QWidget(this);
+    canvasHost->setObjectName(QStringLiteral("canvasHost"));
+    auto* canvasLayout = new QVBoxLayout(canvasHost);
+    canvasLayout->setContentsMargins(0, 0, 0, 0);
+    canvasLayout->setSpacing(0);
+    propertiesBar_ = new librexpress::ui::ObjectPropertiesBar(canvasHost);
+    canvasLayout->addWidget(propertiesBar_);
+    view_ = new PageView(canvasHost);
     view_->setObjectName(QStringLiteral("pageView"));
     view_->setCanvasBackground(librexpress::ui::ThemeManager::instance().resolvedCanvasColor());
-    setCentralWidget(view_);
+    canvasLayout->addWidget(view_, 1);
+    setCentralWidget(canvasHost);
 
     // --- centralized action registry -----------------------------------
     using librexpress::ui::ActionRegistry;
@@ -1292,6 +1301,8 @@ void MainWindow::openPath(const QString& path) {
     states_.clear();
     selected_.clear();
     primary_ = -1;
+    propertyContext_ = {};
+    if (propertiesBar_) propertiesBar_->clear();
     colorTable_.clear();
     if (objectsPanel_) {
         objectsPanel_->clear();
@@ -1331,18 +1342,23 @@ void MainWindow::renderCurrentPage() {
     }
 
     busy_ = true;
+    if (propertiesBar_) propertiesBar_->clear(); // no old scan data during async render
     pendingRender_ = false;
     showStatusMessage(tr("Rendering page %1...").arg(pageIndex_ + 1));
     setCursor(Qt::BusyCursor);
 
     const int pageIndex = pageIndex_;
+    pdffix::PropertyContext renderContext{
+        inventoryGeneration_.current(), previewRevision_, 0,
+        static_cast<int>(activeDocumentVersion()), pageIndex};
     const int width = resolutionCombo_->currentData().toInt();
     pdffix::PdfSeparationEngine* engine = activeEngine();
     const pdffix::ImageDetail detail = requiredImageDetail(activeProfile_);
 
-    watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width, detail]() {
+    watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width, detail, renderContext]() {
         RenderResult result;
         result.pageIndex = pageIndex;
+        result.propertyContext = renderContext;
         result.detail = detail;
         result.ok = engine->extractPage(pageIndex, width, &result.page, &result.error);
         if (result.ok) {
@@ -1376,6 +1392,12 @@ void MainWindow::onRenderFinished() {
         renderCurrentPage();
         return;
     }
+    const bool staleContext =
+        result.propertyContext.documentGeneration != inventoryGeneration_.current() ||
+        result.propertyContext.previewRevision != previewRevision_ ||
+        result.propertyContext.documentVersion != static_cast<int>(activeDocumentVersion()) ||
+        result.pageIndex != pageIndex_;
+    if (staleContext) { renderCurrentPage(); return; }
 
     if (!result.ok) {
         QMessageBox::warning(this, tr("Cannot render page"),
@@ -1384,13 +1406,18 @@ void MainWindow::onRenderFinished() {
     }
 
     // Keep the selection when only the raster width changed (same page, same object order).
-    const bool samePage = havePage_ && objects_.pageIndex == result.pageIndex && result.objectsOk;
+    const bool samePage = havePage_ && objects_.pageIndex == result.pageIndex && result.objectsOk &&
+        propertyContext_.documentGeneration == result.propertyContext.documentGeneration &&
+        propertyContext_.previewRevision == result.propertyContext.previewRevision &&
+        propertyContext_.documentVersion == result.propertyContext.documentVersion;
 
     page_ = std::move(result.page);
     havePage_ = true;
     rebuildChannelTree();
 
     objects_ = result.objectsOk ? std::move(result.objects) : pdffix::PageObjects{};
+    propertyContext_ = result.propertyContext;
+    propertyContext_.scannerRevision = ++scannerRevision_;
     if (result.objectsOk && result.detail != pdffix::ImageDetail::None) {
         pageImages_ = std::move(result.images);
         observationDetail_ = result.detail;
@@ -2959,6 +2986,7 @@ void MainWindow::updateSelectionUi() {
         rects.append(objectImageRect(objects_.objects[static_cast<size_t>(id)]));
     }
     view_->setSelectionRects(rects);
+    updateObjectProperties();
 
     if (selected_.empty()) {
         objectsPanel_->setSelectionSummary(0, QString());
@@ -3028,6 +3056,20 @@ void MainWindow::updateSelectionUi() {
             imagesPanel_->clearImageSelection();
         }
     }
+}
+
+void MainWindow::updateObjectProperties() {
+    if (!propertiesBar_) return;
+    pdffix::PropertyContext current{
+        inventoryGeneration_.current(), previewRevision_, scannerRevision_,
+        static_cast<int>(activeDocumentVersion()), pageIndex_};
+    pdffix::PropertySelection selection{propertyContext_, selected_};
+    pdffix::ObjectPropertySummary summary;
+    if (!havePage_ || busy_ || !pdffix::summarizeObjectProperties(objects_, current, selection, &summary)) {
+        propertiesBar_->clear();
+        return;
+    }
+    propertiesBar_->setSummary(summary, cmykDisplay_.get());
 }
 
 // ---------------------------------------------------------------------------
@@ -3681,6 +3723,7 @@ void MainWindow::setPreviewView(bool after) {
     }
     updateViewTitle();
     if (changed) {
+        if (propertiesBar_) propertiesBar_->clear();
         activeImageLocator_ = pdffix::PlacementLocator{};
         pendingImageLocator_ = pdffix::PlacementLocator{};
         pendingImageZoom_ = false;
@@ -3902,6 +3945,7 @@ void MainWindow::finishPreviewSwap() {
         if (wasShowing) {
             // Same view, new content: force a re-render from the fresh document and rescan preview inventory.
             inventoryGeneration_.bump();
+            if (propertiesBar_) propertiesBar_->clear();
             activeImageLocator_ = pdffix::PlacementLocator{};
             pendingImageLocator_ = pdffix::PlacementLocator{};
             pendingImageZoom_ = false;
@@ -3943,6 +3987,7 @@ void MainWindow::loadCmykDisplayProfile(const QString& path, bool report) {
     }
     cmykDisplay_ = std::move(transform);
     cmykProfilePath_ = path;
+    updateObjectProperties();
 }
 
 void MainWindow::updateCmykLabel() {
@@ -3968,6 +4013,7 @@ void MainWindow::chooseCmykProfile() {
     QSignalBlocker blocker(simpleCmykAction_);
     simpleCmykAction_->setChecked(false);
     updateCmykLabel();
+    updateObjectProperties();
     recomposite();
 }
 
@@ -3991,6 +4037,7 @@ void MainWindow::useSimpleCmykDisplay(bool simple) {
         }
     }
     updateCmykLabel();
+    updateObjectProperties();
     recomposite();
 }
 
