@@ -116,10 +116,13 @@ void InkComponentInspector::clear() {
     rows_->clear(); space_->setText(tr("Select an object to inspect observed ink components."));
     for(auto* l : {preview_,scope_,sum_,overprint_,explanation_}) l->clear();
     previewSwatch_->clear();
+    preview_->setToolTip(QString());
+    setAccessibleDescription(space_->text());
 }
 void InkComponentInspector::setInspection(const pdffix::InkSelectionInspection& selection,
                                           const pdffix::InkInspectionInventory& inventory,
                                           const pdffix::CmykDisplayTransform* display, double limit) {
+    if (selection.observationIds.empty()) { clear(); return; }
     selection_ = selection; inventory_ = inventory; display_ = display;
     profileLimit_ = limit; valid_ = !selection.observationIds.empty();
     // Hidden docks retain owned data but do not build large row widgets.
@@ -131,8 +134,11 @@ void InkComponentInspector::setShowAll(bool show) { all_->setChecked(show); }
 void InkComponentInspector::refresh() {
     if (!valid_ || !isVisible()) return;
     const auto& c = channel_->currentIndex() == 1 ? selection_.stroke : selection_.fill;
-    space_->setText(QString::fromStdString(c.mixedSpaces ? c.description :
-        std::string(pdffix::observedSpaceName(c.space)) + "\n" + c.description));
+    QString space = QString::fromLatin1(pdffix::observedSpaceName(c.space));
+    if (c.mixedSpaces) space = QString::fromStdString(c.description);
+    else if (!c.description.empty() && QString::fromStdString(c.description) != space)
+        space += QStringLiteral("\n") + QString::fromStdString(c.description);
+    space_->setText(tr("Observed: %1").arg(space));
     space_->setToolTip(tr("Observed callback space, not a source resource/operator locator."));
     scope_->setText(QString::fromStdString(inventory_.scope));
     scope_->setToolTip(scope_->text());
@@ -143,14 +149,16 @@ void InkComponentInspector::refresh() {
         item->setText(0,exactName(r.name));
         const bool known = r.state == pdffix::InkValueState::Known || r.state == pdffix::InkValueState::Zero;
         const QString state = QString::fromLatin1(pdffix::inkValueStateName(r.state));
-        item->setText(1,known ? QString::number(r.value*(r.percentage ? 100:1),'f',r.percentage ? 1:4) +
+        item->setText(1,known ? QString::number((r.state == pdffix::InkValueState::Zero ? 0 : r.value)*
+                                              (r.percentage ? 100:1),'f',r.percentage ? 1:4) +
                                  (r.percentage ? QStringLiteral("%") : QString()) :
                               r.state == pdffix::InkValueState::Absent ? QStringLiteral("—") : state);
         item->setText(2,state);
         item->setTextAlignment(1,Qt::AlignRight | Qt::AlignVCenter);
         bool available = false; QColor displayColor;
         QString provenance = tr("Identification swatch unavailable; not a tint or composite preview.");
-        if(r.kind == pdffix::InkComponentKind::Process && r.processIndex >= 0 && display_) {
+        if(r.kind == pdffix::InkComponentKind::Process && r.processIndex >= 0 &&
+           r.processIndex < 4 && display_) {
             float v[4] = {}, rgb[3] = {};
             v[r.processIndex] = 1; display_->toRgb(v[0],v[1],v[2],v[3],rgb);
             displayColor = QColor::fromRgbF(rgb[0],rgb[1],rgb[2]); available = true;
@@ -164,12 +172,18 @@ void InkComponentInspector::refresh() {
             }
         }
         item->setIcon(0,QIcon(swatch(this,available,displayColor)));
-        const QString tip = exactName(r.name) + QStringLiteral("\n") + state +
+        const QString kind = r.kind == pdffix::InkComponentKind::Process ? tr("Process colourant") :
+                             r.kind == pdffix::InkComponentKind::Named ? tr("Named colourant") :
+                             r.kind == pdffix::InkComponentKind::SpecialAll ? tr("Special /All colourant") :
+                             r.kind == pdffix::InkComponentKind::SpecialNone ? tr("Special /None colourant") :
+                                                                            tr("Native non-ink component");
+        const QString tip = exactName(r.name) + QStringLiteral("\n") + kind + QStringLiteral("\n") + state +
             tr("\nNative component index: %1; mapping: %2; present in %3/%4 observations")
                 .arg(r.index).arg(r.spaceIdentity).arg(r.presentCount).arg(c.selectionCount) +
             QStringLiteral("\n") + QString::fromStdString(r.reason) + QStringLiteral("\n") + provenance;
         for(int i=0;i<3;++i) { item->setToolTip(i,tip); item->setData(i,Qt::AccessibleTextRole,
-            item->text(0) + QStringLiteral(": ") + item->text(1) + QStringLiteral(", ") + state); }
+            item->text(0) + QStringLiteral(": ") + item->text(1) + QStringLiteral(", ") + state +
+            QStringLiteral(", ") + kind); }
     }
     rows_->setUpdatesEnabled(true);
     QString sum = c.processSum.state == pdffix::PropertyState::Known

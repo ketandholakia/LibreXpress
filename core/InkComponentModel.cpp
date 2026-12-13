@@ -200,7 +200,8 @@ InkChannelInspection aggregate(const std::vector<Paint>& paints,
             return r.name == e.name && r.processIndex == e.processIndex;
         });
         r.inInventory = it != inv.inks.end();
-        if (!r.inInventory) r.reason += " Not listed in cached inventory.";
+        if (!r.inInventory && (r.kind == InkComponentKind::Process || r.kind == InkComponentKind::Named))
+            r.reason += " Not listed in cached inventory.";
         // Only inventory identity colour, never a tint preview.
         if (r.kind == InkComponentKind::Named && it != inv.inks.end() && it->hasDisplayRgb) {
             r.hasIdentificationRgb = true;
@@ -209,6 +210,7 @@ InkChannelInspection aggregate(const std::vector<Paint>& paints,
         }
     }
     if (showAll) for (const auto& e : inv.inks) {
+        if (e.processIndex < -1 || e.processIndex > 3 || e.name.empty()) continue;
         if (std::any_of(c.components.begin(), c.components.end(), [&](const InkComponent& r) {
                 return r.name == e.name && r.processIndex == e.processIndex;
             })) continue;
@@ -242,6 +244,7 @@ InkChannelInspection aggregate(const std::vector<Paint>& paints,
 }
 InkInspectionInventory inkInventoryFromPage(const PageSeparation& page) {
     InkInspectionInventory inv;
+    inv.pageIndex = page.pageIndex;
     for (const auto& p : page.planes) {
         const int i = p.kind == kInkSpot ? -1 : static_cast<int>(p.kind);
         if (i < -1 || i > 3) continue;
@@ -255,6 +258,9 @@ bool inspectInkComponents(const PageObjects& page, const PropertyContext& curren
                           InkSelectionInspection* out) {
     if (!out) return false;
     *out = {};
+    if (current.pageIndex < 0 || current.documentVersion < 0 || current.documentVersion > 1)
+        return false;
+    if (inventory.pageIndex >= 0 && inventory.pageIndex != current.pageIndex) return false;
     ObjectPropertySummary validated;
     if (!summarizeObjectProperties(page, current, selection, &validated)) return false;
     std::vector<Paint> fills, strokes;

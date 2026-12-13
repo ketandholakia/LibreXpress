@@ -32,6 +32,7 @@ struct InkInventoryEntry {
 // Adapter over cached PageSeparation::planes; never scans a document.
 struct InkInspectionInventory {
     std::string scope = "Current page cached rendered inks (may be partial; not document-wide)";
+    int pageIndex = -1; // unknown for synthetic snapshots; real adapter supplies it
     std::vector<InkInventoryEntry> inks;
 };
 InkInspectionInventory inkInventoryFromPage(const PageSeparation& page);

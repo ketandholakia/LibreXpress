@@ -473,6 +473,13 @@ if(PDFFIX_BUILD_APP)
         target_link_libraries(ink_component_inspector_test PRIVATE librexpress_app)
         target_compile_definitions(ink_component_inspector_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME ink_component_inspector_test COMMAND ink_component_inspector_test)
+        set_tests_properties(ink_component_inspector_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET ink_component_inspector_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ink_component_inspector_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ink_component_inspector_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:ink_component_inspector_test>/platforms/qoffscreen.dll")
+        endif()
         set_tests_properties(oe1a_properties_panel_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET oe1a_properties_panel_test POST_BUILD

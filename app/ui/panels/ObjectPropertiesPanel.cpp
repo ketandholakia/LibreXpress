@@ -470,7 +470,8 @@ void ObjectPropertiesPanel::setInkInspection(
     const pdffix::InkSelectionInspection& inspection,
     const pdffix::InkInspectionInventory& inventory,
     const pdffix::CmykDisplayTransform* display, double profileLimit) {
-    if (!valid_ || !(summary_.context == inspection.context) || inspection.observationIds.empty()) {
+    if (!valid_ || !(summary_.context == inspection.context) || inspection.observationIds.empty() ||
+        static_cast<size_t>(summary_.count) != inspection.observationIds.size()) {
         inkInspector_->clear();
         inkInspectorSlot_->hide();
         return;

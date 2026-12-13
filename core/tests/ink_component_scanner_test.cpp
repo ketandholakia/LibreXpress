@@ -30,6 +30,9 @@ int main() {
     PdfSeparationEngine e;
     auto p=scan(e,"cmyk_fill"); CHECK(p.objects.size()==1);
     cmyk(p.objects[0].fill,{1,.15f,0,.25f});
+    p=scan(e,"zero_process"); cmyk(p.objects[0].fill,{0,0,0,0});
+    p=scan(e,"rich_black"); cmyk(p.objects[0].fill,{.6f,.4f,.4f,1});
+    p=scan(e,"above_limit"); cmyk(p.objects[0].fill,{.9f,.9f,.9f,1});
     p=scan(e,"cmyk_stroke"); CHECK(p.objects.size()==1);
     cmyk(p.objects[0].stroke,{.1f,.2f,.3f,.4f});
     CHECK(!p.objects[0].fill.present);
@@ -70,6 +73,9 @@ int main() {
     CHECK(p.objects[1].strokeOverprintKnown && p.objects[1].strokeOverprint && p.objects[1].opm==0);
     CHECK(p.objects[2].fillOverprint && p.objects[2].opm==1);
     CHECK(!p.objects[3].strokeOverprint && p.objects[3].opm==1);
+    p=scan(e,"nested_state"); CHECK(p.objects.size()==2);
+    cmyk(p.objects[0].fill,{.5f,.6f,.7f,.8f});
+    cmyk(p.objects[1].fill,{.1f,.2f,.3f,.4f});
     p=scan(e,"equal_selection");
     CHECK(inspectInkComponents(p,ctx,{ctx,{0,1}},{},false,&inspection));
     CHECK(inspection.fill.components[0].state==InkValueState::Known);

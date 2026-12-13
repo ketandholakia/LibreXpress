@@ -45,6 +45,7 @@ int main(int argc,char** argv) {
     QApplication app(argc,argv);
     app.setOrganizationName("LibreXpressOE2Test");app.setApplicationName("InkInspector");
     QSettings().clear(); ThemeManager::instance().initialize(&app);
+    ThemeManager::instance().setThemeMode(ThemeMode::Light,false);
     const QString evidence=qEnvironmentVariable("LX_OE2_GRAB_DIR");
     if(!evidence.isEmpty())QDir().mkpath(evidence);
     InkComponentInspector w;w.resize(360,780);w.show();settle();
@@ -133,6 +134,29 @@ int main(int argc,char** argv) {
     ThemeManager::instance().setThemeMode(ThemeMode::Dark,false);
     w.clear();grab("empty_dark");
     ThemeManager::instance().setThemeMode(ThemeMode::Light,false);
+    // Qualified real callbacks, not just synthetic widget snapshots.
+    const auto syntheticInventory=inv;
+    PdfSeparationEngine engine;
+    for(const char* fixture : {"cmyk_fill","spot","multi_spot","process_spot","text","image","image_mask"}) {
+        CHECK(engine.loadDocument(std::string(PDFFIX_TESTDATA_DIR)+"/oe2_inks/"+fixture+".pdf",&error));
+        PageObjects page; PageSeparation plates;
+        CHECK(engine.extractPage(0,800,&plates,&error));
+        CHECK(engine.scanObjects(0,&page,&error));
+        CHECK(!page.objects.empty());
+        inv=inkInventoryFromPage(plates);
+        const PropertyContext context{1,0,1,0,0};
+        InkSelectionInspection scanned;
+        CHECK(inspectInkComponents(page,context,{context,{std::string(fixture)=="spot" ? 1:0}},inv,true,&scanned));
+        w.setInspection(scanned,inv,display.get(),300);settle();
+        grab(QStringLiteral("scanned_")+QString::fromLatin1(fixture));
+        if(std::string(fixture)=="process_spot") {
+            ThemeManager::instance().setThemeMode(ThemeMode::Dark,false);
+            grab("scanned_process_spot_dark");
+            ThemeManager::instance().setThemeMode(ThemeMode::Light,false);
+        }
+    }
+    engine.closeDocument();
+    inv=syntheticInventory;
     // Large synthetic cached inventory: no scanner/render task is started.
     for(int i=0;i<1000;++i)inv.inks.push_back({"Technical inventory ink "+std::to_string(i),-1});
     QElapsedTimer timer;timer.start();render({combined});
@@ -142,7 +166,7 @@ int main(int argc,char** argv) {
     for(int i=0;i<100;++i) { w.setChannel(i%2);w.setShowAll(i%3==0); }
     CHECK(!rows->horizontalScrollBar()->isVisible());
     w.hide();w.setInspection(inspect({combined},inv),inv,display.get(),300);
-    CHECK(w.isHidden());w.show();settle();
+    CHECK(w.isHidden());w.setChannel(0);w.show();settle();
     CHECK(w.detailsText().contains(QStringLiteral("DeviceN")));
     w.clear();CHECK(rows->topLevelItemCount()==0);
     std::puts("OE-2 inspector UI passed; captures are automated offscreen, not desktop/DPI/AT qualification");

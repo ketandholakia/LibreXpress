@@ -588,6 +588,7 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
     try {
         PageObject o;
         o.kind = ObjKind::Text;
+        o.inPatternTile = deviceInTile(dev);
         o.fill = toObjColor(raw, st, ctx, cs);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
@@ -620,6 +621,7 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
     try {
         PageObject o;
         o.kind = ObjKind::Text;
+        o.inPatternTile = deviceInTile(dev);
         o.stroke = toObjColor(raw, st, ctx, cs);
         o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
         o.alpha = alpha;

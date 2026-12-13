@@ -98,7 +98,9 @@ int main() {
         s = inspect(p,{0},inv);
         CHECK(!s.fill.components[0].percentage);
         CHECK(s.fill.processSum.state != PropertyState::Known);
-        CHECK(row(s.fill,"Cyan").state == InkValueState::Unknown);
+        CHECK(row(s.fill,"Cyan").state ==
+              (other == ObservedSpaceClass::Unsupported ? InkValueState::Unsupported
+                                                         : InkValueState::Unknown));
     }
     for (auto kind : {ObjKind::Image,ObjKind::ImageMask,ObjKind::Shading}) {
         p.objects[0].kind = kind;
@@ -139,4 +141,15 @@ int main() {
     for(int i=0;i<10000;++i) s=inspect(p,{0},inv);
     auto ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
     std::printf("ink_component_model_test: passed; 10000 single summaries %.2f ms (synthetic only)\n",ms);
+    p.objects.resize(1000,p.objects[0]);
+    std::vector<int> ids;
+    for(int i=0;i<1000;++i) { p.objects[i].id=i;ids.push_back(i); }
+    start=std::chrono::steady_clock::now();
+    for(int i=0;i<100;++i) {
+        CHECK(inspectInkComponents(p,ctx,{ctx,ids},inv,true,&s));
+        CHECK(s.fill.processSum.state==PropertyState::Known);
+    }
+    ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+    std::printf("100 summaries of 1000 equal synthetic observations: %.2f ms; %zu bytes ObjColor handle overhead per object\n",
+                ms,2*sizeof(std::shared_ptr<const ObservedColorSpace>));
 }
