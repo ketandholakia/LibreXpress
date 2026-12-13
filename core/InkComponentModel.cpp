@@ -38,7 +38,8 @@ Paint inspectPaint(const PageObject& o, ColorRole role) {
                 ? Property<int>{PropertyState::Known, o.opm} : Property<int>{};
     c.overprint = observed ? Property<bool>{PropertyState::Known,
                                            fill ? o.fillOverprint : o.strokeOverprint}
-                          : Property<bool>{PropertyState::NotApplicable, false};
+                          : color.present ? Property<bool>{}
+                                          : Property<bool>{PropertyState::NotApplicable, false};
     if (o.inPatternTile || (o.kind != ObjKind::Path && o.kind != ObjKind::Text)) {
         c.description = o.imageColorspace;
         c.explanation = o.inPatternTile
@@ -114,8 +115,11 @@ Paint inspectPaint(const PageObject& o, ColorRole role) {
             r.state = r.value == 0 ? InkValueState::Zero : InkValueState::Known;
             r.presentCount = 1;
         }
-        if (c.space == ObservedSpaceClass::Unsupported || c.space == ObservedSpaceClass::Unknown ||
-            c.space == ObservedSpaceClass::Pattern) {
+        if (c.space == ObservedSpaceClass::Unknown) {
+            r.state = InkValueState::Unknown;
+            r.reason = "Observed colour-space classification is unknown.";
+            allValid = false;
+        } else if (c.space == ObservedSpaceClass::Unsupported || c.space == ObservedSpaceClass::Pattern) {
             r.state = InkValueState::Unsupported;
             r.reason = "Native colour-space semantics could not be qualified.";
             allValid = false;

@@ -48,6 +48,10 @@ int main() {
     CHECK(s.fill.processSum.state == PropertyState::Known && s.fill.processSum.value == 225);
     CHECK(s.fill.overprint.value && s.fill.opm.value == 1);
     CHECK(s.stroke.overprint.state == PropertyState::NotApplicable);
+    p.objects[0].fillOverprintKnown = false;
+    s = inspect(p,{0},inv);
+    CHECK(s.fill.overprint.state == PropertyState::Unknown);
+    p.objects[0].fillOverprintKnown = true;
     CHECK(s.fill.components[1].value == .25);
     p.objects.push_back(p.objects[0]);
     s = inspect(p,{0,1},inv);
