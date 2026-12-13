@@ -163,6 +163,8 @@ pdffix::ObjectPropertySummary imageSummary() {
 
 struct ViewSnapshot {
     QRect geometry;
+    QPoint globalOrigin;
+    QRectF displayedPage;
     double zoom = 0.0;
     QRectF visible;
     bool propertiesVisible = false;
@@ -175,6 +177,8 @@ ViewSnapshot snapshot(MainWindow& window, QDockWidget* properties, QDockWidget* 
     ViewSnapshot s;
     PageView* view = window.pageViewForTest();
     s.geometry = view->geometry();
+    s.globalOrigin = view->mapToGlobal(QPoint(0, 0));
+    s.displayedPage = view->pageWidgetRect();
     s.zoom = view->zoom();
     s.visible = view->visibleImageRect();
     s.propertiesVisible = properties && properties->isVisible();
@@ -194,7 +198,9 @@ bool sameRect(const QRectF& a, const QRectF& b) {
 }
 
 bool sameCanvas(const ViewSnapshot& a, const ViewSnapshot& b) {
-    return a.geometry == b.geometry && sameFloat(a.zoom, b.zoom) && sameRect(a.visible, b.visible);
+    return a.geometry == b.geometry && a.globalOrigin == b.globalOrigin &&
+           sameRect(a.displayedPage, b.displayedPage) &&
+           sameFloat(a.zoom, b.zoom) && sameRect(a.visible, b.visible);
 }
 
 // Waits until the dock/canvas layout has actually settled, so a preset's
@@ -659,11 +665,14 @@ int main(int argc, char** argv) {
     panel->inkInspector()->setChannel(0);
     panel->inkInspector()->setShowAll(false);
     std::printf("canvas-stability: %dx%d view, zoom %.3f, visible %.1fx%.1f px at %.1f,%.1f "
-                "unchanged by selection\n",
+                "unchanged by selection; displayed page (%.1f,%.1f %.1fx%.1f), global origin (%d,%d)\n",
                 visibleCanvasBefore.geometry.width(), visibleCanvasBefore.geometry.height(),
                 visibleCanvasBefore.zoom, visibleCanvasBefore.visible.width(),
                 visibleCanvasBefore.visible.height(), visibleCanvasBefore.visible.x(),
-                visibleCanvasBefore.visible.y());
+                visibleCanvasBefore.visible.y(), visibleCanvasBefore.displayedPage.x(),
+                visibleCanvasBefore.displayedPage.y(), visibleCanvasBefore.displayedPage.width(),
+                visibleCanvasBefore.displayedPage.height(), visibleCanvasBefore.globalOrigin.x(),
+                visibleCanvasBefore.globalOrigin.y());
     for (const char* mode : {"Fit Page", "Fit Width", "Zoom 180%"}) {
         const QString tag = QString::fromLatin1(mode);
         if (tag == QStringLiteral("Fit Page")) {
