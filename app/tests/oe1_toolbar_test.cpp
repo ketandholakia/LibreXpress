@@ -39,6 +39,7 @@ int main(int argc, char** argv) {
     s.fill.value.present = true; s.fill.value.kind = pdffix::ColorSpaceKind::Cmyk;
     s.fill.value.comps = {0,0,0,1};
     s.stroke.state = pdffix::PropertyState::NotApplicable;
+    s.strokeWidthPt.state = pdffix::PropertyState::NotApplicable;
     s.fillOverprint = {pdffix::PropertyState::Known, false};
     s.strokeOverprint.state = pdffix::PropertyState::NotApplicable;
     s.sharedOpm = {pdffix::PropertyState::Known, 1};

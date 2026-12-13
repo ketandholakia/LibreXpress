@@ -66,6 +66,7 @@ ObjectPropertiesBar::ObjectPropertiesBar(QWidget* parent) : QFrame(parent) {
     outer->setContentsMargins(8, 4, 8, 4);
     outer->setSpacing(2);
     auto* top = new QHBoxLayout();
+    top->setSpacing(8);
     header_ = new QLabel(this); header_->setObjectName(QStringLiteral("oe1Header"));
     geometry_ = new QLabel(this); geometry_->setObjectName(QStringLiteral("oe1Geometry"));
     geometry_->setWordWrap(true);
@@ -79,6 +80,7 @@ ObjectPropertiesBar::ObjectPropertiesBar(QWidget* parent) : QFrame(parent) {
     top->addWidget(units_);
     outer->addLayout(top);
     auto* bottom = new QHBoxLayout();
+    bottom->setSpacing(6);
     fillChip_ = new QLabel(this); strokeChip_ = new QLabel(this);
     fill_ = new QLabel(this); stroke_ = new QLabel(this);
     for (auto* label : {fill_, stroke_}) {
