@@ -124,3 +124,22 @@ bar visible. This failed attempt is not counted as a successful gate.
 the implementation is ready for **owner acceptance**. OE-2 requires
 separate authorization and must not be inferred from this read-only
 toolbar.
+
+## OE-1A addendum (2026-12-13): top bar superseded by a dockable sidebar
+
+Owner review requested removal of the central `ObjectPropertiesBar`
+because its show/hide changed the PDF viewing area. OE-1A relocates the
+same read-only property data into `ObjectPropertiesPanel`, hosted by the
+hidden-by-default `dockProperties` dock (action `panels.properties`).
+Selection now updates panel data only; it never opens, raises, resizes,
+tab-switches or closes the dock, and the PDF canvas geometry, zoom, fit,
+scroll and page position remain unchanged. The panel reuses the OE-1
+Qt-free summary/staleness model and adds image pixel size/bits display.
+`ObjectPropertiesBar`, its test and its central-layout slot are removed;
+there is no second properties UI. Presets, panel menu, stateV3 persistence,
+Focus snapshot restore and legacy states without the dock are supported
+without a schema or shortcut conflict. See
+`OE1A_PROPERTIES_SIDEBAR_REPORT.md` and
+`spikes/evidence/oe1a_properties_sidebar/` for the acceptance record.
+The selected-object rewriting NO-GO and the stop before OE-2 remain in
+force.

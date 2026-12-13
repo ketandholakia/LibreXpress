@@ -33,14 +33,31 @@ units only at presentation (pt/mm/in), preserving crop-box-relative,
 top-left origin and precision. If scan truncated/stale: clear detail,
 announce refresh, never silently reuse IDs.
 
-UI host: a compact row above the canvas inside the existing central
-workspace, not a dock replacement. Use `ThemeManager`/`DesignTokens`,
-`LibreXpressStyle`, `IconProvider`, existing ink-row/swatch patterns, and
-`CmykDisplay` for preview; preserve the separations panel, image selection
-and keyboard shortcuts. Content wraps to a second row or a labelled
-**More properties** popover on narrow windows; never overlaps the PDF
-viewport or steals Alt-hover mouse events. Read-only numeric fields
-render as selectable text (not deceptive enabled editors).
+UI host: **OE-1A revision (owner-requested, 2026-12-13).** The original
+OE-1 compact row above the canvas has been removed. It could change the
+PDF viewing area when the selection appeared/disappeared, so properties
+now live in a read-only, dockable **Properties** sidebar
+(`dockProperties`, action `panels.properties`, class
+`ObjectPropertiesPanel`). Selection updates only the panel data: it never
+opens, raises, resizes, floats, tab-switches or closes the dock, and never
+changes the canvas size, zoom, fit, scroll or page position. The panel
+reuses `core/ObjectProperties.*`, `PropertyContext` staleness validation,
+scanner metadata, unit conversion and ICC swatches; it does not duplicate
+summary logic. It is available but hidden in Default/Fix-ups, tabified
+with Objects in Inspect (Objects remains the active tab), and hidden with
+the other docks in Focus; Focus restore and stateV3 persistence include it
+without a schema change. Sections are compact and collapsible with
+right-aligned selectable values, no horizontal scrollbar at narrow widths,
+live Light/Dark/System updates, keyboard access and accessible names.
+The reserved empty `inkInspectorSlot` is the OE-2 extension point; no
+editable tint/overprint/spot/colour control is implemented. Use
+`ThemeManager`/`DesignTokens`, `LibreXpressStyle`, `IconProvider`, existing
+ink-row/swatch patterns, and `CmykDisplay` for preview; preserve the
+separations panel, image selection and keyboard shortcuts. Never overlap
+PDF artwork or steal Alt-hover mouse events. Read-only numeric fields
+render as selectable text (not deceptive enabled editors). The prior
+OE-1 top-bar design remains recorded in `OE1_OBJECT_PROPERTIES_REPORT.md`
+and `INK_COLOUR_EDITOR_UI_SPEC.md` as history; it is not a competing UI.
 
 Replacement workflow: derive a **colour sample** from the selected
 object or Colours-on-page, immediately detach it from selection identity,
@@ -59,7 +76,7 @@ unless independently explained and approved.
 
 | Milestone | Deliverable and acceptance gate | Current decision |
 |---|---|---|
-| **OE-1 — persistent properties** | Read-only toolbar: count/type, X/Y/W/H + unit, fill/stroke swatches, width, fill OP, stroke OP, shared OPM, opacity, blend mode where known, image effective PPI X/Y and colour space. Single/multi/mixed/missing/unknown/stale and resize/DPI/keyboard/Alt-hover test matrix. Do not show scanner's combined OP bool as channel-specific. | **Implementation authorized separately; pending owner acceptance** (`OE1_OBJECT_PROPERTIES_REPORT.md`). |
+| **OE-1 - persistent properties** | Read-only properties: count/type, X/Y/W/H + unit, fill/stroke swatches, width, fill OP, stroke OP, shared OPM, opacity, blend mode where known, image effective PPI X/Y, pixel size and colour space. Single/multi/mixed/missing/unknown/stale and resize/DPI/keyboard/Alt-hover test matrix. Do not show scanner's combined OP bool as channel-specific. | **OE-1 top bar implemented and superseded by OE-1A dockable sidebar for owner acceptance** (`OE1_OBJECT_PROPERTIES_REPORT.md`, `OE1A_PROPERTIES_SIDEBAR_REPORT.md`). Selection must not resize or move the PDF canvas. |
 | **OE-2 — ink component inspector** | Read-only Fill/Stroke tabs with exact original colour-space/component rows, document ink names, process/spot/technical inks, zero vs absent, TAC for original DeviceCMYK only, effective overprint/OPM only if independently supported, ICC soft-proof swatch. Mixed/unknown/unsupported states tested. | **GO to design/review only**; effective state extraction requires separate read-only validation. |
 | **OE-3 — Replace Colour redesign** | Adapt existing CMYK `SetCmyk` and narrowly verified `ConvertToCmyk` options only; scope and tolerance explicit; show prominent **not selected-object** warning. Both only until engine proves role filtering. Counts labelled “colour settings rewritten” after an actual preview; affected-object count only after separate scanner↔filter verification. Spot-preserving tint replacements require separate independent source/resource/plate gate; do **not** offer as currently implemented. | **Conditional GO for UI design**, **NO-GO for new replacement capabilities**. |
 | **OE-4 — separation-aware preview** | Extend existing Before/After temporary-file flow with composite/process/spot plane diffs, verified counts, expected ink changes, unsupported warnings, untouched original and new-file-only Save As; shared Forms and cross-page scope regression. Never silently flatten spots. | **Conditional GO for design**, implementation requires plate/transaction gate. |

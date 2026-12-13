@@ -1,0 +1,4 @@
+warning: UNHANDLED EXCEPTION!
+system error: cannot open D:/ketan/github/pdffix_objectedit/testdata/oe1a_does_not_exist.pdf: No such file or directory
+canvas-stability: 586x1631 view, zoom 0.237, visible 2400.0x2400.0 px at 0.0,0.0 unchanged by selection
+OE-1A offscreen Properties panel tests passed; screenshots are synthetic automated UI captures, not real-desktop/DPI/AT qualification

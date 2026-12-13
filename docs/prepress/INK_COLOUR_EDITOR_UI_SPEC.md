@@ -9,7 +9,13 @@ is not a promise of accurate printed colour. UI chrome uses
 ICC-managed `CmykDisplay`, never theme accent colours or the current
 naive CMYK→RGB dialog multiplication.
 
-## OE-1 — toolbar above canvas
+## OE-1 — historical toolbar design (superseded by OE-1A)
+
+**Historical record.** The owner requested removal of this top bar because
+showing/hiding it changed the PDF canvas viewing area. The interaction
+requirements below remain useful, but the host is now the dockable
+Properties sidebar described in OE-1A. The old wireframes are kept so the
+design history is explicit; no competing properties UI remains.
 
 **Light** (`surface`, `border`, `text`, `textMuted`, `focusRing`):
 
@@ -44,6 +50,58 @@ top-left, page points converted for display; multiselection uses explicitly
 labelled union bounds. At narrow widths fold optional fields into the
 labelled **More properties** popover or a second row; keep canvas usable.
 Do not alter Alt hover or Objects panel.
+
+## OE-1A — dockable Properties sidebar (owner-requested revision)
+
+Read-only, compact, collapsible and scrollable. Right-aligned selectable
+values; no horizontal scrollbar at 260/300/360/400 px. The dock can float,
+tab, resize and persist, but selection never opens/raises/tab-switches it.
+
+**Light / Dark** (`surface`, `surfaceAlt`, `border`, `text`, `textMuted`,
+`focusRing`):
+
+```text
+┌─ Properties ──────────────────────────[×]─┐
+│ 2 selected · Vector path, Image        [x] │
+│ ▾ Geometry                                 │
+│    X                12.40 mm               │
+│    Y                 8.00 mm               │
+│    Width            92.30 mm               │
+│    Height           44.10 mm               │
+│    Bounds        Combined selection        │
+│    Units            [mm ▾]                 │
+│ ▾ Fill                                     │
+│    Status / Colour space / Components      │
+│    Display swatch         [ICC swatch]     │
+│ ▾ Stroke                                   │
+│    Status / Colour space / Components      │
+│    Width             0.25 mm               │
+│ ▾ Overprint                                │
+│    Fill OP          On                     │
+│    Stroke OP        Off                    │
+│    OPM              1                      │
+│ ▾ Appearance                               │
+│    Opacity          100.0%                 │
+│    Blend mode       Unknown                │
+│ ▾ Image                                    │
+│    Pixel size       640 × 480 px           │
+│    Effective PPI X  300.0 ppi              │
+│    Effective PPI Y  280.0 ppi              │
+│    Colour space     ICCBased CMYK          │
+│    Bits/component   8 bit                  │
+└────────────────────────────────────────────┘
+```
+
+Empty state: `Select an object to inspect its properties.` No values are
+fabricated. `Known`, `Mixed`, `Unknown` and `Not applicable` are distinct;
+`On`/`Off` are shown only for a known observed channel. The image section
+is informational and hidden for non-image selections. Geometry is the
+clipped scanner paint bound in display page-space points from the rotated
+CropBox top-left (Y down), converted only at presentation; never reapply
+CropBox, rotation or `/UserUnit`. The shared OPM is not split by channel.
+Blend mode stays `Unknown` because the scanner does not establish it.
+Swatches are ICC display previews, not printing ink values. The reserved
+`inkInspectorSlot` is empty in OE-1A and is the OE-2 extension point.
 
 ## OE-2 — compact ink component inspector
 
