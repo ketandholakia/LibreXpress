@@ -17,6 +17,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <map>
 
 #include "ImageGeometry.h"
 #include "ImageIdentityAdapter.h"
@@ -70,6 +71,13 @@ struct ScanState {
     int maskDepth = 0;               // >0 while a soft mask's own artwork is running
     bool failed = false;
     ImageScanState* img = nullptr;   // only for ImageDetail::Geometry / Identity
+    fz_context* colorContext = nullptr;
+    // Own retained references for the duration of this scan: prevents pointer
+    // reuse from aliasing different definitions. Export only immutable copies.
+    std::map<fz_colorspace*, std::shared_ptr<const ObservedColorSpace>> colorSpaces;
+    ~ScanState() {
+        for (const auto& item : colorSpaces) fz_drop_colorspace(colorContext, item.first);
+    }
 
     fz_rect currentClip() const { return clips.empty() ? fz_infinite_rect : clips.back(); }
 };
@@ -97,6 +105,9 @@ struct RawColor {
     float cmyk[4];
     bool hasRgb;
     float rgb[3];
+    bool device, icc;
+    const char* exactName;
+    const char* exactColorants[FZ_MAX_COLORS]; // borrowed only until immediate copy
 };
 
 struct RawImageInfo {
@@ -124,13 +135,20 @@ void fetchColor(fz_context* ctx, fz_colorspace* cs, const float* color, fz_color
     int n = 0;
     fz_try(ctx) {
         raw->type = static_cast<int>(fz_colorspace_type(ctx, cs));
+        raw->device = fz_colorspace_is_device(ctx, cs) != 0;
+        raw->icc = fz_colorspace_is_icc(ctx, cs) != 0;
         n = fz_colorspace_n(ctx, cs);
+        raw->exactName = fz_colorspace_name(ctx, cs);
         copyName(raw->name, sizeof(raw->name), fz_colorspace_name(ctx, cs));
         if (n > 0 && n <= FZ_MAX_COLORS) {
             raw->n = n;
-            for (int i = 0; i < n; ++i) raw->comps[i] = color[i];
+            for (int i = 0; i < n; ++i) {
+                raw->comps[i] = color[i];
+                raw->exactColorants[i] = fz_colorspace_colorant(ctx, cs, i);
+            }
             if (raw->type == FZ_COLORSPACE_SEPARATION) {
                 for (int i = 0; i < n; ++i) {
+                    raw->exactColorants[i] = fz_colorspace_colorant(ctx, cs, i);
                     copyName(raw->colorants[i], sizeof(raw->colorants[i]),
                              fz_colorspace_colorant(ctx, cs, i));
                 }
@@ -225,7 +243,8 @@ ColorSpaceKind kindFromRaw(const RawColor& raw) {
 }
 
 /** Pure C++ conversion; call only from code that is not inside fz_try. */
-ObjColor toObjColor(const RawColor& raw) {
+ObjColor toObjColor(const RawColor& raw, ScanState* st = nullptr,
+                    fz_context* ctx = nullptr, fz_colorspace* cs = nullptr) {
     ObjColor c;
     if (!raw.ok) return c;
     c.present = true;
@@ -239,6 +258,42 @@ ObjColor toObjColor(const RawColor& raw) {
     for (int i = 0; i < 4; ++i) c.cmyk[i] = raw.cmyk[i];
     c.hasRgb = raw.hasRgb;
     c.rgb = RgbF{raw.rgb[0], raw.rgb[1], raw.rgb[2]};
+    if (st && cs) {
+        auto found = st->colorSpaces.find(cs);
+        if (found == st->colorSpaces.end()) {
+            auto metadata = std::make_shared<ObservedColorSpace>();
+            metadata->identity = st->colorSpaces.size() + 1;
+            metadata->componentCount = raw.n;
+            metadata->description = raw.exactName ? raw.exactName : "";
+            metadata->complete = raw.ok;
+            if (raw.type == FZ_COLORSPACE_SEPARATION) {
+                metadata->classification =
+                    metadata->description.compare(0, 8, "DeviceN(") == 0 || raw.n > 1
+                        ? ObservedSpaceClass::DeviceN : ObservedSpaceClass::Separation;
+                for (int i = 0; i < raw.n; ++i)
+                    metadata->names.emplace_back(raw.exactColorants[i] ? raw.exactColorants[i] : "");
+            } else if (raw.device && raw.type == FZ_COLORSPACE_CMYK)
+                metadata->classification = ObservedSpaceClass::DeviceCMYK;
+            else if (raw.device && raw.type == FZ_COLORSPACE_RGB)
+                metadata->classification = ObservedSpaceClass::DeviceRGB;
+            else if (raw.device && raw.type == FZ_COLORSPACE_GRAY)
+                metadata->classification = ObservedSpaceClass::DeviceGray;
+            else if (raw.type == FZ_COLORSPACE_LAB)
+                metadata->classification = ObservedSpaceClass::Lab;
+            else if (raw.type == FZ_COLORSPACE_INDEXED)
+                metadata->classification = ObservedSpaceClass::Indexed;
+            else if (raw.icc)
+                metadata->classification = ObservedSpaceClass::ICCBased;
+            else metadata->classification = ObservedSpaceClass::Unsupported;
+            if (raw.type != FZ_COLORSPACE_SEPARATION)
+                for (int i = 0; i < raw.n; ++i)
+                    metadata->names.emplace_back(raw.exactColorants[i] ? raw.exactColorants[i] : "");
+            found = st->colorSpaces.emplace(cs, metadata).first;
+            // keep/drop are nonthrowing refcount operations in audited 1.28.7.
+            fz_keep_colorspace(ctx, cs);
+        }
+        c.observedSpace = found->second;
+    }
     return c;
 }
 
@@ -429,6 +484,7 @@ bool active(ScanState* st) { return st && !st->failed && st->maskDepth == 0; }
 // ---------------------------------------------------------------------------
 // Device callbacks
 // ---------------------------------------------------------------------------
+bool deviceInTile(const fz_device* dev);
 
 void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOdd, fz_matrix ctm,
                 fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
@@ -443,7 +499,8 @@ void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOd
     try {
         PageObject o;
         o.kind = ObjKind::Path;
-        o.fill = toObjColor(raw);
+        o.inPatternTile = deviceInTile(dev);
+        o.fill = toObjColor(raw, st, ctx, cs);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
         o.fillOverprintKnown = true;
@@ -478,7 +535,8 @@ void cbStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path,
     try {
         PageObject o;
         o.kind = ObjKind::Path;
-        o.stroke = toObjColor(raw);
+        o.inPatternTile = deviceInTile(dev);
+        o.stroke = toObjColor(raw, st, ctx, cs);
         o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
         o.alpha = alpha;
         o.overprint = cp.op != 0;
@@ -530,7 +588,7 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
     try {
         PageObject o;
         o.kind = ObjKind::Text;
-        o.fill = toObjColor(raw);
+        o.fill = toObjColor(raw, st, ctx, cs);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
         o.fillOverprintKnown = true;
@@ -562,7 +620,7 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
     try {
         PageObject o;
         o.kind = ObjKind::Text;
-        o.stroke = toObjColor(raw);
+        o.stroke = toObjColor(raw, st, ctx, cs);
         o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
         o.alpha = alpha;
         o.overprint = cp.op != 0;
@@ -669,7 +727,7 @@ void cbFillImageMask(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix c
         try {
             PageObject o;
             o.kind = ObjKind::ImageMask;
-            o.fill = toObjColor(raw);
+            o.fill = toObjColor(raw, st, ctx, cs);
             o.alpha = alpha;
             o.overprint = cp.op != 0;
             o.fillOverprintKnown = true;
@@ -1002,6 +1060,7 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
 
     PageObjects result;
     ScanState state;
+    state.colorContext = ctx;
     state.out = &result;
 
     // Image detail (Phase 7.2). ImageDetail::None leaves every pointer null: the scan is the existing one.

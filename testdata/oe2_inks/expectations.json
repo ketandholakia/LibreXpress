@@ -1,0 +1,371 @@
+{
+  "above_limit.pdf": {
+    "components": [
+      0.9,
+      0.9,
+      0.9,
+      1
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "551c5d9a027fb09f5efe006e8944d6ad15a4fb12bba03dd03e350a36ea313dff"
+  },
+  "bad_colourspace.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Rejection/repair or unavailable is correct.",
+    "sha256": "581722bbc512925b3e911937ea9b516a4a1719b0f879f147e5767248bf946208"
+  },
+  "bad_devicen_count.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Interpreter rejection/repair is expected; never claim source validity from callbacks.",
+    "sha256": "01c25ff381e7b8e3efe2ebe17e8fafc7e1c8778412cd1a4288a39678a4bfc0f6"
+  },
+  "calgray.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "19646c6a8a15f4e437a14fb12e90dfd06c5cd4b5ddce2124b14d5a6fe7ea6993"
+  },
+  "calrgb.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "ffaa4708449124b658a790dd03c213fcd733dac92f83ea9a3c501d243e5d1672"
+  },
+  "case_name.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "cyan"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "da2a4cdca8e39ee92a80f5433b098646d6f7c6b674863ed77f02e7cdcdf34869"
+  },
+  "cmyk_fill.pdf": {
+    "components": [
+      1,
+      0.15,
+      0,
+      0.25
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "47b3ecedc10af5d1e87d01212aa9a48466b4aa4eca458b5ec496d4336f34764b"
+  },
+  "cmyk_stroke.pdf": {
+    "components": [
+      0.1,
+      0.2,
+      0.3,
+      0.4
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "6e8bab827d6624dba7de5ad18b36056571b94d832e919811112ff381acdf8cbc"
+  },
+  "combined.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Two independent observations: fill then stroke, never paired.",
+    "sha256": "4a72fbcdd65380216b9300033115979933d1b39672e9669a6befa349755397f7"
+  },
+  "dieline.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "DIE-LINE"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "bf198c5f13917969c0e949f0e4a5c2508dfc10b2f54879966d1b8c7fef6bf9c6"
+  },
+  "different_definitions.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Distinct loaded definitions may be interned by MuPDF only if actually same runtime identity.",
+    "sha256": "a1c9341560b9ef7cfa202bcef9132573029765d75336b0820721bd487d2339aa"
+  },
+  "equal_selection.pdf": {
+    "components": [
+      0.5,
+      0.5
+    ],
+    "names": [
+      "SameName"
+    ],
+    "note": "",
+    "sha256": "66720d387e00efb4e16c3727e87b54d020eaf2effb1932bd68426c7919a6e620"
+  },
+  "gray.pdf": {
+    "components": [
+      0.4
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "36f245224e978d761f2389972e7b6feaad4d9f4846493e1e55eb102a060c8a71"
+  },
+  "icc.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Production scanner disables ICC for legacy equivalence: callback may expose substituted DeviceCMYK, not original ICCBased identity.",
+    "sha256": "f0b49ee12e55afbd48b017685eb725725350e89eeee7c833b9c57b1c0d1f8900"
+  },
+  "image.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "689904a312b58d03592f7961f0c43cf6b06ebfb3fcbd2c561e071132191214d7"
+  },
+  "image_mask.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "515adf6b595cc828ba340432d15d8931cedf3faf4a235b97de42a6c53d54de1f"
+  },
+  "incompatible.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "d5d7253e2d8cfe65e36c3ae46201e1541a7c4d979b526762536ba33208c0c905"
+  },
+  "indexed.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Indexed may resolve to base-space callback values; no original index claim unless observed.",
+    "sha256": "9c0df7661a8fc9c3cb238aed7414066905401f7d115aac425809d3c173c1d447"
+  },
+  "lab.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Callback space may be interpreter-transformed; no process tint claim.",
+    "sha256": "af5e42dc68f570a9324bba8e88106ba6042b91c6ca845c659bebb865e02c7a6f"
+  },
+  "long_name.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "Very long decoded ink name with escaped spaces # slash / and exact Case xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "9e9ffcd0b74cbd7d6fa6a9a79d160013b2b5144d68c12e81babcdea5d19399fa"
+  },
+  "mixed_selection.pdf": {
+    "components": [
+      0.2,
+      0.8
+    ],
+    "names": [
+      "SameName"
+    ],
+    "note": "",
+    "sha256": "4eb4fda3ef6f14fe5d69c3bde0205c055261a346685a31b512946529c852d6c2"
+  },
+  "multi_spot.pdf": {
+    "components": [
+      0.2,
+      0.6,
+      0
+    ],
+    "names": [
+      "Spot A",
+      "Spot B",
+      "Varnish"
+    ],
+    "note": "",
+    "sha256": "f87ef87a534c160b4723d16e2b5d466a3929de72e84c3f1923e119e59ae4fdbb"
+  },
+  "nchannel.pdf": {
+    "components": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "names": [
+      "Cyan",
+      "Magenta",
+      "Yellow",
+      "Black",
+      "Spot A"
+    ],
+    "note": "",
+    "sha256": "dc3674a32f548d3d0d1787f4590f40d9ba34734471191cd1023062553338a245"
+  },
+  "nested_state.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "8860897be70fcd636bfe8205855c7f8764f4c292e9679f450c98430effa8559a"
+  },
+  "out_of_range_source.pdf": {
+    "components": null,
+    "names": null,
+    "note": "Interpreter may clamp before callback; report observed values, not lexical operands.",
+    "sha256": "67e66345b42bd869bab65ace317ae98555b38e82a94bb1eb40e1163be3d96e73"
+  },
+  "overprint.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "770c9c3d3b9aa151ba6fb93e7e08a3e97c087ae2e1f0b2a1a87655d62f2de2f7"
+  },
+  "pattern.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "21a4a84dbcd67fd3f6788ecfb334d5a3550e711c4f59c4e97420bf3b4a38a54a"
+  },
+  "process_spot.pdf": {
+    "components": [
+      1,
+      0.15,
+      0,
+      0,
+      0.25,
+      1,
+      0,
+      1
+    ],
+    "names": [
+      "Cyan",
+      "Magenta",
+      "Yellow",
+      "Black",
+      "PANTONE 300 C",
+      "Opaque White",
+      "Varnish",
+      "DIE-LINE"
+    ],
+    "note": "",
+    "sha256": "55c84840e3cd9c46bd32b313b636baa5a14a03de5924cea8939f4dfde51413ed"
+  },
+  "rgb.pdf": {
+    "components": [
+      0.2,
+      0.4,
+      0.6
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "18a004217b90cf801da99e025c187f77e0c28c9f7df7ebcbef389073ced210b7"
+  },
+  "rich_black.pdf": {
+    "components": [
+      0.6,
+      0.4,
+      0.4,
+      1
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "c0b7380ef811fc327119acd19a3a3d97c3130e157affb137254955a49233a85f"
+  },
+  "shading.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "e1422c61e01f692647ffa54188ba52ed1a496ad66ea8f3a002da41e62778315b"
+  },
+  "similar_names.pdf": {
+    "components": [
+      0,
+      0.5,
+      1
+    ],
+    "names": [
+      "Spot",
+      "spot",
+      "SPOT"
+    ],
+    "note": "",
+    "sha256": "b21da43114e602b2f5915db13aca76349e003c999b4e9291e6fbd764b89424ef"
+  },
+  "special_all.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "All"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "f398149b80e62199424d5f6c9e8ef9dbf4cd01c65a9faf8c9b9b6394fedd8929"
+  },
+  "special_none.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "None"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "7e8518897d9828798d420ab40ac5991c3d4bbe445a1b74e1e671acbfc7dd88c5"
+  },
+  "spot.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "PANTONE 300 C"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "f5b4d16c8bb36119f01a100c58a17c22f270a54644b6a9d094e4191d1e2bbece"
+  },
+  "text.pdf": {
+    "components": null,
+    "names": null,
+    "note": "",
+    "sha256": "75cfd6b688b72e38e89e07582c400d80901f511c99e8418214ab81b39384868d"
+  },
+  "varnish.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "Varnish"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "d6354e8130b55abbcd8bf4f78928e4a3f6419e06fe1d30b6f743e386001ca2ee"
+  },
+  "white.pdf": {
+    "components": [
+      0,
+      0.25,
+      1
+    ],
+    "names": [
+      "Opaque White"
+    ],
+    "note": "None may be suppressed by interpreter; no callback means no claimed value.",
+    "sha256": "488cd240ebd8e8ce98659c32584d2716d8641866de43688a099b289ab6b06e79"
+  },
+  "zero_process.pdf": {
+    "components": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "names": null,
+    "note": "",
+    "sha256": "06d4dedadf80455b57c7a5509e903f296309c4f592907e75c3ae0b1715cd588a"
+  }
+}
