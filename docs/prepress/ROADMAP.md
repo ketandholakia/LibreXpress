@@ -2,6 +2,10 @@
 
 Updated 2026-12-12 for the Phase 8.4 native TIFF export UI implementation.
 
+OE track update: owner visually accepted OE-1/OE-1A at `e4d254a` and
+authorized **OE-2 read-only Ink Component Inspector implementation**.
+OE-3–OE-6 and selected-object rewriting remain unauthorized.
+
 | Phase | Scope | Status |
 |---|---|---|
 | 7 | Image inspection (7.0-7.8), hover inspector, ICC plate rendering | Accepted for integration; on main |
