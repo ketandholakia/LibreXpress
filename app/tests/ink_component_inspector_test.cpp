@@ -42,6 +42,10 @@ InkSelectionInspection inspect(std::vector<ObjColor> colors, const InkInspection
 }
 int main(int argc,char** argv) {
     qputenv("QT_QPA_PLATFORM","offscreen");
+#ifdef Q_OS_WIN
+    if (qEnvironmentVariableIsEmpty("QT_QPA_FONTDIR"))
+        qputenv("QT_QPA_FONTDIR","C:/Windows/Fonts");
+#endif
     QApplication app(argc,argv);
     app.setOrganizationName("LibreXpressOE2Test");app.setApplicationName("InkInspector");
     QSettings().clear(); ThemeManager::instance().initialize(&app);
