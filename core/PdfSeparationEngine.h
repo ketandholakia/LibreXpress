@@ -53,6 +53,9 @@ struct InkPlane {
 
 /** Everything the UI needs about a single page. */
 struct PageSeparation {
+    /** Opaque sampling identity, unique across engines, documents and render calls.
+     * Not serialized and not part of the rendered plate data. Zero = not cached. */
+    std::uint64_t samplingId = 0;
     int pageIndex = 0;
     int widthPx = 0;
     int heightPx = 0;
@@ -129,8 +132,11 @@ public:
      *                      Clamped to [64, kMaxRasterWidth].
      * @param out           Filled on success.
      * @param error         Filled on failure.
+     * @param cacheForSampling False for background/inspection passes; preserves
+     *                      both displayed base and region sampling rasters.
      */
-    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error);
+    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error,
+                     bool cacheForSampling = true);
 
     /**
      * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
@@ -140,10 +146,11 @@ public:
                        PageSeparation* out, std::string* error);
 
     /**
-     * Reads ink percentages at a pixel of the cached base or region raster.
-     * Returns false when no matching raster is cached or coordinates are out of bounds.
+     * Reads ink percentages only for the exact displayed render (including its
+     * engine/document generation, region origin and scale via samplingId).
+     * Returns false on any cache identity/dimension/channel mismatch or invalid coordinates.
      */
-    bool sampleInk(int pageIndex, int x, int y, bool fromRegion, InkSample* out) const;
+    bool sampleInk(const PageSeparation& displayed, int x, int y, bool fromRegion, InkSample* out) const;
 
     /**
      * Object-model pass: records every painted object of a page (original colour space and
@@ -178,6 +185,7 @@ public:
 
 private:
     struct CachedRaster {
+        std::uint64_t samplingId = 0;
         int pageIndex = -1;
         int width = 0;
         int height = 0;

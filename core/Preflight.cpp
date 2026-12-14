@@ -88,14 +88,19 @@ bool isDarkBackground(const PageObject& o, const PageObjects& objects, const Pag
     (void)objects;
     if (!raster || raster->widthPx <= 0 || raster->heightPx <= 0 || raster->pageWidthPt <= 0.f ||
         raster->pageHeightPt <= 0.f || raster->planes.empty()) return false;
-    const int x0 = std::clamp(static_cast<int>(std::floor(o.x0 * raster->widthPx / raster->pageWidthPt)), 0,
-                              raster->widthPx - 1);
-    const int x1 = std::clamp(static_cast<int>(std::ceil(o.x1 * raster->widthPx / raster->pageWidthPt)), x0 + 1,
-                              raster->widthPx);
-    const int y0 = std::clamp(static_cast<int>(std::floor(o.y0 * raster->heightPx / raster->pageHeightPt)), 0,
-                              raster->heightPx - 1);
-    const int y1 = std::clamp(static_cast<int>(std::ceil(o.y1 * raster->heightPx / raster->pageHeightPt)), y0 + 1,
-                              raster->heightPx);
+    if (!std::isfinite(raster->pageWidthPt) || !std::isfinite(raster->pageHeightPt) ||
+        !std::isfinite(o.x0) || !std::isfinite(o.x1) ||
+        !std::isfinite(o.y0) || !std::isfinite(o.y1)) return false;
+    // Clamp in floating point BEFORE converting to int. Huge finite object
+    // bounds may overflow the intermediate float product, but not the cast.
+    const int x0 = static_cast<int>(std::clamp<double>(
+        std::floor(o.x0 * raster->widthPx / raster->pageWidthPt), 0, raster->widthPx - 1));
+    const int x1 = static_cast<int>(std::clamp<double>(
+        std::ceil(o.x1 * raster->widthPx / raster->pageWidthPt), x0 + 1, raster->widthPx));
+    const int y0 = static_cast<int>(std::clamp<double>(
+        std::floor(o.y0 * raster->heightPx / raster->pageHeightPt), 0, raster->heightPx - 1));
+    const int y1 = static_cast<int>(std::clamp<double>(
+        std::ceil(o.y1 * raster->heightPx / raster->pageHeightPt), y0 + 1, raster->heightPx));
     size_t sampled = 0, dark = 0;
     const int sx = std::max(1, (x1 - x0) / 64);
     const int sy = std::max(1, (y1 - y0) / 64);
@@ -631,7 +636,9 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
         if (geometry->transparencyUsed)
             add(Severity::Warning, "transparency-used",
-                "Transparency is used on this page; flattening is not yet available", {});
+                geometry->blendInspectionIncomplete
+                    ? "Blend-mode inspection is incomplete: malformed or oversized metadata; transparency is unknown"
+                    : "Transparency is used on this page; flattening is not yet available", {});
         if (missing > 0) {
             if (missing > 5) names += ", ...";
             add(Severity::Error, "font-not-embedded",
@@ -853,7 +860,7 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                 }
             }
             PageSeparation raster;
-            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
+            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored, false);
             if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                                             haveRaster ? &raster : nullptr,

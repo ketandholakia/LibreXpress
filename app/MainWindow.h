@@ -148,6 +148,7 @@ private slots:
     void onOutlineFinished();
 
 private:
+    friend struct QualityQr1TestAccess;
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
         bool ok = false;

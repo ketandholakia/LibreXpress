@@ -1,8 +1,10 @@
 #include "PdfSeparationEngine.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "ColorManagement.h"
 #include "ImageMetadataReader.h"
@@ -14,6 +16,7 @@
 
 namespace pdffix {
 namespace {
+std::atomic<std::uint64_t> nextSamplingId{1};
 
 constexpr uint32_t kWireMagic = 0x50444658u;  // 'PDFX'
 constexpr uint32_t kWireVersion = 1u;
@@ -337,7 +340,7 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
 }
 
 bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSeparation* out,
-                                       std::string* error) {
+                                       std::string* error, bool cacheForSampling) {
     std::lock_guard<std::mutex> lock(mutex_);
 
 #if !PDFFIX_HAVE_MUPDF
@@ -425,13 +428,18 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         const fz_rect bounds = fz_bound_page(ctx, pageHandle);  // CropBox at 72 dpi, y down
         pageWidthPt = bounds.x1 - bounds.x0;
         pageHeightPt = bounds.y1 - bounds.y0;
-        if (pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
+        if (!std::isfinite(bounds.x0) || !std::isfinite(bounds.y0) ||
+            !std::isfinite(pageWidthPt) || !std::isfinite(pageHeightPt) ||
+            pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
             fz_throw(ctx, FZ_ERROR_GENERIC, "Page has degenerate dimensions.");
         }
 
         width = std::clamp(targetWidthPx, 64, kMaxRasterWidth);
         const float zoom = static_cast<float>(width) / pageWidthPt;
-        height = std::max(1, static_cast<int>(std::lround(pageHeightPt * zoom)));
+        const double scaledHeight = static_cast<double>(pageHeightPt) * zoom;
+        if (!std::isfinite(scaledHeight) || scaledHeight > std::numeric_limits<int>::max() - 1.0)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster height is not representable.");
+        height = std::max(1, static_cast<int>(std::lround(scaledHeight)));
 
         pix = fz_new_pixmap(ctx, plateColorspace(ctx, doc), width, height, seps, 0);
         // Subtractive pixmaps clear to 0, i.e. no ink on paper.
@@ -559,13 +567,19 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         nextRaster.components = components;
         nextRaster.spots = spots;
         const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
-        nextRaster.samples.assign(samples, samples + sampleBytes);
+        if (cacheForSampling) {
+            nextRaster.samples.assign(samples, samples + sampleBytes);
+            nextRaster.samplingId = nextSamplingId.fetch_add(1);
+            page.samplingId = nextRaster.samplingId;
+        }
 
         fz_drop_pixmap(ctx, pix);
         pix = nullptr;
 
-        baseRaster_ = std::move(nextRaster);
-        regionRaster_ = CachedRaster{};
+        if (cacheForSampling) {
+            baseRaster_ = std::move(nextRaster);
+            regionRaster_ = CachedRaster{};
+        }
         *out = std::move(page);
     } catch (...) {
         if (pix) fz_drop_pixmap(ctx, pix);
@@ -604,6 +618,11 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     }
     if (scale <= 0.f || !std::isfinite(scale)) {
         setError(error, "Invalid region scale.");
+        return false;
+    }
+    if (!std::isfinite(x0Pt) || !std::isfinite(y0Pt) ||
+        !std::isfinite(x1Pt) || !std::isfinite(y1Pt) || x1Pt <= x0Pt || y1Pt <= y0Pt) {
+        setError(error, "Invalid region bounds.");
         return false;
     }
 
@@ -656,19 +675,27 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         const fz_rect bounds = fz_bound_page(ctx, pageHandle);
         pageWidthPt = bounds.x1 - bounds.x0;
         pageHeightPt = bounds.y1 - bounds.y0;
-        if (pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
+        if (!std::isfinite(bounds.x0) || !std::isfinite(bounds.y0) ||
+            !std::isfinite(pageWidthPt) || !std::isfinite(pageHeightPt) ||
+            pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
             fz_throw(ctx, FZ_ERROR_GENERIC, "Page has degenerate dimensions.");
         }
 
         const float rx0 = std::clamp(x0Pt, 0.f, pageWidthPt);
         const float ry0 = std::clamp(y0Pt, 0.f, pageHeightPt);
+        // Validate before std::clamp: at the far page edge its lower
+        // bound would otherwise exceed the upper bound (undefined behaviour).
+        if (rx0 + 1e-3f > pageWidthPt || ry0 + 1e-3f > pageHeightPt)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region lies outside the page.");
         const float rx1 = std::clamp(x1Pt, rx0 + 1e-3f, pageWidthPt);
         const float ry1 = std::clamp(y1Pt, ry0 + 1e-3f, pageHeightPt);
         const float regionWPt = rx1 - rx0;
         const float regionHPt = ry1 - ry0;
 
-        width = std::clamp(static_cast<int>(std::lround(regionWPt * scale)), 64, kMaxRasterWidth);
-        height = std::clamp(static_cast<int>(std::lround(regionHPt * scale)), 64, kMaxRasterWidth);
+        width = static_cast<int>(std::lround(std::clamp(
+            static_cast<double>(regionWPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
+        height = static_cast<int>(std::lround(std::clamp(
+            static_cast<double>(regionHPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
         const float sx = static_cast<float>(width) / regionWPt;
         const float sy = static_cast<float>(height) / regionHPt;
 
@@ -784,6 +811,8 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         nextRaster.spots = spots;
         const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
         nextRaster.samples.assign(samples, samples + sampleBytes);
+        nextRaster.samplingId = nextSamplingId.fetch_add(1);
+        page.samplingId = nextRaster.samplingId;
 
         fz_drop_pixmap(ctx, pix);
         pix = nullptr;
@@ -801,12 +830,15 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
 #endif
 }
 
-bool PdfSeparationEngine::sampleInk(int pageIndex, int x, int y, bool fromRegion,
+bool PdfSeparationEngine::sampleInk(const PageSeparation& displayed, int x, int y, bool fromRegion,
                                     InkSample* out) const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!out) return false;
     const CachedRaster& raster = fromRegion ? regionRaster_ : baseRaster_;
-    if (raster.pageIndex != pageIndex) return false;
+    if (!displayed.samplingId || raster.samplingId != displayed.samplingId ||
+        raster.pageIndex != displayed.pageIndex || raster.width != displayed.widthPx ||
+        raster.height != displayed.heightPx ||
+        raster.components != static_cast<int>(displayed.planes.size())) return false;
     if (x < 0 || y < 0 || x >= raster.width || y >= raster.height) return false;
     if (raster.samples.empty()) return false;
 

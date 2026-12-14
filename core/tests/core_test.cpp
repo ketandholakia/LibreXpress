@@ -265,7 +265,7 @@ static void testEngineWithoutDocument() {
     CHECK(!engine.extractPage(0, 800, &page, &err));
     CHECK(!err.empty());
     InkSample sample;
-    CHECK(!engine.sampleInk(0, 0, 0, false, &sample));
+    CHECK(!engine.sampleInk(PageSeparation{}, 0, 0, false, &sample));
 
     std::string openErr;
     CHECK(!engine.loadDocument("this-file-does-not-exist.pdf", &openErr));

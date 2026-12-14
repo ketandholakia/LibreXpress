@@ -193,6 +193,12 @@ MainWindow::MainWindow() {
 }
 
 MainWindow::~MainWindow() {
+    // The all-pages worker borrows engine_ and docCancel_. Stop it before
+    // destroying any dependent state. Progress is atomic-only in the worker;
+    // joining never depends on dispatching a GUI callback.
+    docCancel_.store(true);
+    disconnect(&docWatcher_, nullptr, this, nullptr);
+    docWatcher_.waitForFinished();
     // Export workers borrow inventoryGeneration_ during source acquisition and own all rendering
     // state after snapshotting. Join them before MainWindow members are destroyed.
     if (exportDialog_) {
@@ -1779,12 +1785,15 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         view_->clearHoverCard();
         return;
     }
-    const int hit = updateHoverObject(pos);
-    if (pos.x() < 0 || pos.y() < 0 || page_.widthPx <= 0) {
+    if (!std::isfinite(pos.x()) || !std::isfinite(pos.y()) ||
+        pos.x() < 0 || pos.y() < 0 || pos.x() >= page_.widthPx || pos.y() >= page_.heightPx) {
+        view_->setHoverRect(QRectF());
+        objectsPanel_->setHoverText(QString());
         setReadout(tr("Move the mouse over the page to read ink values."));
         view_->clearHoverCard();
         return;
     }
+    const int hit = updateHoverObject(pos);
 
     // Position in page points from the top-left; the sharp detail raster is used when it covers the cursor.
     const double ptPerPx = page_.pageWidthPt / page_.widthPx;
@@ -1797,13 +1806,14 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         detailRegionPt_.width() > 0.0 && detailRegionPt_.height() > 0.0) {
         const int rx = static_cast<int>(std::floor((xPt - detailRegionPt_.x()) * detailPage_.widthPx / detailRegionPt_.width()));
         const int ry = static_cast<int>(std::floor((yPt - detailRegionPt_.y()) * detailPage_.heightPx / detailRegionPt_.height()));
-        sampled = activeEngine()->sampleInk(pageIndex_, rx, ry, true, &sample);
+        sampled = activeEngine()->sampleInk(detailPage_, rx, ry, true, &sample);
     }
     if (!sampled) {
-        sampled = activeEngine()->sampleInk(pageIndex_, static_cast<int>(std::floor(pos.x())),
+        sampled = activeEngine()->sampleInk(page_, static_cast<int>(std::floor(pos.x())),
                                             static_cast<int>(std::floor(pos.y())), false, &sample);
     }
     if (!sampled) {
+        setReadout(tr("Ink sampling unavailable for the displayed raster."));
         view_->clearHoverCard();
         return;
     }
@@ -2726,13 +2736,17 @@ void MainWindow::startDocumentCheck() {
     pdffix::PdfSeparationEngine* engine = &engine_;
     const pdffix::PreflightProfile profile = activeProfile_;
     std::atomic<bool>* cancel = &docCancel_;
-    QPointer<QProgressDialog> guard(progress);
-
-    docWatcher_.setFuture(QtConcurrent::run([engine, profile, cancel, guard]() {
-        return pdffix::preflightDocument(*engine, profile, cancel, [guard](int done, int) {
-            if (!guard) return;
-            QProgressDialog* dlg = guard.data();
-            QMetaObject::invokeMethod(dlg, [dlg, done]() { dlg->setValue(done); }, Qt::QueuedConnection);
+    // Only the GUI thread touches the dialog. No cross-thread QPointer read
+    // (nor a raw widget captured in a queued call racing widget destruction).
+    auto completed = std::make_shared<std::atomic<int>>(0);
+    auto* progressTimer = new QTimer(progress);
+    connect(progressTimer, &QTimer::timeout, progress, [progress, completed]() {
+        progress->setValue(completed->load());
+    });
+    progressTimer->start(50);
+    docWatcher_.setFuture(QtConcurrent::run([engine, profile, cancel, completed]() {
+        return pdffix::preflightDocument(*engine, profile, cancel, [completed](int done, int) {
+            completed->store(done);
         });
     }));
 }
