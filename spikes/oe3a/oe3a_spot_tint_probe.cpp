@@ -495,6 +495,7 @@ int main(int argc, char** argv) {
     using namespace oe3a;
     if (argc == 2 && std::strcmp(argv[1], "--stage-a1") == 0) return runFormIsolationMatrix();
     if (argc == 2 && std::strcmp(argv[1], "--production-form-gate") == 0) return runProductionFormGate();
+    if (argc == 2 && std::strcmp(argv[1], "--oe3b-fonts") == 0) return runOe3bFontFeasibility();
     const bool inheritedFormPaint = argc == 2 && std::strcmp(argv[1], "--inherited-form") == 0;
     CHECK(argc == 1 || inheritedFormPaint);
     if (!PdfSeparationEngine::isMupdfLinked()) {

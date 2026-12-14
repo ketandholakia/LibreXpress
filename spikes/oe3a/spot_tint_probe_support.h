@@ -28,5 +28,6 @@ bool runFilter(const std::string& in, const std::string& out, const std::vector<
                int* replaced, std::string* error);
 int runFormIsolationMatrix();
 int runProductionFormGate();
+int runOe3bFontFeasibility();
 
 } // namespace oe3a

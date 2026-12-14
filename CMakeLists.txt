@@ -291,7 +291,8 @@ if(PDFFIX_BUILD_TESTS)
         # Development probe. The production Form rejection test reuses the exact Stage A/A1 generators.
         add_executable(oe3a_spot_tint_probe EXCLUDE_FROM_ALL
             spikes/oe3a/oe3a_spot_tint_probe.cpp
-            spikes/oe3a/oe3a_stage_a1_form_isolation.cpp)
+            spikes/oe3a/oe3a_stage_a1_form_isolation.cpp
+            spikes/oe3a/oe3b_font_feasibility.cpp)
         target_include_directories(oe3a_spot_tint_probe PRIVATE core/tests)
         target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
         add_dependencies(oe3a_restricted_test oe3a_spot_tint_probe)
