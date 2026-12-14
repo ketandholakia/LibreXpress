@@ -88,6 +88,10 @@ void exercise(const QString& accepted, const QString& rejected, const QByteArray
         QTimer::singleShot(0, &window, [&] {
             auto* dialog = qobject_cast<InkColourReplacementDialog*>(QApplication::activeModalWidget());
             CHECK(dialog);
+            // The offscreen platform does not give exec() native window activation.
+            // Activate the modal explicitly before exercising keyboard focus.
+            QApplication::setActiveWindow(dialog);
+            CHECK(waitFor([&] { return QApplication::activeWindow() == dialog; }));
             opened = true;
             check(*dialog);
         });
@@ -117,7 +121,7 @@ void exercise(const QString& accepted, const QString& rejected, const QByteArray
         std::printf("100 draft edits: %.2f ms\n", edits.nsecsElapsed() / 1e6);
         CHECK(dialog.rule() && dialog.rule()->spotTint == .60125f);
         value->setFocus();
-        CHECK(value->hasFocus());
+        CHECK(waitFor([&] { return QApplication::focusWidget() == value && value->hasFocus(); }));
         QKeyEvent tab(QEvent::KeyPress, Qt::Key_Tab, Qt::NoModifier);
         QApplication::sendEvent(value, &tab);
         CHECK(!value->hasFocus());
@@ -128,6 +132,7 @@ void exercise(const QString& accepted, const QString& rejected, const QByteArray
         capture(dialog, "supported_dark_zero");
         ThemeManager::instance().setThemeMode(ThemeMode::System, false);
         capture(dialog, "supported_system");
+        ThemeManager::instance().setThemeMode(ThemeMode::Light, false);
         apply->click();
     });
     CHECK(rules->count() == 1 && window.selectedCountForTest() == 1);
@@ -158,6 +163,7 @@ void exercise(const QString& accepted, const QString& rejected, const QByteArray
         QFile input(accepted);
         CHECK(input.open(QIODevice::ReadOnly) && input.readAll() == original);
     }
+    CHECK(QMetaObject::invokeMethod(&window, "clearRules", Qt::DirectConnection));
     window.selectObjectIdsForTest({0});
     edit([&](auto& dialog) {
         QFile source(accepted);
@@ -165,7 +171,7 @@ void exercise(const QString& accepted, const QString& rejected, const QByteArray
         source.close();
         applyAgain(dialog);
     });
-    CHECK(rules->count() == 1);
+    CHECK(rules->count() == 0);
     open(rejected);
     edit([](auto& dialog) {
         CHECK(!widget<QPushButton>(dialog, "replacementApply")->isEnabled());

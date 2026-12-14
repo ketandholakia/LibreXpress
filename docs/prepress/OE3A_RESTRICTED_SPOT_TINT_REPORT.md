@@ -75,6 +75,19 @@ die-line results qualify these **PDF paint semantics**, not opaque
 underbase coverage, physical substrate, varnish sheen or downstream RIP
 behaviour.
 
+| Plane | Changed pixels, page 1 | Changed pixels, page 2 |
+| --- | ---: | ---: |
+| Cyan, Magenta, Yellow and Black | 0 each | 0 each |
+| `Opaque White` | 1,080 | 528 |
+| `opaque White` | 0 | 0 |
+| `Varnish` | 144 | 0 |
+| `Die#Line` | 104 | 0 |
+
+Each staged plane and each composite matches the authored output
+byte-for-byte. The white changes include the overprinted fill/stroke and
+both zero-tint transitions; the varnish and die-line changes occupy only
+their rectangle and stroke, respectively.
+
 The production gate refuses conflicting Separation definitions and
 unsupported patterns, shadings, XObjects, inline images, soft-mask or font
 state, malformed or missing resources and implicit tint paint. The nine
