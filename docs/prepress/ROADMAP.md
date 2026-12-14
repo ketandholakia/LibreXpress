@@ -2,11 +2,10 @@
 
 Updated 2026-12-12 for the Phase 8.4 native TIFF export UI implementation.
 
-OE track update: owner visually accepted OE-1/OE-1A at `e4d254a` and
-authorized **OE-2 read-only Ink Component Inspector implementation**.
-OE-2 automated gates now pass (37/37 local and fresh checkout, 23 golden
-cases); owner visual acceptance is pending. OE-3–OE-6 and selected-object
-rewriting remain unauthorized.
+OE track update: the owner visually accepted OE-1/OE-1A and OE-2 at the
+`0c6450d` baseline (37/37 local and fresh checkout, 23 golden cases) and
+authorized OE-3 Replace Matching Colour and its replacement-specific safety
+fixes. OE-4–OE-6 and selected-object rewriting remain unauthorized.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -17,7 +16,7 @@ rewriting remain unauthorized.
 | 9 | Barcode inspection (was Phase 8) | Not started on this line; unfinished spike lives on branch `phase5-images-barcodes` |
 | 10 | ICC-aware display (was Phase 9) | Largely delivered by the hover/ICC integration; remaining scope to be reviewed |
 | 12 | PDF/X conformance rules (was Phase 11) | Not started |
-| Object Properties & Ink Management (OE-1-OE-6, separate gated track) | Read-only properties/ink inspection, existing colour-value replacement UX, separation-aware preview, optional general overprint feasibility | **OE-1/OE-1A owner visually accepted at `e4d254a`; OE-2 implemented with qualified observed-component semantics and automated gates passed; owner visual acceptance pending** (`OE2_INK_COMPONENT_INSPECTOR_REPORT.md`). OE-3–OE-6 not started. Selection/inspector updates preserve canvas geometry, global placement, pan/page rectangle, zoom, visible bounds and active dock tabs. Selected-object PDF rewriting **DEFERRED / NO-GO** after M1/M1A/M1B; exact same-run source operator→scanner identity, `/Contents` state continuity, clipping/unsupported rejection and Form isolation remain unproven (`OBJECT_EDITING_RESEARCH_CLOSURE.md`). No M1C or M2-M6; reopen only on separate owner approval and stated proof gates. |
+| Object Properties & Ink Management (OE-1-OE-6, separate gated track) | Read-only properties/ink inspection, existing colour-value replacement UX, separation-aware preview, optional general overprint feasibility | **OE-1/OE-1A/OE-2 owner visually accepted. OE-3 authorized** (`OE3_COLOUR_REPLACEMENT_ENGINE_AUDIT.md`). OE-4–OE-6 not started. Selection/inspector updates preserve canvas geometry, global placement, pan/page rectangle, zoom, visible bounds and active dock tabs. Selected-object PDF rewriting **DEFERRED / NO-GO** after M1/M1A/M1B; exact same-run source operator→scanner identity, `/Contents` state continuity, clipping/unsupported rejection and Form isolation remain unproven (`OBJECT_EDITING_RESEARCH_CLOSURE.md`). No M1C or M2-M6; reopen only on separate owner approval and stated proof gates. |
 
 `PHASE7_IMAGE_INSPECTION_PLAN.md` keeps its original wording (Phase 8 = barcodes, 9 = ICC display, 11 = PDF/X) as a
 historical record; this file supersedes it. The untracked `DEVELOPMENT_PLAN.md` in the `pdffix_desktop` worktree uses a
