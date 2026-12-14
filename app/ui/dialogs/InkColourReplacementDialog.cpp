@@ -137,6 +137,9 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     spotLayout->addWidget(spotBefore_, 1, 0, 1, 2);
     spotLayout->addWidget(spotLabel, 2, 0);
     spotLayout->addWidget(spotTarget_, 2, 1);
+    spotReason_ = information({}, spotPanel_);
+    spotReason_->setObjectName(QStringLiteral("replacementSpotReason"));
+    spotLayout->addWidget(spotReason_, 3, 0, 1, 2);
     body->addWidget(spotPanel_);
     connect(spotTarget_, &QLineEdit::textChanged, this, &InkColourReplacementDialog::updateDraft);
 
@@ -159,7 +162,7 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     body->addWidget(sum_);
     criteria_ = information({}, content);
     body->addWidget(criteria_);
-    body->addStretch();
+    body->setAlignment(Qt::AlignTop);
 
     validation_ = information({}, this);
     validation_->setObjectName(QStringLiteral("replacementValidation"));
@@ -177,8 +180,8 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     connect(sourceChannel_, &QComboBox::currentIndexChanged, this, &InkColourReplacementDialog::updateSample);
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, [this] { updateDraft(); });
     const auto available = screen()->availableGeometry().size();
-    resize(qMin(580, available.width()), qMin(710, available.height() - 55));
     reset();
+    resize(qMin(580, available.width()), qMin(spotPanel_->isHidden() ? 660 : 520, available.height() - 55));
 }
 
 QString InkColourReplacementDialog::formatPercent(float value) const {
@@ -234,6 +237,8 @@ void InkColourReplacementDialog::updateSample() {
                                        : tr("Spot tint mode"));
     spotBefore_->setText(spotSample_ ? tr("Source tint: %1%").arg(formatPercent(static_cast<float>(spotSample_->value)))
                                     : tr("Source tint: unavailable"));
+    spotReason_->setText(spotRestriction_);
+    spotReason_->setVisible(!spotRestriction_.isEmpty());
     processPanel_->setVisible(!spotMode);
     spotPanel_->setVisible(spotMode);
     sum_->setVisible(!spotMode);

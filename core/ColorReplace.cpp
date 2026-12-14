@@ -125,7 +125,7 @@ struct RewriteCtx {
 // The filter collects resources used by the new stream; retain any unused
 // definitions too, including the resources that declare blank spot plates.
 void retainSpotPageResources(fz_context* ctx, pdf_obj* before, pdf_obj* after) {
-    const auto categories = {PDF_NAME(ColorSpace), PDF_NAME(ExtGState)};
+    const auto categories = {PDF_NAME(ColorSpace), PDF_NAME(ExtGState), PDF_NAME(Font)};
     for (auto* category : categories) {
         auto* oldEntries = pdf_dict_get(ctx, before, category);
         auto* newEntries = pdf_dict_get(ctx, after, category);

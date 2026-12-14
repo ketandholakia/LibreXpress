@@ -15,6 +15,7 @@
 #include "spot_tint_probe_support.h"
 #include "oe3b_font_fixtures.h"
 #include "ObjectModel.h"
+#include "ColourReplacementEditorModel.h"
 #include "export/Sha256.h"
 #include "export_tiff_test_support.h"
 
@@ -192,7 +193,7 @@ void compareScans(PdfSeparationEngine& before, PdfSeparationEngine& actualEngine
     }
 }
 
-void runCase(oe3b::Case c, const fs::path& dir, const std::string& ttf) {
+void runCase(oe3b::Case c, const fs::path& dir, const std::string& ttf, bool production) {
     const auto source = (dir / "source.pdf").u8string();
     const auto output = (dir / "result.pdf").u8string();
     const auto expected = (dir / "expected.pdf").u8string();
@@ -205,7 +206,41 @@ void runCase(oe3b::Case c, const fs::path& dir, const std::string& ttf) {
     CHECK(rule.definitionHash.size() == 64);
     int replaced = 0;
     std::string error;
-    CHECK(runFilter(source, output, {rule}, &replaced, &error));
+    if (production) {
+        const auto eligibility = inspectSpotTintEligibility(source);
+        InkComponent sample;
+        sample.name = "PANTONE 485 C";
+        sample.value = 1;
+        const auto draft = makeSpotTintReplacement(sample, .65f, eligibility, &error);
+        if (!oe3b::expectAdmitted(c)) {
+            CHECK(!eligibility.eligible() && !draft);
+            const char* diagnostic = c == oe3b::Case::MissingFont ? "Font /Nope (Tf)" :
+                c == oe3b::Case::UnknownSubtype ? "Font /Odd (Unknown)" :
+                c == oe3b::Case::MalformedTrueType ? "Font /Broken (TrueType)" : "Font /F4 (Type3)";
+            CHECK(eligibility.reason.find("Page 1: ") == 0 && eligibility.reason.find(diagnostic) != std::string::npos);
+            ReplaceRule forced;
+            forced.mode = ReplaceRule::Mode::SetSpotTint;
+            CHECK(!replaceColorsInFile(source, output, {forced}, -1, nullptr, &error));
+            CHECK(!fs::exists(fs::u8path(output)));
+            CHECK(fileSha(source) == sha);
+            std::printf("Production refused %s: %s\n", oe3b::caseName(c), error.c_str());
+            fs::remove(fs::u8path(source));
+            fs::remove(fs::u8path(expected));
+            return;
+        }
+        if (!draft) std::fprintf(stderr, "Admission failed: %s\n", error.c_str());
+        CHECK(draft);
+        pexport::FileStat stamp;
+        auto ops = pexport::makeWinFileOps();
+        CHECK(ops->stat(source, &stamp).ok);
+        ReplaceStats stats;
+        if (!saveVerifiedReplacement(source, output, stamp, 1, {*draft}, {}, ops, &stats, &error))
+            std::fprintf(stderr, "Production save failed: %s\n", error.c_str());
+        CHECK(fs::exists(fs::u8path(output)) && error.empty());
+        replaced = stats.colorsReplaced;
+    } else {
+        CHECK(runFilter(source, output, {rule}, &replaced, &error));
+    }
     std::printf("%s: %d qualified tint emission(s)\n", oe3b::caseName(c), replaced);
     CHECK(replaced == (c == oe3b::Case::ClipModes ? 5 : oe3b::paintsText(c) &&
           c != oe3b::Case::Type1Process && c != oe3b::Case::TrueTypeProcess &&
@@ -282,7 +317,13 @@ void runCase(oe3b::Case c, const fs::path& dir, const std::string& ttf) {
     const auto authoredPlates = platesOf(e, 0);
     for (const auto& ink : {"Cyan", "Magenta", "Yellow", "Black"})
         CHECK(beforePlates.of(ink) == actualPlates.of(ink));
-    for (const auto& pair : authoredPlates.planes) CHECK(pair.second == actualPlates.of(pair.first));
+    for (const auto& pair : authoredPlates.planes) {
+        CHECK(pair.second == actualPlates.of(pair.first));
+        const auto& original = beforePlates.of(pair.first);
+        size_t changes = 0;
+        for (size_t i = 0; i < original.size(); ++i) changes += original[i] != pair.second[i];
+        std::printf("  %s: %zu changed pixels; authored raster identical\n", pair.first.c_str(), changes);
+    }
     compareScans(a, b, e, 0, c);
 
     // The spot plate changes only where the authored rule intends it; the
@@ -327,7 +368,7 @@ void runCase(oe3b::Case c, const fs::path& dir, const std::string& ttf) {
 
 } // namespace
 
-int runOe3bFontFeasibility() {
+int runOe3bFontFeasibility(bool production) {
     if (!PdfSeparationEngine::isMupdfLinked()) return 0;
     const auto ttfPath = L"C:\\Windows\\Fonts\\arial.ttf";
     std::ifstream ttfFile(ttfPath, std::ios::binary);
@@ -337,16 +378,24 @@ int runOe3bFontFeasibility() {
 
     const auto dir = fs::temp_directory_path() / ("oe3b-fonts-" + std::to_string(GetCurrentProcessId()));
     CHECK(fs::create_directory(dir));
-    std::puts("OE-3B feasibility: unguarded fill-tint rule over ordinary-font documents");
-    runCase(oe3b::Case::UnusedFont, dir, ttf);
-    runCase(oe3b::Case::Type1Process, dir, ttf);
-    runCase(oe3b::Case::TrueTypeProcess, dir, ttf);
-    runCase(oe3b::Case::Type0Process, dir, ttf);
-    runCase(oe3b::Case::SpotText, dir, ttf);
-    runCase(oe3b::Case::RenderModes, dir, ttf);
-    runCase(oe3b::Case::ClipModes, dir, ttf);
-    runCase(oe3b::Case::Type3Inherited, dir, ttf);
-    runCase(oe3b::Case::Type3Explicit, dir, ttf);
+    std::puts(production ? "OE-3B production font admission and verified Save As" :
+                          "OE-3B feasibility: unguarded fill-tint rule over ordinary-font documents");
+    runCase(oe3b::Case::UnusedFont, dir, ttf, production);
+    runCase(oe3b::Case::Type1Process, dir, ttf, production);
+    runCase(oe3b::Case::TrueTypeProcess, dir, ttf, production);
+    runCase(oe3b::Case::Type0Process, dir, ttf, production);
+    runCase(oe3b::Case::SpotText, dir, ttf, production);
+    runCase(oe3b::Case::RenderModes, dir, ttf, production);
+    runCase(oe3b::Case::ClipModes, dir, ttf, production);
+    runCase(oe3b::Case::TextState, dir, ttf, production);
+    runCase(oe3b::Case::Type3Inherited, dir, ttf, production);
+    runCase(oe3b::Case::Type3Explicit, dir, ttf, production);
+    if (production) {
+        runCase(oe3b::Case::MissingFont, dir, ttf, production);
+        runCase(oe3b::Case::UnusedType3, dir, ttf, production);
+        runCase(oe3b::Case::UnknownSubtype, dir, ttf, production);
+        runCase(oe3b::Case::MalformedTrueType, dir, ttf, production);
+    }
     CHECK(fs::remove(dir));
     std::puts("OE-3B FEASIBILITY PASS: ordinary fonts preserve definitions, text and geometry; Type3 shows the inherited-paint hazard.");
     return 0;

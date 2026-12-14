@@ -51,6 +51,7 @@ private:
     QLabel* spotBefore_ = nullptr;
     QLabel* criteria_ = nullptr;
     QLineEdit* spotTarget_ = nullptr;
+    QLabel* spotReason_ = nullptr;
     QString spotRestriction_;
     std::optional<pdffix::CmykComponents> source_;
     std::optional<pdffix::ReplaceRule> rule_;

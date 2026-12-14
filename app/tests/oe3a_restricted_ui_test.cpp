@@ -52,8 +52,10 @@ void capture(QWidget& window, const QString& name) {
 QByteArray fixture(bool form, const QString& path) {
     tt::MiniPdf pdf;
     std::string resources = "/ColorSpace << /S " + tt::sepCs("Varnish #23Coat", "0 .8 .1 0") +
-        " /W " + tt::sepCs("Opaque White", "0 0 0 0") + " >>";
+        " /W " + tt::sepCs("Opaque White", "0 0 0 0") +
+        " >> /Font << /Ft << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>";
     std::string contents = "q /S cs 1 scn 20 30 80 80 re f Q /W cs .4 scn 120 30 30 80 re f";
+    contents += " q 0 0 0 1 k BT /Ft 12 Tf 20 160 Td (Ordinary label text) Tj ET Q";
     if (form) {
         const int object = pdf.stream("/Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << >>",
                                       "0 0 20 20 re f");
@@ -107,6 +109,7 @@ void exercise(const QString& accepted, const QString& rejected, const QByteArray
         auto* apply = widget<QPushButton>(dialog, "replacementApply");
         auto* inventory = widget<QTreeWidget>(dialog, "replacementInkInventory");
         CHECK(value->isVisible() && value->isEnabled() && value->text() == "100");
+        CHECK(dialog.height() <= 560);
         CHECK(widget<QLabel>(dialog, "replacementSpotIdentity")->text().contains("Varnish #Coat"));
         CHECK(widget<QLabel>(dialog, "replacementSpotSource")->text().contains("100"));
         CHECK(QAccessible::queryAccessibleInterface(value)->text(QAccessible::Name).contains("tint"));

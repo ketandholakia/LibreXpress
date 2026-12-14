@@ -22,9 +22,11 @@ enum class Case {
     SpotText,         // Type1 text painted with the same Separation fill tint
     RenderModes,      // Tr 0/1/2/3 text: fill tint matched, stroke tint not
     ClipModes,        // Tr 4/5/6/7 clipping text, in separate q/Q scopes
+    TextState,        // inherited font/resources, TJ, quotes and text positioning
     Type3Inherited,   // Type3 glyph program paints with the inherited tint
     Type3Explicit,    // Type3 glyph program sets its own process colour
     MissingFont       // Tf names a font that is not in the resources
+    ,UnusedType3, UnknownSubtype, MalformedTrueType
 };
 
 const char* caseName(Case c) {
@@ -36,21 +38,27 @@ const char* caseName(Case c) {
         case Case::SpotText: return "spot-coloured text";
         case Case::RenderModes: return "text rendering modes";
         case Case::ClipModes: return "text clipping modes";
+        case Case::TextState: return "inherited resources and text state";
         case Case::Type3Inherited: return "Type3 glyph with inherited tint";
         case Case::Type3Explicit: return "Type3 glyph with own colour";
         case Case::MissingFont: return "missing font reference";
+        case Case::UnusedType3: return "unused Type3 resource";
+        case Case::UnknownSubtype: return "unknown font subtype";
+        case Case::MalformedTrueType: return "missing embedded TrueType program";
     }
     return "?";
 }
 
 bool paintsText(Case c) {
-    return c != Case::UnusedFont && c != Case::MissingFont;
+    return c != Case::UnusedFont && c != Case::MissingFont && c != Case::UnusedType3 &&
+           c != Case::UnknownSubtype && c != Case::MalformedTrueType;
 }
 
 // Candidate admission: ordinary fonts are admissible; Type3 glyph programs
 // and unresolvable fonts are not.
 bool expectAdmitted(Case c) {
-    return c != Case::Type3Inherited && c != Case::Type3Explicit && c != Case::MissingFont;
+    return c != Case::Type3Inherited && c != Case::Type3Explicit && c != Case::MissingFont &&
+           c != Case::UnusedType3 && c != Case::UnknownSubtype && c != Case::MalformedTrueType;
 }
 
 struct FontFixture {
@@ -77,6 +85,7 @@ inline FontFixture makeFontFixture(Case c, const std::string& ttf, bool expected
         case Case::SpotText:
         case Case::RenderModes:
         case Case::ClipModes:
+        case Case::TextState:
             fonts = "/F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
             break;
         case Case::TrueTypeProcess: {
@@ -99,7 +108,8 @@ inline FontFixture makeFontFixture(Case c, const std::string& ttf, bool expected
             break;
         }
         case Case::Type3Inherited:
-        case Case::Type3Explicit: {
+        case Case::Type3Explicit:
+        case Case::UnusedType3: {
             // MuPDF 1.28 executes d1 glyph programs in mask mode: colour
             // operators inside them are ignored and the ink follows the
             // caller's colour state. d0 glyph programs run coloured and do
@@ -118,6 +128,12 @@ inline FontFixture makeFontFixture(Case c, const std::string& ttf, bool expected
         case Case::MissingFont:
             fonts = "/F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
             break;
+        case Case::UnknownSubtype:
+            fonts = "/Odd << /Type /Font /Subtype /Unknown /BaseFont /Helvetica >>";
+            break;
+        case Case::MalformedTrueType:
+            fonts = "/Broken << /Type /Font /Subtype /TrueType /BaseFont /ArialMT >>";
+            break;
     }
 
     const std::string tint = expected ? ".65 scn" : "1 scn";
@@ -127,6 +143,9 @@ inline FontFixture makeFontFixture(Case c, const std::string& ttf, bool expected
 
     switch (c) {
         case Case::UnusedFont:
+        case Case::UnusedType3:
+        case Case::UnknownSubtype:
+        case Case::MalformedTrueType:
             text = "";
             break;
         case Case::Type1Process:
@@ -155,6 +174,11 @@ inline FontFixture makeFontFixture(Case c, const std::string& ttf, bool expected
                     " Td (Clip) Tj ET 0 0 0 .3 k 0 0 128 128 re f Q\n";
             }
             break;
+        case Case::TextState:
+            text = "q /W cs " + tint + " /W CS .8 SCN 1 w BT /F1 10 Tf "
+                "2 Tr 1 Tc 2 Tw 90 Tz 12 TL 1 Ts 1 0 0 1 8 92 Tm "
+                "[(A) -20 (B)] TJ (C) ' 2 1 (D) \" 0 -12 TD (E) Tj T* (F) Tj ET Q\n";
+            break;
         case Case::Type3Inherited:
         case Case::Type3Explicit:
             text = "/W cs " + tint + " BT /F4 60 Tf 12 60 Td (A) Tj ET\n";
@@ -168,6 +192,19 @@ inline FontFixture makeFontFixture(Case c, const std::string& ttf, bool expected
     const std::string resources = "/ColorSpace << /W " + tt::sepCs("PANTONE 485 C", "0 .9 .8 0") +
         " >> /Font << " + fonts + " >> /ExtGState << /Over << /OP true /op true /OPM 1 /ca .9 /CA .9 >> >>";
     pdf.page(content, resources, "/MediaBox [0 0 128 128]");
+    if (c == Case::TextState) {
+        // Move resources to /Pages and keep the page's content unchanged.
+        auto& page = pdf.objs[pdf.kids.front() - 1];
+        const auto pos = page.find("/Resources");
+        page.replace(pos, std::string("/Resources << " + resources + " >>").size(), "");
+        // MiniPdf writes /Pages on build; put resources on that node afterward
+        // by reserving an inherited intermediate /Pages with one child.
+        const int parent = pdf.add("<< /Type /Pages /Parent 1 0 R /Resources << " + resources +
+                                   " >> /Kids [" + std::to_string(pdf.kids.front()) + " 0 R] /Count 1 >>");
+        auto& actualPage = pdf.objs[pdf.kids.front() - 1];
+        actualPage.replace(actualPage.find("/Parent 1 0 R"), 13, "/Parent " + std::to_string(parent) + " 0 R");
+        pdf.kids.front() = parent;
+    }
     return {pdf.build(), std::string()};
 }
 

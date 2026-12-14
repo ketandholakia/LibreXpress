@@ -297,6 +297,7 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
         add_dependencies(oe3a_restricted_test oe3a_spot_tint_probe)
         add_test(NAME oe3a_form_rejection_test COMMAND oe3a_spot_tint_probe --production-form-gate)
+        add_test(NAME oe3b_spot_eligibility_test COMMAND oe3a_spot_tint_probe --oe3b-production)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
         # Must match the defines libzxing was built with (platform/win32/libzxing.vcxproj); otherwise the

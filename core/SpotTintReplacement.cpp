@@ -25,7 +25,8 @@ constexpr int maxDictionaryKeys = 32;
 constexpr int maxObjectDepth = 12;
 constexpr int maxSampleBytes = 65536;
 
-void fingerprintObject(fz_context* ctx, pdf_obj* obj, pexport::Sha256& hash, int depth, int* budget) {
+void fingerprintObject(fz_context* ctx, pdf_obj* obj, pexport::Sha256& hash, int depth, int* budget,
+                       bool fontGraph = false) {
     if (depth > maxObjectDepth || --*budget < 0)
         fz_throw(ctx, FZ_ERROR_LIMIT, "A colour or graphics-state resource is too complex.");
     const auto scalar = [&hash](const auto& value) { hash.update(&value, sizeof(value)); };
@@ -34,7 +35,14 @@ void fingerprintObject(fz_context* ctx, pdf_obj* obj, pexport::Sha256& hash, int
         scalar(length);
         hash.update(value, length);
     };
-    if (pdf_is_name(ctx, obj)) {
+    if (fontGraph && pdf_is_string(ctx, obj)) {
+        scalar('t');
+        const size_t length = pdf_to_str_len(ctx, obj);
+        scalar(length);
+        hash.update(pdf_to_str_buf(ctx, obj), length);
+    } else if (fontGraph && pdf_is_null(ctx, obj)) {
+        scalar('z');
+    } else if (pdf_is_name(ctx, obj)) {
         scalar('n');
         text(pdf_to_name(ctx, obj));
     } else if (pdf_is_bool(ctx, obj)) {
@@ -55,7 +63,7 @@ void fingerprintObject(fz_context* ctx, pdf_obj* obj, pexport::Sha256& hash, int
         const int count = pdf_array_len(ctx, obj);
         scalar(count);
         for (int i = 0; i < count; ++i)
-            fingerprintObject(ctx, pdf_array_get(ctx, obj, i), hash, depth + 1, budget);
+            fingerprintObject(ctx, pdf_array_get(ctx, obj, i), hash, depth + 1, budget, fontGraph);
     } else if (pdf_is_dict(ctx, obj)) {
         const bool stream = pdf_is_stream(ctx, obj);
         scalar(stream ? 's' : 'd');
@@ -78,7 +86,7 @@ void fingerprintObject(fz_context* ctx, pdf_obj* obj, pexport::Sha256& hash, int
         scalar(size);
         for (int i = 0; i < size; ++i) {
             text(pdf_to_name(ctx, pdf_dict_get_key(ctx, obj, ordered[i])));
-            fingerprintObject(ctx, pdf_dict_get_val(ctx, obj, ordered[i]), hash, depth + 1, budget);
+            fingerprintObject(ctx, pdf_dict_get_val(ctx, obj, ordered[i]), hash, depth + 1, budget, fontGraph);
         }
         if (stream) {
             fz_stream* input = pdf_open_stream(ctx, obj);
@@ -87,7 +95,7 @@ void fingerprintObject(fz_context* ctx, pdf_obj* obj, pexport::Sha256& hash, int
                 int total = 0;
                 while (const size_t bytes = fz_read(ctx, input, buffer, sizeof(buffer))) {
                     total += static_cast<int>(bytes);
-                    if (total > maxSampleBytes)
+                    if (total > (fontGraph ? 16 * 1024 * 1024 : maxSampleBytes))
                         fz_throw(ctx, FZ_ERROR_LIMIT, "A tint transform stream is too large.");
                     hash.update(buffer, bytes);
                 }
@@ -177,6 +185,8 @@ struct DocumentAudit {
     std::vector<std::vector<std::string>> states;
     std::vector<std::vector<std::string>> spaces;
     std::vector<std::vector<std::string>> stateUses;
+    std::vector<std::vector<std::string>> fonts;
+    std::vector<std::string> text;
     size_t settings = 0;
 };
 
@@ -201,6 +211,8 @@ bool addPage(DocumentAudit* audit) noexcept {
         audit->states.emplace_back();
         audit->spaces.emplace_back();
         audit->stateUses.emplace_back();
+        audit->fonts.emplace_back();
+        audit->text.emplace_back();
         return true;
     } catch (...) { return false; }
 }
@@ -210,7 +222,53 @@ void requireDict(fz_context* ctx, pdf_obj* object, const char* description) {
         fz_throw(ctx, FZ_ERROR_FORMAT, "Malformed or unresolved %s.", description);
 }
 
-void checkResources(fz_context* ctx, pdf_obj* resources, DocumentAudit* audit) {
+void checkFont(fz_context* ctx, pdf_document* doc, pdf_obj* resources, pdf_obj* font, const char* alias) {
+    auto* subtype = pdf_dict_get(ctx, font, PDF_NAME(Subtype));
+    const char* kind = pdf_is_name(ctx, subtype) ? pdf_to_name(ctx, subtype) : "missing";
+    if (!pdf_is_dict(ctx, font) || pdf_is_stream(ctx, font) ||
+        !pdf_name_eq(ctx, pdf_dict_get(ctx, font, PDF_NAME(Type)), PDF_NAME(Font)))
+        fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (%s): malformed or unresolved font dictionary.", alias, kind);
+    if (pdf_name_eq(ctx, subtype, PDF_NAME(Type3)))
+        fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (Type3): glyph programs may inherit changed colour state; Type 3 is not qualified.", alias);
+    auto* programFont = font;
+    if (pdf_name_eq(ctx, subtype, PDF_NAME(Type0))) {
+        auto* descendants = pdf_dict_get(ctx, font, PDF_NAME(DescendantFonts));
+        programFont = pdf_array_get(ctx, descendants, 0);
+        if (!pdf_name_eq(ctx, pdf_dict_get(ctx, font, PDF_NAME(Encoding)), PDF_NAME(Identity_H)) ||
+            pdf_array_len(ctx, descendants) != 1 ||
+            !pdf_name_eq(ctx, pdf_dict_get(ctx, programFont, PDF_NAME(Subtype)), PDF_NAME(CIDFontType2)))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (Type0): qualified Identity-H / CIDFontType2 descendant required.", alias);
+    } else if (pdf_name_eq(ctx, subtype, PDF_NAME(Type1))) {
+        const char* base = pdf_to_name(ctx, pdf_dict_get(ctx, font, PDF_NAME(BaseFont)));
+        const char* standard[] = {"Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique",
+            "Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic", "Courier", "Courier-Bold",
+            "Courier-Oblique", "Courier-BoldOblique", "Symbol", "ZapfDingbats"};
+        if (std::none_of(std::begin(standard), std::end(standard), [&](const char* name) { return !std::strcmp(name, base); }))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (Type1): only standard base-14 Type 1 fonts are qualified.", alias);
+    } else if (!pdf_name_eq(ctx, subtype, PDF_NAME(TrueType))) {
+        fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (%s): unqualified font subtype.", alias, kind);
+    }
+    if (!pdf_name_eq(ctx, subtype, PDF_NAME(Type1)) &&
+        !pdf_is_stream(ctx, pdf_dict_getp(ctx, programFont, "FontDescriptor/FontFile2")))
+        fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (%s): embedded TrueType FontFile2 is missing or unresolved.", alias, kind);
+    // Font programs are not PDF content streams for these admitted subtypes.
+    // Reject executable resources hidden behind nonstandard font dictionary entries.
+    for (auto* object : {font, programFont, pdf_dict_get(ctx, programFont, PDF_NAME(FontDescriptor))})
+        if (pdf_dict_get(ctx, object, PDF_NAME(Resources)) || pdf_dict_get(ctx, object, PDF_NAME(CharProcs)))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (%s): unexpected glyph resources or CharProcs.", alias, kind);
+    pdf_resource_stack stack{};
+    stack.resources = resources;
+    pdf_font_desc* loaded = nullptr;
+    fz_try(ctx) { loaded = pdf_load_font(ctx, doc, &stack, font); }
+    fz_catch(ctx) {
+        fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (%s): loading failed: %s", alias, kind, fz_convert_error(ctx, nullptr));
+    }
+    const bool ok = loaded && loaded->font && !fz_font_t3_procs(ctx, loaded->font);
+    pdf_drop_font(ctx, loaded);
+    if (!ok) fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (%s): font loading did not resolve an ordinary font.", alias, kind);
+}
+
+void checkResources(fz_context* ctx, pdf_document* doc, pdf_obj* resources, DocumentAudit* audit) {
     requireDict(ctx, resources, "page resources");
     auto* objects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
     requireDict(ctx, objects, "XObject resources");
@@ -220,9 +278,23 @@ void checkResources(fz_context* ctx, pdf_obj* resources, DocumentAudit* audit) {
                      pdf_to_name(ctx, pdf_dict_get_key(ctx, objects, i)));
     for (int i = 0; i < pdf_dict_len(ctx, resources); ++i) {
         auto* key = pdf_dict_get_key(ctx, resources, i);
-        if (!pdf_name_eq(ctx, key, PDF_NAME(ColorSpace)) && !pdf_name_eq(ctx, key, PDF_NAME(ExtGState)) &&
+        if (!pdf_name_eq(ctx, key, PDF_NAME(Font)) &&
+            !pdf_name_eq(ctx, key, PDF_NAME(ColorSpace)) && !pdf_name_eq(ctx, key, PDF_NAME(ExtGState)) &&
             !pdf_name_eq(ctx, key, PDF_NAME(ProcSet)))
             fz_throw(ctx, FZ_ERROR_ARGUMENT, "Unsupported /%s resource in the Form-free vector profile.", pdf_to_name(ctx, key));
+    }
+    auto* fonts = pdf_dict_get(ctx, resources, PDF_NAME(Font));
+    requireDict(ctx, fonts, "Font resources");
+    for (int i = 0; i < pdf_dict_len(ctx, fonts); ++i) {
+        auto* font = pdf_dict_get_val(ctx, fonts, i);
+        const char* alias = pdf_to_name(ctx, pdf_dict_get_key(ctx, fonts, i));
+        checkFont(ctx, doc, resources, font, alias);
+        pexport::Sha256 hash;
+        int budget = 262144;
+        fingerprintObject(ctx, font, hash, 0, &budget, true);
+        try {
+            audit->fonts.back().push_back(hash.hexDigest());
+        } catch (...) { fz_throw(ctx, FZ_ERROR_LIMIT, "Font resource inspection could not be recorded."); }
     }
     auto* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
     requireDict(ctx, spaces, "ColorSpace resources");
@@ -289,10 +361,55 @@ struct PaintSpace {
 struct AuditProcessor {
     pdf_processor super;
     DocumentAudit* audit;
-    struct State { PaintSpace fill; PaintSpace stroke; } stack[64];
+    struct State { PaintSpace fill; PaintSpace stroke; int render = 0; bool font = false; } stack[64];
     int depth;
     const char* issue;
+    bool inText;
 };
+
+template<typename... Args>
+void textEvent(AuditProcessor& p, char op, const Args&... values) noexcept {
+    try {
+        auto& out = p.audit->text.back();
+        out += op;
+        (out.append(reinterpret_cast<const char*>(&values), sizeof(values)), ...);
+    } catch (...) { p.issue = "Text inspection could not be completed."; }
+}
+
+void textPaint(fz_context* ctx, pdf_processor* proc) {
+    auto& p = *reinterpret_cast<AuditProcessor*>(proc);
+    if (!p.inText || !p.stack[p.depth].font) p.issue = "Text paint without a qualified font and balanced BT/ET.";
+    const int mode = p.stack[p.depth].render;
+    if (mode == 0 || mode == 2 || mode == 4 || mode == 6) {
+        if (p.stack[p.depth].fill.implicit) p.issue = "Text fill consumes an implicit Separation tint.";
+    }
+    if (mode == 1 || mode == 2 || mode == 5 || mode == 6) {
+        if (p.stack[p.depth].stroke.implicit) p.issue = "Text stroke consumes an implicit Separation tint.";
+    }
+    (void)ctx;
+}
+
+void textString(fz_context* ctx, pdf_processor* proc, char* str, size_t length) {
+    auto& p = *reinterpret_cast<AuditProcessor*>(proc);
+    textPaint(ctx, proc);
+    textEvent(p, 'j', length);
+    try { p.audit->text.back().append(str, length); }
+    catch (...) { p.issue = "Text string inspection could not be completed."; }
+}
+
+template<char Op>
+void textValue(fz_context*, pdf_processor* proc, float value) {
+    auto& p = *reinterpret_cast<AuditProcessor*>(proc);
+    if (!std::isfinite(value)) p.issue = "Nonfinite text-state operand.";
+    textEvent(p, Op, value);
+}
+
+template<char Op>
+void textPosition(fz_context*, pdf_processor* proc, float x, float y) {
+    auto& p = *reinterpret_cast<AuditProcessor*>(proc);
+    if (!std::isfinite(x) || !std::isfinite(y)) p.issue = "Nonfinite text position.";
+    textEvent(p, Op, x, y);
+}
 
 void observeState(fz_context* ctx, pdf_processor* processor, const char*, pdf_obj* object) {
     auto* audit = reinterpret_cast<AuditProcessor*>(processor)->audit;
@@ -408,7 +525,66 @@ AuditProcessor* makeAuditProcessor(fz_context* ctx, DocumentAudit* audit) {
     op.op_Do_form = rejectOperator<const char*, pdf_obj*>;
     op.op_Do_image = rejectOperator<const char*, fz_image*>;
     op.op_sh = rejectOperator<const char*, fz_shade*>;
-    op.op_BT = op.op_ET = op.op_BX = op.op_EX = op.op_EMC = rejectOperator<>;
+    op.op_BT = [](fz_context*, pdf_processor* proc) {
+        auto& p = reader(proc);
+        if (p.inText) p.issue = "Nested BT text object.";
+        p.inText = true;
+        textEvent(p, '[');
+    };
+    op.op_ET = [](fz_context*, pdf_processor* proc) {
+        auto& p = reader(proc);
+        if (!p.inText) p.issue = "ET without BT text object.";
+        p.inText = false;
+        textEvent(p, ']');
+    };
+    op.op_Tf = [](fz_context* ctx, pdf_processor* proc, const char* alias, pdf_font_desc* font, float size) {
+        auto& p = reader(proc);
+        auto* fonts = pdf_lookup_resource(ctx, proc->rstack, PDF_NAME(Font), alias);
+        if (!font || !font->font || !fonts || fz_font_t3_procs(ctx, font->font) || !std::isfinite(size))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Font /%s (Tf): unresolved or unqualified font selection.", alias);
+        p.stack[p.depth].font = true;
+        textEvent(p, 'f', size);
+        pexport::Sha256 hash;
+        int budget = 262144;
+        fingerprintObject(ctx, fonts, hash, 0, &budget, true);
+        try { p.audit->text.back() += hash.hexDigest(); }
+        catch (...) { p.issue = "Font selection inspection could not be completed."; }
+    };
+    op.op_Tr = [](fz_context*, pdf_processor* proc, int mode) {
+        auto& p = reader(proc);
+        if (mode < 0 || mode > 7) p.issue = "Unqualified text rendering mode.";
+        p.stack[p.depth].render = mode;
+        textEvent(p, 'r', mode);
+    };
+    op.op_Tc = textValue<'c'>; op.op_Tw = textValue<'w'>; op.op_Tz = textValue<'z'>;
+    op.op_TL = textValue<'l'>; op.op_Ts = textValue<'s'>;
+    op.op_Td = textPosition<'d'>; op.op_TD = textPosition<'D'>;
+    op.op_Tstar = [](fz_context*, pdf_processor* proc) { textEvent(reader(proc), '*'); };
+    op.op_Tm = [](fz_context*, pdf_processor* proc, float a, float b, float c, float d, float e, float f) {
+        for (float value : {a,b,c,d,e,f})
+            if (!std::isfinite(value)) reader(proc).issue = "Nonfinite text matrix.";
+        textEvent(reader(proc), 'm', a, b, c, d, e, f);
+    };
+    op.op_Tj = textString;
+    op.op_TJ = [](fz_context* ctx, pdf_processor* proc, pdf_obj* array) {
+        textPaint(ctx, proc);
+        auto& p = reader(proc);
+        textEvent(p, 'J');
+        pexport::Sha256 hash;
+        int budget = 262144;
+        fingerprintObject(ctx, array, hash, 0, &budget, true);
+        try { p.audit->text.back() += hash.hexDigest(); }
+        catch (...) { p.issue = "Text array inspection failed."; }
+    };
+    op.op_squote = [](fz_context* ctx, pdf_processor* proc, char* str, size_t count) {
+        textEvent(reader(proc), '\'');
+        textString(ctx, proc, str, count);
+    };
+    op.op_dquote = [](fz_context* ctx, pdf_processor* proc, float word, float letter, char* str, size_t count) {
+        textEvent(reader(proc), '"', word, letter);
+        textString(ctx, proc, str, count);
+    };
+    op.op_BX = op.op_EX = op.op_EMC = rejectOperator<>;
     op.op_MP = op.op_BMC = rejectOperator<const char*>;
     op.op_DP = op.op_BDC = rejectOperator<const char*, pdf_obj*, pdf_obj*>;
     op.op_sc_pattern = op.op_SC_pattern = rejectOperator<const char*, pdf_pattern*, int, float*>;
@@ -453,7 +629,7 @@ bool readDocument(const char* path, DocumentAudit* audit, const CancellationToke
             page = pdf_load_page(ctx, doc, i);
             auto* pageObject = pdf_lookup_page_obj(ctx, doc, i);
             auto* resources = pdf_page_resources(ctx, page); // resolves page-tree inheritance
-            checkResources(ctx, resources, audit);
+            checkResources(ctx, doc, resources, audit);
             auto* annotations = pdf_dict_get(ctx, pageObject, PDF_NAME(Annots));
             if ((annotations && !pdf_is_array(ctx, annotations)) || pdf_array_len(ctx, annotations) ||
                 pdf_dict_get(ctx, pageObject, PDF_NAME(Group)))
@@ -472,7 +648,7 @@ bool readDocument(const char* path, DocumentAudit* audit, const CancellationToke
             pdf_close_processor(ctx, &proc->super);
             fz_flush_warnings(ctx);
             if (proc->issue) fz_throw(ctx, FZ_ERROR_ARGUMENT, "%s", proc->issue);
-            if (diagnostics || cookie.errors || cookie.incomplete || proc->depth != 0)
+            if (diagnostics || cookie.errors || cookie.incomplete || proc->depth != 0 || proc->inText)
                 fz_throw(ctx, FZ_ERROR_FORMAT, "Colour and resource inspection did not complete cleanly.");
             pdf_drop_processor(ctx, &proc->super);
             proc = nullptr;
@@ -492,7 +668,7 @@ bool readDocument(const char* path, DocumentAudit* audit, const CancellationToke
         else std::snprintf(error, capacity, "%s", message);
     }
     fz_drop_context(ctx);
-    for (auto* pages : {&audit->states, &audit->spaces}) {
+    for (auto* pages : {&audit->states, &audit->spaces, &audit->fonts}) {
         for (auto& resources : *pages) {
             std::sort(resources.begin(), resources.end());
             resources.erase(std::unique(resources.begin(), resources.end()), resources.end());
@@ -616,7 +792,8 @@ bool verifySpotTintOutput(const std::string& input, const std::string& output,
     DocumentAudit original;
     if (!loadAudit(input, &original, cancel) || original.qualification.sourceSha256 != source.sourceSha256)
         return fail("The original PDF changed during spot tint replacement.");
-    if (original.spaces != staged.spaces || original.states != staged.states || original.stateUses != staged.stateUses)
+    if (original.spaces != staged.spaces || original.states != staged.states || original.stateUses != staged.stateUses ||
+        original.fonts != staged.fonts || original.text != staged.text)
         return fail("A page's Separation or ExtGState definitions changed during spot tint replacement.");
     PdfSeparationEngine before, after;
     if (!before.loadDocument(input, error) || !after.loadDocument(output, error)) return false;
@@ -632,6 +809,7 @@ bool verifySpotTintOutput(const std::string& input, const std::string& output,
             const auto& y = b.objects[j];
             if (x.kind != y.kind || x.x0 != y.x0 || x.y0 != y.y0 || x.x1 != y.x1 || x.y1 != y.y1 ||
                 x.alpha != y.alpha || x.strokeWidthPt != y.strokeWidthPt || x.evenOdd != y.evenOdd ||
+                x.fontSizePt != y.fontSizePt ||
                 x.fillOverprintKnown != y.fillOverprintKnown || x.fillOverprint != y.fillOverprint ||
                 x.strokeOverprintKnown != y.strokeOverprintKnown || x.strokeOverprint != y.strokeOverprint ||
                 x.opmKnown != y.opmKnown || x.opm != y.opm ||
