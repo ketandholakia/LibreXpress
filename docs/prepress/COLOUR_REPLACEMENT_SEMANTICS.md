@@ -21,6 +21,9 @@ one object first to resolve mixed values within the same channel.
 | Graphics state | Preserve fill/stroke OP, shared OPM, alpha, blend and clipping. Changing process operands can change which plates a paint marks or knocks out with exactly the same OP/OPM flags. |
 | Swatches and sum | The active display transform supplies ICC proof swatches. Without it, proof swatches say unavailable. Cached spot identification swatches are not tint or physical proofs. The sum is nominal `C + M + Y + K`, excludes spots and is not final composited page TAC. The current profile limit is advisory. |
 
+[Same-Separation tint replacement](SPOT_TINT_REPLACEMENT_SEMANTICS.md) remains
+unavailable after the OE-3A feasibility gate.
+
 ## Pending rules, Before/After and Save As
 
 - Reset restores the opening draft. Cancel closes the editor. Apply appends

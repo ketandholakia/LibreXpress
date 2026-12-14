@@ -114,9 +114,11 @@ Tab/Shift-Tab/Escape, focus visibility, translation expansion, 100–200%
 DPI and narrow-window wrapping. Never regenerate approved goldens to
 hide differences; no phase 8.5 or unrelated worktree changes.
 
-See `INK_COLOUR_EDITOR_UI_SPEC.md` for interaction details. Stop after OE-3
-verification for owner visual acceptance and separate authorization before
-any OE-3A or OE-4 work.
+See `INK_COLOUR_EDITOR_UI_SPEC.md` for interaction details. The owner visually
+accepted OE-3 and authorized OE-3A. OE-3A stopped at its
+[Stage A feasibility gate](OE3A_SPOT_TINT_FEASIBILITY.md): a page tint rewrite
+changed the rendered ink of an excluded Form through inherited graphics
+state. OE-4 still requires separate authorization.
 See `INK_COMPONENT_INSPECTION_SEMANTICS.md` for the audited callback
 provenance boundary; runtime ICC/calibrated/indexed spaces can differ from
 source spaces. Never promote a display equivalent to an original ink component.

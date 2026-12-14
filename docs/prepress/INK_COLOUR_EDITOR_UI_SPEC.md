@@ -11,6 +11,10 @@ is not a promise of accurate printed colour. UI chrome uses
 ICC-managed `CmykDisplay`, never theme accent colours or the current
 naive CMYK→RGB dialog multiplication.
 
+The owner visually accepted the OE-3 Process CMYK dialog. The proposed Spot
+tint mode remains unavailable after the
+[OE-3A feasibility gate](OE3A_SPOT_TINT_FEASIBILITY.md).
+
 ## OE-1 — historical toolbar design (superseded by OE-1A)
 
 **Historical record.** The owner requested removal of this top bar because
