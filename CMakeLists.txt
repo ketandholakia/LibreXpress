@@ -282,6 +282,10 @@ if(PDFFIX_BUILD_TESTS)
     target_compile_definitions(image_preflight_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME image_preflight_test COMMAND image_preflight_test)
     if(PDFFIX_HAVE_MUPDF)
+        # OE-3A Stage A feasibility probe. Development-only; EXCLUDE_FROM_ALL, not a CTest target, never packaged.
+        add_executable(oe3a_spot_tint_probe EXCLUDE_FROM_ALL spikes/oe3a/oe3a_spot_tint_probe.cpp)
+        target_include_directories(oe3a_spot_tint_probe PRIVATE core/tests)
+        target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
         # Must match the defines libzxing was built with (platform/win32/libzxing.vcxproj); otherwise the
