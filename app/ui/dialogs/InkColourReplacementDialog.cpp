@@ -207,9 +207,15 @@ void InkColourReplacementDialog::updateSample() {
     spotSample_ = spotMode ? pdffix::spotReplacementSample(*paint) : nullptr;
     spotRestriction_.clear();
     {
+        const auto mixed = [](const pdffix::InkComponent& ink) {
+            return ink.state == pdffix::InkValueState::Mixed || ink.state == pdffix::InkValueState::MixedPresence;
+        };
         const QSignalBlocker blocker(spotTarget_);
         if (spotMode) {
-            if (!spot_.eligible()) {
+            if (paint->mixedSpaces ||
+                std::any_of(paint->components.begin(), paint->components.end(), mixed)) {
+                spotRestriction_ = tr("Mixed source paint. Choose a uniform channel or select one object.");
+            } else if (!spot_.eligible()) {
                 spotRestriction_ = tr("Spot tint replacement is unavailable: %1").arg(
                     QString::fromStdString(spot_.reason.empty() ? "the original PDF was not qualified." : spot_.reason));
             } else if (spotSample_) {
