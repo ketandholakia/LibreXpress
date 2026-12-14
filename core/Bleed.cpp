@@ -588,7 +588,10 @@ bool writeBleedInternal(const char* input, const char* output, const BleedPlan& 
         std::snprintf(message, sizeof(message), "%s", fz_caught_message(ctx));
     }
     fz_drop_context(ctx);
-    if (!ok && error && error->empty()) *error = message;
+    if (error) {
+        if (!ok) *error = message;
+        else error->clear();
+    }
     return ok;
 }
 
