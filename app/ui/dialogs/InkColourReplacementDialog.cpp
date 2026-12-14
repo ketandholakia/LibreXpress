@@ -202,7 +202,8 @@ void InkColourReplacementDialog::updateSample() {
     const int selected = sourceChannel_->currentIndex() - 1;
     const auto* paint = selected < 0 ? nullptr : &samples_[static_cast<size_t>(selected)].paint;
     const auto observed = paint ? pdffix::replacementSample(*paint) : std::nullopt;
-    const bool spotMode = paint && paint->space == pdffix::ObservedSpaceClass::Separation;
+    const bool spotMode = paint && !paint->mixedSpaces &&
+                          paint->space == pdffix::ObservedSpaceClass::Separation;
     spotSample_ = spotMode ? pdffix::spotReplacementSample(*paint) : nullptr;
     spotRestriction_.clear();
     {
@@ -308,6 +309,7 @@ void InkColourReplacementDialog::updateDraft() {
     QString message;
     const int channel = sourceChannel_->currentIndex() - 1;
     const bool spotMode = channel >= 0 &&
+        !samples_[static_cast<size_t>(channel)].paint.mixedSpaces &&
         samples_[static_cast<size_t>(channel)].paint.space == pdffix::ObservedSpaceClass::Separation;
     if (spotMode) {
         message = spotRestriction_;
