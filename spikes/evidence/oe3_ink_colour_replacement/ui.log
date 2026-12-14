@@ -1,0 +1,22 @@
+Offscreen open + source + 1001 cached inks: 154.08 ms
+200 numeric edits + ICC swatches (synchronous): 11.17 ms
+MainWindow to modal: 8.12 ms
+MainWindow to modal: 5.63 ms
+MainWindow to modal: 5.80 ms
+MainWindow to modal: 7.07 ms
+Queued preview to supersede.
+MainWindow to modal: 5.45 ms
+Replacement rule requeued.
+MainWindow to modal: 6.04 ms
+MainWindow to modal: 6.39 ms
+MainWindow to modal: 5.92 ms
+MainWindow to modal: 6.03 ms
+4 Before/After and reopen/cancel cycles: 1448 ms, working set delta 23000 KiB
+MainWindow to modal: 5.63 ms
+MainWindow to modal: 6.74 ms
+MainWindow to modal: 7.78 ms
+MainWindow to modal: 7.65 ms
+MainWindow to modal: 7.62 ms
+MainWindow to modal: 6.80 ms
+MainWindow to modal: 6.47 ms
+OE-3 offscreen UI integration passed.

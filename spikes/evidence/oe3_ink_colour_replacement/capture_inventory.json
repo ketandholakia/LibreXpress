@@ -1,0 +1,101 @@
+{
+  "qualification": "Qt offscreen only",
+  "captures": [
+    {
+      "file": "ui/offscreen_canvas_after_dialog.png",
+      "width_px": 828,
+      "height_px": 745,
+      "sha256": "c7315b072d6dbe43e9a6e3524768cb92511dbed7bf2c7385fbf82550ffa22be9"
+    },
+    {
+      "file": "ui/offscreen_canvas_before_dialog.png",
+      "width_px": 828,
+      "height_px": 745,
+      "sha256": "c7315b072d6dbe43e9a6e3524768cb92511dbed7bf2c7385fbf82550ffa22be9"
+    },
+    {
+      "file": "ui/offscreen_choose_fill_or_stroke.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "a23ff57ffb57da999c1a3be0284187006299263072b1141ba1fe5e465c48e256"
+    },
+    {
+      "file": "ui/offscreen_dark_narrow_inventory.png",
+      "width_px": 320,
+      "height_px": 565,
+      "sha256": "b34b2b4d9d7f2c326303b055a715c8ecd5f804f4b742baba4768bfc3fecc2609"
+    },
+    {
+      "file": "ui/offscreen_existing_after_view.png",
+      "width_px": 1150,
+      "height_px": 850,
+      "sha256": "486f612685692d5914032f39286523c3227e0ab175147906ca9701f63819b9ec"
+    },
+    {
+      "file": "ui/offscreen_existing_before_view.png",
+      "width_px": 1150,
+      "height_px": 850,
+      "sha256": "bf4a821f321cc7a6f32fccdb58ebfc80bbcf72cc23e556f6a7f04dda530839db"
+    },
+    {
+      "file": "ui/offscreen_explicit_stroke.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "aa0eba0e411f5f56b3933cdfcd543b4b0bb69062ae34476e98e0d9aabcc7adde"
+    },
+    {
+      "file": "ui/offscreen_icc_source_guard.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "ff89d87b621cf32741d2d0d1321ea567ef687763dc5f7c6536f26d86a2575c26"
+    },
+    {
+      "file": "ui/offscreen_invalid.png",
+      "width_px": 405,
+      "height_px": 685,
+      "sha256": "b9224761a4cea4e2d59153d04af7b2402bd416e8aa8e6f5761632fe39e062973"
+    },
+    {
+      "file": "ui/offscreen_light_zero_absent.png",
+      "width_px": 405,
+      "height_px": 685,
+      "sha256": "3fd6329460dabe669f80d194de970845c244ddbaabd13d61d92504c133d07251"
+    },
+    {
+      "file": "ui/offscreen_live_proof_sum.png",
+      "width_px": 405,
+      "height_px": 685,
+      "sha256": "60912de3a7af3680df2b7b4daf4ce72c7386160efc61a5e88c02f0d886ea0d47"
+    },
+    {
+      "file": "ui/offscreen_mixed_selection.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "db33e23fcc8aeddbe930fef1e418270eb71fd927022ef21710240cbdb0bf1bc1"
+    },
+    {
+      "file": "ui/offscreen_no_selection.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "b460917d7bdab662db09dfc41a44c519defd6c3fed0ca4cd408747e0233c7037"
+    },
+    {
+      "file": "ui/offscreen_selected_fill.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "220496d1eb41250b7e8e3f61acbdbdffe43e3b543334c511f06c6be563ae8e21"
+    },
+    {
+      "file": "ui/offscreen_system.png",
+      "width_px": 320,
+      "height_px": 565,
+      "sha256": "f7065d43012253f7cdebdb3d6836febf1f10837f0e7579e4da8c7fde85e8a3d6"
+    },
+    {
+      "file": "ui/offscreen_unsupported_spot.png",
+      "width_px": 580,
+      "height_px": 710,
+      "sha256": "6d8e165242da58af9f74858e39f0a3c9d96bb74084b93dea06af726b6a6e6e79"
+    }
+  ]
+}

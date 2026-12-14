@@ -1,0 +1,3 @@
+Verified after local and detached CTest:
+local: 40 input PDFs match independent SHA-256 manifest
+fresh: 40 input PDFs match independent SHA-256 manifest

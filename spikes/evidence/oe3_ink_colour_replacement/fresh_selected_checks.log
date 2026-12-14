@@ -1,0 +1,4 @@
+OE-3: authored composite/plate, observed graphics state, shared resources, source SHA and publication checks passed.
+render_golden_test: all passed (23 cases)
+10634 checks, 0 failures
+OE-3 offscreen UI integration passed.
