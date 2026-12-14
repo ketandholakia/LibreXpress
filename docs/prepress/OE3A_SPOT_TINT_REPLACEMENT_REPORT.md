@@ -12,3 +12,8 @@ The owner visually accepted OE-3 and authorized OE-3A. OE-3A did not reach
 production implementation, UI integration, staged-publication qualification
 or owner visual acceptance. Special inks, zero and fractional UI input,
 and the production regression matrix were not qualified. OE-4 was not started.
+
+The existing local Release suite passed **39/39** in a serial CTest run,
+including the render golden target. The approved `testdata/golden/render_hashes.txt`
+SHA-256 remains `8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`.
+The baseline run is recorded in `spikes/evidence/oe3a_spot_tint_replacement/local_ctest.log`.
