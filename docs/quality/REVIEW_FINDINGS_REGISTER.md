@@ -1,0 +1,82 @@
+# QR-0 — Review findings register
+
+Authoritative index: `docs/quality/review.md` (IDs and priorities below are
+its own). Status vocabulary per the remediation program: Confirmed /
+Already fixed / Partially fixed / Not reproduced / Incorrect-or-obsolete /
+Requires investigation / Deferred. "Line" values are the review's
+approximate locations on its ZIP snapshot; "Now" is the verified location at
+`b2bb143`.
+
+## Critical
+
+| ID | Priority | Where (review → now) | Status | Evidence / analysis | Smallest safe correction | Acceptance criteria |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | Critical | `PageGeometry.cpp:167` `nonNormalBlend` → same function at `b2bb143:167-177` | **Confirmed, reproduced** | Reproduced in a child process: `5 0 obj [5 0 R]` as `/BM` stack-overflows (0xC00000FD); `pdf_is_array` resolves indirect refs, recursion has no cycle guard or depth/size bound. Reached from page render, preflight, hover. `nonNormalBlend` runs inside `fz_try`, which cannot catch stack overflow. | Single-pass flat iteration: `/BM` is a name or flat array of names (ISO 32000-1 §8.4.5). Check each element with `pdf_is_name`; cap array length; non-name element ⇒ report non-Normal (fail closed) rather than silently Normal. Bounded, no recursion. | Child-process fixtures: self-ref, mutual pair, nested malformed, large flat arrays, missing/invalid types — no crash/hang; Normal and valid non-Normal names still classified correctly; existing transparency tests unchanged. |
+
+## High
+
+| ID | Priority | Where (review → now) | Status | Analysis | Phase |
+| --- | --- | --- | --- | --- | --- |
+| H1 | High | `Fixups.cpp:682-689` gsOn → now `Fixups.cpp:682-689` (4 gsOff, no OPM), `Preflight.cpp:~300` `isBlackOnly&&!overprint`, `ObjectScanner.cpp:506+` records OPM but nobody reads it | **Confirmed** | gsOn sets only OP/op. For DeviceCMYK 0/0/0/100, OPM 0 (default) still paints zero C/M/Y and knocks them out (ISO 32000-1 §8.6.7); the fix-up changes nothing on press while reporting success. Scanner already exposes `opmKnown/opm` (added by OE work), so detection is available. | QR-3 |
+| H2 | High | `Fixups.cpp:615-639` `paint()` → now `Fixups.cpp:615-639` (unchanged) | **Confirmed** | `q … w/gs … Q` is emitted between path construction and the paint operator; `W`/`W*` clip is applied inside the discarded `q` scope. Illegal operator sequence (ISO §8.2) + lost clip. | QR-3 |
+| H3 | High | `Fixups.cpp:437-446, 654-660` → unchanged region | **Confirmed** | Form recursion starts a fresh filter assuming overprint=false; `afterText` restores to guessed defaults. | QR-3 |
+| H4 | High | `Bleed.cpp:408-424` `allContents` → now `Bleed.cpp:408-421` | **Confirmed** | `fz_append_buffer` concatenation with no separator; `Q`+`q` ⇒ `Qq`, `ET`+`BT` ⇒ `ETBT`. One-line fix, but lives on the unsafe write path ⇒ bundle with publication migration. | QR-2 |
+| H5 | High | `TextOutline.cpp:276-313`, `MainWindow.cpp:3635-3646` → now `TextOutline.cpp:276-389`, `MainWindow.cpp:3635-3645` | **Confirmed** | `pdf_save_document` writes straight to destination; only exact-string and case-sensitive compares; failed verification pages still published; returns true. | QR-2 |
+| H6 | High | five `fz_run_page` call sites (`PdfSeparationEngine.cpp:443,682`, `ObjectScanner.cpp:1041`, `ExportRasterizer.cpp:555,820`) → all still `fz_run_page` at `b2bb143` | **Confirmed** | View intent draws non-printing annotations and follows View optional-content state in plates/scanner/TIFF. Cross-cutting; golden-affecting; requires owner-approved render-intent policy. | QR-4 |
+| H7 | High | several | **Partially fixed / mixed** | (a) `scanTransparency` depth 8, no visited set — but each branch stops at `g->transparencyUsed`; exponential blowup requires many *non*-transparent forms ⇒ real but conditional. (b) `extractPage` unbounded aspect-ratio height + `lround` overflow — **confirmed unbounded** (height not capped; no pixel-area budget; NaN passes `<= 1.f`). (c) 20k points/path × 250k objects page budget — confirmed. (d) O(n²) preflight rules — confirmed shape. | QR-6 |
+| H8 | High | `MainWindow.cpp:195-213` dtor, `2700-2737` worker → now dtor `195-230`, worker `2700-2737` | **Confirmed** | Destructor joins 5 watchers but not `docWatcher_`; never sets `docCancel_`. Worker captures raw `engine_`, raw `docCancel_`, and reads `guard` (QProgressDialog QPointer) from the worker thread — the QPointer read itself is also a latent cross-thread hazard the proposed patch keeps. | QR-1 |
+| H9 | High | `Preflight.cpp:856` `extractPage(600)` → now `Preflight.cpp:856` (unchanged); cache replace at `PdfSeparationEngine.cpp:552-568`; `sampleInk:804` matches page index only | **Confirmed** | All-pages preflight replaces `baseRaster_`; hover then samples a 600 px raster with display-resolution coordinates. `sampleInk` also has no width/dimension check, so it silently returns wrong values instead of unavailable. | QR-1 |
+| H10 | High | engine mutex on GUI thread | **Confirmed (design-level)** | Multiple GUI-thread calls block behind the engine mutex. Not a crash; architectural. | QR-7/QR-8 |
+| H11 | High | `PageGeometry.cpp:71,149,161` `collectFonts` → now `134-165` | **Confirmed** | Depth 3, 64 forms, 96 fonts caps, silent; no patterns/annotations/Type3 resources. False-clean risk on an Error rule. | QR-6 |
+| H12 | High | `TiffExportBackend.cpp:536` → now `writeBlankPage` at `529-536` | **Confirmed** | 1-bit blank path: `storedBitForInk(false, photo)` ignores polarity; 8-bit (line 533) and 1-bit rendered (610) apply it. | QR-5 |
+
+## Medium — reconciliation status
+
+| ID | Status at `b2bb143` | Phase |
+| --- | --- | --- |
+| M1 (Gray+1-bit accepted, backend writes 8-bit) | Confirmed by reading validation/planner/backend; not run. | QR-5 |
+| M2 (G4 FillOrder) | Requires investigation — Phase 8.3 qualified current behavior with independent fax decoding; review claim must be reconciled against that evidence, not applied. | QR-5 |
+| M3 (cancel latency, single-band FullPage) | Confirmed shape (token polled between bands). | QR-5 |
+| M4 (technical-ink folding scan only for Plates) | Confirmed by reading `ExportRasterizer` scan gating. | QR-5 |
+| M5, M6, M8 | Confirmed by reading `Fixups.cpp` (state hooks/preview-apply mismatch/spot alternate reuse). | QR-3 |
+| M7 (bleed corner squares) | Confirmed by reading `Bleed.cpp` extend-edges. | QR-3 |
+| M9 (`/All`,`/None` in legacy convert-all) | **Partially fixed/changed**: OE-3A/OE-3B admit only qualified ordinary Separations with DeviceCMYK alternates and explicitly reject `/All`/`None`; the *legacy* recursive path (`ColorReplace.cpp` `anySpot`) still matches them. | QR-3 |
+| M10 (hairline width = geometric mean) | Confirmed: `matrixScale = fz_matrix_expansion`. | QR-6 |
+| M11 (TAC vector-only) | Confirmed by reading `Preflight.cpp`. | QR-6 |
+| M12–M17, M20 | Confirmed by reading the app-layer code (inventory stale-result, cancelled-as-complete, wrong-version findings, failed-open, GUI-thread work, preview close, ICC order). | QR-7 |
+| M18, M19 | Confirmed by reading `PreflightProfile.cpp` / `PageBoxes.cpp`. | QR-6 |
+
+## Low — audited subset
+
+Confirmed by reading (no reproduction yet, consistent with review): the
+check-then-rename overwrite hazards (`Fixups.cpp:1045`, `Bleed.cpp:1020` —
+`std::filesystem::rename` on MSVC replaces); uncompressed rewrites (three
+sites); `TextOutline` depth-4 form scan while header claims Form checking;
+`Bleed.cpp:454` `plan.pages[i]` indexing; `PdfSeparationEngine.cpp:663`
+clamp with lo>hi (called with rx1 ≥ rx0+1e-3 so currently safe, but NaN
+inputs pass to `fz_run_page`); TAC header/comment mismatch; CmykDisplay
+83k conversions; `PlateCompositor.cpp:150-156` `std::thread` ctor throw ⇒
+`std::terminate`; `ExportJob.cpp:75-80` double-`start()` assigns a joinable
+`std::thread` (guarded only by `started_` flag set *after* the thread
+starts — race window confirmed); the Preflight message nits. These map to
+QR-2/QR-5/QR-6; the four crash-shaped ones (clamp/NaN, bleed indexing,
+ExportJob::start, thread-ctor) are in scope for QR-1D.
+
+## Documentation discrepancies
+
+- **FIXES.md mislabels the text-to-outlines fix as "H2"**; review.md (the
+  authority) numbers it **H5**. Corrected in all remediation documents.
+- All "docs vs code" items in review.md §"Where the docs and the code
+  disagree" remain relevant; correction is bundled with the owning QR phase
+  (e.g. README font-claim wording with H11, `Bleed.h` claim with QR-2).
+- review.md's "qualified checkpoint de78aae/7aaeacb" is stale; actual is
+  `b2bb143` (43-test baseline, not 42).
+
+## Owner decisions required
+
+1. QR-4 print-intent policy (viewer View vs Print toggle) and whether the
+   golden baseline may ever change after per-plane evidence.
+2. QR-5 M1: implement Gray+1-bit or disable it consistently.
+3. QR-6: whether preflight sampling-resolution caps may change approved
+   rule behavior (requires a difference report).
+4. QR-8: appetite for the engine split vs targeted fixes.
