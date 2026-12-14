@@ -2,17 +2,21 @@
 
 ## Decision and scope
 
-The implementation is ready for owner visual review **only for qualified
-Form-free vector PDFs**, subject to the regression results below. General
-spot tint replacement, including PDFs with Form XObjects, remains NO-GO.
-Stage A proved that an unchanged Form stream can still render a different
-tint (255 → 165) by inheriting the changed page colour. Stage A1 isolated
-that cause and established the conservative whole-document admission
-boundary used here.
+**GO for owner visual acceptance of the restricted, Form-free vector
+profile below. NO-GO for general document-wide spot replacement,
+including PDFs with Form XObjects.** The implementation is complete and
+fully qualified; owner review is the remaining gate. No broader boundary
+was enabled. Stage A proved that an unchanged Form stream can still render
+a different tint (255 → 165) by inheriting the changed page colour, and
+Stage A1 isolated that cause and established the conservative
+whole-document admission boundary used here.
 
 The existing Replace Matching Colour dialog supports Process CMYK and
 Spot tint samples without changing the read-only Properties inspector.
-The Spot tint mode changes an explicit tint of the same ordinary
+A sample selects the mode: mixed process/spot selections stay in Process
+CMYK mode, and a uniform Separation with differing tint values across the
+selection reports "Mixed source paint" rather than a document-eligibility
+reason. The Spot tint mode changes an explicit tint of the same ordinary
 Separation for direct path fill, stroke or combined paint. It includes
 qualified multi-page and multi-stream input. It does not offer new inks,
 substitution, DeviceN, current-page scope, direct text, or automatic
@@ -100,13 +104,34 @@ continues to fail its preservation assertion by design.
 
 Evidence: [`spikes/evidence/oe3a_restricted_spot_tint/`](../../spikes/evidence/oe3a_restricted_spot_tint/).
 The approved `testdata/golden/render_hashes.txt` SHA-256 is
-`8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`.
-The Ninja pools are compile 4, link 1.
+`8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`
+before and after the work, in both checkouts. The Ninja pools are compile 4,
+link 1 in both build trees.
 
-`core.log` records single-run qualification and verified Save As timing
-on the two-page fixture. `ui.log` measures 100 locale-aware draft edits;
-that edit loop performs no source I/O. These are local fixture
-measurements, not corpus or large-document performance claims.
+- Local worktree (`de78aae`, Release, `D:\ketan\github\pdffix_objectedit_deps\oe1`):
+  full build exit 0, serial CTest **42/42** (39 existing + 3 new OE-3A),
+  rendering regression **23/23**, scanner equivalence **10,634 checks,
+  0 failures**. Executable SHA-256
+  `367965E7311397D290FE9A93AD9B601C4D50D6ADF5DE35315223B15965EF015E`.
+- Fresh detached checkout (`de78aae`, Release,
+  `D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build`): configure
+  and build exit 0, serial CTest **42/42**, goldens **23/23**, scanner
+  equivalence **10,634 checks, 0 failures**, same golden checksum.
+  Executable SHA-256
+  `2361ED9C88B965B0C3229D5C55477EC73AE08856A6E92752B14A5C01BD17469A`.
+- Stage A/A1 regressions: the unguarded probe still fails the original
+  inherited-Form preservation check (exit 1 by design), the positive control
+  and the Stage A1 matrix pass, and all nine Form fixtures are refused
+  through production admission, rule creation, preview staging and Save As.
+- The suites first caught two real dialog regressions, fixed in
+  `6c40ac0` and `de78aae`: mixed process/spot selections stay in Process
+  CMYK mode, and a uniform Separation with differing tints reports
+  "Mixed source paint" before any eligibility reason.
+
+`core.log` records single-run qualification (10 ms) and verified Save As
+(49 ms) on the two-page fixture. `ui.log` measures 100 locale-aware draft
+edits (0.5 ms); that edit loop performs no source I/O. These are local
+fixture measurements, not corpus or large-document performance claims.
 
 ## Owner visual acceptance checklist
 
@@ -130,7 +155,20 @@ measurements, not corpus or large-document performance claims.
    Confirm Process CMYK and the separate explicit legacy conversion still
    behave as expected.
 
-## OE-4 recommendation
+## Remaining limitations
+
+- Direct text is refused by the profile even when a font supplies no
+  visible paint; text support needs separate authorization.
+- Only qualified Type 2 exponential and Type 0 sampled transforms are
+  admitted; other function families are refused, not rewritten.
+- Real-world special-ink coverage, substrate interaction and downstream
+  RIP behaviour are not claimed by this feature.
+- The profile rejects whole documents containing one unsupported
+  resource; it never partially processes a rejected file.
+- Offscreen captures do not establish real-desktop DPI or screen-reader
+  acceptance.
+
+## Recommendation for OE-4
 
 Leave OE-4 unstarted. Accept or decline the restricted OE-3A profile
 first. Any later overprint or broader colour-editing proposal should have

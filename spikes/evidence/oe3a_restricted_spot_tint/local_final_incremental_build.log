@@ -1,0 +1,394 @@
+-- pdffix: MuPDF libraries: D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libmupdf.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libharfbuzz.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libtesseract.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libmubarcode.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libextract.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libpkcs7.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libthirdparty.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libresources.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libleptonica.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libzxing.lib
+-- pdffix: libtiff 4.7.2 at D:/ketan/github/pdffix_export_deps/phase8_4b_libtiff/install (signature: VALIDSIG for pinned fingerprint B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D)
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:441 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:454 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:465 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:474 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:484 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:488 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:492 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:497 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:503 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:529 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:544 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:561 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:575 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:586 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:599 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:611 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:627 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:641 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:654 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:667 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:680 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:696 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:708 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:718 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Configuring done (0.3s)
+-- Generating done (1.1s)
+-- Build files have been written to: D:/ketan/github/pdffix_objectedit_deps/oe1
+[1/4] Automatic MOC and UIC for target oe3a_restricted_ui_test
+[2/3] Building CXX object CMakeFiles\oe3a_restricted_ui_test.dir\app\tests\oe3a_restricted_ui_test.cpp.obj
+[3/3] Linking CXX executable oe3a_restricted_ui_test.exe
+CMake configure/build exit: 0

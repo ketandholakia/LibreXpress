@@ -1,0 +1,1371 @@
+-- The CXX compiler identification is MSVC 19.44.35230.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- pdffix: MuPDF libraries: D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libmupdf.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libharfbuzz.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libtesseract.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libmubarcode.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libextract.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libpkcs7.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libthirdparty.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libresources.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libleptonica.lib;D:/ketan/github/pdffix_export_deps/phase8_4b_mupdf_final_libs/libzxing.lib
+-- pdffix: libtiff 4.7.2 at D:/ketan/github/pdffix_export_deps/phase8_4b_libtiff/install (signature: VALIDSIG for pinned fingerprint B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D)
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - not found
+-- Found Threads: TRUE
+-- Performing Test HAVE_STDATOMIC
+-- Performing Test HAVE_STDATOMIC - Success
+-- Found WrapAtomic: TRUE
+-- Could NOT find WrapVulkanHeaders (missing: Vulkan_INCLUDE_DIR) 
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:441 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:454 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:465 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:474 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:484 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:488 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:492 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:497 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:503 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:529 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:544 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:561 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:575 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:586 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:599 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:611 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:627 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:641 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:654 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:667 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:680 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:696 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:708 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+CMake Warning (deprecated) at C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6/QtPublicCMakeVersionHelpers.cmake:120 (cmake_policy):
+  The OLD behavior for policy CMP0156 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+Call Stack (most recent call first):
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:694 (__qt_internal_set_cmp0156)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:646 (_qt_internal_create_executable)
+  C:/Qt/6.8.3/msvc2022_64/lib/cmake/Qt6Core/Qt6CoreMacros.cmake:945 (qt6_add_executable)
+  CMakeLists.txt:718 (qt_add_executable)
+This warning is for project developers.  Use -Wno-author or -Wno-deprecated
+to suppress it.
+
+-- Configuring done (3.9s)
+-- Generating done (1.0s)
+-- Build files have been written to: D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build
+[1/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ColorManagement.cpp.obj
+[2/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PlateCompositor.cpp.obj
+[3/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PdfSeparationEngine.cpp.obj
+[4/261] Building CXX object CMakeFiles\pdffix_core.dir\core\CmykDisplay.cpp.obj
+[5/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ObjectModel.cpp.obj
+[6/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ObjectProperties.cpp.obj
+[7/261] Building CXX object CMakeFiles\pdffix_core.dir\core\InkComponentModel.cpp.obj
+[8/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ObjectScanner.cpp.obj
+[9/261] Building CXX object CMakeFiles\pdffix_core.dir\core\SpotTintReplacement.cpp.obj
+[10/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ColourReplacementEditorModel.cpp.obj
+[11/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PageGeometry.cpp.obj
+[12/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ColorReplace.cpp.obj
+[13/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PageBoxes.cpp.obj
+[14/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PreflightReport.cpp.obj
+[15/261] Building CXX object CMakeFiles\pdffix_core.dir\core\TextOutline.cpp.obj
+[16/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PreflightProfile.cpp.obj
+[17/261] Building CXX object CMakeFiles\pdffix_core.dir\core\SpotPlateCompare.cpp.obj
+[18/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PlateRegionCompare.cpp.obj
+[19/261] Building CXX object CMakeFiles\pdffix_core.dir\core\Preflight.cpp.obj
+[20/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ImageGeometry.cpp.obj
+[21/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ImageInspection.cpp.obj
+[22/261] Building CXX object CMakeFiles\pdffix_core.dir\core\Cancellation.cpp.obj
+[23/261] Building CXX object CMakeFiles\pdffix_core.dir\core\PreflightLimitEdit.cpp.obj
+[24/261] Building CXX object CMakeFiles\pdffix_core.dir\core\Bleed.cpp.obj
+[25/261] Building CXX object CMakeFiles\pdffix_core.dir\core\Fixups.cpp.obj
+[26/261] Building CXX object CMakeFiles\pdffix_core.dir\core\MupdfContext.cpp.obj
+[27/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ImageIdentityAdapter.cpp.obj
+[28/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportTypes.cpp.obj
+[29/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ImageMetadataReader.cpp.obj
+[30/261] Building CXX object CMakeFiles\pdffix_core.dir\core\ImageInventory.cpp.obj
+[31/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportValidation.cpp.obj
+[32/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportGeometry.cpp.obj
+[33/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\Sha256.cpp.obj
+[34/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportInk.cpp.obj
+[35/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportFileOps.cpp.obj
+[36/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportPlanner.cpp.obj
+[37/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportOutputTransaction.cpp.obj
+[38/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportSource.cpp.obj
+[39/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportManifest.cpp.obj
+[40/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportJob.cpp.obj
+[41/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\IccProfile.cpp.obj
+[42/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\ExportRasterizer.cpp.obj
+[43/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\TiffWriter.cpp.obj
+[44/261] Automatic MOC and UIC for target about_info_test
+[45/261] Automatic MOC and UIC for target splash_test
+[46/261] Automatic MOC and UIC for target settings_migration_test
+[47/261] Automatic RCC for app/resources/librexpress.qrc
+[48/261] Automatic RCC for app/resources/librexpress.qrc
+[49/261] Building CXX object CMakeFiles\oe3a_spot_tint_probe.dir\spikes\oe3a\oe3a_spot_tint_probe.cpp.obj
+[50/261] Building CXX object CMakeFiles\pdffix_core.dir\core\export\TiffExportBackend.cpp.obj
+[51/261] Linking CXX static library pdffix_core.lib
+[52/261] Building CXX object CMakeFiles\oe3a_spot_tint_probe.dir\spikes\oe3a\oe3a_stage_a1_form_isolation.cpp.obj
+[53/261] Building CXX object CMakeFiles\oe1_properties_test.dir\core\tests\oe1_properties_test.cpp.obj
+[54/261] Building CXX object CMakeFiles\ink_component_model_test.dir\core\tests\ink_component_model_test.cpp.obj
+[55/261] Automatic MOC and UIC for target librexpress_app
+[56/261] Automatic RCC for app/resources/librexpress.qrc
+[57/261] Building CXX object CMakeFiles\core_test.dir\core\tests\core_test.cpp.obj
+[58/261] Building CXX object CMakeFiles\ink_component_scanner_test.dir\core\tests\ink_component_scanner_test.cpp.obj
+[59/261] Building CXX object CMakeFiles\oe3_replacement_test.dir\core\tests\oe3_replacement_test.cpp.obj
+[60/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ImagesInventoryModel.cpp.obj
+[61/261] Building CXX object CMakeFiles\librexpress_app.dir\librexpress_app_autogen\mocs_compilation.cpp.obj
+[62/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ImagesPanel.cpp.obj
+[63/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ImageInventoryController.cpp.obj
+[64/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ExportController.cpp.obj
+[65/261] Building CXX object CMakeFiles\librexpress_app.dir\app\SettingsMigration.cpp.obj
+[66/261] Building CXX object CMakeFiles\librexpress_app.dir\app\SplashScreen.cpp.obj
+[67/261] Building CXX object CMakeFiles\librexpress_app.dir\app\AboutInfo.cpp.obj
+[68/261] Building CXX object CMakeFiles\librexpress_app.dir\app\AboutDialog.cpp.obj
+[69/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\theme\LibreXpressStyle.cpp.obj
+[70/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\theme\ThemeManager.cpp.obj
+[71/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\icons\IconProvider.cpp.obj
+[72/261] Building CXX object CMakeFiles\librexpress_app.dir\app\MainWindow.cpp.obj
+[73/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\actions\ActionRegistry.cpp.obj
+[74/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\SegmentedControl.cpp.obj
+[75/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\InkComponentInspector.cpp.obj
+[76/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\ToolbarGroup.cpp.obj
+[77/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\dialogs\InkColourReplacementDialog.cpp.obj
+[78/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\CollapsibleSection.cpp.obj
+[79/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\InkRowDelegate.cpp.obj
+[80/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\ZoomControl.cpp.obj
+[81/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\EmptyState.cpp.obj
+[82/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\HoverInfoCard.cpp.obj
+[83/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\workspace\WorkspaceManager.cpp.obj
+[84/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\widgets\StatusInfoBar.cpp.obj
+[85/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\workspace\ScreenGeometryUtils.cpp.obj
+[86/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\dialogs\KeyboardShortcutsDialog.cpp.obj
+[87/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\panels\OverlaysSection.cpp.obj
+[88/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\panels\SeparationsPanel.cpp.obj
+[89/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\panels\ObjectsPanel.cpp.obj
+[90/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\dialogs\ExportForPrintDialog.cpp.obj
+[91/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\panels\PreflightPanel.cpp.obj
+[92/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\panels\ObjectPropertiesPanel.cpp.obj
+[93/261] Building CXX object CMakeFiles\librexpress_app.dir\librexpress_app_autogen\5QDYQ3JZ3K\qrc_librexpress.cpp.obj
+[94/261] Building CXX object CMakeFiles\librexpress_app.dir\app\ui\panels\FixupsPanel.cpp.obj
+[95/261] Building CXX object CMakeFiles\export_geometry_test.dir\core\tests\export_geometry_test.cpp.obj
+[96/261] Building CXX object CMakeFiles\librexpress_app.dir\app\PageView.cpp.obj
+[97/261] Automatic MOC and UIC for target LibreXpress
+[98/261] Automatic MOC and UIC for target ui_smoke_test
+[99/261] Automatic MOC and UIC for target oe1a_properties_panel_test
+[100/261] Automatic MOC and UIC for target ink_component_inspector_test
+[101/261] Automatic MOC and UIC for target oe3_replacement_ui_test
+[102/261] Automatic MOC and UIC for target oe3a_restricted_ui_test
+[103/261] Building CXX object CMakeFiles\export_planner_test.dir\core\tests\export_planner_test.cpp.obj
+[104/261] Automatic MOC and UIC for target export_dialog_test
+[105/261] Automatic MOC and UIC for target export_app_integration_test
+[106/261] Automatic MOC and UIC for target theme_test
+[107/261] Automatic MOC and UIC for target icons_test
+[108/261] Automatic MOC and UIC for target segmented_control_test
+[109/261] Automatic MOC and UIC for target images_panel_test
+[110/261] Automatic MOC and UIC for target phase7_7_integration_test
+[111/261] Automatic MOC and UIC for target phase7_8_acceptance_test
+[112/261] Automatic MOC and UIC for target panels_test
+[113/261] Automatic MOC and UIC for target workspace_test
+[114/261] Automatic MOC and UIC for target hover_card_test
+[115/261] Automatic MOC and UIC for target combined_integration_test
+[116/261] Automatic MOC and UIC for target workspace_layout_test
+[117/261] Automatic MOC and UIC for target screen_geometry_test
+[118/261] Automatic MOC and UIC for target accessibility_test
+[119/261] Building CXX object CMakeFiles\export_job_test.dir\core\tests\export_job_test.cpp.obj
+[120/261] Building CXX object CMakeFiles\phase8_2_export_probe.dir\spikes\phase8\phase8_2_export_probe.cpp.obj
+[121/261] Building CXX object CMakeFiles\tiff_separation_export_test.dir\core\tests\tiff_separation_export_suite.cpp.obj
+[122/261] Building CXX object CMakeFiles\render_golden_test.dir\core\tests\render_golden_test.cpp.obj
+[123/261] Building CXX object CMakeFiles\tiff_composite_export_test.dir\core\tests\tiff_composite_export_test.cpp.obj
+[124/261] Building CXX object CMakeFiles\image_inspection_test.dir\core\tests\image_inspection_test.cpp.obj
+[125/261] Building CXX object CMakeFiles\scanner_equivalence_test.dir\core\tests\scanner_equivalence_test.cpp.obj
+[126/261] Building CXX object CMakeFiles\image_identity_test.dir\core\tests\image_identity_test.cpp.obj
+[127/261] Building CXX object CMakeFiles\image_inventory_test.dir\core\tests\image_inventory_test.cpp.obj
+[128/261] Building CXX object CMakeFiles\image_metadata_test.dir\core\tests\image_metadata_test.cpp.obj
+[129/261] Building CXX object CMakeFiles\phase5_barcode_spike.dir\spikes\phase5_barcode_spike.cpp.obj
+[130/261] Building CXX object CMakeFiles\phase3_spike.dir\spikes\phase3_spike.cpp.obj
+[131/261] Building CXX object CMakeFiles\phase4_bleed_spike.dir\spikes\phase4_bleed_spike.cpp.obj
+[132/261] Building CXX object CMakeFiles\image_preflight_test.dir\core\tests\image_preflight_test.cpp.obj
+[133/261] Building CXX object CMakeFiles\phase4_dump_objects.dir\spikes\phase4_dump_objects.cpp.obj
+[134/261] Building CXX object CMakeFiles\phase4_pixel_probe.dir\spikes\phase4_pixel_probe.cpp.obj
+[135/261] Building CXX object CMakeFiles\phase4_regression_dump.dir\spikes\phase4_regression_dump.cpp.obj
+[136/261] Building CXX object CMakeFiles\phase7_identity_spike.dir\spikes\phase7_scanner_exp.cpp.obj
+[137/261] Building CXX object CMakeFiles\phase7_ppi_spike.dir\spikes\phase7_ppi_spike.cpp.obj
+[138/261] Building CXX object CMakeFiles\phase7_identity_spike.dir\spikes\phase7_identity_spike.cpp.obj
+[139/261] Building CXX object CMakeFiles\phase7_2_perf.dir\spikes\phase7_2_perf.cpp.obj
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_source\spikes\phase7_2_perf.cpp(16): warning C4005: 'NOMINMAX': macro redefinition
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_source\spikes\phase7_2_perf.cpp(16): note: 'NOMINMAX' previously declared on the command line
+[140/261] Building CXX object CMakeFiles\phase7_3_oom_probe.dir\spikes\phase7_3_oom_probe.cpp.obj
+[141/261] Building CXX object CMakeFiles\phase7_3_perf.dir\spikes\phase7_3_perf.cpp.obj
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_source\spikes\phase7_3_perf.cpp(16): warning C4005: 'NOMINMAX': macro redefinition
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_source\spikes\phase7_3_perf.cpp(16): note: 'NOMINMAX' previously declared on the command line
+[142/261] Linking CXX executable oe3a_spot_tint_probe.exe
+[143/261] Building CXX object CMakeFiles\phase7_4_jpx_repro.dir\spikes\phase7_4_jpx_repro.cpp.obj
+[144/261] Building CXX object CMakeFiles\phase7_4_perf.dir\spikes\phase7_4_perf.cpp.obj
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_source\spikes\phase7_4_perf.cpp(25): warning C4005: 'NOMINMAX': macro redefinition
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_source\spikes\phase7_4_perf.cpp(25): note: 'NOMINMAX' previously declared on the command line
+[145/261] Building CXX object CMakeFiles\phase7_5_perf.dir\spikes\phase7_5_perf.cpp.obj
+[146/261] Building CXX object CMakeFiles\about_info_test.dir\about_info_test_autogen\mocs_compilation.cpp.obj
+[147/261] Building CXX object CMakeFiles\phase7_5_preflight_baseline.dir\spikes\phase7_5_preflight_baseline.cpp.obj
+[148/261] Building CXX object CMakeFiles\fixup_probe.dir\core\tests\fixup_probe.cpp.obj
+[149/261] Building CXX object CMakeFiles\about_info_test.dir\app\tests\about_info_test.cpp.obj
+[150/261] Building CXX object CMakeFiles\splash_test.dir\splash_test_autogen\mocs_compilation.cpp.obj
+[151/261] Building CXX object CMakeFiles\about_info_test.dir\about_info_test_autogen\5QDYQ3JZ3K\qrc_librexpress.cpp.obj
+[152/261] Building CXX object CMakeFiles\oe3a_restricted_test.dir\core\tests\oe3a_restricted_test.cpp.obj
+[153/261] Building CXX object CMakeFiles\about_info_test.dir\app\AboutInfo.cpp.obj
+[154/261] Building CXX object CMakeFiles\LibreXpress.dir\LibreXpress_autogen\mocs_compilation.cpp.obj
+[155/261] Building CXX object CMakeFiles\splash_test.dir\app\tests\splash_test.cpp.obj
+[156/261] Building RC object CMakeFiles\LibreXpress.dir\app\resources\librexpress.rc.res
+[157/261] Building CXX object CMakeFiles\splash_test.dir\splash_test_autogen\5QDYQ3JZ3K\qrc_librexpress.cpp.obj
+[158/261] Building CXX object CMakeFiles\settings_migration_test.dir\settings_migration_test_autogen\mocs_compilation.cpp.obj
+[159/261] Building CXX object CMakeFiles\splash_test.dir\app\SplashScreen.cpp.obj
+[160/261] Building CXX object CMakeFiles\ui_smoke_test.dir\ui_smoke_test_autogen\mocs_compilation.cpp.obj
+[161/261] Building CXX object CMakeFiles\settings_migration_test.dir\app\SettingsMigration.cpp.obj
+[162/261] Building CXX object CMakeFiles\oe1a_properties_panel_test.dir\oe1a_properties_panel_test_autogen\mocs_compilation.cpp.obj
+[163/261] Building CXX object CMakeFiles\settings_migration_test.dir\app\tests\settings_migration_test.cpp.obj
+[164/261] Building CXX object CMakeFiles\ink_component_inspector_test.dir\ink_component_inspector_test_autogen\mocs_compilation.cpp.obj
+[165/261] Building CXX object CMakeFiles\LibreXpress.dir\app\main.cpp.obj
+[166/261] Building CXX object CMakeFiles\oe3_replacement_ui_test.dir\oe3_replacement_ui_test_autogen\mocs_compilation.cpp.obj
+[167/261] Building CXX object CMakeFiles\ui_smoke_test.dir\app\tests\ui_smoke_test.cpp.obj
+[168/261] Building CXX object CMakeFiles\oe3a_restricted_ui_test.dir\oe3a_restricted_ui_test_autogen\mocs_compilation.cpp.obj
+[169/261] Building CXX object CMakeFiles\ink_component_inspector_test.dir\app\tests\ink_component_inspector_test.cpp.obj
+[170/261] Building CXX object CMakeFiles\export_dialog_test.dir\export_dialog_test_autogen\mocs_compilation.cpp.obj
+[171/261] Building CXX object CMakeFiles\oe1a_properties_panel_test.dir\app\tests\oe1a_properties_panel_test.cpp.obj
+[172/261] Building CXX object CMakeFiles\export_app_integration_test.dir\export_app_integration_test_autogen\mocs_compilation.cpp.obj
+[173/261] Building CXX object CMakeFiles\oe3_replacement_ui_test.dir\app\tests\oe3_replacement_ui_test.cpp.obj
+[174/261] Building CXX object CMakeFiles\theme_test.dir\theme_test_autogen\mocs_compilation.cpp.obj
+[175/261] Building CXX object CMakeFiles\oe3a_restricted_ui_test.dir\app\tests\oe3a_restricted_ui_test.cpp.obj
+[176/261] Building CXX object CMakeFiles\icons_test.dir\icons_test_autogen\mocs_compilation.cpp.obj
+[177/261] Building CXX object CMakeFiles\export_dialog_test.dir\app\tests\export_dialog_test.cpp.obj
+[178/261] Building CXX object CMakeFiles\segmented_control_test.dir\segmented_control_test_autogen\mocs_compilation.cpp.obj
+[179/261] Building CXX object CMakeFiles\export_app_integration_test.dir\app\tests\export_app_integration_test.cpp.obj
+[180/261] Building CXX object CMakeFiles\images_panel_test.dir\images_panel_test_autogen\mocs_compilation.cpp.obj
+[181/261] Building CXX object CMakeFiles\icons_test.dir\app\tests\icons_test.cpp.obj
+[182/261] Building CXX object CMakeFiles\phase7_7_integration_test.dir\phase7_7_integration_test_autogen\mocs_compilation.cpp.obj
+[183/261] Building CXX object CMakeFiles\theme_test.dir\app\tests\theme_test.cpp.obj
+[184/261] Building CXX object CMakeFiles\phase7_8_acceptance_test.dir\phase7_8_acceptance_test_autogen\mocs_compilation.cpp.obj
+[185/261] Building CXX object CMakeFiles\segmented_control_test.dir\app\tests\segmented_control_test.cpp.obj
+[186/261] Building CXX object CMakeFiles\panels_test.dir\panels_test_autogen\mocs_compilation.cpp.obj
+[187/261] Building CXX object CMakeFiles\images_panel_test.dir\app\tests\images_panel_test.cpp.obj
+[188/261] Building CXX object CMakeFiles\workspace_test.dir\workspace_test_autogen\mocs_compilation.cpp.obj
+[189/261] Building CXX object CMakeFiles\phase7_7_integration_test.dir\app\tests\phase7_7_integration_test.cpp.obj
+[190/261] Building CXX object CMakeFiles\hover_card_test.dir\hover_card_test_autogen\mocs_compilation.cpp.obj
+[191/261] Building CXX object CMakeFiles\phase7_8_acceptance_test.dir\app\tests\phase7_8_acceptance_test.cpp.obj
+[192/261] Building CXX object CMakeFiles\combined_integration_test.dir\combined_integration_test_autogen\mocs_compilation.cpp.obj
+[193/261] Building CXX object CMakeFiles\workspace_test.dir\app\tests\workspace_test.cpp.obj
+[194/261] Building CXX object CMakeFiles\workspace_layout_test.dir\workspace_layout_test_autogen\mocs_compilation.cpp.obj
+[195/261] Building CXX object CMakeFiles\panels_test.dir\app\tests\panels_test.cpp.obj
+[196/261] Building CXX object CMakeFiles\screen_geometry_test.dir\screen_geometry_test_autogen\mocs_compilation.cpp.obj
+[197/261] Building CXX object CMakeFiles\hover_card_test.dir\app\tests\hover_card_test.cpp.obj
+[198/261] Building CXX object CMakeFiles\accessibility_test.dir\accessibility_test_autogen\mocs_compilation.cpp.obj
+[199/261] Building CXX object CMakeFiles\combined_integration_test.dir\app\tests\combined_integration_test.cpp.obj
+[200/261] Building CXX object CMakeFiles\screen_geometry_test.dir\app\tests\screen_geometry_test.cpp.obj
+[201/261] Building CXX object CMakeFiles\accessibility_test.dir\app\tests\accessibility_test.cpp.obj
+[202/261] Building CXX object CMakeFiles\workspace_layout_test.dir\app\tests\workspace_layout_test.cpp.obj
+[203/261] Linking CXX executable core_test.exe
+[204/261] Linking CXX executable oe1_properties_test.exe
+[205/261] Linking CXX executable ink_component_model_test.exe
+[206/261] Linking CXX executable ink_component_scanner_test.exe
+[207/261] Linking CXX executable oe3_replacement_test.exe
+[208/261] Linking CXX executable oe3a_restricted_test.exe
+[209/261] Linking CXX executable export_geometry_test.exe
+[210/261] Linking CXX executable export_planner_test.exe
+[211/261] Linking CXX executable export_job_test.exe
+[212/261] Linking CXX executable tiff_composite_export_test.exe
+[213/261] Linking CXX executable tiff_separation_export_test.exe
+[214/261] Linking CXX executable phase8_2_export_probe.exe
+[215/261] Linking CXX executable render_golden_test.exe
+[216/261] Linking CXX executable image_inspection_test.exe
+[217/261] Linking CXX executable scanner_equivalence_test.exe
+[218/261] Linking CXX executable image_identity_test.exe
+[219/261] Linking CXX executable image_metadata_test.exe
+[220/261] Linking CXX executable image_inventory_test.exe
+[221/261] Linking CXX executable image_preflight_test.exe
+[222/261] Linking CXX executable phase5_barcode_spike.exe
+[223/261] Linking CXX executable phase3_spike.exe
+[224/261] Linking CXX executable phase4_bleed_spike.exe
+[225/261] Linking CXX executable phase4_dump_objects.exe
+[226/261] Linking CXX executable phase4_pixel_probe.exe
+[227/261] Linking CXX executable phase4_regression_dump.exe
+[228/261] Linking CXX executable phase7_identity_spike.exe
+[229/261] Linking CXX executable phase7_ppi_spike.exe
+[230/261] Linking CXX executable phase7_2_perf.exe
+[231/261] Linking CXX executable phase7_3_perf.exe
+[232/261] Linking CXX executable phase7_3_oom_probe.exe
+[233/261] Linking CXX executable phase7_4_jpx_repro.exe
+[234/261] Linking CXX executable phase7_4_perf.exe
+[235/261] Linking CXX executable phase7_5_preflight_baseline.exe
+[236/261] Linking CXX executable phase7_5_perf.exe
+[237/261] Linking CXX executable fixup_probe.exe
+[238/261] Linking CXX executable LibreXpress.exe; Running windeployqt
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\LibreXpress.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Updating Qt6Core.dll.
+Updating Qt6Gui.dll.
+Updating Qt6Network.dll.
+Updating Qt6Svg.dll.
+Updating Qt6Widgets.dll.
+Updating opengl32sw.dll.
+Updating d3dcompiler_47.dll.
+Updating dxcompiler.dll.
+Updating dxil.dll.
+Updating vc_redist.x64.exe.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/generic.
+Updating qtuiotouchplugin.dll.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/iconengines.
+Updating qsvgicon.dll.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/imageformats.
+Updating qgif.dll.
+Updating qico.dll.
+Updating qjpeg.dll.
+Updating qsvg.dll.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/networkinformation.
+Updating qnetworklistmanager.dll.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/platforms.
+Updating qwindows.dll.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/styles.
+Updating qmodernwindowsstyle.dll.
+Creating directory D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_build/tls.
+Updating qcertonlybackend.dll.
+Updating qschannelbackend.dll.
+[239/261] Linking CXX executable settings_migration_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\settings_migration_test.exe 64 bit, release executable
+Direct dependencies: Qt6Core
+All dependencies   : Qt6Core
+To be deployed     : Qt6Core
+Qt6Core.dll is up to date.
+vc_redist.x64.exe is up to date.
+[240/261] Linking CXX executable about_info_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\about_info_test.exe 64 bit, release executable
+Direct dependencies: Qt6Core
+All dependencies   : Qt6Core
+To be deployed     : Qt6Core
+Qt6Core.dll is up to date.
+vc_redist.x64.exe is up to date.
+[241/261] Linking CXX executable splash_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\splash_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding Qt6Svg for qsvgicon.dll from plugin type: iconengines
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui
+All dependencies   : Qt6Core Qt6Gui
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[242/261] Linking CXX executable ui_smoke_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\ui_smoke_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[243/261] Linking CXX executable oe1a_properties_panel_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\oe1a_properties_panel_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[244/261] Linking CXX executable ink_component_inspector_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\ink_component_inspector_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[245/261] Linking CXX executable oe3_replacement_ui_test.exe
+[246/261] Linking CXX executable oe3a_restricted_ui_test.exe
+[247/261] Linking CXX executable export_dialog_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\export_dialog_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[248/261] Linking CXX executable export_app_integration_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\export_app_integration_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[249/261] Linking CXX executable theme_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\theme_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[250/261] Linking CXX executable icons_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\icons_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[251/261] Linking CXX executable segmented_control_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\segmented_control_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[252/261] Linking CXX executable images_panel_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\images_panel_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[253/261] Linking CXX executable phase7_7_integration_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\phase7_7_integration_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[254/261] Linking CXX executable phase7_8_acceptance_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\phase7_8_acceptance_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[255/261] Linking CXX executable panels_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\panels_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[256/261] Linking CXX executable workspace_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\workspace_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[257/261] Linking CXX executable hover_card_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\hover_card_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[258/261] Linking CXX executable combined_integration_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\combined_integration_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[259/261] Linking CXX executable workspace_layout_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\workspace_layout_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[260/261] Linking CXX executable screen_geometry_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\screen_geometry_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+[261/261] Linking CXX executable accessibility_test.exe
+D:\ketan\github\pdffix_objectedit_deps\oe1\oe3a_fresh_build\accessibility_test.exe 64 bit, release executable
+Adding in plugin type generic for module: Qt6Gui
+Adding Qt6Network for qtuiotouchplugin.dll from plugin type: generic
+Adding in plugin type iconengines for module: Qt6Gui
+Adding in plugin type imageformats for module: Qt6Gui
+Adding in plugin type networkinformation for module: Qt6Network
+Adding in plugin type platforms for module: Qt6Gui
+Adding in plugin type styles for module: Qt6Widgets
+Adding in plugin type tls for module: Qt6Network
+Skipping plugin qopensslbackend.dll. Use -force-openssl or specify -openssl-root if you want to use it.
+Direct dependencies: Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+All dependencies   : Qt6Core Qt6Gui Qt6Svg Qt6Widgets
+To be deployed     : Qt6Core Qt6Gui Qt6Network Qt6Svg Qt6Widgets
+Qt6Core.dll is up to date.
+Qt6Gui.dll is up to date.
+Qt6Network.dll is up to date.
+Qt6Svg.dll is up to date.
+Qt6Widgets.dll is up to date.
+opengl32sw.dll is up to date.
+d3dcompiler_47.dll is up to date.
+dxcompiler.dll is up to date.
+dxil.dll is up to date.
+vc_redist.x64.exe is up to date.
+qtuiotouchplugin.dll is up to date.
+qsvgicon.dll is up to date.
+qgif.dll is up to date.
+qico.dll is up to date.
+qjpeg.dll is up to date.
+qsvg.dll is up to date.
+qnetworklistmanager.dll is up to date.
+qwindows.dll is up to date.
+qmodernwindowsstyle.dll is up to date.
+qcertonlybackend.dll is up to date.
+qschannelbackend.dll is up to date.
+CMake configure/build exit: 0

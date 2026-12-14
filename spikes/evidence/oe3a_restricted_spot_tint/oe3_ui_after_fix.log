@@ -1,0 +1,25 @@
+Offscreen open + source + 1001 cached inks: 1341.23 ms
+200 numeric edits + ICC swatches (synchronous): 11.50 ms
+MainWindow to modal: 8.75 ms
+MainWindow to modal: 6.20 ms
+MainWindow to modal: 5.95 ms
+MainWindow to modal: 5.83 ms
+Queued preview to supersede.
+MainWindow to modal: 5.66 ms
+Replacement rule requeued.
+MainWindow to modal: 6.16 ms
+MainWindow to modal: 6.17 ms
+MainWindow to modal: 6.18 ms
+MainWindow to modal: 6.71 ms
+4 Before/After and reopen/cancel cycles: 1421 ms, working set delta 23064 KiB
+MainWindow to modal: 6.04 ms
+MainWindow to modal: 7.16 ms
+MainWindow to modal: 7.78 ms
+MainWindow to modal: 8.09 ms
+MainWindow to modal: 7.87 ms
+MainWindow to modal: 7.26 ms
+warning: UNHANDLED EXCEPTION!
+system error: cannot open C:/Users/Ketan/AppData/Local/Temp/ReplaceMatchingColour-BxZfwZ/missing.pdf: No such file or directory
+MainWindow to modal: 6.86 ms
+OE-3 offscreen UI integration passed.
+Exit code: 0

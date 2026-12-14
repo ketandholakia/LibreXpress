@@ -1,0 +1,34 @@
+Qualification: 10.18 ms
+Verified Save As: 48.60 ms
+page 1 Cyan: 0 changed pixels
+page 1 Magenta: 0 changed pixels
+page 1 Yellow: 0 changed pixels
+page 1 Black: 0 changed pixels
+page 1 Opaque White: 1080 changed pixels
+page 1 opaque White: 0 changed pixels
+page 1 Varnish: 144 changed pixels
+page 1 Die#Line: 104 changed pixels
+page 2 Cyan: 0 changed pixels
+page 2 Magenta: 0 changed pixels
+page 2 Yellow: 0 changed pixels
+page 2 Black: 0 changed pixels
+page 2 Opaque White: 528 changed pixels
+page 2 opaque White: 0 changed pixels
+page 2 Varnish: 0 changed pixels
+page 2 Die#Line: 0 changed pixels
+Rejected: Page 1: Ambiguous Separation definition for /Opaque White.
+Rejected: Page 1: Unsupported /Pattern resource in the Form-free vector profile.
+Rejected: Page 1: Unsupported /Shading resource in the Form-free vector profile.
+Rejected: Page 1: Unsupported /XObject resource in the Form-free vector profile.
+Rejected: Page 1: Unsupported colour space /Reg in the Form-free vector profile.
+Rejected: Page 1: Unsupported colour space /Skip in the Form-free vector profile.
+Rejected: Page 1: Unsupported colour space /Multi in the Form-free vector profile.
+Rejected: Page 1: Unsupported or malformed /SMask graphics-state setting.
+Rejected: Page 1: Unsupported or malformed /Font graphics-state setting.
+Rejected: Page 1: Malformed or unresolved ColorSpace resources.
+Rejected: Page 1: Unsupported Separation tint function domain or type.
+Rejected: Page 1: Colour and resource inspection did not complete cleanly.
+Rejected: Page 1: A Separation path uses an implicit tint; an explicit tint setting is required.
+Rejected: Page 1: Unsupported text, marked content, image, pattern or auxiliary operator.
+OE-3A: independently authored plates/composite, scoped qualification and publication passed.
+Exit code: 0
