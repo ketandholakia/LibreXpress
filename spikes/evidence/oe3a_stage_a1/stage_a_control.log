@@ -1,0 +1,14 @@
+ambiguous same-name definitions detected (2); rules are qualified by exact definition hash
+filtered 4 page-content tint settings in 1.90 ms
+source PDF unchanged (sha256 75c0d2bb34ed17f5)
+Separation and ExtGState definitions, decoded Form and annotation streams unchanged.
+page 1 reopened: 2 target spot tint(s), 1 stream-spot tint(s)
+page 2 reopened: 1 target spot tint(s), 0 stream-spot tint(s)
+page 1 OE3A Spot: solid=114 (expected 116), 40%=71 (expected 71)
+page 1 stroke=132 (expected ~132 under CA .8)
+page 1 OE3A Stream Spot centre=127 (expected ~128 after 50%)
+page 1: process planes and all non-target spot pixels unchanged
+page 2 OE3A Spot: solid=165 (expected 166), 40%=102 (expected 102)
+page 2 same-name shadow definition centre=255 (expected 255, unchanged)
+page 2: process planes and all non-target spot pixels unchanged
+OE-3A Stage A fixture passed.

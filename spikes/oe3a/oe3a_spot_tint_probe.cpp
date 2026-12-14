@@ -10,6 +10,7 @@
 // production OE-3A work starts only if every check passes.
 
 #include "export_tiff_test_support.h"
+#include "spot_tint_probe_support.h"
 
 #include "MupdfContext.h"
 #include "PdfSeparationEngine.h"
@@ -32,7 +33,7 @@ extern "C" {
 
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
 
-namespace {
+namespace oe3a {
 using namespace pdffix;
 namespace fs = std::filesystem;
 
@@ -62,10 +63,6 @@ std::string streamSamples() {
         for (int v : row) samples += static_cast<char>(v);
     return samples;
 }
-
-struct Fixture {
-    std::string pdf;
-};
 
 Fixture makeFixture(bool inheritedFormPaint) {
     tt::MiniPdf pdf;
@@ -108,19 +105,10 @@ Fixture makeFixture(bool inheritedFormPaint) {
     return {pdf.build()};
 }
 
-struct Rule {
-    std::string name;
-    std::string definitionHash;  // structural SHA-256 of the exact Separation array (empty = name only)
-    float from;
-    float to;
-};
-
 struct ProbeCtx {
     const std::vector<Rule>* rules;
     int replaced;
 };
-
-std::string objectHash(fz_context* ctx, pdf_obj* obj);
 
 void probeRewrite(fz_context* ctx, void* opaque, pdf_obj** csObj, int* n, float color[FZ_MAX_COLORS]) {
     auto* pc = static_cast<ProbeCtx*>(opaque);
@@ -501,9 +489,11 @@ void comparePlanes(const std::string& src, const std::string& out) {
     }
 }
 
-}  // namespace
+}  // namespace oe3a
 
 int main(int argc, char** argv) {
+    using namespace oe3a;
+    if (argc == 2 && std::strcmp(argv[1], "--stage-a1") == 0) return runFormIsolationMatrix();
     const bool inheritedFormPaint = argc == 2 && std::strcmp(argv[1], "--inherited-form") == 0;
     CHECK(argc == 1 || inheritedFormPaint);
     if (!PdfSeparationEngine::isMupdfLinked()) {

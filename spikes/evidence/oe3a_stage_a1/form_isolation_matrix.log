@@ -1,0 +1,106 @@
+Stage A1: guarded decisions; rejected cases rewritten only as separate laboratory witnesses
+direct: ACCEPT
+  changed pixels: A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+explicit internal colour: page 1: Form XObject /F may use inherited page paint
+  Form centre 255 -> 255
+  changed pixels: A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+inherited colour: page 1: Form XObject /F may use inherited page paint
+  Form centre 255 -> 165
+  changed pixels: A1 Target=336 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=336
+shared indirect Separation: page 1: Form XObject /F may use inherited page paint
+  Form centre 255 -> 255
+  changed pixels: A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+different Separation, same colourant: page 1: Form XObject /F may use inherited page paint
+  Form centre 255 -> 255
+  changed pixels: A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+repeated 100% and 40% invocations: page 1: Form XObject /F may use inherited page paint
+  Form centre 255 -> 165
+  changed pixels: A1 Target=336 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=336
+Form shared across pages: page 2: Form XObject /F may use inherited page paint
+  changed pixels: A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+  Form centre 255 -> 165
+  changed pixels: A1 Target=336 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=336
+  Form centre 255 -> 165
+  changed pixels: A1 Target=336 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=336
+nested inherited Form: page 1: Form XObject /F may use inherited page paint
+  Form centre 255 -> 165
+  changed pixels: A1 Target=336 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=336
+explicit q/Q isolation: page 1: Form XObject /F may use inherited page paint
+  Form centre 102 -> 102
+  changed pixels: A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+unrelated process and spot: ACCEPT
+  changed pixels: A1 Other=0 A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+  changed pixels: A1 Other=0 A1 Target=192 Black=0 Cyan=0 Magenta=0 Yellow=0 RGB=192
+extra guard: page 1: inline image may consume current paint
+extra guard: page 1: different Separation definition for /A1 Target
+extra guard: page 1: unsupported /Font in ExtGState
+
+Original Stage A negative (source SHA-256 971249c0f6fd7e710ad66e2ea535d30c214dd446b6b263ddd91c8960f9336dda)
+Page 1 before:
+  decoded page (256 bytes):
+q /OP1 gs /S1 cs 1 scn 20 20 40 40 re f .4 scn 20 70 40 40 re f /S1 CS 1 SCN 6 w 70 20 m 110 20 l S Q
+q /OP2 gs /S2 cs 1 scn 20 130 40 40 re f .6 scn 20 180 40 40 re f Q
+.5 0 0 0 k 130 20 30 30 re f
+q /S1 cs 1 scn 70 70 30 30 re f 1 0 0 1 130 70 cm /F Do Q
+  page resources: <</ColorSpace<</S1[/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]/S2[/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]>>/XObject<</F 5 0 R>>/ExtGState<</OP1<</OP true/op false/OPM 1/ca .7/CA .8/BM/Multiply>>/OP2<</OP false/op true/OPM 0/ca 1/CA 1/BM/Normal>>>>>>
+  annotation appearance ref: 5 0 R
+  space: [/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]
+  transform: <</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[0 .8 .4 0]/N 2>>
+  space: [/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]
+  transform: <</FunctionType 0/Domain[0 1]/Range[0 1 0 1 0 1 0 1]/Size[4]/BitsPerSample 8/Order 1/Encode[0 3]/Decode[0 1 0 1 0 1 0 1]/Length 16>>
+  decoded transform: 16 bytes: 00 00 00 00 00 40 20 00 00 80 40 00 00 c0 60 20
+  Form dictionary: <</Type/XObject/Subtype/Form/BBox[0 0 40 40]/Resources<</ColorSpace<</S1[/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]>>>>/Length 14>>
+  decoded Form (14 bytes):
+0 0 30 30 re f
+Page 1 after:
+  decoded page (315 bytes):
+q/OP1 gs /CS1 cs /CS1 cs .65 scn 20 20 40 40 re f /CS1 cs .4 scn 20 70 40 40 re f /CS1 CS /CS1 CS .65 SCN 6 w 70 20 m 110 20 l S Q q/OP2 gs /CS2 cs /CS2 cs .5 scn 20 130 40 40 re f /CS2 cs .6 scn 20 180 40 40 re f Q .5 0 0 0 k 130 20 30 30 re f q /CS1 cs /CS1 cs .65 scn 70 70 30 30 re f 1 0 0 1 130 70 cm /Xo1 Do Q
+  page resources: <</ExtGState<</OP1<</OP true/op false/OPM 1/ca .7/CA .8/BM/Multiply>>/OP2<</OP false/op true/OPM 0/ca 1/CA 1/BM/Normal>>>>/ColorSpace<</CS1[/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]/CS2[/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]>>/XObject<</Xo1 5 0 R>>>>
+  annotation appearance ref: 5 0 R
+  space: [/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]
+  transform: <</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[0 .8 .4 0]/N 2>>
+  space: [/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]
+  transform: <</FunctionType 0/Domain[0 1]/Range[0 1 0 1 0 1 0 1]/Size[4]/BitsPerSample 8/Order 1/Encode[0 3]/Decode[0 1 0 1 0 1 0 1]/Length 16>>
+  decoded transform: 16 bytes: 00 00 00 00 00 40 20 00 00 80 40 00 00 c0 60 20
+  Form dictionary: <</Type/XObject/Subtype/Form/BBox[0 0 40 40]/Resources<</ColorSpace<</S1[/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]>>>>/Length 14>>
+  decoded Form (14 bytes):
+0 0 30 30 re f
+  changed pixels: Black=0 Cyan=0 Magenta=0 OE3A Spot=3640 OE3A Stream Spot=1600 Yellow=0 RGB=5240
+  observed fill at (20,160), OE3A Spot: 1.000 -> 0.650; op=0 OPM=1 alpha=0.70
+  observed fill at (20,110), OE3A Spot: 0.400 -> 0.400; op=0 OPM=1 alpha=0.70
+  observed fill at (20,50), OE3A Stream Spot: 1.000 -> 0.500; op=1 OPM=0 alpha=1.00
+  observed fill at (20,0), OE3A Stream Spot: 0.600 -> 0.600; op=1 OPM=0 alpha=1.00
+  observed fill at (70,120), OE3A Spot: 1.000 -> 0.650; op=0 OPM=0 alpha=1.00
+  observed fill at (130,120), OE3A Spot: 1.000 -> 0.650; op=0 OPM=0 alpha=1.00
+Page 2 before:
+  decoded page (158 bytes):
+q /S1 cs 1 scn 20 20 40 40 re f .4 scn 20 70 40 40 re f Q
+q /S2 cs .6 scn 20 130 40 40 re f Q
+q /S3 cs 1 scn 130 130 40 40 re f Q
+0 0 0 .8 k 130 20 30 30 re f
+  page resources: <</ColorSpace<</S1[/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]/S2[/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]/S3[/Separation/OE3A#20Spot/DeviceCMYK 4 0 R]>>>>
+  space: [/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]
+  transform: <</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[0 .8 .4 0]/N 2>>
+  space: [/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]
+  transform: <</FunctionType 0/Domain[0 1]/Range[0 1 0 1 0 1 0 1]/Size[4]/BitsPerSample 8/Order 1/Encode[0 3]/Decode[0 1 0 1 0 1 0 1]/Length 16>>
+  decoded transform: 16 bytes: 00 00 00 00 00 40 20 00 00 80 40 00 00 c0 60 20
+  space: [/Separation/OE3A#20Spot/DeviceCMYK 4 0 R]
+  transform: <</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[.2 .2 .2 0]/N 1>>
+Page 2 after:
+  decoded page (195 bytes):
+q /CS1 cs /CS1 cs .65 scn 20 20 40 40 re f /CS1 cs .4 scn 20 70 40 40 re f Q q /CS2 cs /CS2 cs .6 scn 20 130 40 40 re f Q q /CS3 cs /CS3 cs 1 scn 130 130 40 40 re f Q 0 0 0 .8 k 130 20 30 30 re f
+  page resources: <</ColorSpace<</CS1[/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]/CS2[/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]/CS3[/Separation/OE3A#20Spot/DeviceCMYK 4 0 R]>>>>
+  space: [/Separation/OE3A#20Spot/DeviceCMYK 2 0 R]
+  transform: <</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[0 .8 .4 0]/N 2>>
+  space: [/Separation/OE3A#20Stream#20Spot/DeviceCMYK 3 0 R]
+  transform: <</FunctionType 0/Domain[0 1]/Range[0 1 0 1 0 1 0 1]/Size[4]/BitsPerSample 8/Order 1/Encode[0 3]/Decode[0 1 0 1 0 1 0 1]/Length 16>>
+  decoded transform: 16 bytes: 00 00 00 00 00 40 20 00 00 80 40 00 00 c0 60 20
+  space: [/Separation/OE3A#20Spot/DeviceCMYK 4 0 R]
+  transform: <</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[.2 .2 .2 0]/N 1>>
+  changed pixels: Black=0 Cyan=0 Magenta=0 OE3A Spot=1600 OE3A Stream Spot=0 Yellow=0 RGB=1600
+  observed fill at (20,160), OE3A Spot: 1.000 -> 0.650; op=0 OPM=0 alpha=1.00
+  observed fill at (20,110), OE3A Spot: 0.400 -> 0.400; op=0 OPM=0 alpha=1.00
+  observed fill at (20,50), OE3A Stream Spot: 0.600 -> 0.600; op=0 OPM=0 alpha=1.00
+  observed fill at (130,50), OE3A Spot: 1.000 -> 1.000; op=0 OPM=0 alpha=1.00
+Original alias-only filter control: every process/spot plate and RGB byte identical.
+Stage A1 matrix passed; original negative preserved.
