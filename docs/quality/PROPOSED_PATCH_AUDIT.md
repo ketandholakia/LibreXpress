@@ -1,5 +1,9 @@
 # QR-0 — Proposed patch audit (`librexpress-review-fixes.txt` / `FIXES.md`)
 
+**Correction notice:** `QR0_ERRATA.md` withdraws unsupported snapshot-age
+and patch-applicability claims below. The patch was reviewed hunk-by-hunk,
+not applied wholesale; no dry-run applicability result was captured.
+
 The proposed patch is an **uncompiled proposal** written against the
 reviewer's ZIP snapshot, which predates OE-3A/OE-3B. It was **not** applied
 with `git apply`; each hunk was read against `b2bb143` and classified. Verdict

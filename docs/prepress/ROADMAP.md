@@ -1,5 +1,12 @@
 # Prepress roadmap (canonical numbering)
 
+Quality remediation pause (2026-12-15): feature development is paused.
+Only QR-0 reconciliation and QR-1 reproduced crash/lifetime/sampling fixes
+are authorized on `quality/core-print-remediation`; see
+`../quality/QUALITY_REMEDIATION_PLAN.md` and `../quality/QR0_ERRATA.md`.
+QR-2 onward are planning only and need a new owner decision. Existing
+OE-3A/OE-3B visual-acceptance and print-export NO-GO gates remain unchanged.
+
 Updated 2026-12-12 for the Phase 8.4 native TIFF export UI implementation.
 
 OE track update: the owner visually accepted OE-1/OE-1A and OE-2 at the

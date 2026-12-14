@@ -1,5 +1,25 @@
 # QR-0 — Review findings register
 
+**Current QR-1 additions:** see `QR1_REPRODUCTION_NOTES.md`,
+`QUALITY_REGRESSION_MATRIX.md` and `QUALITY_RISK_REGISTER.md`.
+`QR0_ERRATA.md` supersedes conflicting historical assessments below.
+
+## QR-1 implementation ledger (final qualification pending)
+
+| Original ID / priority | Current file/function | Confirmation | Correction / dependencies | Regression / acceptance | Implementing commit | Remaining risk |
+|---|---|---|---|---|---|---|
+| C1 / Critical | `PageGeometry.cpp::nonNormalBlend`, `scanTransparency` | Baseline self-cycle stack overflow, `qr0/c1_reproduction.log`; fixture limits in errata | Bounded flat type validation; explicit incomplete metadata flag; no recursion | `quality_c1_blend_test`: all 12 timed children pass and incomplete state is asserted | `e75093d`, `dd94141`; preflight message in `b04f612` | General resource traversal budgets remain H7 |
+| H8 / High | `MainWindow::~MainWindow`, `startDocumentCheck` | Ownership audit: unjoined future borrowing member pointers; unsafe worker QPointer read | Cancel then join before dependent destruction; shared atomic progress and GUI-owned timer | `quality_qr1_ui_test`: held-worker lifetime + real close/cancel/restart/widget-destruction cycles; no GUI callback needed for join | `b04f612` | Waits for current page; no bounded cancellation latency claim |
+| H9 / High | `Preflight.cpp::preflightDocument`, `PdfSeparationEngine::{extractPage,sampleInk}`, `MainWindow::onHoverPoint` | `qr1/h9_baseline_reproduction.log`: C100/K0→C0/K100 at same display pixel | Noncaching background extraction preserves both caches; exact render/engine/document/region identity + dimensions/channels required; visible unavailable on mismatch | `quality_qr1_core_test`: actual preflight and stale/mismatched contexts; UI actual ink readout before/after preflight and Before/After transitions | `b04f612` | Superseded cache returns unavailable; mutex responsiveness remains H10 |
+| Low region/numeric conversion / QR-1D | `PdfSeparationEngine::{extractPage,extractRegion}`, `Preflight::isDarkBackground`, `MainWindow::onHoverPoint` | Invalid old clamp interval at right/bottom edge; round/cast before clamping | Validate finite/order/dimensions and clamp before casts | `quality_qr1_core_test`: edge/reversed/NaN/Inf/huge scale/tall PDF; UI invalid hover | `b04f612` | Memory/complexity policy remains QR-6 |
+| Low bleed plan / QR-1D | `Bleed.cpp::writeBleedInternal` | Reopened count indexed unchecked caller vector | Validate exact count and indexed page identity before accessing; overwrite stale errors with current rejection | Empty/oversized/wrong-index real-PDF plans fail before output; error assertions retained | `4a55303`, `81f86e9`; regression in `b04f612` | All older-write-path publication findings still open |
+| Low double start / QR-1D | `export/ExportJob::{start,run,wait}` | One-shot flag claimed inside spawned worker left joinable-overwrite window | Claim before launch; serialize creation/join; restore claim if launch throws | `export_job_test`: 20×8 simultaneous starts; one terminal/publication; post-completion reuse no-op | `4a55303` | Owner lifetime and no self-join contract unchanged |
+| Low thread-construction failure / QR-1D | `PlateCompositor::compositeRgba`, internal `detail::runRowWorkers` | Joinable-thread destruction during constructor-failure unwind terminates | Catch launch failure, join already-started workers, return false | `quality_qr1_core_test`: injection at launch 0/1/3; all prior workers finish before return | `4a55303`; regression in `b04f612` | Injected failure, not OS resource exhaustion |
+
+The original C/H/M assessments below remain historical baseline entries,
+not claims that later milestones have been implemented. All QR-2+ work
+still requires separate owner authorization.
+
 Authoritative index: `docs/quality/review.md` (IDs and priorities below are
 its own). Status vocabulary per the remediation program: Confirmed /
 Already fixed / Partially fixed / Not reproduced / Incorrect-or-obsolete /

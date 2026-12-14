@@ -1,5 +1,9 @@
 # QR-0 — Review reconciliation, baseline and implementation plan
 
+**Correction notice:** read `QR0_ERRATA.md` first. Its corrections supersede
+unsupported snapshot/baseline assertions and the initial completion claim
+below. QR-1 evidence is separate from the original QR-0 intake record.
+
 **Status: complete.** Owner-authorized scope for this document: reconcile the
 independent code review against the current repository state, audit the
 proposed patch, verify the baseline and plan the authorized QR-1 work.
