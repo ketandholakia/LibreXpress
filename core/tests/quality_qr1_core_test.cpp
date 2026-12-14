@@ -96,6 +96,16 @@ int main() {
     CHECK(!tall.extractPage(0, 4096, &scratch, &error));
     CHECK(error.find("representable") != std::string::npos);
     tall.closeDocument();
+    const auto widePath = (dir / "wide.pdf").u8string();
+    tt::MiniPdf widePdf;
+    widePdf.page("", "", "/MediaBox [0 0 1000000000 200]");
+    { std::ofstream f(fs::u8path(widePath), std::ios::binary); f << widePdf.build(); CHECK(f.good()); }
+    PdfSeparationEngine wide;
+    CHECK(wide.loadDocument(widePath, &error));
+    // At this magnitude adding .001f does not advance a float; an explicit
+    // edge comparison must reject the zero-width clamped interval.
+    CHECK(!wide.extractRegion(0, 1e9f, 0, 1e9f + 256.f, 100, 1, &region, &error));
+    wide.closeDocument();
     BleedPlan plan;
     const auto out = (dir / "invalid-bleed.pdf").u8string();
     CHECK(!writeBleed(path, out, plan, &error));
@@ -137,6 +147,7 @@ int main() {
     after.closeDocument();
     fs::remove(fs::u8path(path));
     fs::remove(fs::u8path(tallPath));
+    fs::remove(fs::u8path(widePath));
     fs::remove(dir);
     std::puts("QR-1 core: cache identity/preflight, bounds, bleed plan and thread-failure checks passed.");
 }

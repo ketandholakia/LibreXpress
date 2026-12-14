@@ -685,12 +685,15 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         const float ry0 = std::clamp(y0Pt, 0.f, pageHeightPt);
         // Validate before std::clamp: at the far page edge its lower
         // bound would otherwise exceed the upper bound (undefined behaviour).
-        if (rx0 + 1e-3f > pageWidthPt || ry0 + 1e-3f > pageHeightPt)
+        if (rx0 >= pageWidthPt || ry0 >= pageHeightPt ||
+            rx0 + 1e-3f > pageWidthPt || ry0 + 1e-3f > pageHeightPt)
             fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region lies outside the page.");
         const float rx1 = std::clamp(x1Pt, rx0 + 1e-3f, pageWidthPt);
         const float ry1 = std::clamp(y1Pt, ry0 + 1e-3f, pageHeightPt);
         const float regionWPt = rx1 - rx0;
         const float regionHPt = ry1 - ry0;
+        if (regionWPt <= 0.f || regionHPt <= 0.f)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region has degenerate dimensions.");
 
         width = static_cast<int>(std::lround(std::clamp(
             static_cast<double>(regionWPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
