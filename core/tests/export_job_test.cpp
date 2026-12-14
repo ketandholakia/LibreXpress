@@ -761,6 +761,29 @@ void testJobHappyPath() {
     j3.start();
     ExportResult r3 = j3.wait();
     CHECK(r3.terminal == S::Completed && r3.history == kHappy && j3.finished());
+    // QR-1D: reserve the one-shot claim BEFORE launching a worker. Concurrent
+    // starts must neither overwrite a joinable thread nor publish twice.
+    for (int iteration = 0; iteration < 20; ++iteration) {
+        JobEnv repeated("qr1start_" + std::to_string(iteration), 1);
+        ExportJob once(repeated.cfg);
+        std::atomic<int> ready{0};
+        std::atomic<bool> go{false};
+        std::vector<std::thread> callers;
+        for (int n = 0; n < 8; ++n) callers.emplace_back([&] {
+            ++ready;
+            while (!go.load()) std::this_thread::yield();
+            once.start();
+        });
+        while (ready.load() != 8) std::this_thread::yield();
+        go.store(true);
+        for (auto& caller : callers) caller.join();
+        once.start();  // also while the first worker may still be joinable
+        const auto result = once.wait();
+        CHECK(result.terminal == S::Completed && result.history == kHappy);
+        CHECK(repeated.terminals() == 1);
+        once.start();  // completed jobs are not restarted
+        CHECK(once.wait().history == kHappy);
+    }
 }
 
 void testJobFailures() {

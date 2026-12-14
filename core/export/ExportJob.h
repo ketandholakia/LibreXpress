@@ -81,6 +81,7 @@ private:
     void enter(ExportState s, const std::string& message = {}, int fileIndex = 0, int fileCount = 0, std::uint64_t done = 0, std::uint64_t total = 0);
     void emitProgress(ExportState s, const std::string& message, int fileIndex, int fileCount, std::uint64_t done, std::uint64_t total);
     ExportResult execute();
+    ExportResult runClaimed();
 
     ExportJobConfig cfg_;
     CancellationSource cancelSource_;
@@ -92,6 +93,7 @@ private:
     std::recursive_mutex cbMu_;
     bool callbacksEnabled_ = true;
     std::thread thread_;
+    std::mutex threadMu_;  // serializes creation/join; never acquired by the worker
     ExportResult result_;
 };
 

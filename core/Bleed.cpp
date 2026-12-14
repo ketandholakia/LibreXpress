@@ -450,8 +450,12 @@ bool writeBleedInternal(const char* input, const char* output, const BleedPlan& 
         if (pdf_needs_password(ctx, doc))
             fz_throw(ctx, FZ_ERROR_ARGUMENT, "Password-protected documents are not supported.");
         const int pages = pdf_count_pages(ctx, doc);
+        if (pages < 0 || plan.pages.size() != static_cast<size_t>(pages))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Bleed plan page count no longer matches the source.");
         for (int i = 0; i < pages; ++i) {
             const BleedPageDecision& decision = plan.pages[static_cast<size_t>(i)];
+            if (decision.page != i)
+                fz_throw(ctx, FZ_ERROR_ARGUMENT, "Bleed plan page index does not match the source.");
             if (!decision.fix) continue;
             page = pdf_load_page(ctx, doc, i);
             pdf_obj* rawTrim = pdf_dict_get_inheritable(ctx, page->obj, PDF_NAME(TrimBox));

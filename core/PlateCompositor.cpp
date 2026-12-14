@@ -1,4 +1,5 @@
 #include "PlateCompositor.h"
+#include "detail/RowWorkers.h"
 
 #include <algorithm>
 #include <thread>
@@ -144,17 +145,9 @@ bool compositeRgba(const PageSeparation& page, const std::vector<PlateStyle>& st
         return true;
     }
 
-    std::vector<std::thread> workers;
-    workers.reserve(static_cast<size_t>(threads));
-    const int chunk = (rows + threads - 1) / threads;
-    for (int t = 0; t < threads; ++t) {
-        const int begin = t * chunk;
-        const int end = std::min(rows, begin + chunk);
-        if (begin >= end) break;
-        workers.emplace_back([&job, begin, end] { compositeRows(job, begin, end); });
-    }
-    for (std::thread& w : workers) w.join();
-    return true;
+    return detail::runRowWorkers(rows, threads,
+        [&job](int begin, int end) { compositeRows(job, begin, end); },
+        [](auto work) { return std::thread(std::move(work)); });
 }
 
 }  // namespace pdffix

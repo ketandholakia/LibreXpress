@@ -58,6 +58,10 @@ ExportResult ExportJob::run() {
         r.error = {"internal.reuse", "An ExportJob can only run once."};
         return r;
     }
+    return runClaimed();
+}
+
+ExportResult ExportJob::runClaimed() {
     ExportResult r = execute();
     // Cleanup is complete here. Record and publish the terminal state exactly once.
     {
@@ -73,14 +77,19 @@ ExportResult ExportJob::run() {
 }
 
 void ExportJob::start() {
-    if (started_.load()) return;
-    thread_ = std::thread([this] {
-        ExportResult r = run();
-        (void)r;
-    });
+    if (started_.load()) return;  // also safe for a reentrant progress observer
+    std::lock_guard<std::mutex> lock(threadMu_);
+    if (started_.exchange(true)) return;
+    try {
+        thread_ = std::thread([this] { (void)runClaimed(); });
+    } catch (...) {
+        started_.store(false);  // no worker was created; a later retry is safe
+        throw;
+    }
 }
 
 ExportResult ExportJob::wait() {
+    std::lock_guard<std::mutex> lock(threadMu_);
     if (thread_.joinable()) thread_.join();
     std::lock_guard<std::mutex> l(mu_);
     return result_;
