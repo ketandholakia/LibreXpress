@@ -4,6 +4,8 @@
 #include <vector>
 
 #include "ObjectModel.h"
+#include "Cancellation.h"
+#include "export/ExportFileOps.h"
 
 namespace pdffix {
 
@@ -29,6 +31,8 @@ struct ReplaceRule {
     float cmyk[4] = {0.f, 0.f, 0.f, 0.f};
     /** Component tolerance (0..1) for exact matches. */
     float tolerance = 0.005f;
+    /** OE-3 rule: compare only explicit DeviceCMYK settings, never an alternate or ICCBased space. */
+    bool deviceCmykOnly = false;
 };
 
 struct ReplaceStats {
@@ -49,15 +53,26 @@ std::string describeRule(const ReplaceRule& rule);
 
 /**
  * Opens `inPath` (a PDF) in its own MuPDF context, rewrites page colours according to `rules`
- * (first matching rule wins) and writes the result to `outPath`. The input file and the viewer's
- * open document are never modified.
+ * (first matching rule wins) and writes the result to an unused path in the caller's private
+ * staging directory. Use saveVerifiedReplacement for publishing a user-selected destination.
  *
- * `pageIndex` < 0 processes every page; otherwise only that page.
- * Not processed: annotations, tiling patterns, shadings, images. Form XObjects used by the page
- * are rewritten in place (so every page using them changes).
+ * `pageIndex` must be negative: legacy recursive filtering of page resources can
+ * modify shared Forms. The DeviceCMYK editor only filters page content streams;
+ * legacy spot conversion retains recursive filtering for document-wide runs.
  */
 bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
                          const std::vector<ReplaceRule>& rules, int pageIndex, ReplaceStats* stats,
-                         std::string* error);
+                         std::string* error, const CancellationToken& cancel = {});
+
+bool replacementSourceMatches(pexport::IFileOps& ops, const std::string& path,
+                              const pexport::FileStat& expected);
+
+/** Stage, reopen and verify, then atomically publish to an unused destination. */
+bool saveVerifiedReplacement(const std::string& input, const std::string& output,
+                             const pexport::FileStat& expectedSource, int expectedPages,
+                             const std::vector<ReplaceRule>& rules,
+                             const CancellationToken& cancel,
+                             const std::shared_ptr<pexport::IFileOps>& ops,
+                             ReplaceStats* stats, std::string* error);
 
 }  // namespace pdffix

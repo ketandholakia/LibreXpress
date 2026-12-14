@@ -1,0 +1,30 @@
+#pragma once
+
+#include "ColorReplace.h"
+#include "InkComponentModel.h"
+
+#include <array>
+#include <optional>
+
+namespace pdffix {
+
+using CmykComponents = std::array<float, 4>;
+
+std::optional<CmykComponents> replacementSample(const InkChannelInspection& paint);
+std::optional<float> replacementNativeValue(double percent);
+double replacementPercent(float native);
+double replacementProcessSum(const CmykComponents& native);
+
+/** A draft only. Returning a rule never changes the pending edit list. */
+std::optional<ReplaceRule> makeCmykReplacement(const CmykComponents& source,
+                                              const CmykComponents& target, float tolerance);
+
+struct ReplacementDraftContext {
+    PropertyContext paint;
+    uint64_t ruleRevision = 0;
+    bool operator==(const ReplacementDraftContext& other) const {
+        return paint == other.paint && ruleRevision == other.ruleRevision;
+    }
+};
+
+} // namespace pdffix

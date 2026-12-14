@@ -123,6 +123,7 @@ add_library(pdffix_core STATIC
     core/InkComponentModel.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
+    core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
     core/PageBoxes.cpp
     core/Preflight.cpp
@@ -216,6 +217,9 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(ink_component_scanner_test PRIVATE pdffix_core)
     target_compile_definitions(ink_component_scanner_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME ink_component_scanner_test COMMAND ink_component_scanner_test)
+    add_executable(oe3_replacement_test core/tests/oe3_replacement_test.cpp)
+    target_link_libraries(oe3_replacement_test PRIVATE pdffix_core)
+    add_test(NAME oe3_replacement_test COMMAND oe3_replacement_test)
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
     foreach(_t export_geometry_test export_planner_test export_job_test)

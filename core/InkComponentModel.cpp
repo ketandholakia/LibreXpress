@@ -262,9 +262,9 @@ InkInspectionInventory inkInventoryFromPage(const PageSeparation& page) {
     return inv;
 }
 bool inspectInkComponents(const PageObjects& page, const PropertyContext& current,
-                          const PropertySelection& selection,
-                          const InkInspectionInventory& inventory, bool showAll,
-                          InkSelectionInspection* out) {
+                           const PropertySelection& selection,
+                           const InkInspectionInventory& inventory, bool showAll,
+                           InkSelectionInspection* out, bool ignoreUnpaintedChannels) {
     if (!out) return false;
     *out = {};
     if (current.pageIndex < 0 || current.documentVersion < 0 || current.documentVersion > 1)
@@ -278,6 +278,14 @@ bool inspectInkComponents(const PageObjects& page, const PropertyContext& curren
         fills.push_back(inspectPaint(o, ColorRole::Fill));
         strokes.push_back(inspectPaint(o, ColorRole::Stroke));
     }
+    const auto omitUnpainted = [ignoreUnpaintedChannels](std::vector<Paint>& paints) {
+        if (!ignoreUnpaintedChannels ||
+            std::all_of(paints.begin(), paints.end(), [](const Paint& p) { return p.notApplicable; })) return;
+        paints.erase(std::remove_if(paints.begin(), paints.end(),
+                                    [](const Paint& p) { return p.notApplicable; }), paints.end());
+    };
+    omitUnpainted(fills);
+    omitUnpainted(strokes);
     out->context = current;
     out->observationIds = selection.ids;
     out->fill = aggregate(fills, inventory, showAll);

@@ -61,7 +61,7 @@ struct InkSelectionInspection {
 bool inspectInkComponents(const PageObjects& page, const PropertyContext& current,
                           const PropertySelection& selection,
                           const InkInspectionInventory& inventory, bool showAll,
-                          InkSelectionInspection* out);
+                          InkSelectionInspection* out, bool ignoreUnpaintedChannels = false);
 const char* inkValueStateName(InkValueState state);
 const char* observedSpaceName(ObservedSpaceClass space);
 } // namespace pdffix

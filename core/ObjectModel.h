@@ -118,6 +118,9 @@ struct PageObjects {
     std::vector<PageObject> objects;
     /** True when the scan stopped early (object limit or an internal error). */
     bool truncated = false;
+    // Optional page resource guard for OE-3. A device callback alone
+    // cannot distinguish original DeviceCMYK from interpreter substitution.
+    bool cmykReplacementSampleSafe = false;
 };
 
 enum class ColorRole { Fill, Stroke };

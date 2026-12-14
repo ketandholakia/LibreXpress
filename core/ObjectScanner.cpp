@@ -931,8 +931,62 @@ void stripIdentity(PageImageScan* p, const std::string& why) {
 // The MuPDF part of the scan. POD locals only (see file header).
 // ---------------------------------------------------------------------------
 
+bool sampleResourcesSafe(fz_context* ctx, pdf_obj* resources, int depth, int* budget) {
+    if (depth > 16 || --*budget < 0) return false;
+    pdf_obj* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
+    if (pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK))) return false;
+    for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
+        pdf_obj* space = pdf_dict_get_val(ctx, spaces, i);
+        pdf_obj* kind = pdf_array_get(ctx, space, 0);
+        if (pdf_name_eq(ctx, kind, PDF_NAME(ICCBased)) ||
+            pdf_name_eq(ctx, kind, PDF_NAME(Indexed))) return false;
+    }
+    pdf_obj* objects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
+    for (int i = 0; i < pdf_dict_len(ctx, objects); ++i) {
+        pdf_obj* form = pdf_dict_get_val(ctx, objects, i);
+        if (pdf_name_eq(ctx, pdf_dict_get(ctx, form, PDF_NAME(Subtype)), PDF_NAME(Form)) &&
+            !sampleResourcesSafe(ctx, pdf_dict_get(ctx, form, PDF_NAME(Resources)), depth + 1, budget)) return false;
+    }
+    // These resource contexts can contribute callbacks without a qualified
+    // mapping back to the original colour-space declaration.
+    pdf_obj* fonts = pdf_dict_get(ctx, resources, PDF_NAME(Font));
+    for (int i = 0; i < pdf_dict_len(ctx, fonts); ++i) {
+        if (pdf_name_eq(ctx, pdf_dict_get(ctx, pdf_dict_get_val(ctx, fonts, i), PDF_NAME(Subtype)),
+                        PDF_NAME(Type3))) return false;
+    }
+    pdf_obj* states = pdf_dict_get(ctx, resources, PDF_NAME(ExtGState));
+    for (int i = 0; i < pdf_dict_len(ctx, states); ++i) {
+        if (pdf_dict_getp(ctx, pdf_dict_get_val(ctx, states, i), "SMask/G")) return false;
+    }
+    return true;  // Pattern tile callbacks are separately disqualified by OE-2.
+}
+
+bool canSampleCmyk(fz_context* ctx, fz_page* page) {
+    bool qualified = false;
+    fz_try(ctx) {
+        auto* pdf = pdf_page_from_fz_page(ctx, page);
+        int budget = 4096;
+        if (pdf && sampleResourcesSafe(ctx, pdf_page_resources(ctx, pdf), 0, &budget)) {
+            qualified = true;
+            pdf_obj* annots = pdf_dict_get(ctx, pdf->obj, PDF_NAME(Annots));
+            for (int i = 0; i < pdf_array_len(ctx, annots); ++i) {
+                if (pdf_dict_get(ctx, pdf_array_get(ctx, annots, i), PDF_NAME(AP))) {
+                    qualified = false;
+                    break;
+                }
+            }
+        }
+    }
+    fz_catch(ctx) {
+        fz_report_error(ctx);
+        qualified = false;
+    }
+    return qualified;
+}
+
 bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, float* widthPt,
-             float* heightPt, char* err, size_t errCap, imgid::AdapterState* adapter, int* hooked) {
+             float* heightPt, char* err, size_t errCap, imgid::AdapterState* adapter, int* hooked,
+             bool qualifyReplacementSample) {
     fz_page* page = nullptr;
     fz_device* dev = nullptr;
     bool ok = false;
@@ -941,6 +995,7 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
 
     fz_try(ctx) {
         page = fz_load_page(ctx, doc, pageIndex);
+        if (qualifyReplacementSample) st->out->cmykReplacementSampleSafe = canSampleCmyk(ctx, page);
         const fz_rect bounds = fz_bound_page(ctx, page);
         *widthPt = bounds.x1 - bounds.x0;
         *heightPt = bounds.y1 - bounds.y0;
@@ -1102,7 +1157,8 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
     int hooked = 0;
 
     // No fz_try in this frame: runScan() contains it.
-    const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err), adapter.get(), &hooked);
+    const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err),
+                            adapter.get(), &hooked, options.qualifyCmykReplacementSample);
     if (!ok) {
         if (error) *error = err[0] ? err : "Failed to scan the page.";
         return false;

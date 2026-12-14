@@ -225,6 +225,7 @@ const char* imageDetailName(ImageDetail d);
 
 struct ScanOptions {
     ImageDetail imageDetail = ImageDetail::None;
+    bool qualifyCmykReplacementSample = false;
 };
 
 /** Trust level of the resource identities in one page result. */
