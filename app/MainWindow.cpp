@@ -3414,6 +3414,7 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
     if (havePage_ && paletteSample && opening.paint == propertyContext_) {
         pdffix::PageObjects samplePage;
         samplePage.pageIndex = opening.paint.pageIndex;
+        samplePage.truncated = objects_.truncated;
         pdffix::PropertySelection sampleSelection{opening.paint, {}};
         const auto append = [&](const std::vector<int>& ids, pdffix::ColorRole role) {
             for (int id : ids) {

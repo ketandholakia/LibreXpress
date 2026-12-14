@@ -77,8 +77,8 @@ unless independently explained and approved.
 | Milestone | Deliverable and acceptance gate | Current decision |
 |---|---|---|
 | **OE-1 - persistent properties** | Read-only properties: count/type, X/Y/W/H + unit, fill/stroke swatches, width, fill OP, stroke OP, shared OPM, opacity, blend mode where known, image effective PPI X/Y, pixel size and colour space. | **OE-1 and OE-1A owner accepted at `e4d254a`.** Dockable Properties replaces the top bar. Selection must not resize or move the PDF canvas. Prior reports/evidence retained. |
-| **OE-2 — ink component inspector** | Read-only Fill/Stroke inspection of observed callback components, exact names/mapping identity, cached current-page inks, zero vs absent/mixed/unknown/unsupported, complete process sums, observed OP/shared OPM, labelled display swatches. | **Implemented; automated gates passed (37/37 local + fresh, 23/23 golden); owner visual acceptance pending.** Bounded qualification and limitations: `OE2_INK_COMPONENT_INSPECTOR_REPORT.md`, `INK_COMPONENT_INSPECTION_SEMANTICS.md`. Stop before OE-3. |
-| **OE-3 — Replace Colour redesign** | Adapt existing CMYK `SetCmyk` and narrowly verified `ConvertToCmyk` options only; scope and tolerance explicit; show prominent **not selected-object** warning. Both only until engine proves role filtering. Counts labelled “colour settings rewritten” after an actual preview; affected-object count only after separate scanner↔filter verification. Spot-preserving tint replacements require separate independent source/resource/plate gate; do **not** offer as currently implemented. | **Conditional GO for UI design**, **NO-GO for new replacement capabilities**. |
+| **OE-2 — ink component inspector** | Read-only Fill/Stroke inspection of observed callback components, exact names/mapping identity, cached current-page inks, zero vs absent/mixed/unknown/unsupported, complete process sums, observed OP/shared OPM, labelled display swatches. | **Owner visually accepted at `0c6450d`.** Qualification: `OE2_INK_COMPONENT_INSPECTOR_REPORT.md`, `INK_COMPONENT_INSPECTION_SEMANTICS.md`. |
+| **OE-3 — Replace Matching Colour** | Sample observed CMYK fill or stroke, edit numerical DeviceCMYK, and match explicit page-content colour settings in both channels throughout the document. Disclose exclusions, show ICC swatches and nominal process sum, preserve OP/OPM and use pending-rule Before/After and verified no-replace publication. | **Owner authorized.** See `OE3_COLOUR_REPLACEMENT_ENGINE_AUDIT.md` and `COLOUR_REPLACEMENT_SEMANTICS.md`. Separate gates for page isolation, recursive Form editing, role-only targeting and spot-preserving replacement. |
 | **OE-4 — separation-aware preview** | Extend existing Before/After temporary-file flow with composite/process/spot plane diffs, verified counts, expected ink changes, unsupported warnings, untouched original and new-file-only Save As; shared Forms and cross-page scope regression. Never silently flatten spots. | **Conditional GO for design**, implementation requires plate/transaction gate. |
 | **OE-5 — overprint-only general fix-up** | Feasibility experiment, separate from existing targeted black-text/dieline fixes. Options fill/stroke `Preserve/On/Off`, shared OPM `Preserve/0/1`. Prove effective inherited `/OP` (writes stroke **and** fill), `/op` (overrides fill), `/OPM`, q/Q, Form sharing/resources, unsupported content, before/after expected plate changes, and fail-closed new-file behavior. | **NO-GO for production**; owner-approved feasibility only. |
 | **OE-6 — integration / owner acceptance** | Only after individual gates: automated UI/core tests, before/after and plate/reference review, stale/race/cancel/Save As, accessibility, Light/Dark/high DPI/narrow window, 32/32 CTest and 23/23 existing golden cases with approved reference SHA unchanged, plus owner-operated QA. | **NO-GO until OE-1–4 approvals and independent owner review**; OE-5 not prerequisite. |
@@ -89,10 +89,9 @@ unless independently explained and approved.
   Separation tints/names, unconverted image metadata and clipped bounds;
   DeviceN original colorants/components may be *listed* with an
   unsupported-edit label. Unknown effective OP/OPM/blend stays unknown.
-- **Existing engine candidate:** colour-value → DeviceCMYK across fill
-  **and** stroke settings, selected current page or document (subject to
-  shared-Form spillover qualification); spot → CMYK alternate conversion
-  only if user explicitly chooses it and plate loss is clearly disclosed.
+- **Replacement boundary:** explicit DeviceCMYK → DeviceCMYK across fill
+  **and** stroke in page content throughout the document. Legacy spot →
+  CMYK alternate conversion remains a separate command and pending batch.
 - **Not currently supported:** selected-object-only rewrite, role-only
   replacement, spot-preserving Separation tint replacement, adding inks,
   per-ink overprint checkboxes, DeviceN edit, text/Forms targeted edit,
@@ -115,10 +114,9 @@ Tab/Shift-Tab/Escape, focus visibility, translation expansion, 100–200%
 DPI and narrow-window wrapping. Never regenerate approved goldens to
 hide differences; no phase 8.5 or unrelated worktree changes.
 
-See `INK_COLOUR_EDITOR_UI_SPEC.md` for concrete Light/Dark wireframes and
-interaction details. **OE-2 authorization supersedes the earlier stop at
-OE-1/OE-1A.** Implement only read-only component inspection, then stop for
-owner visual acceptance. OE-3 and all rewriting remain separately gated.
+See `INK_COLOUR_EDITOR_UI_SPEC.md` for interaction details. Stop after OE-3
+verification for owner visual acceptance and separate authorization before
+any OE-3A or OE-4 work.
 See `INK_COMPONENT_INSPECTION_SEMANTICS.md` for the audited callback
 provenance boundary; runtime ICC/calibrated/indexed spaces can differ from
 source spaces. Never promote a display equivalent to an original ink component.

@@ -126,8 +126,8 @@ Mixed and Mixed presence are not interchangeable. There are no per-ink
 OP checkboxes, editable tints, Apply or replacement actions.
 
 Implementation and automated qualification are recorded in
-`OE2_INK_COMPONENT_INSPECTOR_REPORT.md`. OE-2 owner visual acceptance is
-pending; this does not authorize OE-3.
+`OE2_INK_COMPONENT_INSPECTOR_REPORT.md`. The owner visually accepted OE-2
+and separately authorized OE-3.
 
 **Light:**
 
@@ -168,58 +168,31 @@ only. Effective OP and shared OPM remain Unknown until a validated
 graphics-state observer supplies them. **No per-ink OP checkbox**; the
 PDF model does not expose per-colorant OP booleans.
 
-## OE-3 — Replace Colour dialog (preferred Ink Colour Editor styling)
+## OE-3 — Replace Matching Colour
 
-**Light:**
+Open the existing Edit command (`Ctrl+R`) or the action in Properties →
+Ink Components with a selection on Before. The dialog identifies the
+selected fill or stroke as a **sample**. When both are available the
+chooser starts unset. Mixed samples do not produce averaged values;
+choose a uniform channel or reselect one object. There is no picker mode.
 
-```text
-┌─ Replace Colour ───────────────────────────────────────────────────────────┐
-│ Replaces matching colours within the selected scope. This is not        │
-│ selected-object-only editing.                                            │
-│ Source: [■] DeviceCMYK 0/32.5/0/95  · Match [exact ±0.5% ▾]            │
-│ Scope: (●) Current page  (○) Entire document  Channels: Both (engine)   │
-│ Replacement: DeviceCMYK  C [ 0.0 ] M [ 0.0 ] Y [ 0.0 ] K [100.0] %      │
-│ Document ink rows: C  M  Y  K  | existing spot names: read-only         │
-│ TAC 100.0% [warn above profile threshold]  [■] ICC soft-proof preview   │
-│ Colour settings replaced: — until Preview; affected objects: Unknown   │
-│ Overprint / OPM: preserve intended; verification required before Apply  │
-│ [Reset]                         [Preview] [Apply… Save As] [Cancel]      │
-└───────────────────────────────────────────────────────────────────────────┘
-```
+The top warning reads “Replaces matching colours within the selected
+scope. Other objects using the matching colour may also change.” Show
+source and replacement proof swatches, Cyan/Magenta/Yellow/Black numeric
+columns, and read-only unsupported components and cached current-page
+ink names. The table preserves exact names in tooltips. Present zero and
+absent are visibly distinct. Scope is document-wide page content, both
+fill and stroke. The UI explains why current-page replacement is
+unavailable. Show the component-wise tolerance, nominal process sum and
+profile limit, plus Preserve for OP and OPM.
 
-**Dark:**
-
-```text
-╔═ Replace Colour ═════════════════════════════════════════════════════════╗
-║ Replaces matching colours within the selected scope. This is not        ║
-║ selected-object-only editing.                                            ║
-║ Source: [■] Separation /PANTONE 485 C · tint 75%                        ║
-║ Scope: (●) Document (○) Current page* · Match exact tint / any tint ▾   ║
-║ Channels: Both (engine) · Target: DeviceCMYK only [C 0 M 90 Y 75 K 0]  ║
-║ Original spot [■]  Target [■] ICC soft proof · TAC 165%                 ║
-║ *Shared Forms can cross page scope: block until verified.               ║
-║ Spot → CMYK removes spot identity; not an existing spot-tint editor.    ║
-║ [Reset]                       [Preview] [Apply… Save As] [Cancel]        ║
-╚═══════════════════════════════════════════════════════════════════════════╝
-```
-
-The source chooser may be prefilled from a selection, but the action
-remains all matching **colour settings** in scope. `ReplaceRule::tolerance`
-and `anyTint` are distinct explicit match modes; first matching rule
-wins. Existing `SetCmyk` target uses four bounded numerical percent
-fields; actual existing engine processes **Both**, so Fill/Stroke-only
-choices are visually `Unavailable — requires engine qualification`, not
-working controls. Likewise document ink rows for spots are inspectable,
-not arbitrary spot-target sliders; existing `ConvertToCmyk` is an
-explicit, separately warned operation. No promise of spot-preserving
-replacement or exact affected-object count. Preview uses a temporary
-new PDF and displays `ReplaceStats::colorsReplaced` as **colour settings**,
-conversion failures/unreadables as warnings; render composite and
-name-matched process/spot differences. If preview cannot prove
-preservation of OP/OPM or scope, block Apply rather than asserting it.
-Cancel discards temporary data; Reset restores original numeric inputs,
-scope and match rule, not document contents. Apply opens Save As and
-requires a new unused path; original stays open and unchanged.
+Scrollable content keeps the Reset, Cancel and **Apply rule**
+footer reachable. Reset restores the opening draft; Cancel simply
+closes it. Apply creates one in-memory rule. Use existing Before/After
+for an asynchronous pending-rule preview, then **Save with replacements
+as…** to write a verified new file. Use app theme tokens and do not make
+swatch colour the only indicator of any state. Detailed separation
+difference reporting is gated to OE-4.
 
 ## OE-5 — overprint-only fix-up (disabled feasibility concept)
 

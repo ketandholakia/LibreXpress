@@ -28,6 +28,7 @@
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/fitz.h>
+#include <mupdf/pdf.h>
 #endif
 
 namespace pdffix {
@@ -939,7 +940,10 @@ bool sampleResourcesSafe(fz_context* ctx, pdf_obj* resources, int depth, int* bu
         pdf_obj* space = pdf_dict_get_val(ctx, spaces, i);
         pdf_obj* kind = pdf_array_get(ctx, space, 0);
         if (pdf_name_eq(ctx, kind, PDF_NAME(ICCBased)) ||
-            pdf_name_eq(ctx, kind, PDF_NAME(Indexed))) return false;
+            pdf_name_eq(ctx, kind, PDF_NAME(Indexed)) ||
+            pdf_name_eq(ctx, kind, PDF_NAME(Lab)) ||
+            pdf_name_eq(ctx, kind, PDF_NAME(CalRGB)) ||
+            pdf_name_eq(ctx, kind, PDF_NAME(CalGray))) return false;
     }
     pdf_obj* objects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
     for (int i = 0; i < pdf_dict_len(ctx, objects); ++i) {
