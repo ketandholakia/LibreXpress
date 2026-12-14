@@ -30,7 +30,7 @@ if ($rules -notmatch '(?m)^pool compile_pool\r?\n\s+depth = 4\r?$' -or
     throw 'Generated Ninja pool depths are not 4/1'
 }
 $ninja = Get-Content "$Build/build.ninja" -Raw
-$compile = [regex]::Matches($ninja, '(?ms)^build [^\r\n]*: CXX_COMPILER[^\r\n]*\r?\n(.*?)(?=^\S|\z)')
+$compile = [regex]::Matches($ninja, '(?ms)^build [^\r\n]*: (?:CXX|RC)_COMPILER[^\r\n]*\r?\n(.*?)(?=^\S|\z)')
 $link = [regex]::Matches($ninja, '(?ms)^build [^\r\n]*: CXX_(?:EXECUTABLE|STATIC_LIBRARY)_LINKER[^\r\n]*\r?\n(.*?)(?=^\S|\z)')
 if (!$compile.Count -or !$link.Count) { throw 'No target pool assignments found' }
 foreach ($block in $compile) {
