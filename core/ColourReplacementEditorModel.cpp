@@ -26,6 +26,34 @@ std::optional<float> replacementNativeValue(double percent) {
     return static_cast<float>(percent / 100.0);
 }
 
+const InkComponent* spotReplacementSample(const InkChannelInspection& paint) {
+    if (paint.space != ObservedSpaceClass::Separation || paint.mixedSpaces || paint.applicableCount == 0)
+        return nullptr;
+    const auto ink = std::find_if(paint.components.begin(), paint.components.end(), [](const InkComponent& row) {
+        return row.index == 0 && row.kind == InkComponentKind::Named && row.percentage &&
+               (row.state == InkValueState::Known || row.state == InkValueState::Zero) &&
+               validComponent(row.value);
+    });
+    return ink == paint.components.end() ? nullptr : &*ink;
+}
+
+std::optional<ReplaceRule> makeSpotTintReplacement(const InkComponent& source, float target,
+                                                   const SpotTintEligibility& context,
+                                                   std::string* error) {
+    ReplaceRule rule;
+    rule.mode = ReplaceRule::Mode::SetSpotTint;
+    rule.source.present = true;
+    rule.source.kind = ColorSpaceKind::Separation;
+    rule.source.colorants = {source.name};
+    rule.source.comps = {static_cast<float>(source.value)};
+    rule.spotTint = target;
+    rule.spotSourceSha256 = context.sourceSha256;
+    const auto ink = context.inks.find(source.name);
+    if (ink != context.inks.end()) rule.spotDefinition = ink->second.definition;
+    if (!spotTintRuleEligible(context, rule, error)) return std::nullopt;
+    return rule;
+}
+
 double replacementPercent(float native) {
     return static_cast<double>(native) * 100.0;
 }

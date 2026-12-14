@@ -11,6 +11,10 @@ namespace pdffix {
 using CmykComponents = std::array<float, 4>;
 
 std::optional<CmykComponents> replacementSample(const InkChannelInspection& paint);
+const InkComponent* spotReplacementSample(const InkChannelInspection& paint);
+std::optional<ReplaceRule> makeSpotTintReplacement(const InkComponent& source, float target,
+                                                   const SpotTintEligibility& context,
+                                                   std::string* error);
 std::optional<float> replacementNativeValue(double percent);
 double replacementPercent(float native);
 double replacementProcessSum(const CmykComponents& native);

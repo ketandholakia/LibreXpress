@@ -3368,15 +3368,36 @@ void MainWindow::refreshRuleList() {
 }
 
 void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
-    if (!rules_.empty() && rules_.front().deviceCmykOnly != rule.deviceCmykOnly) {
-        showStatusMessage(tr("Save or remove the existing rules before switching between CMYK matching and legacy conversion."), 7000);
+    const auto spot = [](const pdffix::ReplaceRule& r) {
+        return r.mode == pdffix::ReplaceRule::Mode::SetSpotTint;
+    };
+    const auto modern = [&](const pdffix::ReplaceRule& r) { return r.deviceCmykOnly || spot(r); };
+    if (!rules_.empty() && modern(rules_.front()) != modern(rule)) {
+        showStatusMessage(tr("Save or remove the existing rules before switching between matching colours and legacy conversion."), 7000);
         return;
     }
-    if (rule.deviceCmykOnly && std::any_of(rules_.begin(), rules_.end(), [&](const pdffix::ReplaceRule& earlier) {
-            return earlier.tolerance >= rule.tolerance && pdffix::sameColor(earlier.source, rule.source, 0.f);
+    if (modern(rule) && std::any_of(rules_.begin(), rules_.end(), [&](const pdffix::ReplaceRule& earlier) {
+            return earlier.mode == rule.mode && earlier.spotDefinition == rule.spotDefinition &&
+                   earlier.tolerance >= rule.tolerance && pdffix::sameColor(earlier.source, rule.source, 0.f);
         })) {
         showStatusMessage(tr("An earlier pending rule already covers this source and tolerance."), 6000);
         return;
+    }
+    if (spot(rule)) {
+        const auto path = currentPath_.toUtf8().toStdString();
+        const auto ops = pdffix::pexport::makeWinFileOps();
+        if (showingPreview_ || !replacementSource_ ||
+            !pdffix::replacementSourceMatches(*ops, path, *replacementSource_)) {
+            showStatusMessage(tr("The spot tint sample is stale. Reopen the original PDF and sample again."), 7000);
+            return;
+        }
+        std::string error;
+        const auto qualification = pdffix::inspectSpotTintEligibility(path);
+        if (!pdffix::spotTintRuleEligible(qualification, rule, &error) ||
+            !pdffix::replacementSourceMatches(*ops, path, *replacementSource_)) {
+            showStatusMessage(error.empty() ? tr("The original PDF changed.") : QString::fromStdString(error), 7000);
+            return;
+        }
     }
     rules_.push_back(rule);
     refreshRuleList();
@@ -3442,8 +3463,12 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
     const auto sampleRestriction = !samples.empty() && !objects_.cmykReplacementSampleSafe
         ? tr("This page uses colour-space or appearance resources that can make observed CMYK values ambiguous.")
         : QString();
+    pdffix::SpotTintEligibility spot;
+    if (std::any_of(samples.begin(), samples.end(), [](const Dialog::Sample& sample) {
+            return sample.paint.space == pdffix::ObservedSpaceClass::Separation;
+        })) spot = pdffix::inspectSpotTintEligibility(path);
     Dialog dialog(std::move(samples), inventory, cmykDisplay_, activeProfile_.limits.maxTacPercent,
-                  toleranceFraction(), this, sampleRestriction);
+                  toleranceFraction(), this, sampleRestriction, std::move(spot));
     if (dialog.exec() != QDialog::Accepted || !dialog.rule()) return;
     if (!(opening == captureContext()) || selectedAtOpen != selected_ || !replacementSource_ ||
         !pdffix::replacementSourceMatches(*ops, path, *replacementSource_)) {

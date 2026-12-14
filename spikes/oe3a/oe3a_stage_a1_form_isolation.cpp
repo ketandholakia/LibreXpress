@@ -2,6 +2,7 @@
 #include "spot_tint_probe_support.h"
 #include "export_tiff_test_support.h"
 #include "ObjectModel.h"
+#include "ColourReplacementEditorModel.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -584,6 +585,44 @@ int runFormIsolationMatrix() {
     originalWitness(dir);
     CHECK(fs::remove(dir));
     std::puts("Stage A1 matrix passed; original negative preserved.");
+    return 0;
+}
+
+int runProductionFormGate() {
+    const auto dir = fs::temp_directory_path() / ("oe3a-production-forms-" + std::to_string(GetCurrentProcessId()));
+    CHECK(fs::create_directory(dir));
+    const auto source = (dir / "source.pdf").u8string();
+    const auto output = (dir / "output.pdf").u8string();
+    writePdf(source, authored(Layout::Direct, Tint::Source));
+    const auto context = inspectSpotTintEligibility(source);
+    CHECK(context.eligible());
+    InkComponent sample;
+    sample.name = target;
+    sample.value = 1;
+    const auto qualified = makeSpotTintReplacement(sample, .65f, context, nullptr);
+    CHECK(qualified);
+    const auto reject = [&](const std::string& bytes, int pages) {
+        writePdf(source, bytes);
+        const auto current = inspectSpotTintEligibility(source);
+        CHECK(!current.eligible() && current.reason.find("Form XObject") != std::string::npos);
+        CHECK(!makeSpotTintReplacement(sample, .65f, current, nullptr));
+        const auto ops = pexport::makeWinFileOps();
+        pexport::FileStat stamp;
+        CHECK(ops->stat(source, &stamp).ok);
+        std::string error;
+        CHECK(!replaceColorsInFile(source, output, {*qualified}, -1, nullptr, &error) && error == current.reason);
+        CHECK(!fs::exists(fs::u8path(output)));
+        CHECK(!saveVerifiedReplacement(source, output, stamp, pages, {*qualified}, {}, ops, nullptr, &error));
+        CHECK(error == current.reason && !fs::exists(fs::u8path(output)));
+        CHECK(tt::readFile(source) == tt::Bytes(bytes.begin(), bytes.end()));
+        std::printf("Production rejected before rewrite: %s\n", error.c_str());
+    };
+    for (const auto layout : {Layout::Explicit, Layout::Inherited, Layout::SharedSpace, Layout::SameName,
+                             Layout::Repeated, Layout::SharedPages, Layout::Nested, Layout::SavedState})
+        reject(authored(layout, Tint::Source), layout == Layout::SharedPages ? 3 : 1);
+    reject(makeFixture(true).pdf, 2);
+    fs::remove(fs::u8path(source));
+    CHECK(fs::remove(dir));
     return 0;
 }
 

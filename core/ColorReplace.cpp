@@ -12,6 +12,7 @@
 #include "ColorReplace.h"
 
 #include "MupdfContext.h"
+#include "SpotTintReplacement.h"
 #include "export/ExportOutputTransaction.h"
 
 #include <algorithm>
@@ -22,6 +23,9 @@
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/pdf.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #endif
 
 namespace pdffix {
@@ -39,6 +43,10 @@ bool isSpotKind(ColorSpaceKind kind) {
 
 bool ruleMatches(const ReplaceRule& rule, const ObjColor& color) {
     if (!color.present) return false;
+    if (rule.mode == ReplaceRule::Mode::SetSpotTint)
+        return color.kind == ColorSpaceKind::Separation && color.colorants == rule.source.colorants &&
+               color.comps.size() == 1 && rule.source.comps.size() == 1 &&
+               spotTintMatches(rule.source.comps[0], color.comps[0], rule.tolerance);
     if (rule.anySpot) return isSpotKind(color.kind);
     if (!rule.source.present) return false;
     if (rule.anyTint) {
@@ -80,6 +88,11 @@ std::string describeRule(const ReplaceRule& rule) {
     if (rule.mode == ReplaceRule::Mode::ConvertToCmyk) {
         return from + "  ->  CMYK (from the spot alternate)";
     }
+    if (rule.mode == ReplaceRule::Mode::SetSpotTint) {
+        char target[32];
+        std::snprintf(target, sizeof(target), "%.8g", rule.spotTint * 100.f);
+        return from + "  ->  same Separation, " + target + "%";
+    }
     return from + "  ->  CMYK " + pct(rule.cmyk[0]) + "/" + pct(rule.cmyk[1]) + "/" +
            pct(rule.cmyk[2]) + "/" + pct(rule.cmyk[3]);
 }
@@ -103,9 +116,63 @@ struct RewriteCtx {
     int unreadable;
     bool explicitOnly;
     bool stencil = false;
+    bool spotTint = false;
     int beforePage = 0;
     pdf_filter_options* filterOptions = nullptr;
 };
+
+// The qualified profile has only Separation and simple ExtGState resources.
+// The filter collects resources used by the new stream; retain any unused
+// definitions too, including the resources that declare blank spot plates.
+void retainSpotPageResources(fz_context* ctx, pdf_obj* before, pdf_obj* after) {
+    const auto categories = {PDF_NAME(ColorSpace), PDF_NAME(ExtGState)};
+    for (auto* category : categories) {
+        auto* oldEntries = pdf_dict_get(ctx, before, category);
+        auto* newEntries = pdf_dict_get(ctx, after, category);
+        if (pdf_dict_len(ctx, oldEntries) && !newEntries)
+            newEntries = pdf_dict_put_dict(ctx, after, category, pdf_dict_len(ctx, oldEntries));
+        int suffix = 0;
+        for (int i = 0; i < pdf_dict_len(ctx, oldEntries); ++i) {
+            auto* original = pdf_dict_get_val(ctx, oldEntries, i);
+            bool found = false;
+            for (int j = 0; j < pdf_dict_len(ctx, newEntries); ++j)
+                if (pdf_objcmp_resolve(ctx, original, pdf_dict_get_val(ctx, newEntries, j)) == 0) {
+                    found = true;
+                    break;
+                }
+            if (found) continue;
+            auto* key = pdf_dict_get_key(ctx, oldEntries, i);
+            if (!pdf_dict_get(ctx, newEntries, key)) {
+                pdf_dict_put(ctx, newEntries, key, original);
+            } else {
+                char alias[32];
+                do {
+                    std::snprintf(alias, sizeof(alias), "Preserved%d", ++suffix);
+                } while (pdf_dict_gets(ctx, newEntries, alias));
+                pdf_dict_puts(ctx, newEntries, alias, original);
+            }
+        }
+    }
+    auto* procSet = pdf_dict_get(ctx, before, PDF_NAME(ProcSet));
+    if (procSet) pdf_dict_put(ctx, after, PDF_NAME(ProcSet), procSet);
+}
+
+#ifdef _WIN32
+class SourceReadGuard {
+public:
+    explicit SourceReadGuard(const std::string& path) {
+        if (!path.empty())
+            file_ = CreateFileW(pexport::winLongPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    ~SourceReadGuard() { if (locked()) CloseHandle(file_); }
+    SourceReadGuard(const SourceReadGuard&) = delete;
+    SourceReadGuard& operator=(const SourceReadGuard&) = delete;
+    bool locked() const { return file_ != INVALID_HANDLE_VALUE; }
+private:
+    HANDLE file_ = INVALID_HANDLE_VALUE;
+};
+#endif
 
 void finishPage(fz_context*, fz_buffer*, void* opaque) {
     auto* rc = static_cast<RewriteCtx*>(opaque);
@@ -149,6 +216,19 @@ void colorRewrite(fz_context* ctx, void* opaque, pdf_obj** csObj, int* n,
                   float color[FZ_MAX_COLORS]) {
     RewriteCtx* rc = static_cast<RewriteCtx*>(opaque);
     if (!rc || !csObj || !*csObj) return;
+    // Admission binds every alias of this exact name to one definition.
+    if (rc->spotTint && *n == 1 &&
+        pdf_name_eq(ctx, pdf_array_get(ctx, *csObj, 0), PDF_NAME(Separation))) {
+        const char* name = pdf_to_name(ctx, pdf_array_get(ctx, *csObj, 1));
+        for (const auto& rule : *rc->rules) {
+            if (rule.mode != ReplaceRule::Mode::SetSpotTint || rule.source.colorants[0] != name ||
+                !spotTintMatches(rule.source.comps[0], color[0], rule.tolerance)) continue;
+            color[0] = rule.spotTint;
+            ++rc->replaced;
+            break;
+        }
+        return;
+    }
     if (pdf_name_eq(ctx, *csObj, PDF_NAME(Pattern))) return;  // pattern fills are not touched
     if (rc->explicitOnly && (!pdf_name_eq(ctx, *csObj, PDF_NAME(DeviceCMYK)) || *n != 4))
         return;
@@ -256,12 +336,14 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
 
     pdf_document* doc = nullptr;
     pdf_page* page = nullptr;
+    pdf_obj* originalResources = nullptr;
     int done = 0;
     int reportedErrors = 0;
     if (rc->explicitOnly) fz_set_error_callback(ctx, countPdfError, &reportedErrors);
     bool ok = false;
     fz_var(doc);
     fz_var(page);
+    fz_var(originalResources);
     fz_var(done);
     fz_var(reportedErrors);
 
@@ -304,7 +386,12 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
             rc->beforePage = rc->replaced;
             rc->stencil = false;
             options.no_update = 0;
+            if (rc->spotTint) originalResources = pdf_keep_obj(ctx, pdf_page_resources(ctx, page));
             pdf_filter_page_contents(ctx, doc, page, &options);
+            if (rc->spotTint && !options.no_update)
+                retainSpotPageResources(ctx, originalResources, pdf_page_resources(ctx, page));
+            pdf_drop_obj(ctx, originalResources);
+            originalResources = nullptr;
             if (rc->explicitOnly && rc->stencil && !options.no_update)
                 fz_throw(ctx, FZ_ERROR_ARGUMENT, "A stencil image uses the current paint colour; safe replacement is unavailable.");
             if (rc->explicitOnly && (reportedErrors || rc->unreadable))
@@ -322,6 +409,7 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
     }
     fz_always(ctx) {
         rc->filterOptions = nullptr;
+        pdf_drop_obj(ctx, originalResources);
         if (page) fz_drop_page(ctx, &page->super);
         if (doc) fz_drop_document(ctx, &doc->super);
     }
@@ -369,11 +457,31 @@ bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
     rc.replaced = 0;
     rc.conversionFailures = 0;
     rc.unreadable = 0;
-    rc.explicitOnly = rules.front().deviceCmykOnly;
+    const auto modern = [](const ReplaceRule& rule) {
+        return rule.deviceCmykOnly || rule.mode == ReplaceRule::Mode::SetSpotTint;
+    };
+    rc.explicitOnly = modern(rules.front());
+    rc.spotTint = std::any_of(rules.begin(), rules.end(), [](const ReplaceRule& rule) {
+        return rule.mode == ReplaceRule::Mode::SetSpotTint;
+    });
+#ifdef _WIN32
+    const SourceReadGuard lock(rc.spotTint ? inPath : std::string{});
+    if (rc.spotTint && !lock.locked()) {
+        if (error) *error = "The original PDF could not be held for read-only spot tint replacement.";
+        return false;
+    }
+#endif
+    SpotTintEligibility spot;
     for (const auto& rule : rules) {
-        if (rule.deviceCmykOnly != rc.explicitOnly) {
+        if (modern(rule) != rc.explicitOnly) {
             if (error) *error = "Preview and save CMYK matching and legacy colour conversion in separate passes.";
             return false;
+        }
+        if (rule.mode == ReplaceRule::Mode::SetSpotTint) {
+            if (spot.sourceSha256.empty() && spot.reason.empty())
+                spot = inspectSpotTintEligibility(inPath, cancel);
+            if (!spotTintRuleEligible(spot, rule, error)) return false;
+            continue;
         }
         if (!rc.explicitOnly) continue;
         const auto invalid = [](float v) { return !std::isfinite(v) || v < 0.f || v > 1.f; };
@@ -395,6 +503,17 @@ bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
                                sizeof(err), &cancel);
     if (!ok) {
         if (error) *error = err[0] ? err : "Color replace failed.";
+        if (rc.spotTint) {
+            std::error_code removeError;
+            std::filesystem::remove(std::filesystem::u8path(outPath), removeError);
+            if (removeError && error) *error += "\nCould not remove: " + outPath;
+        }
+        return false;
+    }
+    if (rc.spotTint && !verifySpotTintOutput(inPath, outPath, spot, rules, cancel, error)) {
+        std::error_code removeError;
+        std::filesystem::remove(std::filesystem::u8path(outPath), removeError);
+        if (removeError && error) *error += "\nCould not remove: " + outPath;
         return false;
     }
 
@@ -498,6 +617,13 @@ bool saveVerifiedReplacement(const std::string& input, const std::string& output
     };
 #if PDFFIX_HAVE_MUPDF
     using namespace pexport;
+#ifdef _WIN32
+    const bool spot = std::any_of(rules.begin(), rules.end(), [](const ReplaceRule& rule) {
+        return rule.mode == ReplaceRule::Mode::SetSpotTint;
+    });
+    const SourceReadGuard sourceLock(spot ? input : std::string{});
+    if (spot && !sourceLock.locked()) return fail("The original PDF could not be held for verified spot tint publication.");
+#endif
     const auto destination = std::filesystem::u8path(output);
     FileStat existing;
     if (const auto status = ops->stat(output, &existing); status.ok || status.code != kErrFileNotFound)

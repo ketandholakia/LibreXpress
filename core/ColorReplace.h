@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <map>
 #include <vector>
 
 #include "ObjectModel.h"
@@ -18,6 +19,7 @@ struct ReplaceRule {
     enum class Mode {
         SetCmyk,        // write `cmyk` as DeviceCMYK
         ConvertToCmyk,  // convert the matched colour to DeviceCMYK through its own alternate
+        SetSpotTint,    // change only the tint of the qualified Separation
     };
 
     Mode mode = Mode::SetCmyk;
@@ -33,7 +35,25 @@ struct ReplaceRule {
     float tolerance = 0.005f;
     /** OE-3 rule: compare only explicit DeviceCMYK settings, never an alternate or ICCBased space. */
     bool deviceCmykOnly = false;
+    float spotTint = 0.f;
+    std::string spotDefinition;
+    std::string spotSourceSha256;
 };
+
+struct SpotTintEligibility {
+    struct Ink {
+        std::string definition;
+        std::vector<float> explicitTints;
+    };
+    std::map<std::string, Ink> inks;
+    std::string sourceSha256;
+    std::string reason;
+    bool eligible() const { return !sourceSha256.empty() && reason.empty(); }
+};
+
+/** Admission is whole-document and read-only. Results describe the exact bytes inspected. */
+SpotTintEligibility inspectSpotTintEligibility(const std::string& path, const CancellationToken& cancel = {});
+bool spotTintRuleEligible(const SpotTintEligibility& eligibility, const ReplaceRule& rule, std::string* error);
 
 struct ReplaceStats {
     int pagesProcessed = 0;

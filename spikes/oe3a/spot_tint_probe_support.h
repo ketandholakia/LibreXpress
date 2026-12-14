@@ -27,5 +27,6 @@ std::string fileSha(const std::string& path);
 bool runFilter(const std::string& in, const std::string& out, const std::vector<Rule>& rules,
                int* replaced, std::string* error);
 int runFormIsolationMatrix();
+int runProductionFormGate();
 
 } // namespace oe3a

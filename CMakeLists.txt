@@ -123,6 +123,7 @@ add_library(pdffix_core STATIC
     core/InkComponentModel.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
+    core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
     core/PageBoxes.cpp
@@ -220,6 +221,11 @@ if(PDFFIX_BUILD_TESTS)
     add_executable(oe3_replacement_test core/tests/oe3_replacement_test.cpp)
     target_link_libraries(oe3_replacement_test PRIVATE pdffix_core)
     add_test(NAME oe3_replacement_test COMMAND oe3_replacement_test)
+    if(PDFFIX_HAVE_MUPDF)
+        add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
+        target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
+        add_test(NAME oe3a_restricted_test COMMAND oe3a_restricted_test)
+    endif()
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
     foreach(_t export_geometry_test export_planner_test export_job_test)
@@ -282,12 +288,14 @@ if(PDFFIX_BUILD_TESTS)
     target_compile_definitions(image_preflight_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME image_preflight_test COMMAND image_preflight_test)
     if(PDFFIX_HAVE_MUPDF)
-        # OE-3A Stage A feasibility probe. Development-only; EXCLUDE_FROM_ALL, not a CTest target, never packaged.
+        # Development probe. The production Form rejection test reuses the exact Stage A/A1 generators.
         add_executable(oe3a_spot_tint_probe EXCLUDE_FROM_ALL
             spikes/oe3a/oe3a_spot_tint_probe.cpp
             spikes/oe3a/oe3a_stage_a1_form_isolation.cpp)
         target_include_directories(oe3a_spot_tint_probe PRIVATE core/tests)
         target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
+        add_dependencies(oe3a_restricted_test oe3a_spot_tint_probe)
+        add_test(NAME oe3a_form_rejection_test COMMAND oe3a_spot_tint_probe --production-form-gate)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
         # Must match the defines libzxing was built with (platform/win32/libzxing.vcxproj); otherwise the
@@ -491,6 +499,13 @@ if(PDFFIX_BUILD_APP)
         target_compile_definitions(oe3_replacement_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME oe3_replacement_ui_test COMMAND oe3_replacement_ui_test)
         set_tests_properties(oe3_replacement_ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(PDFFIX_HAVE_MUPDF)
+            qt_add_executable(oe3a_restricted_ui_test app/tests/oe3a_restricted_ui_test.cpp)
+            target_include_directories(oe3a_restricted_ui_test PRIVATE core/tests)
+            target_link_libraries(oe3a_restricted_ui_test PRIVATE librexpress_app)
+            add_test(NAME oe3a_restricted_ui_test COMMAND oe3a_restricted_ui_test)
+            set_tests_properties(oe3a_restricted_ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        endif()
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET ink_component_inspector_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ink_component_inspector_test>"

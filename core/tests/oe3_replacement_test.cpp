@@ -1,6 +1,7 @@
 #include "ColourReplacementEditorModel.h"
 #include "PlateCompositor.h"
 #include "export_tiff_test_support.h"
+#include "replacement_publication_test_support.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -76,32 +77,7 @@ std::string fixture(bool expected) {
     return pdf.build();
 }
 
-// Inject a competing writer at the real publication call, after transaction
-// prechecks have all passed. The actual OS no-replace move must still fail.
-struct RacingOps : IFileOps {
-    std::shared_ptr<IFileOps> base = makeWinFileOps();
-    bool raced = false;
-    FsResult createDirectoryExclusive(const std::string& p) override { return base->createDirectoryExclusive(p); }
-    FsResult createFileExclusive(const std::string& p, const std::string& s) override { return base->createFileExclusive(p, s); }
-    FsResult moveNoReplace(const std::string& from, const std::string& to) override {
-        CHECK(!raced);
-        raced = true;
-        CHECK(base->createFileExclusive(to, "competing writer").ok);
-        return base->moveNoReplace(from, to);
-    }
-    FsResult removeFile(const std::string& p) override { return base->removeFile(p); }
-    FsResult removeDirectory(const std::string& p) override { return base->removeDirectory(p); }
-    FsResult stat(const std::string& p, FileStat* out) override { return base->stat(p, out); }
-    FsResult listDirectory(const std::string& p, std::vector<std::string>* out) override { return base->listDirectory(p, out); }
-    FsResult readSmallFile(const std::string& p, std::string* out) override { return base->readSmallFile(p, out); }
-    FsResult freeSpace(const std::string& p, uint64_t* out) override { return base->freeSpace(p, out); }
-    FsResult copyNewFileHashed(const std::string& p, const std::string& dst, const CancellationToken& c, CopyResult* out) override {
-        return base->copyNewFileHashed(p, dst, c, out);
-    }
-    FsResult hashFile(const std::string& p, const CancellationToken& c, std::string* hash, uint64_t* bytes) override {
-        return base->hashFile(p, c, hash, bytes);
-    }
-};
+using RacingOps = testing::RacingReplacementOps;
 
 void compareOutput(const std::string& src, const std::string& expected, const std::string& result) {
     PdfSeparationEngine before, authored, actual;
