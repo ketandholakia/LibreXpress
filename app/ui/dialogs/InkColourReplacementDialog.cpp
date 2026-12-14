@@ -142,11 +142,11 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     body->addWidget(information(tr("Overprint: Preserve   ·   OPM: Preserve\n"
         "Form, annotation, pattern, mask and image streams are not recoloured by this editor. "
         "Dependent artwork can inherit a changed page colour. Spot and DeviceN editing are unavailable."), content));
-    validation_ = information({}, content);
-    validation_->setObjectName(QStringLiteral("replacementValidation"));
-    body->addWidget(validation_);
     body->addStretch();
 
+    validation_ = information({}, this);
+    validation_->setObjectName(QStringLiteral("replacementValidation"));
+    outer->addWidget(validation_);
     outer->addWidget(information(tr("Apply adds one pending rule. Use Before/After to preview pending edits."), this));
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Reset | QDialogButtonBox::Cancel, this);
     apply_ = buttons->addButton(tr("&Apply rule"), QDialogButtonBox::AcceptRole);
@@ -212,16 +212,30 @@ void InkColourReplacementDialog::updateSample() {
         }
     };
     if (paint) {
+        std::vector<const pdffix::InkComponent*> readOnly;
         for (const auto& ink : paint->components) {
-            if (ink.processIndex >= 0 && (ink.index < 0 || paint->space == pdffix::ObservedSpaceClass::DeviceCMYK)) continue;
+            if (ink.processIndex >= 0 && (ink.index < 0 || paint->space == pdffix::ObservedSpaceClass::DeviceCMYK))
+                continue;
+            readOnly.push_back(&ink);
+        }
+        if (paint->space == pdffix::ObservedSpaceClass::DeviceN) {
+            std::stable_sort(readOnly.begin(), readOnly.end(), [](const auto* a, const auto* b) {
+                if (a->index < 0 || b->index < 0) return a->index >= 0;
+                return a->index < b->index;
+            });
+        }
+        for (const auto* row : readOnly) {
+            const auto& ink = *row;
             const auto state = QString::fromLatin1(pdffix::inkValueStateName(ink.state));
             QString value = state;
             if (ink.state == pdffix::InkValueState::Known || ink.state == pdffix::InkValueState::Zero)
                 value = ink.percentage ? formatPercent(static_cast<float>(ink.value)) + QStringLiteral("%")
                                        : locale().toString(ink.value, 'g', 9);
             if (ink.state == pdffix::InkValueState::Absent) value = QStringLiteral("—");
-            addRow(ink.name, value, state + QStringLiteral(". ") + QString::fromStdString(ink.reason),
-                   ink.hasIdentificationRgb, ink.identificationRgb);
+            QString details = state + QStringLiteral(". ") + QString::fromStdString(ink.reason);
+            if (ink.index >= 0 && ink.spaceIdentity)
+                details += tr("\nNative component %1, observed mapping %2.").arg(ink.index + 1).arg(ink.spaceIdentity);
+            addRow(ink.name, value, details, ink.hasIdentificationRgb, ink.identificationRgb);
         }
     } else {
         for (const auto& ink : inventory_.inks)
@@ -278,13 +292,14 @@ void InkColourReplacementDialog::updateDraft() {
         ? locale().toString(pdffix::replacementProcessSum(*target), 'g', 7) + QStringLiteral("%")
         : QStringLiteral("—"));
     if (profileLimit_ > 0) sum += tr(" / Profile limit: %1%").arg(locale().toString(profileLimit_, 'g', 6));
+    sum += tr(". This sum is not final page TAC.");
     const bool overLimit = target && profileLimit_ > 0 && pdffix::replacementProcessSum(*target) > profileLimit_;
     if (overLimit)
         sum += tr("\nAbove profile limit (informational).");
     auto palette = this->palette();
     if (overLimit) palette.setColor(QPalette::WindowText, ThemeManager::instance().tokens().warning);
     sum_->setPalette(palette);
-    sum_->setText(sum + tr(" This sum is not final page TAC."));
+    sum_->setText(sum);
     updateSwatches(target);
 }
 

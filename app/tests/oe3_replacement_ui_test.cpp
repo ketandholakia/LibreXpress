@@ -23,6 +23,7 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSpinBox>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
@@ -139,7 +140,6 @@ void standalone() {
         magenta->setText(QString::fromLatin1(invalid));
         CHECK(!apply->isEnabled() && !dialog.rule());
     }
-    dialog.findChild<QScrollArea*>()->ensureWidgetVisible(widget<QLabel>(dialog, "replacementValidation"));
     saveCapture(dialog, "offscreen_invalid");
     ThemeManager::instance().setThemeMode(ThemeMode::Dark, false);
     dialog.resize(320, 565);
@@ -188,6 +188,7 @@ void mainWindow() {
             entered = true;
             std::printf("MainWindow to modal: %.2f ms\n", latency.nsecsElapsed() / 1e6);
             run(*dialog);
+            CHECK(!dialog->isVisible());
         });
         if (fromProperties) entry->click();
         else command->trigger();
@@ -215,6 +216,8 @@ void mainWindow() {
     saveCapture(*view, "offscreen_canvas_after_dialog");
     const auto apply = [&](auto& dialog) {
         widget<QLineEdit>(dialog, "replacementInk1")->setText("51,125");
+        CHECK(dialog.rule());
+        CHECK(widget<QPushButton>(dialog, "replacementApply")->isEnabled());
         widget<QPushButton>(dialog, "replacementApply")->click();
     };
     edit(apply);
@@ -223,10 +226,12 @@ void mainWindow() {
     CHECK(rules->count() == 1);  // same source already has precedence
     // Supersede a job before its watcher can accept the result.
     after->trigger();
+    std::puts("Queued preview to supersede.");
     CHECK(QMetaObject::invokeMethod(&window, "clearRules", Qt::DirectConnection));
     CHECK(rules->count() == 0);
     window.selectObjectIdsForTest({0});
     edit(apply);
+    std::puts("Replacement rule requeued.");
     QElapsedTimer preview;
     preview.start();
     const auto memoryBefore = workingSet();
@@ -306,10 +311,22 @@ void mainWindow() {
     });
     window.openPath(inputFolder.filePath("missing.pdf"));
     CHECK(rules->count() == 1);
+    open(QStringLiteral(PDFFIX_TESTDATA_DIR "/phase7_images.pdf"));
+    auto* pageSpin = widget<QSpinBox>(window, "pageSpin");
+    CHECK(pageSpin->maximum() >= 2);
+    window.selectObjectIdsForTest({0});
+    pageSpin->setValue(2);
+    CHECK(waitFor([&] { return window.currentPageIndexForTest() == 1 && !window.engineBusyForTest(); }));
+    CHECK(window.selectedCountForTest() == 0);
+    edit([](auto& dialog) {
+        CHECK(!widget<QPushButton>(dialog, "replacementApply")->isEnabled());
+        dialog.reject();
+    });
 }
 } // namespace
 
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     qputenv("QT_QPA_PLATFORM", "offscreen");
     if (qEnvironmentVariableIsEmpty("QT_QPA_FONTDIR")) qputenv("QT_QPA_FONTDIR", "C:/Windows/Fonts");
     QApplication app(argc, argv);

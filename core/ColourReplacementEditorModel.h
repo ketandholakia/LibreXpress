@@ -22,8 +22,10 @@ std::optional<ReplaceRule> makeCmykReplacement(const CmykComponents& source,
 struct ReplacementDraftContext {
     PropertyContext paint;
     uint64_t ruleRevision = 0;
+    uint64_t previewSessionRevision = 0;
     bool operator==(const ReplacementDraftContext& other) const {
-        return paint == other.paint && ruleRevision == other.ruleRevision;
+        return paint == other.paint && ruleRevision == other.ruleRevision &&
+               previewSessionRevision == other.previewSessionRevision;
     }
 };
 

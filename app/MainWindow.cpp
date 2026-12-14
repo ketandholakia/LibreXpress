@@ -1393,9 +1393,7 @@ void MainWindow::renderCurrentPage() {
     setCursor(Qt::BusyCursor);
 
     const int pageIndex = pageIndex_;
-    pdffix::PropertyContext renderContext{
-        inventoryGeneration_.current(), previewRevision_, 0,
-        static_cast<int>(activeDocumentVersion()), pageIndex};
+    const auto renderContext = currentPropertyContext();
     const int width = resolutionCombo_->currentData().toInt();
     pdffix::PdfSeparationEngine* engine = activeEngine();
     const pdffix::ImageDetail detail = requiredImageDetail(activeProfile_);
@@ -1435,12 +1433,7 @@ void MainWindow::onRenderFinished() {
         renderCurrentPage();
         return;
     }
-    const bool staleContext =
-        result.propertyContext.documentGeneration != inventoryGeneration_.current() ||
-        result.propertyContext.previewRevision != previewRevision_ ||
-        result.propertyContext.documentVersion != static_cast<int>(activeDocumentVersion()) ||
-        result.pageIndex != pageIndex_;
-    if (staleContext) { renderCurrentPage(); return; }
+    if (!(result.propertyContext == currentPropertyContext())) { renderCurrentPage(); return; }
 
     if (!result.ok) {
         QMessageBox::warning(this, tr("Cannot render page"),
@@ -3102,11 +3095,16 @@ void MainWindow::updateSelectionUi() {
     }
 }
 
+pdffix::PropertyContext MainWindow::currentPropertyContext() const {
+    const auto version = activeDocumentVersion();
+    // A regenerated/discarded After PDF does not invalidate the original scan.
+    const auto revision = version == pdffix::DocumentVersion::Preview ? previewRevision_ : 0;
+    return {inventoryGeneration_.current(), revision, scannerRevision_, static_cast<int>(version), pageIndex_};
+}
+
 void MainWindow::updateObjectProperties() {
     if (!propertiesPanel_) return;
-    pdffix::PropertyContext current{
-        inventoryGeneration_.current(), previewRevision_, scannerRevision_,
-        static_cast<int>(activeDocumentVersion()), pageIndex_};
+    const auto current = currentPropertyContext();
     pdffix::PropertySelection selection{propertyContext_, selected_};
     pdffix::ObjectPropertySummary summary;
     if (!havePage_ || objectScanBusy_ ||
@@ -3395,8 +3393,7 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
     }
     const auto captureContext = [this] {
         return pdffix::ReplacementDraftContext{
-            {inventoryGeneration_.current(), previewRevision_, scannerRevision_,
-             static_cast<int>(activeDocumentVersion()), pageIndex_}, replacementRuleRevision_};
+            currentPropertyContext(), replacementRuleRevision_, previewRevision_};
     };
     const auto opening = captureContext();
     const auto selectedAtOpen = selected_;

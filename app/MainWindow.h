@@ -223,6 +223,7 @@ private:
     void addConvertRuleFor(const pdffix::ObjColor& source);
     void updateSelectionUi();
     void updateObjectProperties();
+    pdffix::PropertyContext currentPropertyContext() const;
     /** Updates the hover outline and "Under cursor" panel; returns the hit object index or -1. */
     int updateHoverObject(const QPointF& imagePos);
     static librexpress::ui::HoverCardContent hoverCardFor(const pdffix::PageObject& object);
