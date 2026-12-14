@@ -164,14 +164,27 @@ void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
     }
 }
 
+// /BM is a name or a flat array of names (ISO 32000-1, 8.4.5). Never recurse into the
+// elements: pdf_is_array follows indirect references, so a self-referencing array
+// ("5 0 obj [5 0 R]") recursed until the stack overflowed, which fz_try cannot catch.
+// Malformed entries (numbers, nested arrays, missing values) fail closed: they are
+// reported as non-Normal blending rather than silently accepted as /Normal.
 bool nonNormalBlend(fz_context* ctx, pdf_obj* value) {
     if (!value) return false;
     if (pdf_is_array(ctx, value)) {
         const int n = pdf_array_len(ctx, value);
+        // A conforming fallback list is small. Refuse empty or excessive metadata
+        // rather than spending unbounded time or reporting verified Normal.
+        if (n <= 0 || n > 64) return true;
         for (int i = 0; i < n; ++i)
-            if (nonNormalBlend(ctx, pdf_array_get(ctx, value, i))) return true;
+            if (!pdf_is_name(ctx, pdf_array_get(ctx, value, i))) return true;  // malformed: fail closed
+        for (int i = 0; i < n; ++i) {
+            const char* name = pdf_to_name(ctx, pdf_array_get(ctx, value, i));
+            if (name && std::strcmp(name, "Normal") != 0) return true;
+        }
         return false;
     }
+    if (!pdf_is_name(ctx, value)) return true;  // malformed scalar: fail closed
     const char* name = pdf_to_name(ctx, value);
     return name && std::strcmp(name, "Normal") != 0;
 }

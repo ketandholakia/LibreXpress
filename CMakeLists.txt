@@ -225,6 +225,10 @@ if(PDFFIX_BUILD_TESTS)
         add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
         target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
         add_test(NAME oe3a_restricted_test COMMAND oe3a_restricted_test)
+        # QR-1A (review C1): blend-mode metadata runs hostile cases in child processes.
+        add_executable(quality_c1_blend_test core/tests/quality_c1_blend_test.cpp)
+        target_link_libraries(quality_c1_blend_test PRIVATE pdffix_core)
+        add_test(NAME quality_c1_blend_test COMMAND quality_c1_blend_test)
     endif()
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
