@@ -1,0 +1,8 @@
+Starting worktree: D:/ketan/github/pdffix_objectedit
+Branch: feature/object-ink-editing
+Starting HEAD: 7aaeacbcee92740a6d431cc8f30bd38a73e2068e
+Tracked files clean at start; untracked pdffix_objectedit.zip left untouched.
+Accepted baseline: 42/42 serial CTest, 23/23 goldens, 10634 scanner checks / 0 failures.
+Approved golden SHA256: 8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C
+Feasibility checkpoint: c007e6a (before production eligibility changes).
+Production qualification checkpoint: bda6e1f.

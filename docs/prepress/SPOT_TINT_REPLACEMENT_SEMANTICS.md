@@ -1,7 +1,7 @@
 # Same-Separation spot tint replacement
 
 **Restricted OE-3A capability.** Replace Matching Colour offers Spot tint
-for eligible direct paths in a qualified Form-free vector PDF. General
+for eligible direct paths and qualified ordinary-font text in a Form-free PDF. General
 replacement in PDFs with Forms remains unavailable. The
 [Stage A failure](OE3A_SPOT_TINT_FEASIBILITY.md) and
 [Stage A1 matrix](OE3A_STAGE_A1_FORM_ISOLATION_REPORT.md) document why
@@ -9,7 +9,7 @@ leaving a Form stream unchanged does not protect its appearance.
 
 | Aspect | Behaviour |
 | --- | --- |
-| Scope | Entire qualified document, direct paths with explicit Separation tint operands, fill and stroke including combined paint. Current-page replacement is unavailable. |
+| Scope | Entire qualified document, direct paths and qualified ordinary-font text with explicit Separation tint operands, fill and stroke including combined paint. Current-page replacement is unavailable. |
 | Source | Uniform observed Separation from a settled Before selection, with an explicit source tint found in the qualified document. The exact case-sensitive PDF colourant and structural definition, including the decoded tint function, are tied to the source SHA-256. Same-name conflicting definitions anywhere in the effective page resources are rejected. |
 | Match | Same qualified Separation and original operand inside the inclusive source ±0.5-percentage-point interval in native float units. Rules match the original settings in pending-list order; they do not cascade. Near matches in another ink or a case variant are unaffected. |
 | Destination | Locale-aware 0–100%, including fractional and zero tint; malformed, nonfinite or out-of-range input disables Apply. Zero retains the original paint, colour space and resource. A zero-tint paint can still have knockout effects according to the preserved state. |
@@ -20,11 +20,18 @@ leaving a Form stream unchanged does not protect its appearance.
 
 Any page with a Form resource is refused even if it appears self-coloured
 or is unused. The same conservative profile refuses images (including inline
-images), fonts/text, patterns, shadings, annotations, masks, page groups,
+images), Type 3/unqualified fonts, patterns, shadings, annotations, masks, page groups,
 optional content, special or nonprofile colour spaces, default spaces,
 implicit tint paints and malformed or incomplete inspection. No automatic
 flattening or conversion is offered. `/All`, `/None`, DeviceN, new inks,
 alternate changes, and spot substitution are unavailable.
+
+OE-3B admits base-14 Type 1 fonts, embedded TrueType, and Type 0 Identity-H
+fonts with one embedded CIDFontType2 descendant after loading and complete
+resource inspection. Both used and unused fonts are checked. Rendering modes
+0–7, text position/content and original font definitions are verified.
+All Type 3 fonts remain unavailable, including apparently self-coloured or
+unused glyph programs. See [OE-3B font qualification](OE3B_SPOT_ELIGIBILITY_REPORT.md).
 
 [Process CMYK replacement](COLOUR_REPLACEMENT_SEMANTICS.md) is unchanged.
 Process CMYK and qualified Spot tint rules can run in one nonrecursive

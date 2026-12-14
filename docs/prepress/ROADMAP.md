@@ -13,6 +13,10 @@ tint. The owner accepted Stage A1 and authorized the
 which is implemented for owner visual acceptance. General spot replacement,
 OE-4–OE-6 and selected-object rewriting remain deferred.
 
+OE-3B refines that profile to admit verified ordinary fonts and direct text,
+without admitting Type 3 glyph programs or Forms. Owner visual acceptance
+is still pending; see `OE3B_SPOT_ELIGIBILITY_REPORT.md`.
+
 | Phase | Scope | Status |
 |---|---|---|
 | 7 | Image inspection (7.0-7.8), hover inspector, ICC plate rendering | Accepted for integration; on main |
