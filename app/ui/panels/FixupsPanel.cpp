@@ -155,9 +155,10 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     rulesList_->setToolTip(tr("Rules are applied top to bottom; the first matching rule wins."));
     rulesList_->setAccessibleName(tr("Colour replacement rules"));
     legacyLayout->addWidget(rulesList_);
-    allPagesCheck_ = new QCheckBox(tr("Apply to all pages"), legacySection_);
-    allPagesCheck_->setChecked(true);
-    legacyLayout->addWidget(allPagesCheck_);
+    auto* replacementScope = new QLabel(tr("Replacement scope: Entire document"), legacySection_);
+    replacementScope->setWordWrap(true);
+    replacementScope->setToolTip(tr("Current-page replacement is unavailable because resources can be shared."));
+    legacyLayout->addWidget(replacementScope);
     auto* ruleButtons = new QHBoxLayout();
     ruleButtons->setSpacing(4);
     removeRuleButton_ = new QPushButton(tr("Remove"), legacySection_);
@@ -176,7 +177,6 @@ FixupsPanel::FixupsPanel(QWidget* parent) : QWidget(parent) {
     rulesHint->setProperty("lxPanelMuted", true);
     rulesHint->setWordWrap(true);
     legacyLayout->addWidget(rulesHint);
-    connect(allPagesCheck_, &QCheckBox::toggled, this, [this](bool) { emit allPagesToggled(); });
     connect(removeRuleButton_, &QPushButton::clicked, this, &FixupsPanel::removeRuleRequested);
     connect(clearRulesButton_, &QPushButton::clicked, this, &FixupsPanel::clearRulesRequested);
     connect(saveButton_, &QPushButton::clicked, this, &FixupsPanel::saveReplacementsRequested);
@@ -253,7 +253,6 @@ QStringList FixupsPanel::ruleLines() const {
 
 int FixupsPanel::currentRuleRow() const { return rulesList_->currentRow(); }
 
-bool FixupsPanel::applyToAllPages() const { return allPagesCheck_->isChecked(); }
 
 void FixupsPanel::updatePendingBadge() {
     reportSection_->setBadge(pendingPreview_ ? tr("pending changes") : QString());

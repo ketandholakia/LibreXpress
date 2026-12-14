@@ -380,6 +380,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/SegmentedControl.cpp
         app/ui/widgets/InkComponentInspector.h
         app/ui/widgets/InkComponentInspector.cpp
+        app/ui/dialogs/InkColourReplacementDialog.h
+        app/ui/dialogs/InkColourReplacementDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -478,6 +480,11 @@ if(PDFFIX_BUILD_APP)
         target_compile_definitions(ink_component_inspector_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME ink_component_inspector_test COMMAND ink_component_inspector_test)
         set_tests_properties(ink_component_inspector_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        qt_add_executable(oe3_replacement_ui_test app/tests/oe3_replacement_ui_test.cpp)
+        target_link_libraries(oe3_replacement_ui_test PRIVATE librexpress_app)
+        target_compile_definitions(oe3_replacement_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME oe3_replacement_ui_test COMMAND oe3_replacement_ui_test)
+        set_tests_properties(oe3_replacement_ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET ink_component_inspector_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ink_component_inspector_test>"

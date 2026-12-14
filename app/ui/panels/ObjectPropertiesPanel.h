@@ -10,6 +10,7 @@ class QComboBox;
 class QLabel;
 class QScrollArea;
 class QToolButton;
+class QAction;
 class QVBoxLayout;
 
 namespace pdffix {
@@ -52,6 +53,7 @@ public:
                           const pdffix::InkInspectionInventory& inventory,
                           const pdffix::CmykDisplayTransform* display, double profileLimit);
     InkComponentInspector* inkInspector() const { return inkInspector_; }
+    void setReplacementAction(QAction* action);
     /** Shows the compact empty state; never hides or resizes the panel/dock. */
     void clear();
 
@@ -63,7 +65,7 @@ public:
     void setUnitIndex(int index);
 
     /** Reserved OE-2 host inside the scrolling content; empty in OE-1A. */
-    QWidget* inkInspectorSlot() const { return inkInspectorSlot_; }
+    QWidget* inkInspectorSlot() const;
 
 signals:
     void clearSelectionRequested();
@@ -121,7 +123,7 @@ private:
     QLabel* imageSpace_ = nullptr;
     QLabel* imageBits_ = nullptr;
 
-    QWidget* inkInspectorSlot_ = nullptr;
+    CollapsibleSection* inkInspectorSlot_ = nullptr;
     InkComponentInspector* inkInspector_ = nullptr;
 };
 

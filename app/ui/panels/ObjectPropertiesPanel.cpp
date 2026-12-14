@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QStringList>
 #include <QToolButton>
+#include "ui/actions/ActionRegistry.h"
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -218,6 +219,18 @@ ObjectPropertiesPanel::ObjectPropertiesPanel(QWidget* parent) : QWidget(parent) 
 QSize ObjectPropertiesPanel::sizeHint() const { return QSize(300, 520); }
 
 QSize ObjectPropertiesPanel::minimumSizeHint() const { return QSize(220, 160); }
+
+QWidget* ObjectPropertiesPanel::inkInspectorSlot() const { return inkInspectorSlot_; }
+
+void ObjectPropertiesPanel::setReplacementAction(QAction* action) {
+    auto* button = new QToolButton(inkInspectorSlot_);
+    button->setObjectName(QStringLiteral("propertiesReplaceMatchingColour"));
+    button->setDefaultAction(action);
+    button->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    button->setFocusPolicy(Qt::StrongFocus);
+    ActionRegistry::applyAccessibility(button, action);
+    inkInspectorSlot_->contentLayout()->addWidget(button, 0, Qt::AlignLeft);
+}
 
 QLabel* ObjectPropertiesPanel::addRow(QVBoxLayout* layout, const QString& label,
                                       const QString& valueName) {

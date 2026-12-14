@@ -1,4 +1,5 @@
 #include "ui/widgets/InkComponentInspector.h"
+#include "ui/widgets/InkPresentation.h"
 #include "ui/widgets/SegmentedControl.h"
 #include "ui/theme/ThemeManager.h"
 #include "CmykDisplay.h"
@@ -14,8 +15,7 @@
 #include <cmath>
 
 namespace librexpress::ui {
-namespace {
-QString exactName(const std::string& name) {
+QString inkDisplayName(const std::string& name) {
     const QByteArray bytes(name.data(), static_cast<qsizetype>(name.size()));
     const QString decoded = QString::fromUtf8(bytes);
     if (decoded.toUtf8() == bytes) return decoded;
@@ -28,7 +28,7 @@ QString exactName(const std::string& name) {
                        : QStringLiteral("\\x%1").arg(b,2,16,QLatin1Char('0'));
     return escaped;
 }
-QString stateText(pdffix::PropertyState s) {
+static QString stateText(pdffix::PropertyState s) {
     switch(s) {
     case pdffix::PropertyState::Known: return {};
     case pdffix::PropertyState::Mixed: return QObject::tr("Mixed");
@@ -36,16 +36,15 @@ QString stateText(pdffix::PropertyState s) {
     case pdffix::PropertyState::NotApplicable: return QObject::tr("Not applicable");
     } return QObject::tr("Unknown");
 }
-QPixmap swatch(QWidget* widget, bool available, const QColor& color) {
+QPixmap inkSwatch(QWidget* widget, bool available, const QColor& color, QSize size) {
     const qreal dpr = widget->devicePixelRatioF();
-    QPixmap p(QSize(16,16)*dpr); p.setDevicePixelRatio(dpr); p.fill(Qt::transparent);
+    QPixmap p(size*dpr); p.setDevicePixelRatio(dpr); p.fill(Qt::transparent);
     QPainter painter(&p);
     const auto& t = ThemeManager::instance().tokens();
     painter.setPen(t.borderStrong);
     painter.setBrush(available ? QBrush(color) : QBrush(t.surfaceAlt,Qt::BDiagPattern));
-    painter.drawRect(QRectF(1,1,14,14));
+    painter.drawRect(QRectF(1,1,size.width()-2,size.height()-2));
     return p;
-}
 }
 InkComponentInspector::InkComponentInspector(QWidget* parent) : QWidget(parent) {
     setObjectName(QStringLiteral("inkComponentInspector"));
@@ -146,7 +145,7 @@ void InkComponentInspector::refresh() {
     for(const auto& r : c.components) {
         if (!all_->isChecked() && r.index < 0) continue;
         auto* item = new QTreeWidgetItem(rows_);
-        item->setText(0,exactName(r.name));
+        item->setText(0,inkDisplayName(r.name));
         const bool known = r.state == pdffix::InkValueState::Known || r.state == pdffix::InkValueState::Zero;
         const QString state = QString::fromLatin1(pdffix::inkValueStateName(r.state));
         item->setText(1,known ? QString::number((r.state == pdffix::InkValueState::Zero ? 0 : r.value)*
@@ -171,13 +170,13 @@ void InkComponentInspector::refresh() {
                 provenance = tr("Approximate alternate-derived cached ink identification swatch; not observed tint.");
             }
         }
-        item->setIcon(0,QIcon(swatch(this,available,displayColor)));
+        item->setIcon(0,QIcon(inkSwatch(this,available,displayColor)));
         const QString kind = r.kind == pdffix::InkComponentKind::Process ? tr("Process colourant") :
                              r.kind == pdffix::InkComponentKind::Named ? tr("Named colourant") :
                              r.kind == pdffix::InkComponentKind::SpecialAll ? tr("Special /All colourant") :
                              r.kind == pdffix::InkComponentKind::SpecialNone ? tr("Special /None colourant") :
                                                                             tr("Native non-ink component");
-        const QString tip = exactName(r.name) + QStringLiteral("\n") + kind + QStringLiteral("\n") + state +
+        const QString tip = inkDisplayName(r.name) + QStringLiteral("\n") + kind + QStringLiteral("\n") + state +
             tr("\nNative component index: %1; mapping: %2; present in %3/%4 observations")
                 .arg(r.index).arg(r.spaceIdentity).arg(r.presentCount).arg(c.selectionCount) +
             QStringLiteral("\n") + QString::fromStdString(r.reason) + QStringLiteral("\n") + provenance;
@@ -203,13 +202,13 @@ void InkComponentInspector::refresh() {
              c.opm.state == pdffix::PropertyState::Known ? QString::number(c.opm.value):stateText(c.opm.state)));
     overprint_->setToolTip(tr("Observed graphics-state information only. No per-ink OP flags or knockout prediction."));
     preview_->setPixmap(QPixmap());
-    previewSwatch_->setPixmap(swatch(this,false,QColor()));
+    previewSwatch_->setPixmap(inkSwatch(this,false,QColor()));
     if(c.hasDeviceCmykPreview && display_) {
         float rgb[3]={}; const auto* v = c.previewCmyk;
         display_->toRgb(v[0],v[1],v[2],v[3],rgb);
         preview_->setText(tr("Paint preview: ICC soft proof (see tooltip)"));
         const QColor color=QColor::fromRgbF(rgb[0],rgb[1],rgb[2]);
-        previewSwatch_->setPixmap(swatch(this,true,color));
+        previewSwatch_->setPixmap(inkSwatch(this,true,color));
         preview_->setToolTip(tr("Tint-dependent observed DeviceCMYK preview: %1. "
                                "Not rendered composite artwork.").arg(color.name()));
     } else preview_->setText(tr("Paint preview: unavailable"));

@@ -219,9 +219,8 @@ private:
     void editPageBoxesRequested();
     void refreshRuleList();
     void addRule(const pdffix::ReplaceRule& rule);
-    void addReplaceRuleFor(const pdffix::ObjColor& source);
+    void showReplacementEditor(const pdffix::ColorUsage* paletteSample = nullptr);
     void addConvertRuleFor(const pdffix::ObjColor& source);
-    bool askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4]);
     void updateSelectionUi();
     void updateObjectProperties();
     /** Updates the hover outline and "Under cursor" panel; returns the hit object index or -1. */
@@ -294,7 +293,7 @@ private:
         bool ok = false;
         std::string error;
         QString path;          // final temporary PDF ("" when nothing was pending)
-        int generation = 0;
+        uint64_t generation = 0;
         QStringList stageFiles;  // every temporary file this job created
         QString summary;
     };
@@ -306,6 +305,7 @@ private:
     std::unique_ptr<QTemporaryDir> previewDir_;  // declared before previewEngine_: outlives it
     pdffix::PdfSeparationEngine previewEngine_;
     QFutureWatcher<PreviewResult> previewWatcher_;
+    pdffix::CancellationSource previewCancel_;
     QTimer previewTimer_;
     QTimer previewSwapTimer_;
     PreviewResult pendingSwap_;
@@ -316,7 +316,8 @@ private:
     bool previewStale_ = false;
     bool previewLoaded_ = false;
     bool showingPreview_ = false;
-    int previewGeneration_ = 0;
+    uint64_t previewGeneration_ = 0;
+    uint64_t runningPreviewGeneration_ = 0;
     int previewCounter_ = 0;
     std::uint64_t previewRevision_ = 0;
     QString previewPath_;
@@ -409,6 +410,10 @@ private:
     bool syncingImagePanel_ = false;
     bool replaceBusy_ = false;
     std::vector<pdffix::ReplaceRule> rules_;
+    uint64_t replacementRuleRevision_ = 0;
+    std::optional<pdffix::pexport::FileStat> replacementSource_;
+    pdffix::CancellationSource replaceCancel_;
+    QPointer<QDialog> replaceProgress_;
 
     PageView* view_ = nullptr;
     librexpress::ui::SeparationsPanel* separationsPanel_ = nullptr;

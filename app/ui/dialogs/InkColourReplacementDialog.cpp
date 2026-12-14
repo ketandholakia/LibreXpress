@@ -1,0 +1,306 @@
+#include "ui/dialogs/InkColourReplacementDialog.h"
+
+#include "CmykDisplay.h"
+#include "ui/theme/ThemeManager.h"
+#include "ui/widgets/InkPresentation.h"
+
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QGridLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QLineEdit>
+#include <QLocale>
+#include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QSignalBlocker>
+#include <QTreeWidget>
+#include <QVBoxLayout>
+#include <algorithm>
+#include <limits>
+
+namespace librexpress::ui {
+namespace {
+QLabel* information(const QString& text, QWidget* parent) {
+    auto* label = new QLabel(text, parent);
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    return label;
+}
+
+QColor proofColor(const pdffix::CmykDisplayTransform& transform, const pdffix::CmykComponents& v) {
+    float rgb[3]{};
+    transform.toRgb(v[0], v[1], v[2], v[3], rgb);
+    return QColor::fromRgbF(rgb[0], rgb[1], rgb[2]);
+}
+}
+
+InkColourReplacementDialog::InkColourReplacementDialog(
+    std::vector<Sample> samples, const pdffix::InkInspectionInventory& inventory,
+    std::shared_ptr<const pdffix::CmykDisplayTransform> display, double profileLimit,
+    float tolerance, QWidget* parent, QString sourceRestriction)
+    : QDialog(parent), samples_(std::move(samples)), inventory_(inventory),
+      display_(std::move(display)), profileLimit_(profileLimit), tolerance_(tolerance),
+      sourceRestriction_(std::move(sourceRestriction)) {
+    setObjectName(QStringLiteral("inkColourReplacementDialog"));
+    setWindowTitle(tr("Replace Matching Colour"));
+    auto* outer = new QVBoxLayout(this);
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* content = new QWidget(scroll);
+    auto* body = new QVBoxLayout(content);
+    scroll->setWidget(content);
+    outer->addWidget(scroll, 1);
+    auto* warning = information(
+        tr("Replaces matching colours within the selected scope. Other objects using the matching colour may also change."),
+        content);
+    auto font = warning->font();
+    font.setBold(true);
+    warning->setFont(font);
+    body->addWidget(warning);
+
+    sourceChannel_ = new QComboBox(content);
+    sourceChannel_->setObjectName(QStringLiteral("replacementSourceChannel"));
+    auto* sampleLabel = new QLabel(tr("Source &sample:"), content);
+    sampleLabel->setBuddy(sourceChannel_);
+    sourceChannel_->setAccessibleName(tr("Source paint sample"));
+    sourceChannel_->addItem(samples_.empty() ? tr("No selection") : tr("Choose a source paint"));
+    for (const auto& sample : samples_) sourceChannel_->addItem(sample.label);
+    if (samples_.size() == 1) openingIndex_ = 1;
+    auto* sampleRow = new QHBoxLayout;
+    sampleRow->addWidget(sampleLabel);
+    sampleRow->addWidget(sourceChannel_, 1);
+    body->addLayout(sampleRow);
+    sourceSpace_ = information({}, content);
+    body->addWidget(sourceSpace_);
+
+    auto* grid = new QGridLayout;
+    grid->addWidget(new QLabel(tr("Ink"), content), 1, 0, 1, 2);
+    grid->addWidget(new QLabel(tr("Source %"), content), 1, 2, Qt::AlignRight);
+    grid->addWidget(new QLabel(tr("Replacement %"), content), 1, 3, Qt::AlignRight);
+    sourceSwatch_ = new QLabel(content);
+    sourceSwatch_->setAccessibleName(tr("Source colour proof swatch"));
+    targetSwatch_ = new QLabel(content);
+    targetSwatch_->setAccessibleName(tr("Replacement colour proof swatch"));
+    grid->addWidget(sourceSwatch_, 0, 2, Qt::AlignRight);
+    grid->addWidget(targetSwatch_, 0, 3, Qt::AlignRight);
+    const QString names[] = {tr("Cyan"), tr("Magenta"), tr("Yellow"), tr("Black")};
+    for (int i = 0; i < 4; ++i) {
+        auto* name = new QLabel(names[i], content);
+        inkSwatches_[i] = new QLabel(content);
+        sourceValues_[i] = new QLabel(content);
+        sourceValues_[i]->setAccessibleName(tr("Source %1 percentage").arg(names[i]));
+        sourceValues_[i]->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        targetValues_[i] = new QLineEdit(content);
+        targetValues_[i]->setObjectName(QStringLiteral("replacementInk%1").arg(i));
+        targetValues_[i]->setAccessibleName(tr("Replacement %1 percentage").arg(names[i]));
+        targetValues_[i]->setAlignment(Qt::AlignRight);
+        targetValues_[i]->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
+        targetValues_[i]->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        targetValues_[i]->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1String("100.0000")) + 18);
+        name->setBuddy(targetValues_[i]);
+        grid->addWidget(inkSwatches_[i], i + 2, 0);
+        grid->addWidget(name, i + 2, 1);
+        grid->addWidget(sourceValues_[i], i + 2, 2);
+        grid->addWidget(targetValues_[i], i + 2, 3);
+        connect(targetValues_[i], &QLineEdit::textChanged, this, &InkColourReplacementDialog::updateDraft);
+    }
+    grid->setColumnStretch(1, 2);
+    grid->setColumnStretch(2, 1);
+    grid->setColumnStretch(3, 1);
+    body->addLayout(grid);
+    body->addWidget(information(display_
+        ? tr("Replacement: DeviceCMYK. ICC proof swatches: %1.").arg(QString::fromStdString(display_->name()))
+        : tr("Replacement: DeviceCMYK. Proof swatches unavailable without an active CMYK display profile."), content));
+
+    rows_ = new QTreeWidget(content);
+    rows_->setObjectName(QStringLiteral("replacementInkInventory"));
+    rows_->setAccessibleName(tr("Read-only source components and cached inks"));
+    rows_->setHeaderLabels({tr("Other components / inks"), tr("Source"), tr("Replacement")});
+    rows_->setRootIsDecorated(false);
+    rows_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    rows_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    rows_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    rows_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    rows_->header()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    rows_->setMinimumHeight(100);
+    rows_->setMaximumHeight(150);
+    body->addWidget(rows_);
+    body->addWidget(information(QString::fromStdString(inventory_.scope), content));
+    sum_ = information({}, content);
+    sum_->setObjectName(QStringLiteral("replacementProcessSum"));
+    body->addWidget(sum_);
+    auto* criteria = information(tr(
+        "Scope: Entire document — page content streams. Current page is unavailable because recursive "
+        "resources can be shared. Explicit DeviceCMYK colour settings match within ±%1 percentage points "
+        "per component, for both fill and stroke. Earlier pending rules take precedence.")
+        .arg(locale().toString(pdffix::replacementPercent(tolerance_), 'g', 4)), content);
+    body->addWidget(criteria);
+    body->addWidget(information(tr("Overprint: Preserve   ·   OPM: Preserve\n"
+        "Form, annotation, pattern, mask and image streams are not recoloured by this editor. "
+        "Dependent artwork can inherit a changed page colour. Spot and DeviceN editing are unavailable."), content));
+    validation_ = information({}, content);
+    validation_->setObjectName(QStringLiteral("replacementValidation"));
+    body->addWidget(validation_);
+    body->addStretch();
+
+    outer->addWidget(information(tr("Apply adds one pending rule. Use Before/After to preview pending edits."), this));
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Reset | QDialogButtonBox::Cancel, this);
+    apply_ = buttons->addButton(tr("&Apply rule"), QDialogButtonBox::AcceptRole);
+    apply_->setObjectName(QStringLiteral("replacementApply"));
+    apply_->setAccessibleName(tr("Apply to pending rules"));
+    apply_->setDefault(true);
+    connect(buttons->button(QDialogButtonBox::Reset), &QPushButton::clicked, this, &InkColourReplacementDialog::reset);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, this, [this] { if (rule_) accept(); });
+    outer->addWidget(buttons);
+    connect(sourceChannel_, &QComboBox::currentIndexChanged, this, &InkColourReplacementDialog::updateSample);
+    connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, [this] { updateDraft(); });
+    const auto available = screen()->availableGeometry().size();
+    resize(qMin(580, available.width()), qMin(710, available.height() - 55));
+    reset();
+}
+
+QString InkColourReplacementDialog::formatPercent(float value) const {
+    QLocale numbers = locale();
+    numbers.setNumberOptions(QLocale::OmitGroupSeparator);
+    QString text;
+    for (int decimals = 0; decimals <= 12; ++decimals) {
+        text = numbers.toString(pdffix::replacementPercent(value), 'f', decimals);
+        if (pdffix::replacementNativeValue(numbers.toDouble(text)) == value) return text;
+    }
+    return numbers.toString(pdffix::replacementPercent(value), 'g', std::numeric_limits<float>::max_digits10 + 1);
+}
+
+void InkColourReplacementDialog::reset() {
+    const QSignalBlocker blocker(sourceChannel_);
+    sourceChannel_->setCurrentIndex(openingIndex_);
+    updateSample();
+}
+
+void InkColourReplacementDialog::updateSample() {
+    const int selected = sourceChannel_->currentIndex() - 1;
+    const auto* paint = selected < 0 ? nullptr : &samples_[static_cast<size_t>(selected)].paint;
+    const auto observed = paint ? pdffix::replacementSample(*paint) : std::nullopt;
+    source_ = sourceRestriction_.isEmpty() ? observed : std::nullopt;
+    sourceSpace_->setText(paint
+        ? tr("Observed source: %1. %2").arg(QString::fromStdString(paint->description),
+                                             QString::fromStdString(paint->explanation))
+        : samples_.empty() ? tr("Select a fill or stroke on the Before page, then reopen this dialog.")
+                           : tr("Choose which selected paint supplies the matching values."));
+    for (size_t i = 0; i < targetValues_.size(); ++i) {
+        const QSignalBlocker blocker(targetValues_[i]);
+        sourceValues_[i]->setText(observed ? formatPercent((*observed)[i]) : QStringLiteral("—"));
+        targetValues_[i]->setEnabled(source_.has_value());
+        targetValues_[i]->setText(source_ ? formatPercent((*source_)[i]) : QString());
+    }
+    rows_->clear();
+    const auto addRow = [this](const std::string& name, const QString& value, const QString& details,
+                               bool hasRgb, const pdffix::RgbF& rgb) {
+        const auto exact = inkDisplayName(name);
+        auto* row = new QTreeWidgetItem(rows_, {exact, value, tr("Unavailable")});
+        const bool rgbValid = hasRgb && rgb.r >= 0 && rgb.r <= 1 && rgb.g >= 0 && rgb.g <= 1 &&
+                              rgb.b >= 0 && rgb.b <= 1;
+        row->setIcon(0, QIcon(inkSwatch(rows_, rgbValid, rgbValid ? QColor::fromRgbF(rgb.r,rgb.g,rgb.b) : QColor())));
+        row->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
+        for (int i = 0; i < 3; ++i) {
+            row->setToolTip(i, exact + QStringLiteral("\n") + details);
+            row->setData(i, Qt::AccessibleTextRole, tr("%1: %2. Replacement unavailable. %3").arg(exact, value, details));
+        }
+    };
+    if (paint) {
+        for (const auto& ink : paint->components) {
+            if (ink.processIndex >= 0 && (ink.index < 0 || paint->space == pdffix::ObservedSpaceClass::DeviceCMYK)) continue;
+            const auto state = QString::fromLatin1(pdffix::inkValueStateName(ink.state));
+            QString value = state;
+            if (ink.state == pdffix::InkValueState::Known || ink.state == pdffix::InkValueState::Zero)
+                value = ink.percentage ? formatPercent(static_cast<float>(ink.value)) + QStringLiteral("%")
+                                       : locale().toString(ink.value, 'g', 9);
+            if (ink.state == pdffix::InkValueState::Absent) value = QStringLiteral("—");
+            addRow(ink.name, value, state + QStringLiteral(". ") + QString::fromStdString(ink.reason),
+                   ink.hasIdentificationRgb, ink.identificationRgb);
+        }
+    } else {
+        for (const auto& ink : inventory_.inks)
+            if (ink.processIndex < 0)
+                addRow(ink.name, QStringLiteral("—"), tr("Cached identification only; no source sample."),
+                       ink.hasDisplayRgb, ink.displayRgb);
+    }
+    rows_->setVisible(rows_->topLevelItemCount() > 0);
+    updateDraft();
+}
+
+void InkColourReplacementDialog::updateDraft() {
+    std::optional<pdffix::CmykComponents> target;
+    rule_.reset();
+    QString message;
+    if (source_) {
+        pdffix::CmykComponents components{};
+        QLocale numbers = locale();
+        numbers.setNumberOptions(QLocale::RejectGroupSeparator);
+        for (size_t i = 0; i < components.size(); ++i) {
+            bool parsed = false;
+            const double percent = numbers.toDouble(targetValues_[i]->text().trimmed(), &parsed);
+            const auto native = parsed ? pdffix::replacementNativeValue(percent) : std::nullopt;
+            if (!native) {
+                if (message.isEmpty()) message = tr("%1: enter a number from 0 to 100.").arg(targetValues_[i]->accessibleName());
+            } else {
+                components[i] = *native;
+            }
+        }
+        if (message.isEmpty()) {
+            target = components;
+            rule_ = pdffix::makeCmykReplacement(*source_, components, tolerance_);
+            if (!rule_) message = tr("Change at least one replacement component.");
+        }
+    } else {
+        const int channel = sourceChannel_->currentIndex() - 1;
+        if (!sourceRestriction_.isEmpty()) {
+            message = sourceRestriction_;
+        } else if (channel >= 0) {
+            const auto& paint = samples_[static_cast<size_t>(channel)].paint;
+            const auto mixed = [](const pdffix::InkComponent& ink) {
+                return ink.state == pdffix::InkValueState::Mixed || ink.state == pdffix::InkValueState::MixedPresence;
+            };
+            message = paint.mixedSpaces || std::any_of(paint.components.begin(), paint.components.end(), mixed)
+                ? tr("Mixed source paint. Choose a uniform channel or select one object.")
+                : tr("This paint is unavailable as a DeviceCMYK match sample.");
+        } else {
+            message = tr("A uniform observed DeviceCMYK sample is required.");
+        }
+    }
+    apply_->setEnabled(rule_.has_value());
+    validation_->setText(message);
+    QString sum = tr("Nominal process component sum: %1").arg(target
+        ? locale().toString(pdffix::replacementProcessSum(*target), 'g', 7) + QStringLiteral("%")
+        : QStringLiteral("—"));
+    if (profileLimit_ > 0) sum += tr(" / Profile limit: %1%").arg(locale().toString(profileLimit_, 'g', 6));
+    const bool overLimit = target && profileLimit_ > 0 && pdffix::replacementProcessSum(*target) > profileLimit_;
+    if (overLimit)
+        sum += tr("\nAbove profile limit (informational).");
+    auto palette = this->palette();
+    if (overLimit) palette.setColor(QPalette::WindowText, ThemeManager::instance().tokens().warning);
+    sum_->setPalette(palette);
+    sum_->setText(sum + tr(" This sum is not final page TAC."));
+    updateSwatches(target);
+}
+
+void InkColourReplacementDialog::updateSwatches(const std::optional<pdffix::CmykComponents>& target) {
+    const auto set = [this](QLabel* label, const std::optional<pdffix::CmykComponents>& value, QSize size) {
+        const bool proof = display_ && value;
+        const auto color = proof ? proofColor(*display_, *value) : QColor();
+        label->setPixmap(inkSwatch(label, proof, color, size));
+        label->setAccessibleDescription(proof ? tr("ICC proof: %1").arg(color.name()) : tr("Proof unavailable"));
+    };
+    set(sourceSwatch_, source_, QSize(72, 20));
+    set(targetSwatch_, target, QSize(72, 20));
+    for (size_t i = 0; i < inkSwatches_.size(); ++i) {
+        pdffix::CmykComponents solid{};
+        solid[i] = 1;
+        set(inkSwatches_[i], solid, QSize(16,16));
+    }
+}
+} // namespace librexpress::ui

@@ -55,7 +55,6 @@ public:
     void setRuleLines(const QStringList& lines);
     QStringList ruleLines() const;
     int currentRuleRow() const;
-    bool applyToAllPages() const;
 
     CollapsibleSection* fixupsSection() const { return fixupsSection_; }
     CollapsibleSection* bleedSection() const { return bleedSection_; }
@@ -67,7 +66,6 @@ signals:
     void spotMappingChanged();
     void bleedToggled();
     void bleedModeChanged(int index);
-    void allPagesToggled();
     void previewAllPagesRequested();
     void saveFixedPdfRequested();
     void previewBleedInViewerRequested();
@@ -102,7 +100,6 @@ private:
     bool pendingPreview_ = false;
 
     QListWidget* rulesList_ = nullptr;
-    QCheckBox* allPagesCheck_ = nullptr;
     QPushButton* removeRuleButton_ = nullptr;
     QPushButton* clearRulesButton_ = nullptr;
     QPushButton* saveButton_ = nullptr;
