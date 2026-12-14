@@ -11,9 +11,10 @@ is not a promise of accurate printed colour. UI chrome uses
 ICC-managed `CmykDisplay`, never theme accent colours or the current
 naive CMYK→RGB dialog multiplication.
 
-The owner visually accepted the OE-3 Process CMYK dialog. The proposed Spot
-tint mode remains unavailable after the
-[OE-3A feasibility gate](OE3A_SPOT_TINT_FEASIBILITY.md).
+The owner visually accepted the OE-3 Process CMYK dialog. OE-3A adds a Spot
+tint mode for a qualified ordinary Separation sample in a Form-free vector
+PDF. An unsupported sample still shows its ink and tint, with Apply disabled
+and a precise reason. See [spot tint semantics](SPOT_TINT_REPLACEMENT_SEMANTICS.md).
 
 ## OE-1 — historical toolbar design (superseded by OE-1A)
 

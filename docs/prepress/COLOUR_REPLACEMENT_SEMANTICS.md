@@ -15,14 +15,15 @@ one object first to resolve mixed values within the same channel.
 | Destination | Four locale-aware percentages in `[0, 100]`, converted once to the engine's native float. Empty/malformed/nonfinite/out-of-range values disable Apply. Exact equality to the sample is treated as an unchanged draft, even though a tolerance rule could otherwise rewrite nearby values. |
 | Scope | All pages' page content streams, fill and stroke. Current-page replacement is unavailable (shared recursive resources). The CMYK filter does not recurse into Form, tiling pattern, mask or Type 3 streams and does not target image pixels, shading stops or annotation appearances. Existing artwork inheriting a changed page colour can display that colour. |
 | Protected resources | The modern pass rejects page default colour spaces, ambiguous fallback ICC CMYK resources, stencils encountered in page content, and checked Forms/masks/patterns/Type 3 fonts that lack their own resources. It rejects repaired input and reported content/filter errors rather than publishing a partial result. |
-| Spot and DeviceN | Read-only names, component values and cache inventory. No new colourant or resource. Same-colourant Separation tint-to-tint remains unavailable: the legacy modes write DeviceCMYK, and name or equal tint does not establish resource/alternate/transform identity. `/All` and `/None` are special colourants. |
+| Spot and DeviceN | Read-only ink inspection. An ordinary Separation sample can provide a rule only under the independent, restricted Spot tint profile below. No new colourant or resource. `/All` and `/None` are special colourants. |
 | Legacy spot conversion | Separate explicit command with pre-existing alternate conversion and recursion. Keep it in a separate batch from the modern CMYK rules, whose recursion and eligibility are different. Legacy document-wide output benefits from the same verification/publication path; a page-scoped legacy request is rejected. |
 | Rule order | First match in pending-list order per page-stream colour setting. Replacing an earlier match does not make the same setting eligible for a later rule. Applying a fully covered same-source rule again does not append a duplicate. Legacy recursion can revisit shared resources. |
 | Graphics state | Preserve fill/stroke OP, shared OPM, alpha, blend and clipping. Changing process operands can change which plates a paint marks or knocks out with exactly the same OP/OPM flags. |
 | Swatches and sum | The active display transform supplies ICC proof swatches. Without it, proof swatches say unavailable. Cached spot identification swatches are not tint or physical proofs. The sum is nominal `C + M + Y + K`, excludes spots and is not final composited page TAC. The current profile limit is advisory. |
 
-[Same-Separation tint replacement](SPOT_TINT_REPLACEMENT_SEMANTICS.md) remains
-unavailable after the OE-3A feasibility gate.
+[Same-Separation tint replacement](SPOT_TINT_REPLACEMENT_SEMANTICS.md) requires
+a qualified Form-free vector document. The Process CMYK match rules above
+retain their original scope.
 
 ## Pending rules, Before/After and Save As
 

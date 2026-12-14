@@ -115,10 +115,11 @@ DPI and narrow-window wrapping. Never regenerate approved goldens to
 hide differences; no phase 8.5 or unrelated worktree changes.
 
 See `INK_COLOUR_EDITOR_UI_SPEC.md` for interaction details. The owner visually
-accepted OE-3 and authorized OE-3A. OE-3A stopped at its
-[Stage A feasibility gate](OE3A_SPOT_TINT_FEASIBILITY.md): a page tint rewrite
-changed the rendered ink of an excluded Form through inherited graphics
-state. OE-4 still requires separate authorization.
+accepted OE-3. [Stage A](OE3A_SPOT_TINT_FEASIBILITY.md) ruled out general
+OE-3A support: a page tint rewrite changed the rendered ink of an excluded
+Form through inherited graphics state. The owner accepted Stage A1 and
+authorized only [restricted Form-free vector spot tint replacement](SPOT_TINT_REPLACEMENT_SEMANTICS.md).
+OE-4 still requires separate authorization.
 See `INK_COMPONENT_INSPECTION_SEMANTICS.md` for the audited callback
 provenance boundary; runtime ICC/calibrated/indexed spaces can differ from
 source spaces. Never promote a display equivalent to an original ink component.

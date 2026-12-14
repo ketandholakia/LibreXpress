@@ -1,22 +1,32 @@
 # Same-Separation spot tint replacement
 
-**Proposed capability; unavailable.** OE-3A stopped at the
-[Stage A feasibility gate](OE3A_SPOT_TINT_FEASIBILITY.md). The existing
-Replace Matching Colour dialog offers the documented
-[DeviceCMYK replacement](COLOUR_REPLACEMENT_SEMANTICS.md), and the separate
-legacy spot conversion command retains its existing behaviour.
+**Restricted OE-3A capability.** Replace Matching Colour offers Spot tint
+for eligible direct paths in a qualified Form-free vector PDF. General
+replacement in PDFs with Forms remains unavailable. The
+[Stage A failure](OE3A_SPOT_TINT_FEASIBILITY.md) and
+[Stage A1 matrix](OE3A_STAGE_A1_FORM_ISOLATION_REPORT.md) document why
+leaving a Form stream unchanged does not protect its appearance.
 
-The OE-3A acceptance boundary was document-wide replacement of a tint of
-one exact, unambiguous Separation definition in eligible page-content fill
-and stroke paints, including combined paints and qualified direct text.
-The destination was a locale-aware 0–100% tint on the same definition.
-The original colourant, alternate, tint transform and graphics state must
-survive, including when the destination is 0%. Matching requires the
-qualified definition as well as the tint; an alternate colour or a same-name
-definition with a different transform is insufficient.
+| Aspect | Behaviour |
+| --- | --- |
+| Scope | Entire qualified document, direct paths with explicit Separation tint operands, fill and stroke including combined paint. Current-page replacement is unavailable. |
+| Source | Uniform observed Separation from a settled Before selection, with an explicit source tint found in the qualified document. The exact case-sensitive PDF colourant and structural definition, including the decoded tint function, are tied to the source SHA-256. Same-name conflicting definitions anywhere in the effective page resources are rejected. |
+| Match | Same qualified Separation and original operand inside the inclusive source ±0.5-percentage-point interval in native float units. Rules match the original settings in pending-list order; they do not cascade. Near matches in another ink or a case variant are unaffected. |
+| Destination | Locale-aware 0–100%, including fractional and zero tint; malformed, nonfinite or out-of-range input disables Apply. Zero retains the original paint, colour space and resource. A zero-tint paint can still have knockout effects according to the preserved state. |
+| Definitions | Existing ordinary Separation with DeviceCMYK alternate and a qualified Type 2 exponential or Type 0 sampled function. Type 0 is one-dimensional, 8/16 bit, bounded and raw or Flate; the accepted function domain is `[0 1]`. Resource aliases may change. Definitions, including unused ink declarations that contribute blank plates, are retained. |
+| Graphics state | Preserve OP/op, shared OPM, opacity and admitted blend state. The resource profile permits simple overprint and constant-alpha settings and Normal/Multiply blend. Direct path geometry, stroke state and clipping operators pass through the filter and reopened paths are checked. |
+| Presentation | The sample selects Process CMYK or Spot tint mode. Source stays visible when a spot operation is refused. Cached swatches identify inks; they are not tint proofs or physical substrate predictions. |
+| Staging | Apply revalidates the Before context and qualification. Preview and Save As recheck the input before filtering. Reopening verifies definitions, explicit settings, graphics-state definitions and calls, observed paint and page geometry. The original file is held read-only during Windows rewriting and publication. |
 
-Forms, annotations, patterns, shadings, Type 3 glyph programs, images and
-masks are outside this scope. An excluded object that uses an inherited tint
-must keep its rendered paint as well as its stream. `/All`, `/None`, DeviceN,
-new inks, spot substitution and current-page-only replacement were outside
-the OE-3A scope.
+Any page with a Form resource is refused even if it appears self-coloured
+or is unused. The same conservative profile refuses images (including inline
+images), fonts/text, patterns, shadings, annotations, masks, page groups,
+optional content, special or nonprofile colour spaces, default spaces,
+implicit tint paints and malformed or incomplete inspection. No automatic
+flattening or conversion is offered. `/All`, `/None`, DeviceN, new inks,
+alternate changes, and spot substitution are unavailable.
+
+[Process CMYK replacement](COLOUR_REPLACEMENT_SEMANTICS.md) is unchanged.
+Process CMYK and qualified Spot tint rules can run in one nonrecursive
+pass on original settings; the presence of a Spot tint rule qualifies the
+whole file. The separate legacy spot-to-CMYK command remains independent.
