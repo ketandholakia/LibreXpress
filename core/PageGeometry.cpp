@@ -51,6 +51,7 @@ struct GeomRaw {
     int ok;
     int isPdf;
     int transparencyUsed;
+    int blendInspectionIncomplete;
     float cropW, cropH;
     int hasTrim, hasBleed, hasArt;
     float media[4], crop[4], trim[4], bleed[4], art[4];
@@ -169,22 +170,25 @@ void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
 // ("5 0 obj [5 0 R]") recursed until the stack overflowed, which fz_try cannot catch.
 // Malformed entries (numbers, nested arrays, missing values) fail closed: they are
 // reported as non-Normal blending rather than silently accepted as /Normal.
-bool nonNormalBlend(fz_context* ctx, pdf_obj* value) {
+bool nonNormalBlend(fz_context* ctx, pdf_obj* value, int* incomplete) {
     if (!value) return false;
     if (pdf_is_array(ctx, value)) {
         const int n = pdf_array_len(ctx, value);
         // A conforming fallback list is small. Refuse empty or excessive metadata
         // rather than spending unbounded time or reporting verified Normal.
-        if (n <= 0 || n > 64) return true;
+        if (n <= 0 || n > 64) { *incomplete = 1; return true; }
         for (int i = 0; i < n; ++i)
-            if (!pdf_is_name(ctx, pdf_array_get(ctx, value, i))) return true;  // malformed: fail closed
+            if (!pdf_is_name(ctx, pdf_array_get(ctx, value, i))) {
+                *incomplete = 1;
+                return true;
+            }
         for (int i = 0; i < n; ++i) {
             const char* name = pdf_to_name(ctx, pdf_array_get(ctx, value, i));
             if (name && std::strcmp(name, "Normal") != 0) return true;
         }
         return false;
     }
-    if (!pdf_is_name(ctx, value)) return true;  // malformed scalar: fail closed
+    if (!pdf_is_name(ctx, value)) { *incomplete = 1; return true; }
     const char* name = pdf_to_name(ctx, value);
     return name && std::strcmp(name, "Normal") != 0;
 }
@@ -202,7 +206,8 @@ void scanTransparency(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth
             pdf_obj* bm = pdf_dict_get(ctx, state, PDF_NAME(BM));
             pdf_obj* smask = pdf_dict_get(ctx, state, PDF_NAME(SMask));
             if ((ca && pdf_to_real(ctx, ca) < 0.9999f) ||
-                (bigCa && pdf_to_real(ctx, bigCa) < 0.9999f) || nonNormalBlend(ctx, bm) ||
+                (bigCa && pdf_to_real(ctx, bigCa) < 0.9999f) ||
+                nonNormalBlend(ctx, bm, &g->blendInspectionIncomplete) ||
                 (smask && !pdf_name_eq(ctx, smask, PDF_NAME(None)))) {
                 g->transparencyUsed = 1;
             }
@@ -340,6 +345,7 @@ bool PdfSeparationEngine::pageGeometry(int pageIndex, PageGeometry* out, std::st
         out->hasBleed = raw->hasBleed != 0;
         out->hasArt = raw->hasArt != 0;
         out->transparencyUsed = raw->transparencyUsed != 0;
+        out->blendInspectionIncomplete = raw->blendInspectionIncomplete != 0;
         order(raw->media, out->media);
         order(raw->crop, out->crop);
         order(raw->trim, out->trim);

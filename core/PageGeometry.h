@@ -25,6 +25,8 @@ struct PageGeometry {
     bool hasBleed = false;
     bool hasArt = false;
     bool transparencyUsed = false;
+    /** An encountered /BM value could not be validated. Never a verified Normal result. */
+    bool blendInspectionIncomplete = false;
     float media[4] = {0.f, 0.f, 0.f, 0.f};
     float crop[4] = {0.f, 0.f, 0.f, 0.f};
     float trim[4] = {0.f, 0.f, 0.f, 0.f};

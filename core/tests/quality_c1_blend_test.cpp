@@ -30,22 +30,23 @@ struct Case {
     const char* name;
     const char* bm;          // /BM operand inserted into the ExtGState
     bool expectTransparency; // expected transparencyUsed classification
+    bool expectIncomplete = false;
 };
 
 // "self" and friends are resolved by the builder below.
 const Case kCases[] = {
-    {"self", "SELF", true},            // 5 0 obj [5 0 R]  - the original crasher
-    {"mutual", "MUTUAL", true},        // [6 0 R] with 6 = [5 0 R]
-    {"nested", "NESTED", true},        // [ [ 5 0 R ] ] through indirection
-    {"malformedref", "SELF", true},    // same as self, asserted via array element
+    {"self", "SELF", true, true},      // self-reference using MiniPdf's actual object number
+    {"mutual", "MUTUAL", true, true},  // two arrays referring to each other
+    {"nested", "NESTED", true, true},  // nested all-Normal arrays, no cycle
+    {"malformedref", "SELF", true, true},
     {"flatnormal", "[/Normal /Normal]", false},
     {"flatmultiply", "/Multiply", true},
     {"flatmixed", "[/Normal /Multiply]", true},
     {"flatalias", "[/Normal /Screen]", true},
-    {"number", "42", true},            // malformed scalar fails closed
+    {"number", "42", true, true},      // malformed scalar fails closed
     {"missing", nullptr, false},
     {"namednormal", "/Normal", false},
-    {"bigflat", "BIGFLAT", true},      // oversized all-Normal array must fail closed
+    {"bigflat", "BIGFLAT", true, true},// oversized all-Normal array must fail closed
 };
 
 std::string buildFixture(const Case& c, std::string* extra) {
@@ -107,6 +108,7 @@ int runChild(const char* name) {
     fs::remove(dir, ignored);
     CHECK(ok);
     CHECK(geometry.transparencyUsed == (found->expectTransparency ? 1 : 0));
+    CHECK(geometry.blendInspectionIncomplete == found->expectIncomplete);
     return 0;
 }
 
