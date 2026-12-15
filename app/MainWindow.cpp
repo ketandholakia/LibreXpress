@@ -2491,7 +2491,7 @@ void MainWindow::editPageBoxes() {
         this, tr("Save edited page boxes as a new PDF"),
         QDir(QFileInfo(currentPath_).absolutePath()).filePath(
             QFileInfo(currentPath_).completeBaseName() + QStringLiteral("_boxes.pdf")),
-        tr("PDF files (*.pdf)"));
+        tr("PDF files (*.pdf)"), nullptr, QFileDialog::DontConfirmOverwrite);
     if (output.isEmpty()) return;
     if (QFileInfo::exists(output)) {
         QMessageBox::warning(this, tr("Output exists"), tr("Choose a new filename; existing files cannot be replaced."));
@@ -3650,9 +3650,11 @@ void MainWindow::convertTextToOutlines() {
     const QString suggested = source.absolutePath() + QStringLiteral("/") + source.completeBaseName() +
                               QStringLiteral("_outlined.pdf");
     const QString outPath =
-        QFileDialog::getSaveFileName(this, tr("Save PDF with outlined text"), suggested, tr("PDF files (*.pdf)"));
+        QFileDialog::getSaveFileName(this, tr("Save PDF with outlined text"), suggested, tr("PDF files (*.pdf)"),
+                                     nullptr, QFileDialog::DontConfirmOverwrite);
     if (outPath.isEmpty()) return;
-    if (QFileInfo(outPath).absoluteFilePath() == source.absoluteFilePath()) {
+    if (QFileInfo::exists(outPath) ||
+        QFileInfo(outPath).absoluteFilePath().compare(source.absoluteFilePath(), Qt::CaseInsensitive) == 0) {
         QMessageBox::warning(this, tr("Choose another file"),
                              tr("The original file is never overwritten. Pick a different name."));
         return;
