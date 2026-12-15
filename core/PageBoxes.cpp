@@ -116,65 +116,103 @@ bool sameBox(const float* expected, const float* actual) {
 
 bool writePageBoxes(const std::string& input, const std::string& output,
                     const std::vector<BoxChange>& changes, std::string* error) {
-    auto fail = [&](const std::string& message) {
+    return writePageBoxes(input, output, changes, {}, nullptr, nullptr, nullptr, error);
+}
+
+bool writePageBoxes(const std::string& input, const std::string& output,
+                    const std::vector<BoxChange>& changes,
+                    const CancellationToken& cancel,
+                    const std::shared_ptr<pexport::IFileOps>& ops,
+                    const pexport::FileStat* expectedSource,
+                    PdfPublishResult* publishResult,
+                    std::string* error) {
+    auto fail = [&](PdfPublishStatus status, const std::string& message) {
+        if (publishResult) {
+            publishResult->status = status;
+            publishResult->committed = false;
+            publishResult->error = message;
+        }
         if (error) *error = message;
         return false;
     };
 #if !PDFFIX_HAVE_MUPDF
-    (void)input; (void)output; (void)changes;
-    return fail("Page-box editing requires MuPDF.");
+    (void)input; (void)output; (void)changes; (void)cancel; (void)ops; (void)expectedSource;
+    return fail(PdfPublishStatus::Failed, "Page-box editing requires MuPDF.");
 #else
-    namespace fs = std::filesystem;
-    if (input.empty() || output.empty() || changes.empty()) return fail("Input, output and edits are required.");
-    std::error_code ec;
-    if (!fs::exists(fs::u8path(input), ec)) return fail("Input file does not exist.");
-    if (fs::exists(fs::u8path(output), ec)) return fail("The output file already exists; choose a new filename.");
+    if (publishResult) *publishResult = PdfPublishResult();
+    if (input.empty() || output.empty() || changes.empty()) {
+        return fail(PdfPublishStatus::InvalidInput, "Input, output and edits are required.");
+    }
     for (const auto& change : changes) {
         if (!(change.setTrim || change.setBleed || change.setArt) ||
             (change.setTrim && !validPageBox(change.trim)) ||
             (change.setBleed && !validPageBox(change.bleed)) ||
             (change.setArt && !validPageBox(change.art)))
-            return fail("Each edited box must have finite coordinates and positive width and height.");
+            return fail(PdfPublishStatus::InvalidInput,
+                        "Each edited box must have finite coordinates and positive width and height.");
     }
-    const fs::path temp = fs::u8path(output + ".pdffix-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".tmp");
-    char message[512] = {};
-    const bool written = rewrite(input.c_str(), temp.u8string().c_str(),
-                                  changes.data(), changes.size(), message, sizeof(message));
-    if (!written) {
-        fs::remove(temp, ec);
-        return fail(message[0] ? message : "Could not save the edited boxes.");
-    }
-    std::string issue;
-    bool valid = false;
-    {
-        PdfSeparationEngine verify;
-        valid = verify.loadDocument(temp.u8string(), &issue);
-        for (const auto& change : changes) {
-            if (!valid) break;
-            PageGeometry geometry;
-            valid = verify.pageGeometry(change.pageIndex, &geometry, &issue);
-            if (valid) valid = (!change.setTrim || (geometry.hasTrim && sameBox(change.trim, geometry.trim))) &&
-                               (!change.setBleed || (geometry.hasBleed && sameBox(change.bleed, geometry.bleed))) &&
-                               (!change.setArt || (geometry.hasArt && sameBox(change.art, geometry.art)));
-            if (!valid && issue.empty()) issue = "Saved page boxes did not re-read identically.";
+
+    auto generateFn = [&](const std::string& stagedPath, std::string* genError) -> bool {
+        char message[512] = {};
+        if (!rewrite(input.c_str(), stagedPath.c_str(),
+                     changes.data(), changes.size(), message, sizeof(message))) {
+            if (genError) *genError = message[0] ? message : "Could not save the edited boxes.";
+            return false;
         }
-    }
-    if (!valid) {
-        fs::remove(temp, ec);
-        return fail(issue);
-    }
-    if (fs::exists(fs::u8path(output), ec)) {
-        fs::remove(temp, ec);
-        return fail("The output file already exists; choose a new filename.");
-    }
-    fs::rename(temp, fs::u8path(output), ec);
-    if (ec) {
-        fs::remove(temp, ec);
-        return fail("Could not publish the verified PDF.");
-    }
-    if (error) error->clear();
-    return true;
+        return true;
+    };
+
+    auto verifyFn = [&](const std::string& stagedPath, std::string* verifyError) -> bool {
+        PdfSeparationEngine before, verify;
+        std::string issue;
+        if (!before.loadDocument(input, &issue)) {
+            if (verifyError) *verifyError = issue.empty() ? "Could not reopen original PDF." : issue;
+            return false;
+        }
+        if (!verify.loadDocument(stagedPath, &issue)) {
+            if (verifyError) *verifyError = issue.empty() ? "Could not reopen staged PDF." : issue;
+            return false;
+        }
+        if (before.pageCount() != verify.pageCount()) {
+            if (verifyError) *verifyError = "Staged PDF page count does not match original.";
+            return false;
+        }
+        for (const auto& change : changes) {
+            PageGeometry geometry;
+            if (!verify.pageGeometry(change.pageIndex, &geometry, &issue)) {
+                if (verifyError) *verifyError = issue.empty() ? "Could not inspect edited page geometry." : issue;
+                return false;
+            }
+            const bool ok = (!change.setTrim || (geometry.hasTrim && sameBox(change.trim, geometry.trim))) &&
+                            (!change.setBleed || (geometry.hasBleed && sameBox(change.bleed, geometry.bleed))) &&
+                            (!change.setArt || (geometry.hasArt && sameBox(change.art, geometry.art)));
+            if (!ok) {
+                if (verifyError) *verifyError = "Saved page boxes did not re-read identically.";
+                return false;
+            }
+        }
+        // Verify untargeted pages preserve their geometry.
+        for (int i = 0; i < before.pageCount(); ++i) {
+            bool targeted = false;
+            for (const auto& c : changes) {
+                if (c.pageIndex == i) { targeted = true; break; }
+            }
+            if (targeted) continue;
+            PageGeometry gb, ga;
+            if (!before.pageGeometry(i, &gb, &issue) || !verify.pageGeometry(i, &ga, &issue) ||
+                !sameBox(gb.crop, ga.crop) || !sameBox(gb.media, ga.media) ||
+                gb.hasTrim != ga.hasTrim || (gb.hasTrim && !sameBox(gb.trim, ga.trim)) ||
+                gb.hasBleed != ga.hasBleed || (gb.hasBleed && !sameBox(gb.bleed, ga.bleed)) ||
+                gb.hasArt != ga.hasArt || (gb.hasArt && !sameBox(gb.art, ga.art))) {
+                if (verifyError) *verifyError = "Untargeted page geometry changed unexpectedly.";
+                return false;
+            }
+        }
+        return true;
+    };
+
+    return publishVerifiedPdf(input, output, "page-boxes", expectedSource, cancel, ops,
+                              generateFn, verifyFn, publishResult, error);
 #endif
 }
 

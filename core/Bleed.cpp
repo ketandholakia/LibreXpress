@@ -967,74 +967,102 @@ bool verifyBleedOutput(const std::string& original, const std::string& output,
 bool applyBleed(const std::string& input, const std::string& output,
                 const PreflightProfile& profile, BleedMode mode,
                 FixupCount* report, std::string* error) {
+    return applyBleed(input, output, profile, mode, {}, nullptr, nullptr, report, nullptr, error);
+}
+
+bool applyBleed(const std::string& input, const std::string& output,
+                const PreflightProfile& profile, BleedMode mode,
+                const CancellationToken& cancel,
+                const std::shared_ptr<pexport::IFileOps>& ops,
+                const pexport::FileStat* expectedSource,
+                FixupCount* report,
+                PdfPublishResult* publishResult,
+                std::string* error) {
     namespace fs = std::filesystem;
-    auto fail = [&](const std::string& message) {
-        if (error) *error = message;
-        return false;
-    };
-    if (!report) return fail("Missing result report.");
-    if (input.empty() || output.empty()) return fail("Input and output are required.");
-    std::error_code ec;
-    if (fs::exists(fs::u8path(output), ec) ||
-        fs::weakly_canonical(fs::u8path(input), ec) ==
-            fs::weakly_canonical(fs::u8path(output), ec))
-        return fail("Save As requires a new, unused output filename.");
-    BleedPlan plan;
-    if (!planBleed(input, profile, mode, &plan, error)) return false;
-    FixupCount entry{"bleed"};
-    entry.willChange = plan.fixCount();
-    entry.skipped = plan.skipCount();
-    for (const BleedPageDecision& d : plan.pages)
-        if (!d.fix) entry.reasons.push_back(d.reason);
-    if (plan.fixCount() == 0) {
-        // Nothing to change: copy the document, like the other fix-ups.
-        fs::copy_file(fs::u8path(input), fs::u8path(output), fs::copy_options::none, ec);
-        if (ec) return fail("Could not write the verified output.");
-        PdfSeparationEngine check;
-        std::string problem;
-        if (!check.loadDocument(output, &problem)) {
-            fs::remove(fs::u8path(output), ec);
-            return fail(problem.empty() ? "The copied output could not be re-opened." : problem);
+    if (publishResult) *publishResult = PdfPublishResult();
+    if (!report) {
+        if (publishResult) {
+            publishResult->status = PdfPublishStatus::InvalidInput;
+            publishResult->error = "Missing result report.";
         }
-        entry.changed = 0;
-        entry.verified = true;
-        entry.verification = plan.skipCount()
-            ? "No page needed bleed; every page was skipped (see reasons)."
-            : "The document has no pages to bleed.";
-        *report = std::move(entry);
-        if (error) error->clear();
-        return true;
+        if (error) *error = "Missing result report.";
+        return false;
     }
-    const std::string token = ".pdffix-bleed-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-    const fs::path temporary = fs::u8path(output + token + ".tmp");
-    std::string problem;
-    if (!writeBleed(input, temporary.u8string(), plan, &problem)) {
-        fs::remove(temporary, ec);
-        return fail(problem.empty() ? "The bleed rewrite failed." : problem);
+    if (input.empty() || output.empty()) {
+        if (publishResult) {
+            publishResult->status = PdfPublishStatus::InvalidInput;
+            publishResult->error = "Input and output are required.";
+        }
+        if (error) *error = "Input and output are required.";
+        return false;
     }
+
+    BleedPlan plan;
+    FixupCount entry{"bleed"};
     std::vector<int> fixedPages;
-    for (const BleedPageDecision& d : plan.pages)
-        if (d.fix) fixedPages.push_back(d.page);
-    if (!verifyBleedOutput(input, temporary.u8string(), profile, plan, &problem)) {
-        fs::remove(temporary, ec);
-        return fail(problem.empty() ? "The bleed verification failed." : problem);
-    }
-    if (fs::exists(fs::u8path(output), ec)) {
-        fs::remove(temporary, ec);
-        return fail("Output file already exists.");
-    }
-    fs::rename(temporary, fs::u8path(output), ec);
-    if (ec) {
-        fs::remove(temporary, ec);
-        return fail("Could not publish the verified PDF.");
-    }
-    entry.changed = static_cast<int>(fixedPages.size());
-    entry.verified = true;
-    entry.verification = bleedVerificationNote(mode);
-    *report = std::move(entry);
-    if (error) error->clear();
-    return true;
+
+    auto generateFn = [&](const std::string& stagedPath, std::string* genError) -> bool {
+        if (!planBleed(input, profile, mode, &plan, genError)) return false;
+        if (cancel.isCancellationRequested()) {
+            if (genError) *genError = "Bleed generation cancelled.";
+            return false;
+        }
+        entry = FixupCount{"bleed"};
+        entry.willChange = plan.fixCount();
+        entry.skipped = plan.skipCount();
+        for (const BleedPageDecision& d : plan.pages) {
+            if (!d.fix) entry.reasons.push_back(d.reason);
+            else fixedPages.push_back(d.page);
+        }
+        if (plan.fixCount() == 0) {
+            std::error_code ec;
+            fs::copy_file(fs::u8path(input), fs::u8path(stagedPath), fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                if (genError) *genError = "Could not stage the output PDF.";
+                return false;
+            }
+            return true;
+        }
+        std::string problem;
+        if (!writeBleed(input, stagedPath, plan, &problem)) {
+            if (genError) *genError = problem.empty() ? "The bleed rewrite failed." : problem;
+            return false;
+        }
+        return true;
+    };
+
+    auto verifyFn = [&](const std::string& stagedPath, std::string* verifyError) -> bool {
+        if (plan.fixCount() == 0) {
+            PdfSeparationEngine check;
+            std::string problem;
+            if (!check.loadDocument(stagedPath, &problem)) {
+                if (verifyError) {
+                    *verifyError = problem.empty() ? "The staged output could not be re-opened." : problem;
+                }
+                return false;
+            }
+            entry.changed = 0;
+            entry.verified = true;
+            entry.verification = plan.skipCount()
+                ? "No page needed bleed; every page was skipped (see reasons)."
+                : "The document has no pages to bleed.";
+            return true;
+        }
+        std::string problem;
+        if (!verifyBleedOutput(input, stagedPath, profile, plan, &problem)) {
+            if (verifyError) *verifyError = problem.empty() ? "The bleed verification failed." : problem;
+            return false;
+        }
+        entry.changed = static_cast<int>(fixedPages.size());
+        entry.verified = true;
+        entry.verification = bleedVerificationNote(mode);
+        return true;
+    };
+
+    const bool ok = publishVerifiedPdf(input, output, "bleed", expectedSource, cancel, ops,
+                                       generateFn, verifyFn, publishResult, error);
+    if (ok) *report = std::move(entry);
+    return ok;
 }
 
 }  // namespace pdffix
