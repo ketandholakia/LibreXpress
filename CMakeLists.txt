@@ -127,6 +127,7 @@ add_library(pdffix_core STATIC
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
     core/PageBoxes.cpp
+    core/PdfPublication.cpp
     core/Preflight.cpp
     core/PreflightProfile.cpp
     core/PreflightReport.cpp
@@ -234,6 +235,11 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(quality_qr1_core_test PRIVATE pdffix_core)
         add_test(NAME quality_qr1_core_test COMMAND quality_qr1_core_test)
         set_tests_properties(quality_qr1_core_test PROPERTIES TIMEOUT 120)
+        add_executable(quality_qr2_core_test core/tests/quality_qr2_core_test.cpp)
+        target_link_libraries(quality_qr2_core_test PRIVATE pdffix_core)
+        target_compile_definitions(quality_qr2_core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME quality_qr2_core_test COMMAND quality_qr2_core_test)
+        set_tests_properties(quality_qr2_core_test PROPERTIES TIMEOUT 180)
     endif()
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
