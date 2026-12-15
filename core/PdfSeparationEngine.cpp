@@ -420,7 +420,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
             for (int i = 0; i < spots; ++i) {
                 fz_set_separation_behavior(ctx, seps, i, FZ_SEPARATION_SPOT);
             }
-        } else if (fz_page_uses_overprint(ctx, pageHandle)) {
+        } else {
             // Force overprint simulation for pages that declare OP but no spots.
             seps = fz_new_separations(ctx, 0);
         }
@@ -668,7 +668,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
             for (int i = 0; i < spots; ++i) {
                 fz_set_separation_behavior(ctx, seps, i, FZ_SEPARATION_SPOT);
             }
-        } else if (fz_page_uses_overprint(ctx, pageHandle)) {
+        } else {
             seps = fz_new_separations(ctx, 0);
         }
 

@@ -300,7 +300,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 size > 0.f && size < limits.minReverseTextPt &&
                 isDarkBackground(o, page, raster))
                 reverseTextIds.push_back(o.id);
-            if (isBlackOnly(o.fill) && !o.overprint) blackKnockoutIds.push_back(o.id);
+            if (isBlackOnly(o.fill) && !(o.overprint && o.opmKnown && o.opm == 1))
+                blackKnockoutIds.push_back(o.id);
         }
 
         // --- hairlines ---
