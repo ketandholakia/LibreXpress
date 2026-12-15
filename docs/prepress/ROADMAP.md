@@ -6,6 +6,10 @@ are authorized on `quality/core-print-remediation`; see
 `../quality/QUALITY_REMEDIATION_PLAN.md` and `../quality/QR0_ERRATA.md`.
 QR-2 onward are planning only and need a new owner decision. Existing
 OE-3A/OE-3B visual-acceptance and print-export NO-GO gates remain unchanged.
+QR-1 is complete for owner review: qualified checkpoint `f37f6fb` passes
+46/46 local and fresh serial CTest, all 23 approved goldens, repeated
+lifecycle/cache and JPX gates. See `../quality/QR1_COMPLETION_REPORT.md`.
+No QR-2 or feature-track work is authorized by that result.
 
 Updated 2026-12-12 for the Phase 8.4 native TIFF export UI implementation.
 

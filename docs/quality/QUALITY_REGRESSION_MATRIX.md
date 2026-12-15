@@ -1,5 +1,11 @@
 # Quality regression matrix — QR-1
 
+Final gate: **PASS** at qualified checkpoint `f37f6fb`. Local and clean
+fresh Release each pass 46/46 serial CTest, 23/23 approved goldens,
+10/10 additional lifecycle runs, 5/5 additional core/cache runs,
+10,634 scanner checks and 10/10 isolated JPX scenarios. Both approved
+golden-reference hashes match the unchanged SHA-256 in the completion report.
+
 | Finding / boundary | Permanent regression / evidence | Gate |
 |---|---|---|
 | C1 self/mutual cycles, nested, malformed, huge flat metadata | `quality_c1_blend_test`: 12 child processes, 30 s each; CTest 400 s cap | No crash/hang, conservative classification, explicit incomplete state |
@@ -41,3 +47,7 @@ only after their recorded verification completes.
 Log filenames above are destinations, not an assertion of pass before they
 exist. Failed attempts retain distinct filenames and are never substituted
 for a successful gate.
+
+All final filenames listed above now contain the successful recorded gate
+results. Earlier failures, stale-source refusals and wrapper timeouts are
+preserved in separate attempt subdirectories; see `QUALIFICATION_ATTEMPTS.md`.
