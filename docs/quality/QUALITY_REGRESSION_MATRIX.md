@@ -23,6 +23,7 @@ golden-reference hashes match the unchanged SHA-256 in the completion report.
 | Render stability | `render_golden_test`: all 23 approved cases, reference SHA-256 | Never regenerate references |
 | Independent clean source | Fresh detached checkout of implementation commit, separate Release build + serial CTest | Same complete suite; local build fully stopped first |
 | QR-2 PDF publication & source protection (H5, Fixups, Bleed, PageBoxes) | `quality_qr2_core_test`, `oe3_replacement_test`, `oe3a_restricted_test`, `core_test`, `mutation_verification_gate.log` | All 20 core fault-injection/collision/cancel/cleanup scenarios pass; 47/47 local and fresh CTest |
+| QR-3 overprint, clipping, Form inheritance, spot conflicts (H1–H3, M5, M6, M8) | `quality_qr3_core_test`, `core_test`, `mutation_h1_opm.log`, `mutation_h2_clip.log`, `mutation_m8_conflict.log` | Independent expected-PDF plate checks & 3 mutation tests pass; 48/48 local and fresh CTest |
 
 Final commands, counts, hashes and paths belong in `QR1_COMPLETION_REPORT.md`
 only after their recorded verification completes.

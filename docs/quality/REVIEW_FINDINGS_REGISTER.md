@@ -42,9 +42,9 @@ approximate locations on its ZIP snapshot; "Now" is the verified location at
 
 | ID | Priority | Where (review → now) | Status | Analysis | Phase |
 | --- | --- | --- | --- | --- | --- |
-| H1 | High | `Fixups.cpp:682-689` gsOn → now `Fixups.cpp:682-689` (4 gsOff, no OPM), `Preflight.cpp:~300` `isBlackOnly&&!overprint`, `ObjectScanner.cpp:506+` records OPM but nobody reads it | **Confirmed** | gsOn sets only OP/op. For DeviceCMYK 0/0/0/100, OPM 0 (default) still paints zero C/M/Y and knocks them out (ISO 32000-1 §8.6.7); the fix-up changes nothing on press while reporting success. Scanner already exposes `opmKnown/opm` (added by OE work), so detection is available. | QR-3 |
-| H2 | High | `Fixups.cpp:615-639` `paint()` → now `Fixups.cpp:615-639` (unchanged) | **Confirmed** | `q … w/gs … Q` is emitted between path construction and the paint operator; `W`/`W*` clip is applied inside the discarded `q` scope. Illegal operator sequence (ISO §8.2) + lost clip. | QR-3 |
-| H3 | High | `Fixups.cpp:437-446, 654-660` → unchanged region | **Confirmed** | Form recursion starts a fresh filter assuming overprint=false; `afterText` restores to guessed defaults. | QR-3 |
+| H1 | High | `Fixups.cpp`, `Preflight.cpp`, `PdfSeparationEngine.cpp` | **Fixed and verified (QR-3)** | `gsFillOn` sets `/op true /OPM 1` without `/OP`; `op_gs_OPM` + `gsRestore[8]` restore exact state; Preflight & preview require `opm==1`; `PdfSeparationEngine` enables separation overprint simulation for `/op`-only pages. | QR-3 (`b4a682b`, `9ee188b`) |
+| H2 | High | `Fixups.cpp::paint` | **Fixed and verified (QR-3)** | Path ops & `W`/`W*` buffered; non-clip paths wrapped in `q..Q`; clipping paths emit `w`/`gs` before path and restore after paint without `q/Q`. | QR-3 (`b4a682b`, `9ee188b`) |
+| H3 | High | `Fixups.cpp` Form handling | **Fixed and verified (QR-3)** | `options.recurse=0` + bounded Form pre-pass (`scanPageForms`); uniform-state Forms filtered with exact inherited state; conflicting shared Forms skipped safely. | QR-3 (`b4a682b`, `9ee188b`) |
 | H4 | High | `Bleed.cpp:408-424` `allContents` → now `Bleed.cpp:408-421` | **Confirmed** | `fz_append_buffer` concatenation with no separator; `Q`+`q` ⇒ `Qq`, `ET`+`BT` ⇒ `ETBT`. One-line fix, but lives on the unsafe write path ⇒ bundle with publication migration. | QR-2 |
 | H5 | High | `TextOutline.cpp:276-313`, `MainWindow.cpp:3635-3646` → migrated to `PdfPublication` | **Fixed and verified (QR-2)** | Staged via `OutputTransaction`, `FileStat` alias/mutation checks, verification-gated publication, `DontConfirmOverwrite` UI guard, `quality_qr2_core_test`. | QR-2 (`0767363`, `a0c0bea`) |
 | H6 | High | five `fz_run_page` call sites (`PdfSeparationEngine.cpp:443,682`, `ObjectScanner.cpp:1041`, `ExportRasterizer.cpp:555,820`) → all still `fz_run_page` at `b2bb143` | **Confirmed** | View intent draws non-printing annotations and follows View optional-content state in plates/scanner/TIFF. Cross-cutting; golden-affecting; requires owner-approved render-intent policy. | QR-4 |
@@ -63,7 +63,7 @@ approximate locations on its ZIP snapshot; "Now" is the verified location at
 | M2 (G4 FillOrder) | Requires investigation — Phase 8.3 qualified current behavior with independent fax decoding; review claim must be reconciled against that evidence, not applied. | QR-5 |
 | M3 (cancel latency, single-band FullPage) | Confirmed shape (token polled between bands). | QR-5 |
 | M4 (technical-ink folding scan only for Plates) | Confirmed by reading `ExportRasterizer` scan gating. | QR-5 |
-| M5, M6, M8 | Confirmed by reading `Fixups.cpp` (state hooks/preview-apply mismatch/spot alternate reuse). | QR-3 |
+| M5, M6, M8 | **Fixed and verified (QR-3)** (`op_G`/`op_RG`/pattern/shade transitions, `/DeviceCMYK cs sc` & `/op`-only `gsFillOn`, `checkSpotMappingConflicts`) | QR-3 (`b4a682b`, `9ee188b`) |
 | M7 (bleed corner squares) | Confirmed by reading `Bleed.cpp` extend-edges. | QR-3 |
 | M9 (`/All`,`/None` in legacy convert-all) | **Partially fixed/changed**: OE-3A/OE-3B admit only qualified ordinary Separations with DeviceCMYK alternates and explicitly reject `/All`/`None`; the *legacy* recursive path (`ColorReplace.cpp` `anySpot`) still matches them. | QR-3 |
 | M10 (hairline width = geometric mean) | Confirmed: `matrixScale = fz_matrix_expansion`. | QR-6 |
