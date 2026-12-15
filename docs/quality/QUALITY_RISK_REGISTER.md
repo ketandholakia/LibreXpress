@@ -11,7 +11,8 @@ See `QR0_ERRATA.md` for corrections to initial reconciliation claims.
 | H8 preflight outlives window/engine/cancel flag | Cancel and join before dependent state; atomic progress with GUI-only widgets | Current page cannot be interrupted; join may wait on a slow page (H7/H10, later approval) |
 | H9 wrong hover ink percentages | Background extraction does not cache; full render identity checked | A genuinely superseded cache gives unavailable, not a sample from another render; mutex responsiveness remains H10 |
 | QR-1D invalid numeric conversion/clamp | Finite/order/bounds checks before clamp/round/cast | Full hostile-PDF memory/complexity budgets remain QR-6 |
-| QR-1D short bleed plan | Reopened document's count validated before indexing | No publication migration or old-write-path safety claim (H4/H5/Low remain open) |
+| QR-1D short bleed plan | Reopened document's count validated before indexing | Publication migrated in QR-2; H4/M7/M19 remain open |
+| QR-2 unsafe PDF publication (H5, Fixups, Bleed, PageBoxes) | Migrated to `publishVerifiedPdf` / `OutputTransaction` with verification gating and no-replace `MoveFileExW` | H1–H4/M5–M7/M19/H11 remain for QR-3..QR-6; MuPDF `pdf_save_document` subject to Win32 `MAX_PATH` without LongPathsEnabled |
 | QR-1D repeated async start | Claim before thread creation; serialized lifecycle | Callers must still own the job through callbacks and not destroy/join it from its own worker. OS thread-launch failure is rethrown after resetting the claim; callers must handle it |
 | QR-1D partial thread creation | Join all successfully started compositor workers before failure return | Failure injection models resource exhaustion; no OS resource-exhaustion experiment |
 | Rendering drift | All 23 approved goldens and immutable SHA gate | No intentional render changes authorized |
