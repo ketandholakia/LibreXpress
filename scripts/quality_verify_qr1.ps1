@@ -68,8 +68,10 @@ Recorded $python 'jpx' @('-I', "$Source/spikes/phase7_4_jpx_repro.py",
                          "$Build/phase7_4_jpx_repro.exe", "$Source/testdata", '1')
 # The historical driver always returns zero; inspect its recorded outcomes too.
 $jpx = Get-Content "$Evidence/${Mode}_jpx.log" -Raw
+$scenarioPasses = [regex]::Matches($jpx, "(?m)^scenario [^:]+: \['ok\(rc=0\)'\]\r?$").Count
 if ($jpx -notmatch 'summary: 10 child runs, 0 crashed/abnormal terminations' -or
-    $jpx -match 'setup-fail|TIMEOUT|CRASH|ok\(rc=[123]\)') {
+    $scenarioPasses -ne 10 -or
+    $jpx -cmatch 'setup-fail|TIMEOUT|CRASH|ok\(rc=[123]\)|failures=[1-9]') {
     throw 'JPX child-process regression did not finish cleanly'
 }
 Check-Golden
