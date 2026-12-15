@@ -1,0 +1,8 @@
+Earlier QR-0 cl.exe invocation omitted /Fo and used the original checkout as working directory.
+Artifact identified by creation/last-write 2026-12-15 03:07:20 / 03:12:24, runCase/build symbols,
+fixture-written/geometry-ok messages and the unique qr0_c1_repro usage string.
+Moved (not deleted): D:/ketan/github/pdffix_objectedit/qr0_c1_repro.obj
+Preserved at: C:\Users\Ketan\AppData\Local/Temp/opencode/quality-qr0-probe-artifact/qr0_c1_repro.obj
+SHA-256 unchanged: B30774986D4520EAEB9D4F4CF8DEA8009CF1617634D5D2337F12551FAC282EF2
+No source, pre-existing ZIP, dependency or unrelated/user artifact was moved.
+Original feature now matches pre-remediation state: tracked clean, only pre-existing untracked ZIP.

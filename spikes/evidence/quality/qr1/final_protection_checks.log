@@ -6,3 +6,8 @@ Fresh source: CLEAN at f37f6fbdf974a6efc153173ba9883eccd558f2ae
 Both approved golden references unchanged: 8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C
 No active CMake/Ninja/compiler/linker/CTest jobs.
 No merge, push, tag, packaging, dependency edit or QA2 rebuild performed.
+Correction to the earlier hardcoded ZIP-only description: intake also recorded
+our QR-0 compiler artifact qr0_c1_repro.obj. Final follow-up identified and moved
+that owned object byte-for-byte to approved temp, restoring the pre-remediation
+ZIP-only state. No source/user artifact was moved. See
+owned_probe_artifact_quarantine.log and final_feature_status.log.

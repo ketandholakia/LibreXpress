@@ -43,3 +43,10 @@
   clean source, all the same gates pass. No approved reference was changed.
   Final protection checks preserve the feature checkout/ZIP and all
   21 other original worktree HEAD/branch entries. No active jobs remain.
+- Final status audit caught an owned QR-0 compiler object in the feature
+  checkout. Its omission from the first protection log's description was
+  corrected explicitly; the intake status itself had recorded the file.
+  Unique probe strings/symbols and timestamps identified it. It was
+  preserved byte-for-byte in approved temp, not deleted. The final feature
+  status is tracked-clean with only the original ZIP untracked. See
+  `owned_probe_artifact_quarantine.log` and `final_feature_status.log`.

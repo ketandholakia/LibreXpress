@@ -151,6 +151,16 @@ that ZIP's SHA-256 is unchanged. All **21 other original worktree HEAD and
 branch entries** match intake. Shared dependencies and QA2 were not edited
 or rebuilt. There are no active build/test jobs.
 
+Final status follow-up: the earlier QR-0 compiler command omitted `/Fo`
+and left its own `qr0_c1_repro.obj` in the feature checkout. Intake status
+already contained it; the first protection log's hardcoded “only ZIP”
+description was therefore inaccurate. Embedded probe strings, symbols and
+timestamps identified the owned artifact. It was moved, not deleted, to
+`C:\Users\Ketan\AppData\Local\Temp\opencode\quality-qr0-probe-artifact\qr0_c1_repro.obj`,
+with unchanged SHA-256. `owned_probe_artifact_quarantine.log` records the
+identity and move; `final_feature_status.log` confirms the restored
+pre-remediation ZIP-only state. No source or user artifact was moved.
+
 **GO:** the authorized C1/H8/H9/QR-1D implementation and local/fresh
 regression gates are complete and ready for owner review.
 **NO-GO:** QR-2 or any later milestone, public print qualification,
