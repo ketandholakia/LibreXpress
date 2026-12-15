@@ -1,0 +1,92 @@
+worktree D:/ketan/github/pdffix_desktop
+HEAD c6b37652296eb22c0964e687fcb4df4f957574ef
+branch refs/heads/phase5-images-barcodes
+
+worktree C:/Users/Ketan/AppData/Local/Temp/opencode/oe1_fresh_checkout
+HEAD a0ce404a6093349e3ac7cf5550979c11bf516298
+detached
+
+worktree C:/Users/Ketan/AppData/Local/Temp/opencode/oe1a_fresh
+HEAD f03e97260f93d298e6b4080bf95b14b51868c597
+detached
+
+worktree C:/Users/Ketan/AppData/Local/Temp/opencode/oe2_fresh
+HEAD 661c869e143c24345bb17c646a85c082d5b2f725
+detached
+
+worktree C:/Users/Ketan/AppData/Local/Temp/opencode/oe3_fresh_108ef644
+HEAD 108ef644b8d8c42362b3b5769260fab7fbf5ff29
+detached
+
+worktree D:/ketan/github/pdffix_cleancheck
+HEAD 2780378453400b83c2c0a38b7a7e87c82f543d99
+detached
+
+worktree D:/ketan/github/pdffix_combined_integration
+HEAD 60862ce5d03df3cbc061fe5349f06e6e8db1b055
+branch refs/heads/integration/phase7-hover-icc
+
+worktree D:/ketan/github/pdffix_export
+HEAD fce9e401bfeb730d496de0cedcdf3b86f4c58bcf
+branch refs/heads/phase8-print-export
+
+worktree D:/ketan/github/pdffix_export_phase8_4c_fresh
+HEAD d2bcf1d53f80d46e2467ebe49e0ebaeffd3d7974
+detached
+
+worktree D:/ketan/github/pdffix_hover
+HEAD 5d701770f90e4518e49191d5dcc8c30e226b992d
+branch refs/heads/feature/hover-inspector
+
+worktree D:/ketan/github/pdffix_iccfix
+HEAD f513d2ee971d42cc34dedf55b4b8fc1787370cab
+branch refs/heads/fix/flattened-rgb-icc
+
+worktree D:/ketan/github/pdffix_integration
+HEAD 39ed588d9fb523fc01d0d6ff180458f990b569ef
+branch refs/heads/integration/ui-features
+
+worktree D:/ketan/github/pdffix_live
+HEAD 57fea9f3b73962427cbc5971506d19eb7e211ee1
+branch refs/heads/ui-modern
+
+worktree D:/ketan/github/pdffix_mainverify
+HEAD 2780378453400b83c2c0a38b7a7e87c82f543d99
+detached
+
+worktree D:/ketan/github/pdffix_objectedit
+HEAD b2bb143b37f458cc1cc2acfcadb281e64d153226
+branch refs/heads/feature/object-ink-editing
+
+worktree D:/ketan/github/pdffix_objectedit_deps/oe1/oe3a_fresh_source
+HEAD de78aaed7599839c713d718cdeb3dd28764093f2
+detached
+
+worktree D:/ketan/github/pdffix_objectedit_deps/oe1/oe3b_fresh_source
+HEAD bda6e1ffd7dcc17a9b9f2028c00f9dc979286a93
+detached
+
+worktree D:/ketan/github/pdffix_phase7
+HEAD 86ad89e1d37d8bc79108e1d3c0c9e12e35ce0c94
+branch refs/heads/phase7-image-inspection
+
+worktree D:/ketan/github/pdffix_phase8_4a_verify
+HEAD 60416a70a4daf03f3da6188d463ecede0146ef99
+detached
+
+worktree D:/ketan/github/pdffix_phase8_4a_verify_final
+HEAD 0dde4347cee3def5c1ec9b7854bfdf06f05a96a5
+detached
+
+worktree D:/ketan/github/pdffix_quality
+HEAD f37f6fbdf974a6efc153173ba9883eccd558f2ae
+branch refs/heads/quality/core-print-remediation
+
+worktree D:/ketan/github/pdffix_quality_deps/qr1_fresh_source
+HEAD f37f6fbdf974a6efc153173ba9883eccd558f2ae
+detached
+
+worktree D:/ketan/github/pdffix_splash
+HEAD 7600dee095270f8aedc6942a85b1c2ccd44b48ec
+branch refs/heads/splash-screen
+

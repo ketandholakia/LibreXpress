@@ -1,0 +1,8 @@
+compile_pool depth 4; 177 compile assignments
+link_pool depth 1; 64 link assignments
+CMAKE_BUILD_TYPE:STRING=Release
+CMAKE_JOB_POOLS:STRING=compile_pool=4;link_pool=1
+CMAKE_JOB_POOL_COMPILE:STRING=compile_pool
+CMAKE_JOB_POOL_LINK:STRING=link_pool
+CMAKE_GENERATOR:INTERNAL=Ninja
+CMAKE_HOME_DIRECTORY:INTERNAL=D:/ketan/github/pdffix_quality

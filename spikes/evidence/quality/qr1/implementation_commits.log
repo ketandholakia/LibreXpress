@@ -1,0 +1,10 @@
+f37f6fb test: distinguish successful JPX summary from uppercase crash markers
+16eb540 test: refuse stale binaries and verify resource compile pool assignments
+82f0ce2 fix: reject degenerate regions at large coordinate magnitudes
+18bcb2c docs: trace QR1 corrections to qualification gates and remaining risks
+81f86e9 fix: report the current bleed plan rejection without stale errors
+b04f612 fix: join preflight workers and validate displayed raster sampling
+4a55303 fix: guard bleed plans and thread launch ownership
+dd94141 fix: expose incomplete blend metadata instead of verified normal
+e75093d fix: bound blend metadata inspection and isolate C1 regressions
+955a1ca docs: reconcile review findings, baseline and QR remediation plan

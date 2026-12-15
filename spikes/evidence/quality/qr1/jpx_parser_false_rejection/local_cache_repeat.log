@@ -1,0 +1,82 @@
+UpdateCTestConfiguration  from :D:/ketan/github/pdffix_quality_deps/release/DartConfiguration.tcl
+Test project D:/ketan/github/pdffix_quality_deps/release
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 8
+    Start 8: quality_qr1_core_test (run 1/5)
+
+8: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_core_test.exe
+8: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+8: Test timeout computed to be: 120
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page index does not match the source.
+8: QR-1 core: cache identity/preflight, bounds, bleed plan and thread-failure checks passed.
+    Test #8: quality_qr1_core_test ............   Passed    0.19 sec
+    Start 8: quality_qr1_core_test (run 2/5)
+
+8: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_core_test.exe
+8: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+8: Test timeout computed to be: 120
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page index does not match the source.
+8: QR-1 core: cache identity/preflight, bounds, bleed plan and thread-failure checks passed.
+    Test #8: quality_qr1_core_test ............   Passed    0.26 sec
+    Start 8: quality_qr1_core_test (run 3/5)
+
+8: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_core_test.exe
+8: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+8: Test timeout computed to be: 120
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page index does not match the source.
+8: QR-1 core: cache identity/preflight, bounds, bleed plan and thread-failure checks passed.
+    Test #8: quality_qr1_core_test ............   Passed    0.25 sec
+    Start 8: quality_qr1_core_test (run 4/5)
+
+8: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_core_test.exe
+8: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+8: Test timeout computed to be: 120
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page index does not match the source.
+8: QR-1 core: cache identity/preflight, bounds, bleed plan and thread-failure checks passed.
+    Test #8: quality_qr1_core_test ............   Passed    0.19 sec
+    Start 8: quality_qr1_core_test (run 5/5)
+
+8: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_core_test.exe
+8: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+8: Test timeout computed to be: 120
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page count no longer matches the source.
+8: warning: UNHANDLED EXCEPTION!
+8: argument error: Bleed plan page index does not match the source.
+8: QR-1 core: cache identity/preflight, bounds, bleed plan and thread-failure checks passed.
+1/1 Test #8: quality_qr1_core_test ............   Passed    0.20 sec
+
+The following tests passed:
+	quality_qr1_core_test
+
+100% tests passed out of 1
+
+Total Test time (real) =   1.09 sec
+Exit code: 0

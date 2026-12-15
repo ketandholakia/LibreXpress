@@ -1,0 +1,8 @@
+Protected feature HEAD: b2bb143b37f458cc1cc2acfcadb281e64d153226
+Protected feature status unchanged: only pre-existing untracked ZIP.
+Protected ZIP SHA-256 unchanged: EEBD6FE6412D0845E7FC1820520647FA191B80118B018591EF42EA1C7467D45B
+Other original worktree HEAD/branch entries unchanged: 21
+Fresh source: CLEAN at f37f6fbdf974a6efc153173ba9883eccd558f2ae
+Both approved golden references unchanged: 8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C
+No active CMake/Ninja/compiler/linker/CTest jobs.
+No merge, push, tag, packaging, dependency edit or QA2 rebuild performed.

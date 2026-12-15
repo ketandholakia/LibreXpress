@@ -1,0 +1,9 @@
+qr1_baseline_cache_probe.cpp
+libmupdf.lib(geometry.obj) : MSIL .netmodule or module compiled with /GL found; restarting link with /LTCG; add /LTCG to the link command line to improve linker performance
+Generating code
+/_/mupdf\source\fitz\regexp.c(133) : warning C4702: unreachable code
+/_/mupdf\source\fitz\regexp.c(126) : warning C4702: unreachable code
+/_/mupdf\source\fitz\regexp.c(605) : warning C4702: unreachable code
+Finished generating code
+b2bb143 same display pixel (400,400): before C=100.0 K=0.0; after preflight C=0.0 K=100.0
+H9 REPRODUCED: displayed cyan is reported as black after actual all-pages preflight.

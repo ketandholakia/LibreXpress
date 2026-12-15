@@ -1,0 +1,22 @@
+  [single] single: scans=80 failures=0
+scenario single: ['ok(rc=0)']
+  [shared-engine] shared-engine: threads=4 scans=320 failures=0
+scenario shared-engine: ['ok(rc=0)']
+  [cloned-raw] cloned-raw: threads=4 runs=320 failures=0 (shared-lock clone control)
+scenario cloned-raw: ['ok(rc=0)']
+  [same-engines] same-engines: threads=8 reps=25 scans=400 failures=0
+scenario same-engines: ['ok(rc=0)']
+  [wide-engines] wide-engines: threads=8 reps=25 scans=200 failures=0
+scenario wide-engines: ['ok(rc=0)']
+  [diff-engines] diff-engines: threads=8 scans=200 failures=0
+scenario diff-engines: ['ok(rc=0)']
+  [render-vs-scan] render-vs-scan: renders=200 scans=50 failures=0
+scenario render-vs-scan: ['ok(rc=0)']
+  [valid-vs-broken] valid-vs-broken: validRenders=200 brokenScans=25 failures=0
+scenario valid-vs-broken: ['ok(rc=0)']
+  [preflight-vs-scan] preflight-vs-scan: preflightScans=406 scanScans=25 failures=0
+scenario preflight-vs-scan: ['ok(rc=0)']
+  [text-engines] text-engines: threads=8 renders=400 failures=0
+scenario text-engines: ['ok(rc=0)']
+summary: 10 child runs, 0 crashed/abnormal terminations
+Exit code: 0
