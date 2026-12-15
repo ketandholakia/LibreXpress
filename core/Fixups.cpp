@@ -773,104 +773,132 @@ bool previewSkippedTextShows(const std::string& input, const PreflightProfile& p
 bool applyFixups(const std::string& input, const std::string& output,
                  const PreflightProfile& profile, const FixupSelection& selection,
                  FixupReport* report, std::string* error) {
+    return applyFixups(input, output, profile, selection, {}, nullptr, nullptr, report, nullptr, error);
+}
+
+bool applyFixups(const std::string& input, const std::string& output,
+                 const PreflightProfile& profile, const FixupSelection& selection,
+                 const CancellationToken& cancel,
+                 const std::shared_ptr<pexport::IFileOps>& ops,
+                 const pexport::FileStat* expectedSource,
+                 FixupReport* report,
+                 PdfPublishResult* publishResult,
+                 std::string* error) {
 #if !PDFFIX_HAVE_MUPDF
-    (void)input; (void)output; (void)profile; (void)selection; (void)report;
+    (void)input; (void)output; (void)profile; (void)selection; (void)cancel;
+    (void)ops; (void)expectedSource; (void)report;
+    if (publishResult) {
+        publishResult->status = PdfPublishStatus::Failed;
+        publishResult->committed = false;
+        publishResult->error = "Fix-ups require MuPDF.";
+    }
     if (error) *error = "Fix-ups require MuPDF.";
     return false;
 #else
     namespace fs = std::filesystem;
-    auto fail = [&](const std::string& message) {
-        if (error) *error = message;
+    if (publishResult) *publishResult = PdfPublishResult();
+    if (input.empty() || output.empty()) {
+        if (publishResult) {
+            publishResult->status = PdfPublishStatus::InvalidInput;
+            publishResult->error = "Input and output are required.";
+        }
+        if (error) *error = "Input and output are required.";
         return false;
-    };
-    if (input.empty() || output.empty()) return fail("Input and output are required.");
-    std::error_code ec;
-    if (fs::exists(fs::u8path(output), ec) ||
-        fs::weakly_canonical(fs::u8path(input), ec) == fs::weakly_canonical(fs::u8path(output), ec))
-        return fail("Save As requires a new, unused output filename.");
+    }
+
     FixupReport preview;
-    if (!previewFixups(input, profile, selection, &preview, error)) return false;
-    // Each selected fix gets its own input/output and verification. In particular,
-    // expected hairline appearance changes cannot mask an overprint/spot difference.
-    std::string previous = input;
-    std::vector<fs::path> temporaries;
-    // On Windows the verification engines may still have a temporary PDF open when an
-    // early return first attempts cleanup. Retry after those engines have destructed.
-    struct RemoveTemporaryFiles {
-        const std::vector<fs::path>& paths;
-        ~RemoveTemporaryFiles() {
-            for (const auto& path : paths) {
-                std::error_code ignored;
-                fs::remove(path, ignored);
+    auto generateFn = [&](const std::string& stagedPath, std::string* genError) -> bool {
+        auto fail = [&](const std::string& message) {
+            if (genError) *genError = message;
+            return false;
+        };
+        if (!previewFixups(input, profile, selection, &preview, genError)) return false;
+
+        // Each selected fix gets its own input/output and verification. In particular,
+        // expected hairline appearance changes cannot mask an overprint/spot difference.
+        std::string previous = input;
+        std::vector<fs::path> temporaries;
+        // On Windows the verification engines may still have a temporary PDF open when an
+        // early return first attempts cleanup. Retry after those engines have destructed.
+        struct RemoveTemporaryFiles {
+            const std::vector<fs::path>& paths;
+            ~RemoveTemporaryFiles() {
+                for (const auto& path : paths) {
+                    std::error_code ignored;
+                    fs::remove(path, ignored);
+                }
             }
-        }
-    } removeTemporaryFiles{temporaries};
-    const std::string token = ".pdffix-" +
-        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
-    auto cleanup = [&]() {
-        for (const auto& path : temporaries) fs::remove(path, ec);
-    };
-    const auto selected = [&](const std::string& name) {
-        FixupSelection one;
-        if (name == "hairline") one.hairlines = true;
-        else if (name == "black-text-overprint") one.blackText = true;
-        else if (name == "dieline-overprint") one.dielines = true;
-        else if (name == "spot-mapping") {
-            one.spotMapping = true;
-            one.spotNames = selection.spotNames;
-        }
-        return one;
-    };
-    for (size_t index = 0; index < preview.fixes.size(); ++index) {
-        FixupCount& entry = preview.fixes[index];
-        if (entry.willChange == 0) {
-            entry.changed = 0;
-            entry.verified = true;
-            entry.verification = entry.skipped
-                ? "No supported objects to change; unsupported content was left unchanged."
-                : "No matching objects; the document was left unchanged.";
-            continue;
-        }
-        if (entry.name == "bleed") {
-            const fs::path temporary =
-                fs::u8path(output + token + "-" + std::to_string(index) + ".tmp");
-            temporaries.push_back(temporary);
-            BleedPlan plan;
-            std::string bleedProblem;
-            if (!planBleed(previous, profile, selection.bleedMode, &plan, &bleedProblem)) {
+        } removeTemporaryFiles{temporaries};
+        std::error_code ec;
+        auto cleanup = [&]() {
+            for (const auto& path : temporaries) fs::remove(path, ec);
+        };
+        const auto selected = [&](const std::string& name) {
+            FixupSelection one;
+            if (name == "hairline") one.hairlines = true;
+            else if (name == "black-text-overprint") one.blackText = true;
+            else if (name == "dieline-overprint") one.dielines = true;
+            else if (name == "spot-mapping") {
+                one.spotMapping = true;
+                one.spotNames = selection.spotNames;
+            }
+            return one;
+        };
+        for (size_t index = 0; index < preview.fixes.size(); ++index) {
+            if (cancel.isCancellationRequested()) {
                 cleanup();
-                return fail(bleedProblem.empty() ? "Cannot plan the bleed fix-up." : bleedProblem);
+                return fail("Fix-ups cancelled.");
             }
-            if (plan.fixCount() == 0) {
+            FixupCount& entry = preview.fixes[index];
+            if (entry.willChange == 0) {
                 entry.changed = 0;
                 entry.verified = true;
-                entry.verification = "No page needs bleed on the current content.";
+                entry.verification = entry.skipped
+                    ? "No supported objects to change; unsupported content was left unchanged."
+                    : "No matching objects; the document was left unchanged.";
                 continue;
             }
-            if (!writeBleed(previous, temporary.u8string(), plan, &bleedProblem)) {
-                cleanup();
-                return fail(bleedProblem.empty() ? "The bleed rewrite failed." : bleedProblem);
+            if (entry.name == "bleed") {
+                const fs::path temporary =
+                    fs::u8path(stagedPath + ".step-" + std::to_string(index) + ".tmp");
+                temporaries.push_back(temporary);
+                BleedPlan plan;
+                std::string bleedProblem;
+                if (!planBleed(previous, profile, selection.bleedMode, &plan, &bleedProblem)) {
+                    cleanup();
+                    return fail(bleedProblem.empty() ? "Cannot plan the bleed fix-up." : bleedProblem);
+                }
+                if (plan.fixCount() == 0) {
+                    temporaries.pop_back();
+                    entry.changed = 0;
+                    entry.verified = true;
+                    entry.verification = "No page needs bleed on the current content.";
+                    continue;
+                }
+                if (!writeBleed(previous, temporary.u8string(), plan, &bleedProblem)) {
+                    cleanup();
+                    return fail(bleedProblem.empty() ? "The bleed rewrite failed." : bleedProblem);
+                }
+                if (!verifyBleedOutput(previous, temporary.u8string(), profile, plan,
+                                       &bleedProblem)) {
+                    cleanup();
+                    return fail(bleedProblem.empty() ? "The bleed verification failed." : bleedProblem);
+                }
+                entry.changed = plan.fixCount();
+                entry.verified = true;
+                entry.verification = bleedVerificationNote(selection.bleedMode);
+                previous = temporary.u8string();
+                continue;
             }
-            if (!verifyBleedOutput(previous, temporary.u8string(), profile, plan,
-                                   &bleedProblem)) {
+            const FixupSelection one = selected(entry.name);
+            const fs::path temporary = fs::u8path(stagedPath + ".step-" + std::to_string(index) + ".tmp");
+            temporaries.push_back(temporary);
+            Raw raw = {&profile, &one, 0, 0, 0, 0, 0};
+            char message[512] = {};
+            if (!rewrite(previous.c_str(), temporary.u8string().c_str(), &raw, message, sizeof(message))) {
                 cleanup();
-                return fail(bleedProblem.empty() ? "The bleed verification failed." : bleedProblem);
+                return fail(message[0] ? message : "The fix-up filter failed.");
             }
-            entry.changed = plan.fixCount();
-            entry.verified = true;
-            entry.verification = bleedVerificationNote(selection.bleedMode);
-            previous = temporary.u8string();
-            continue;
-        }
-        const FixupSelection one = selected(entry.name);
-        const fs::path temporary = fs::u8path(output + token + "-" + std::to_string(index) + ".tmp");
-        temporaries.push_back(temporary);
-        Raw raw = {&profile, &one, 0, 0, 0, 0, 0};
-        char message[512] = {};
-        if (!rewrite(previous.c_str(), temporary.u8string().c_str(), &raw, message, sizeof(message))) {
-            cleanup();
-            return fail(message[0] ? message : "The fix-up filter failed.");
-        }
         PdfSeparationEngine before, after;
         std::string problem;
         if (!before.loadDocument(previous, &problem) ||
@@ -1029,30 +1057,37 @@ bool applyFixups(const std::string& input, const std::string& output,
                 : "Re-scanned every page and checked the target plate plus overprint footprint.";
         previous = temporary.u8string();
     }
-    if (temporaries.empty()) {
-        fs::copy_file(fs::u8path(input), fs::u8path(output), fs::copy_options::none, ec);
-        if (ec) return fail("Could not write the verified output.");
+        if (temporaries.empty()) {
+            fs::copy_file(fs::u8path(input), fs::u8path(stagedPath), fs::copy_options::overwrite_existing, ec);
+            if (ec) return fail("Could not stage the output PDF.");
+            return true;
+        }
+        fs::rename(temporaries.back(), fs::u8path(stagedPath), ec);
+        if (ec) {
+            cleanup();
+            return fail("Could not stage the verified PDF.");
+        }
+        temporaries.pop_back();
+        cleanup();
+        return true;
+    };
+
+    auto verifyFn = [&](const std::string& stagedPath, std::string* verifyError) -> bool {
         PdfSeparationEngine check;
         std::string problem;
-        if (!check.loadDocument(output, &problem) || check.pageCount() != preview.pages) {
-            fs::remove(fs::u8path(output), ec);
-            return fail(problem.empty() ? "The copied output could not be re-opened." : problem);
+        if (!check.loadDocument(stagedPath, &problem) || check.pageCount() != preview.pages) {
+            if (verifyError) {
+                *verifyError = problem.empty() ? "The staged output could not be re-opened." : problem;
+            }
+            return false;
         }
-        *report = std::move(preview);
-        if (error) error->clear();
         return true;
-    }
-    if (fs::exists(fs::u8path(output), ec)) {
-        cleanup(); return fail("Output file already exists.");
-    }
-    fs::rename(temporaries.back(), fs::u8path(output), ec);
-    if (ec) {
-        cleanup(); return fail("Could not publish the verified PDF.");
-    }
-    cleanup();
-    *report = std::move(preview);
-    if (error) error->clear();
-    return true;
+    };
+
+    const bool ok = publishVerifiedPdf(input, output, "fixups", expectedSource, cancel, ops,
+                                       generateFn, verifyFn, publishResult, error);
+    if (ok && report) *report = std::move(preview);
+    return ok;
 #endif
 }
 }
