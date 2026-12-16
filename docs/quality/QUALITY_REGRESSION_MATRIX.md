@@ -25,6 +25,7 @@ golden-reference hashes match the unchanged SHA-256 in the completion report.
 | QR-2 PDF publication & source protection (H5, Fixups, Bleed, PageBoxes) | `quality_qr2_core_test`, `oe3_replacement_test`, `oe3a_restricted_test`, `core_test`, `mutation_verification_gate.log` | All 20 core fault-injection/collision/cancel/cleanup scenarios pass; 47/47 local and fresh CTest |
 | QR-3 overprint, clipping, Form inheritance, spot conflicts (H1–H3, M5, M6, M8) | `quality_qr3_core_test`, `core_test`, `mutation_h1_opm.log`, `mutation_h2_clip.log`, `mutation_m8_conflict.log`, `qr3a/mutation_1..6*.log` | Independent expected-PDF plate checks & all 9 mutation tests pass; 48/48 local and fresh CTest |
 | QR-3B image placement navigation race | `phase7_7_integration_test` (Section 3h + 10x `repeated_10_runs.log`), `repro_unpatched_regression.log` | Unpatched defect fails deterministically; patched 10/10 repeated + 48/48 local & fresh CTest |
+| QR-4 View/Print rendering usage (H6) | `quality_qr4_core_test`, `quality_qr4_ui_test`, `qr4/mutation_1..3*.log`, `qr4/local_phase7_7_10x.log` | Annotations, OCGs, Print preflight, Print TIFF export, cache isolation, and UI `View \| Print` pass; 50/50 local & fresh CTest |
 
 Final commands, counts, hashes and paths belong in `QR1_COMPLETION_REPORT.md`
 only after their recorded verification completes.
