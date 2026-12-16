@@ -178,14 +178,16 @@ int main(int argc, char** argv) {
     perfTimer.start();
     win.openPath(imagesPdf);
     CHECK(waitFor([&] {
-        return view->hasImage() && panel->state() == ImagesPanel::PanelState::Completed;
+        return view->hasImage() && !win.engineBusyForTest() &&
+               panel->state() == ImagesPanel::PanelState::Completed;
     }, 30000));
     const qint64 openAndScanMs = perfTimer.elapsed();
 
     // Switch to All pages scope so we can test cross-page & document-wide resource reuse.
     panel->setScopeWholeDocument(true);
     CHECK(waitFor([&] {
-        return !ctrl->isRunning() && panel->state() == ImagesPanel::PanelState::Completed;
+        return !ctrl->isRunning() && !win.engineBusyForTest() &&
+               panel->state() == ImagesPanel::PanelState::Completed;
     }, 30000));
 
     ImagesInventoryModel* model = panel->model();
@@ -277,7 +279,10 @@ int main(int argc, char** argv) {
     if (nonSelRow >= 0) {
         const auto* obsNonSel = model->observationAt(nonSelRow);
         emit panel->placementActivated(obsNonSel->pageIndex, obsNonSel->paintOrdinal);
-        settle(40);
+        CHECK(waitFor([&] {
+            return !win.engineBusyForTest() && win.currentPageIndexForTest() == obsNonSel->pageIndex;
+        }, 15000));
+        settle(20);
         CHECK(win.selectedCountForTest() == 0);
         CHECK(view->imageHighlights().isEmpty());
         CHECK(panel->detailsView()->toPlainText().contains(QStringLiteral("Not selectable")) ||
@@ -309,6 +314,40 @@ int main(int argc, char** argv) {
             CHECK(waitFor([&] { return win.activeImageLocatorForTest().isValid(); }, 15000));
         }
     }
+
+    panel->setViewMode(ImagesInventoryModel::ViewMode::Placements);
+
+    // 3h. QR-3B regression: an in-flight page render finishing with empty canvas selection
+    //     must NOT wipe an active Resources-mode selection or disable Next/Prev navigation.
+    if (nonSelRow >= 0 && reusedResourceRow >= 0) {
+        const auto* obsNonSel = model->observationAt(nonSelRow);
+        const auto* obsCross = crossPageRow >= 0 ? model->observationAt(crossPageRow) : nullptr;
+        const auto* otherObs = (obsCross && obsNonSel && obsCross->pageIndex != obsNonSel->pageIndex)
+                                   ? obsCross
+                                   : obs0;
+        if (obsNonSel && otherObs && obsNonSel->pageIndex != otherObs->pageIndex) {
+            if (win.currentPageIndexForTest() == obsNonSel->pageIndex) {
+                emit panel->placementActivated(otherObs->pageIndex, otherObs->paintOrdinal);
+                CHECK(waitFor([&] {
+                    return !win.engineBusyForTest() && win.currentPageIndexForTest() == otherObs->pageIndex;
+                }, 15000));
+            }
+            panel->setViewMode(ImagesInventoryModel::ViewMode::Placements);
+            emit panel->placementActivated(obsNonSel->pageIndex, obsNonSel->paintOrdinal);
+            // Immediately switch to Resources and select the reused resource BEFORE render finishes.
+            panel->setViewMode(ImagesInventoryModel::ViewMode::Resources);
+            const QModelIndex rIdx = proxy->mapFromSource(model->index(reusedResourceRow, 0));
+            CHECK(rIdx.isValid());
+            panel->tableView()->selectionModel()->setCurrentIndex(
+                rIdx, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+            CHECK(waitFor([&] { return !win.engineBusyForTest(); }, 15000));
+            settle(20);
+            CHECK(panel->tableView()->selectionModel()->hasSelection());
+            CHECK(panel->nextPlacementButton()->isEnabled());
+            panel->nextPlacementButton()->click();
+            CHECK(waitFor([&] { return win.activeImageLocatorForTest().isValid(); }, 15000));
+        }
+    }
     panel->setViewMode(ImagesInventoryModel::ViewMode::Placements);
 
     // -------------------------------------------------------------------------
@@ -316,14 +355,14 @@ int main(int argc, char** argv) {
     // -------------------------------------------------------------------------
     win.openPath(shearPdf);
     CHECK(waitFor([&] {
-        return view->hasImage() && panel->state() == ImagesPanel::PanelState::Completed;
+        return view->hasImage() && !win.engineBusyForTest() &&
+               panel->state() == ImagesPanel::PanelState::Completed;
     }, 30000));
     if (model->observedPlacements() > 0) {
         const auto* shearObs = model->observationAt(0);
         if (shearObs && shearObs->disposition == pdffix::ObservationDisposition::Selectable) {
             emit panel->placementActivated(shearObs->pageIndex, shearObs->paintOrdinal);
-            settle(30);
-            CHECK(view->imageHighlights().size() == 1);
+            CHECK(waitFor([&] { return view->imageHighlights().size() == 1; }, 15000));
             CHECK(!view->imageHighlights().front().approximate);
             CHECK(view->imageHighlights().front().polygon.size() == 4);
         }
@@ -334,7 +373,8 @@ int main(int argc, char** argv) {
     // -------------------------------------------------------------------------
     win.openPath(imagesPdf);
     CHECK(waitFor([&] {
-        return view->hasImage() && panel->state() == ImagesPanel::PanelState::Completed;
+        return view->hasImage() && !win.engineBusyForTest() &&
+               panel->state() == ImagesPanel::PanelState::Completed;
     }, 30000));
     CHECK(panel->summaryLabel()->text().contains(QStringLiteral("original document")));
 

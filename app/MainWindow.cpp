@@ -1494,7 +1494,13 @@ void MainWindow::onRenderFinished() {
     objectsPanel_->setHasDocument(true);
     rebuildColorTable();
     runPreflightChecks();
+    const bool preserveResourceSelection =
+        !syncingImagePanel_ && imagesPanel_ &&
+        imagesPanel_->viewMode() == librexpress::ui::ImagesInventoryModel::ViewMode::Resources &&
+        selected_.empty() && !pendingImageLocator_.isValid();
+    if (preserveResourceSelection) syncingImagePanel_ = true;
     updateSelectionUi();
+    if (preserveResourceSelection) syncingImagePanel_ = false;
     view_->setHoverRect(QRectF());
     objectsPanel_->setHoverText(QString());
     if (!result.objectsOk) {
