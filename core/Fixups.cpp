@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <cstring>
 #include <map>
 #include <set>
@@ -63,8 +64,9 @@ bool unsupportedStreams(const std::string& path, bool* tiling, bool* type3,
     if (!ok && error) *error = message[0] ? message : "Could not inspect document streams.";
     return ok;
 }
-bool previewSkippedTextShows(const std::string& input, const PreflightProfile& profile,
-                             const FixupSelection& selection, int* skipped, std::string* error);
+bool previewSkippedOperators(const std::string& input, const PreflightProfile& profile,
+                             const FixupSelection& selection, int* skippedText, int* skippedForms,
+                             std::string* error);
 
 std::string serializePdfObj(fz_context* ctx, pdf_obj* obj) {
     if (!obj) return "<null>";
@@ -78,15 +80,21 @@ std::string serializePdfObj(fz_context* ctx, pdf_obj* obj) {
 }
 
 std::string spotDefinitionFingerprint(fz_context* ctx, pdf_obj* cs) {
-    if (!cs || !pdf_is_array(ctx, cs) || pdf_array_len(ctx, cs) < 4) return {};
+    if (!cs || !pdf_is_array(ctx, cs) || pdf_array_len(ctx, cs) != 4) return {};
     pdf_obj* alt = pdf_array_get(ctx, cs, 2);
     pdf_obj* fn = pdf_array_get(ctx, cs, 3);
+    if (!alt || pdf_is_null(ctx, alt) || !fn || pdf_is_null(ctx, fn)) return {};
     std::string fp = serializePdfObj(ctx, alt) + "|" + serializePdfObj(ctx, fn);
     if (fn && pdf_is_stream(ctx, fn)) {
         fz_buffer* buf = pdf_load_stream(ctx, fn);
         if (buf) {
             unsigned char* data = nullptr;
             const size_t len = fz_buffer_storage(ctx, buf, &data);
+            constexpr size_t kMaxTintStreamBytes = 1u << 20;
+            if (len > kMaxTintStreamBytes) {
+                fz_drop_buffer(ctx, buf);
+                fz_throw(ctx, FZ_ERROR_LIMIT, "Spot tint-transform stream exceeds 1 MiB safety limit.");
+            }
             fp += "|stream:" + std::to_string(len) + ":";
             if (data && len > 0) {
                 fp.append(reinterpret_cast<const char*>(data), len);
@@ -108,7 +116,7 @@ bool checkSpotMappingConflicts(const std::string& path,
     }
     pdf_document* doc = nullptr;
     pdf_obj* obj = nullptr;
-    bool ok = false;
+    bool ok = true;
     char message[512] = {};
     std::map<std::string, std::string> fingerprints;
     std::set<std::string> watched;
@@ -118,33 +126,71 @@ bool checkSpotMappingConflicts(const std::string& path,
     }
     fz_var(doc);
     fz_var(obj);
+    auto failMsg = [&](const std::string& m) {
+        if (ok) {
+            ok = false;
+            std::snprintf(message, sizeof(message), "%s", m.c_str());
+        }
+    };
     fz_try(ctx) {
         doc = pdf_open_document(ctx, path.c_str());
+    }
+    fz_catch(ctx) {
+        failMsg(fz_caught_message(ctx));
+    }
+    if (ok && doc) {
         const int count = pdf_count_objects(ctx, doc);
         auto inspectCs = [&](pdf_obj* cs) {
-            if (!cs || !pdf_is_array(ctx, cs) || pdf_array_len(ctx, cs) < 4) return;
-            if (!pdf_name_eq(ctx, pdf_array_get(ctx, cs, 0), PDF_NAME(Separation))) return;
+            if (!ok || !cs || !pdf_is_array(ctx, cs) || pdf_array_len(ctx, cs) < 2) return;
+            pdf_obj* kind = pdf_array_get(ctx, cs, 0);
+            if (pdf_name_eq(ctx, kind, PDF_NAME(DeviceN))) {
+                pdf_obj* names = pdf_array_get(ctx, cs, 1);
+                if (pdf_is_array(ctx, names)) {
+                    const int nlen = pdf_array_len(ctx, names);
+                    for (int k = 0; k < nlen; ++k) {
+                        const char* name = pdf_array_get_name(ctx, names, k);
+                        if (name && watched.count(name)) {
+                            failMsg(std::string("Spot '") + name +
+                                    "' is used in a DeviceN colour space and cannot be mapped safely.");
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
+            if (!pdf_name_eq(ctx, kind, PDF_NAME(Separation))) return;
             const char* name = pdf_array_get_name(ctx, cs, 1);
             if (!name || !watched.count(name)) return;
             const std::string fp = spotDefinitionFingerprint(ctx, cs);
+            if (fp.empty()) {
+                failMsg(std::string("Malformed Separation colour-space definition for '") + name +
+                        "'; cannot map safely.");
+                return;
+            }
             auto it = fingerprints.find(name);
             if (it == fingerprints.end()) {
                 fingerprints.emplace(name, fp);
             } else if (it->second != fp) {
-                fz_throw(ctx, FZ_ERROR_ARGUMENT,
-                         "Conflicting spot-colour definitions for '%s' (different alternate colour space or tint transform); cannot map safely.",
-                         name);
+                failMsg(std::string("Conflicting spot-colour definitions for '") + name +
+                        "' (different alternate colour space or tint transform); cannot map safely.");
             }
         };
-        for (int n = 1; n < count; ++n) {
-            obj = pdf_load_object(ctx, doc, n);
+        for (int n = 1; n < count && ok; ++n) {
+            fz_try(ctx) {
+                obj = pdf_load_object(ctx, doc, n);
+            }
+            fz_catch(ctx) {
+                obj = nullptr;
+                failMsg(fz_caught_message(ctx));
+            }
+            if (!ok) break;
             if (pdf_is_array(ctx, obj)) {
                 inspectCs(obj);
             } else if (pdf_is_dict(ctx, obj)) {
                 auto inspectCsDict = [&](pdf_obj* csDict) {
-                    if (!pdf_is_dict(ctx, csDict)) return;
+                    if (!ok || !pdf_is_dict(ctx, csDict)) return;
                     const int dlen = pdf_dict_len(ctx, csDict);
-                    for (int k = 0; k < dlen; ++k) {
+                    for (int k = 0; k < dlen && ok; ++k) {
                         inspectCs(pdf_dict_get_val(ctx, csDict, k));
                     }
                 };
@@ -157,25 +203,21 @@ bool checkSpotMappingConflicts(const std::string& path,
             pdf_drop_obj(ctx, obj);
             obj = nullptr;
         }
-        for (const auto& [src, dst] : spotNames) {
-            auto itSrc = fingerprints.find(src);
-            auto itDst = fingerprints.find(dst);
-            if (itSrc != fingerprints.end() && itDst != fingerprints.end() &&
-                itSrc->second != itDst->second) {
-                fz_throw(ctx, FZ_ERROR_ARGUMENT,
-                         "Conflicting spot-colour definitions between '%s' and '%s'; cannot map safely.",
-                         src.c_str(), dst.c_str());
+        if (ok) {
+            for (const auto& [src, dst] : spotNames) {
+                auto itSrc = fingerprints.find(src);
+                auto itDst = fingerprints.find(dst);
+                if (itSrc != fingerprints.end() && itDst != fingerprints.end() &&
+                    itSrc->second != itDst->second) {
+                    failMsg("Conflicting spot-colour definitions between '" + src + "' and '" + dst +
+                            "'; cannot map safely.");
+                    break;
+                }
             }
         }
-        ok = true;
     }
-    fz_always(ctx) {
-        pdf_drop_obj(ctx, obj);
-        if (doc) fz_drop_document(ctx, &doc->super);
-    }
-    fz_catch(ctx) {
-        std::snprintf(message, sizeof(message), "%s", fz_caught_message(ctx));
-    }
+    if (obj) pdf_drop_obj(ctx, obj);
+    if (doc) fz_drop_document(ctx, &doc->super);
     fz_drop_context(ctx);
     if (!ok && error) *error = message[0] ? message : "Spot-colour definition conflict.";
     return ok;
@@ -475,11 +517,17 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
         one.blackText = std::strcmp(name, "black-text-overprint") == 0;
         one.dielines = !one.blackText;
         int skipped = 0;
-        if (!previewSkippedTextShows(input, profile, one, &skipped, error)) return false;
+        int skippedForms = 0;
+        if (!previewSkippedOperators(input, profile, one, &skipped, &skippedForms, error)) return false;
         if (skipped > count->skipped) {
             count->skipped = skipped;
             count->reasons.push_back(std::to_string(skipped) +
                 " unsupported text show(s): Type 3 font or a render mode that paints no fill.");
+        }
+        if (skippedForms > 0) {
+            count->skipped += skippedForms;
+            count->reasons.push_back(std::to_string(skippedForms) +
+                " shared or unsupported Form XObject(s) left unchanged.");
         }
     }
 #endif
@@ -546,6 +594,7 @@ struct Filter {
     size_t pathCount;
     size_t pathCap;
     PendingClipKind pendingClip;
+    bool pathDirty;
 };
 
 bool is100K(float c, float m, float y, float k) {
@@ -607,6 +656,7 @@ void flushPathOps(fz_context* ctx, Filter* p) {
     if (p->pendingClip == kClipNonZero) chain->op_W(ctx, chain);
     else if (p->pendingClip == kClipEvenOdd) chain->op_Wstar(ctx, chain);
     p->pendingClip = kClipNone;
+    p->pathDirty = false;
 }
 
 void pushResources(fz_context* ctx, pdf_processor* base, pdf_obj* res) {
@@ -663,6 +713,7 @@ void resetProcessor(fz_context* ctx, pdf_processor* base) {
     p->inType3Glyph = false;
     p->pathCount = 0;
     p->pendingClip = kClipNone;
+    p->pathDirty = false;
     if (base->chain->reset_processor) base->chain->reset_processor(ctx, base->chain);
 }
 void dropFilter(fz_context* ctx, pdf_processor* base) {
@@ -697,6 +748,7 @@ void width(fz_context* ctx, pdf_processor* base, float value) {
 }
 void cm(fz_context* ctx, pdf_processor* base, float a, float b, float c, float d, float e, float f) {
     auto* p = reinterpret_cast<Filter*>(base);
+    if (p->pathCount > 0) { flushPathOps(ctx, p); p->pathDirty = true; }
     const fz_matrix m = {a, b, c, d, e, f};
     p->state.ctm = fz_concat(m, p->state.ctm);
     base->chain->op_cm(ctx, base->chain, a, b, c, d, e, f);
@@ -921,7 +973,7 @@ void pathN(fz_context* ctx, pdf_processor* base) {
 void paint(fz_context* ctx, pdf_processor* base, void (*next)(fz_context*, pdf_processor*),
            bool hasFill, bool hasStroke) {
     auto* p = reinterpret_cast<Filter*>(base);
-    if (!p->state.stateKnown) {
+    if (!p->state.stateKnown || p->pathDirty) {
         flushPathOps(ctx, p);
         next(ctx, base->chain);
         return;
@@ -1081,6 +1133,7 @@ struct FormScanCtx {
     int pageIndex = 0;
     std::map<int, FormInfo>* forms = nullptr;
     std::vector<int>* activeStack = nullptr;
+    bool* scanIncomplete = nullptr;
 };
 
 struct FormScanProc {
@@ -1184,6 +1237,7 @@ void fs_Do_form(fz_context* ctx, pdf_processor* base, const char*, pdf_obj* form
         auto& entry = (*p->scanCtx->forms)[num];
         entry.num = num;
         entry.unsupported = true;
+        if (p->scanCtx->scanIncomplete) *p->scanCtx->scanIncomplete = true;
         return;
     }
     auto& entry = (*p->scanCtx->forms)[num];
@@ -1230,13 +1284,15 @@ void fs_Do_form(fz_context* ctx, pdf_processor* base, const char*, pdf_obj* form
     }
     fz_catch(ctx) {
         entry.unsupported = true;
+        if (p->scanCtx->scanIncomplete) *p->scanCtx->scanIncomplete = true;
     }
 }
 
 void scanPageForms(fz_context* ctx, pdf_document* doc, pdf_page* page, int pageIndex,
-                   const PreflightProfile* profile, std::map<int, FormInfo>* forms) {
+                   const PreflightProfile* profile, std::map<int, FormInfo>* forms,
+                   bool* scanIncomplete) {
     std::vector<int> activeStack;
-    FormScanCtx scanCtx{doc, profile, pageIndex, forms, &activeStack};
+    FormScanCtx scanCtx{doc, profile, pageIndex, forms, &activeStack, scanIncomplete};
     pdf_processor* proc = nullptr;
     fz_var(proc);
     fz_try(ctx) {
@@ -1264,7 +1320,48 @@ void scanPageForms(fz_context* ctx, pdf_document* doc, pdf_page* page, int pageI
         pdf_drop_processor(ctx, proc);
     }
     fz_catch(ctx) {
-        // Ignore; callers treat scan errors conservatively.
+        if (scanIncomplete) *scanIncomplete = true;
+    }
+}
+
+// Any Form XObject referenced from an annotation appearance, Pattern, or ExtGState SMask
+// cannot be safely rewritten in place based solely on page-content Do invocations.
+void markNonPageFormRefs(fz_context* ctx, pdf_document* doc, std::map<int, FormInfo>* forms) {
+    const int objCount = pdf_count_objects(ctx, doc);
+    auto markRef = [&](pdf_obj* obj) {
+        const int num = pdf_to_num(ctx, obj);
+        if (num > 0) {
+            auto it = forms->find(num);
+            if (it != forms->end()) it->second.unsupported = true;
+        }
+    };
+    std::function<void(pdf_obj*, int)> walk = [&](pdf_obj* node, int depth) {
+        if (!node || depth > 16) return;
+        markRef(node);
+        if (pdf_is_array(ctx, node)) {
+            const int n = pdf_array_len(ctx, node);
+            for (int i = 0; i < n; ++i) walk(pdf_array_get(ctx, node, i), depth + 1);
+        } else if (pdf_is_dict(ctx, node)) {
+            const int n = pdf_dict_len(ctx, node);
+            for (int i = 0; i < n; ++i) walk(pdf_dict_get_val(ctx, node, i), depth + 1);
+        }
+    };
+    for (int n = 1; n < objCount; ++n) {
+        pdf_obj* obj = pdf_load_object(ctx, doc, n);
+        if (!obj) continue;
+        fz_try(ctx) {
+            if (pdf_is_dict(ctx, obj)) {
+                if (pdf_dict_get(ctx, obj, PDF_NAME(AP))) walk(pdf_dict_get(ctx, obj, PDF_NAME(AP)), 0);
+                if (pdf_dict_get(ctx, obj, PDF_NAME(SMask))) walk(pdf_dict_get(ctx, obj, PDF_NAME(SMask)), 0);
+                if (pdf_dict_get_int(ctx, obj, PDF_NAME(PatternType)) == 1) {
+                    walk(pdf_dict_get(ctx, obj, PDF_NAME(Resources)), 0);
+                }
+            }
+        }
+        fz_always(ctx) {
+            pdf_drop_obj(ctx, obj);
+        }
+        fz_catch(ctx) {}
     }
 }
 
@@ -1330,6 +1427,7 @@ bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_
     pdf_page* page = nullptr;
     bool ok = false;
     std::map<int, FormInfo> forms;
+    bool scanIncomplete = false;
     fz_var(doc); fz_var(page);
     fz_try(ctx) {
         doc = pdf_open_document(ctx, input);
@@ -1338,8 +1436,12 @@ bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_
         const int pages = pdf_count_pages(ctx, doc);
         for (int i = 0; i < pages; ++i) {
             page = pdf_load_page(ctx, doc, i);
-            scanPageForms(ctx, doc, page, i, raw->profile, &forms);
+            scanPageForms(ctx, doc, page, i, raw->profile, &forms, &scanIncomplete);
             fz_drop_page(ctx, &page->super); page = nullptr;
+        }
+        markNonPageFormRefs(ctx, doc, &forms);
+        if (scanIncomplete) {
+            for (auto& kv : forms) kv.second.unsupported = true;
         }
 
         pdf_color_filter_options color = {};
@@ -1402,15 +1504,17 @@ bool rewrite(const char* input, const char* output, Raw* raw, char* error, size_
     fz_drop_context(ctx);
     return ok;
 }
-bool previewSkippedTextShows(const std::string& input, const PreflightProfile& profile,
-                             const FixupSelection& selection, int* skipped, std::string* error) {
+bool previewSkippedOperators(const std::string& input, const PreflightProfile& profile,
+                             const FixupSelection& selection, int* skippedText, int* skippedForms,
+                             std::string* error) {
     Raw raw = {&profile, &selection, 0, 0, 0, 0, 0, 0, nullptr};
     char message[512] = {};
     if (!rewrite(input.c_str(), nullptr, &raw, message, sizeof(message), true)) {
         if (error) *error = message[0] ? message : "Could not inspect text operators.";
         return false;
     }
-    *skipped = raw.skippedText;
+    if (skippedText) *skippedText = raw.skippedText;
+    if (skippedForms) *skippedForms = raw.skippedForms;
     return true;
 }
 }

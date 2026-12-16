@@ -533,7 +533,7 @@ int h_measurePage(fz_context* ctx, fz_document* doc, int pageIndex, fz_colorspac
     fz_try(ctx) {
         page = fz_load_page(ctx, doc, pageIndex);
         seps = fz_page_separations(ctx, page);  // NULL when the page declares none; throws on more than FZ_MAX_SEPARATIONS
-        if (!seps && fz_page_uses_overprint(ctx, page)) seps = fz_new_separations(ctx, 0);
+        if (!seps) seps = fz_new_separations(ctx, 0);
         const int n = seps ? fz_count_separations(ctx, seps) : 0;
         for (int i = 0; i < n; ++i) {
             fz_set_separation_behavior(ctx, seps, i, FZ_SEPARATION_SPOT);
@@ -787,7 +787,7 @@ fz_box_type boxType(PageBoxKind k) {
     return FZ_CROP_BOX;
 }
 
-int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double dpi, PageState* st, Err* e) {
+int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double dpi, int enableOverprintSim, PageState* st, Err* e) {
     fz_page* page = nullptr;
     fz_display_list* list = nullptr;
     fz_separations* seps = nullptr;
@@ -800,7 +800,7 @@ int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double
         if (!(b.x1 > b.x0) || !(b.y1 > b.y0)) fz_throw(ctx, FZ_ERROR_ARGUMENT, "the selected page box is empty");
         seps = fz_page_separations(ctx, page);
         st->usesOverprint = fz_page_uses_overprint(ctx, page);
-        if (!seps && st->usesOverprint) seps = fz_new_separations(ctx, 0);  // enables overprint simulation (8.0 finding)
+        if (!seps && (st->usesOverprint || enableOverprintSim)) seps = fz_new_separations(ctx, 0);
         {
             // Ink identity comes from the separation metadata. A name that cannot be copied whole would silently change
             // which ink a plate belongs to, so the page is refused instead.
@@ -1288,7 +1288,9 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
         h_dropPage(d.ctx, &d.page);
         Err err;
         d.diag.allowOutputIntentCmsError = (d.color.outputIntentCount > 0 && d.color.profileSource == RasterColorInfo::ProfileSource::None);
-        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, &d.page, &err);
+        const int enableOverprintSim =
+            (rq.colorMode == TiffColorMode::CompositeCmyk || rq.colorMode == TiffColorMode::Plates) ? 1 : 0;
+        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, enableOverprintSim, &d.page, &err);
         d.diag.allowOutputIntentCmsError = false;
         if (!loaded)
             return BackendStatus::failed("render.page", "Page " + std::to_string(rq.pageIndex + 1) + " could not be prepared: " + err.msg);

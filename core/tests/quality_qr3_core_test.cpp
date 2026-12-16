@@ -4,6 +4,7 @@
 #include "Preflight.h"
 #include "PreflightProfile.h"
 #include "SpotPlateCompare.h"
+#include "export/ExportRasterizer.h"
 #include "export_tiff_test_support.h"
 #include "replacement_publication_test_support.h"
 
@@ -270,6 +271,10 @@ int main() {
             std::fprintf(stderr, "ACT obj kind=%d op=%d opmKnown=%d opm=%d\n",
                          static_cast<int>(o.kind), o.overprint ? 1 : 0, o.opmKnown ? 1 : 0, o.opm);
         }
+        CHECK(oAct.objects.size() == oExp.objects.size());
+        for (size_t i = 0; i < oExp.objects.size(); ++i) {
+            CHECK(oAct.objects[i].overprint == oExp.objects[i].overprint);
+        }
         CHECK(platesExactMatch(sExp, sAct));
         // Explicitly assert pixel (150, 50) outside the clip is 0% Black, while (50, 50) inside is 100% Black!
         CHECK(samplePlaneAt(sAct, "Black", 50, 150) == 255);
@@ -384,6 +389,10 @@ int main() {
             std::fprintf(stderr, "ACT obj kind=%d op=%d opmKnown=%d opm=%d\n",
                          static_cast<int>(o.kind), o.overprint ? 1 : 0, o.opmKnown ? 1 : 0, o.opm);
         }
+        CHECK(oAct.objects.size() == oExp.objects.size());
+        for (size_t i = 0; i < oExp.objects.size(); ++i) {
+            CHECK(oAct.objects[i].overprint == oExp.objects[i].overprint);
+        }
         CHECK(platesExactMatch(sExp, sAct));
     }
 
@@ -414,6 +423,190 @@ int main() {
         CHECK(err.find("Conflicting") != std::string::npos);
         CHECK(!applyFixups(src, out, profile, sel, &rep, &err));
         CHECK(!fs::exists(fs::u8path(out)));
+    }
+
+    // =========================================================================
+    // 6. QR-3A Closure: Cross-page Form conflict, Annot /AP Form, Nested Form,
+    //    Multi-stream clip, ExportRasterizer /op-only overprint, & State isolation
+    // =========================================================================
+    {
+        // 6a. Cross-page shared Form with different inherited states (Page 0: 0 0 0 1 k; Page 1: 1 0 0 0 k)
+        const std::string fBody = "BT /F 24 Tf 20 80 Td (Shared) Tj ET\n";
+        const std::string p0Body = "0 0 0 1 k /Fm0 Do\n";
+        const std::string p1Body = "1 0 0 0 k /Fm0 Do\n";
+        const std::string crossPagePdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Fm0 7 0 R >> >> /Contents 5 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Fm0 7 0 R >> >> /Contents 6 0 R >>",
+            "<< /Length " + std::to_string(p0Body.size()) + " >>\nstream\n" + p0Body + "endstream",
+            "<< /Length " + std::to_string(p1Body.size()) + " >>\nstream\n" + p1Body + "endstream",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 200 200] "
+            "/Resources << /Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> "
+            "/Length " + std::to_string(fBody.size()) + " >>\nstream\n" + fBody + "endstream"
+        });
+        const std::string cpSrc = pathOf("qr3a_crosspage.pdf");
+        const std::string cpOut = pathOf("qr3a_crosspage_out.pdf");
+        writeBytes(cpSrc, crossPagePdf);
+        FixupSelection sel;
+        sel.blackText = true;
+        FixupReport prevRep, applyRep;
+        std::string err;
+        CHECK(previewFixups(cpSrc, profile, sel, &prevRep, &err));
+        CHECK(findFix(prevRep, "black-text-overprint")->skipped >= 1);
+        CHECK(applyFixups(cpSrc, cpOut, profile, sel, &applyRep, &err));
+        CHECK(findFix(applyRep, "black-text-overprint")->skipped >= 1);
+
+        // 6b. Annotation /AP referencing same Form XObject -> conservatively skipped!
+        const std::string annotPdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Annots [6 0 R] "
+            "/Resources << /XObject << /Fm0 5 0 R >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(p0Body.size()) + " >>\nstream\n" + p0Body + "endstream",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 200 200] "
+            "/Resources << /Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> "
+            "/Length " + std::to_string(fBody.size()) + " >>\nstream\n" + fBody + "endstream",
+            "<< /Type /Annot /Subtype /Stamp /Rect [0 0 50 50] /AP << /N 5 0 R >> >>"
+        });
+        const std::string anSrc = pathOf("qr3a_annot.pdf");
+        const std::string anOut = pathOf("qr3a_annot_out.pdf");
+        writeBytes(anSrc, annotPdf);
+        CHECK(previewFixups(anSrc, profile, sel, &prevRep, &err));
+        CHECK(findFix(prevRep, "black-text-overprint")->skipped >= 1);
+        CHECK(applyFixups(anSrc, anOut, profile, sel, &applyRep, &err));
+        CHECK(findFix(applyRep, "black-text-overprint")->skipped >= 1);
+
+        // 6c. Multiple page content streams with W clip in stream 1 and paint in stream 2
+        const std::string s1 = "0.1 w 0 0 0 1 K 0 0 100 100 re W S\n";
+        const std::string s2 = "0 0 0 1 k 0 0 200 200 re f\n";
+        const std::string multiStreamPdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents [4 0 R 5 0 R] >>",
+            "<< /Length " + std::to_string(s1.size()) + " >>\nstream\n" + s1 + "endstream",
+            "<< /Length " + std::to_string(s2.size()) + " >>\nstream\n" + s2 + "endstream"
+        });
+        const std::string msSrc = pathOf("qr3a_multistream.pdf");
+        const std::string msOut = pathOf("qr3a_multistream_out.pdf");
+        writeBytes(msSrc, multiStreamPdf);
+        PreflightProfile lineProf = profile;
+        lineProf.limits.minLineWidthPt = 0.25f;
+        FixupSelection lineSel;
+        lineSel.hairlines = true;
+        CHECK(applyFixups(msSrc, msOut, lineProf, lineSel, &applyRep, &err));
+        PdfSeparationEngine eMs;
+        CHECK(eMs.loadDocument(msOut, &err));
+        PageSeparation sMs;
+        CHECK(eMs.extractPage(0, 200, &sMs, &err));
+        CHECK(samplePlaneAt(sMs, "Black", 50, 150) == 255);
+        CHECK(samplePlaneAt(sMs, "Black", 150, 150) == 0);
+
+        // 6d. Unintended stroke overprint (2 Tr with /OP false) & state leakage after targeted text
+        const std::string strokeLeakContent =
+            "1 0 0 0 k 0 0 200 200 re f\n"
+            "2 Tr 0 0 0 1 k 0 1 0 0 K BT /F 48 Tf 20 80 Td (T) Tj ET\n"
+            "0.5 0 0 1 k 10 10 20 20 re f\n";
+        tt::MiniPdf slPdf;
+        slPdf.page(strokeLeakContent, "/Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> >>");
+        const std::string slSrc = pathOf("qr3a_stroke_leak.pdf");
+        const std::string slOut = pathOf("qr3a_stroke_leak_out.pdf");
+        writeBytes(slSrc, slPdf.build());
+        CHECK(applyFixups(slSrc, slOut, profile, sel, &applyRep, &err));
+        PdfSeparationEngine eSl;
+        CHECK(eSl.loadDocument(slOut, &err));
+        PageObjects slObjs;
+        CHECK(eSl.scanObjects(0, &slObjs, &err));
+        CHECK(slObjs.objects.size() >= 3);
+        bool sawFillText = false;
+        for (size_t i = 1; i + 1 < slObjs.objects.size(); ++i) {
+            const auto& o = slObjs.objects[i];
+            CHECK(o.kind == ObjKind::Text);
+            if (o.fill.present) {
+                CHECK(o.fillOverprintKnown && o.fillOverprint);
+                CHECK(o.opmKnown && o.opm == 1);
+                sawFillText = true;
+            }
+            if (o.stroke.present) {
+                CHECK(o.strokeOverprintKnown && !o.strokeOverprint);
+            }
+        }
+        CHECK(sawFillText);
+        // Following rect: no state leakage!
+        const auto& last = slObjs.objects.back();
+        CHECK(last.kind == ObjKind::Path);
+        CHECK(!last.overprint && last.opmKnown && last.opm == 0);
+
+        // 6e. ExportRasterizer overprint consistency on fill-only /op true /OPM 1 (no /OP)
+        const std::string fillOpOnlyContent =
+            "1 0 0 0 k 0 0 200 200 re f\n"
+            "0 0 0 1 k BT /F 120 Tf 30 40 Td /GSon gs (H) Tj ET\n";
+        const std::string fillOpOnlyRes =
+            "/Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> >> "
+            "/ExtGState << /GSon << /Type /ExtGState /op true /OPM 1 >> >>";
+        tt::MiniPdf foPdf;
+        foPdf.page(fillOpOnlyContent, fillOpOnlyRes);
+        const std::string foSrc = pathOf("qr3a_fill_op_only.pdf");
+        writeBytes(foSrc, foPdf.build());
+        pexport::ExportSettings expSet;
+        expSet.colorMode = pexport::TiffColorMode::CompositeCmyk;
+        expSet.dpi = 144.0;
+        pexport::MupdfRasterizer rast;
+        CHECK(rast.open(foSrc, expSet, {}).isOk());
+        pexport::BandRequest req;
+        req.pageIndex = 0;
+        req.box = pexport::PageBoxKind::Crop;
+        req.dpi = 144.0;
+        req.expectedWidthPx = 400;
+        req.expectedHeightPx = 400;
+        req.firstRow = 0;
+        req.rowCount = 400;
+        req.colorMode = pexport::TiffColorMode::CompositeCmyk;
+        bool sawPixel = false;
+        const auto rastSt = rast.renderBand(
+            req,
+            [&](const pexport::BandView& band) -> pexport::BackendStatus {
+                if (260 >= band.firstRow && 260 < band.firstRow + band.rows) {
+                    const std::uint8_t* row = band.samples + static_cast<size_t>(260 - band.firstRow) * band.rowBytes;
+                    const std::uint8_t* px = row + static_cast<size_t>(200) * static_cast<size_t>(band.components);
+                    // Center pixel (200, 260) inside (H): Cyan (0) MUST be 255 (overprinted, not knocked out)!
+                    CHECK(band.components >= 4);
+                    CHECK(px[0] == 255);
+                    CHECK(px[3] == 255);
+                    sawPixel = true;
+                }
+                return pexport::BackendStatus::ok();
+            },
+            {});
+        CHECK(rastSt.isOk() && sawPixel);
+
+        // 6f. Malformed /Separation and /DeviceN spot conflict refusal
+        const std::string malSepPdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] "
+            "/Resources << /ColorSpace << /S1 [/Separation /BrandRed /DeviceCMYK] >> >> /Contents 4 0 R >>",
+            "<< /Length 0 >>\nstream\n\nendstream"
+        });
+        const std::string msBad = pathOf("qr3a_malsep.pdf");
+        writeBytes(msBad, malSepPdf);
+        FixupSelection spotSel;
+        spotSel.spotMapping = true;
+        spotSel.spotNames["BrandRed"] = "TargetRed";
+        CHECK(!previewFixups(msBad, profile, spotSel, &prevRep, &err));
+        CHECK(err.find("Malformed") != std::string::npos);
+
+        const std::string devNPdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] "
+            "/Resources << /ColorSpace << /DN [/DeviceN [/BrandRed /Cyan] /DeviceCMYK null] >> >> /Contents 4 0 R >>",
+            "<< /Length 0 >>\nstream\n\nendstream"
+        });
+        const std::string dnBad = pathOf("qr3a_devn.pdf");
+        writeBytes(dnBad, devNPdf);
+        CHECK(!previewFixups(dnBad, profile, spotSel, &prevRep, &err));
+        CHECK(err.find("DeviceN") != std::string::npos);
     }
 
     fs::remove_all(root, ec);
