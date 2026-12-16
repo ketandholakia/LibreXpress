@@ -102,6 +102,9 @@ public:
     bool engineBusyForTest() const { return busy_; }
     const pdffix::PlacementLocator& activeImageLocatorForTest() const { return activeImageLocator_; }
     void setPreviewViewForTest(bool after) { setPreviewView(after); }
+    void setRenderUsageForTest(pdffix::RenderUsage usage) { setRenderUsage(usage); }
+    pdffix::RenderUsage renderUsageForTest() const { return viewerUsage_; }
+    librexpress::ui::SegmentedControl* usageSegmentForTest() const { return usageSegment_; }
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -144,6 +147,7 @@ private slots:
     void onPreviewFinished();
     void finishPreviewSwap();
     void setPreviewView(bool after);
+    void setRenderUsage(pdffix::RenderUsage usage);
     void convertTextToOutlines();
     void onOutlineFinished();
 
@@ -154,6 +158,7 @@ private:
         bool ok = false;
         std::string error;
         int pageIndex = -1;
+        pdffix::RenderUsage usage = pdffix::RenderUsage::View;
         QRectF regionPt;  // region rendered, page points from the crop box's top-left
         pdffix::PageSeparation page;
     };
@@ -173,6 +178,7 @@ private:
         // (decision D2 production wiring; see requiredImageDetail).
         pdffix::PageImageScan images;
         pdffix::ImageDetail detail = pdffix::ImageDetail::None;
+        std::vector<std::string> visibilityWarnings;
     };
 
     void buildUi();
@@ -251,6 +257,8 @@ private:
     QMenu* toolbarModeMenu_ = nullptr;
     QList<librexpress::ui::ToolbarGroup*> toolbarGroups_;
     librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
+    librexpress::ui::SegmentedControl* usageSegment_ = nullptr;
+    pdffix::RenderUsage viewerUsage_ = pdffix::RenderUsage::View;
     librexpress::ui::ToolbarDisplayMode toolbarMode_ = librexpress::ui::ToolbarDisplayMode::IconsAndText;
     QAction* simpleCmykAction_ = nullptr;
     QAction* hoverInspectorAction_ = nullptr;

@@ -520,7 +520,16 @@ struct Measure {
  * engine's policy) and records the maximum coverage of each component. This is what tells "declared but uninked"
  * apart from "inked": MuPDF's separation list only says what a page's resources declare.
  */
-int h_measurePage(fz_context* ctx, fz_document* doc, int pageIndex, fz_colorspace* cs, Measure* out, Err* e) {
+void runExportPageWithUsage(fz_context* ctx, fz_page* page, fz_device* dev, fz_matrix ctm,
+                              const char* usage, fz_cookie* cookie) {
+    if (pdf_page* pdfPage = pdf_page_from_fz_page(ctx, page)) {
+        pdf_run_page_with_usage(ctx, pdfPage, dev, ctm, usage ? usage : "Print", cookie);
+    } else {
+        fz_run_page(ctx, page, dev, ctm, cookie);
+    }
+}
+
+int h_measurePage(fz_context* ctx, fz_document* doc, int pageIndex, fz_colorspace* cs, const char* usage, Measure* out, Err* e) {
     fz_page* page = nullptr;
     fz_separations* seps = nullptr;
     fz_pixmap* pix = nullptr;
@@ -552,7 +561,7 @@ int h_measurePage(fz_context* ctx, fz_document* doc, int pageIndex, fz_colorspac
         const fz_matrix ctm = fz_concat(fz_scale(scale, scale), fz_translate(-b.x0, -b.y0));
         fz_cookie cookie;
         std::memset(&cookie, 0, sizeof cookie);
-        fz_run_page(ctx, page, dev, ctm, &cookie);
+        runExportPageWithUsage(ctx, page, dev, ctm, usage, &cookie);
         fz_close_device(ctx, dev);
         out->cookieErrors = cookie.errors;
         const int nc = fz_pixmap_components(ctx, pix);
@@ -787,7 +796,7 @@ fz_box_type boxType(PageBoxKind k) {
     return FZ_CROP_BOX;
 }
 
-int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double dpi, int enableOverprintSim, PageState* st, Err* e) {
+int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double dpi, int enableOverprintSim, const char* usage, PageState* st, Err* e) {
     fz_page* page = nullptr;
     fz_display_list* list = nullptr;
     fz_separations* seps = nullptr;
@@ -817,7 +826,7 @@ int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double
             list = fz_new_display_list(ctx, fz_bound_page(ctx, page));
             fz_device* ldev = fz_new_list_device(ctx, list);
             fz_try(ctx) {
-                fz_run_page(ctx, page, ldev, fz_identity, &cookie);
+                runExportPageWithUsage(ctx, page, ldev, fz_identity, usage, &cookie);
                 fz_close_device(ctx, ldev);
             }
             fz_always(ctx) { fz_drop_device(ctx, ldev); }
@@ -1210,7 +1219,7 @@ BackendStatus MupdfRasterizer::facts(DocumentFacts* out, const CancellationToken
             Err serr, merr;
             Measure m;
             const bool scanOk = h_scanPageInks(d.ctx, d.doc, i, &scan, &serr) != 0;
-            const bool measured = scanOk && h_measurePage(d.ctx, d.doc, i, d.cs, &m, &merr) != 0;
+            const bool measured = scanOk && h_measurePage(d.ctx, d.doc, i, d.cs, renderUsageName(d.settings.renderUsage), &m, &merr) != 0;
             if (!scanOk) {
                 rep.identityAvailable = false;
                 d.warnings.push_back(warn("ink.scan_failed", "Page " + std::to_string(i + 1) + " could not be scanned for colourants: " + serr.msg));
@@ -1290,7 +1299,7 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
         d.diag.allowOutputIntentCmsError = (d.color.outputIntentCount > 0 && d.color.profileSource == RasterColorInfo::ProfileSource::None);
         const int enableOverprintSim =
             (rq.colorMode == TiffColorMode::CompositeCmyk || rq.colorMode == TiffColorMode::Plates) ? 1 : 0;
-        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, enableOverprintSim, &d.page, &err);
+        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, enableOverprintSim, renderUsageName(d.settings.renderUsage), &d.page, &err);
         d.diag.allowOutputIntentCmsError = false;
         if (!loaded)
             return BackendStatus::failed("render.page", "Page " + std::to_string(rq.pageIndex + 1) + " could not be prepared: " + err.msg);

@@ -780,7 +780,7 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         PageReport report;
         report.pageIndex = i;
         PageObjects objects;
-        report.scanned = engine.scanObjects(i, &objects, &report.error);
+        { ScanOptions opts; opts.usage = RenderUsage::Print; report.scanned = engine.scanObjects(i, opts, &objects, nullptr, &report.error); }
         if (report.scanned) {
             PageGeometry geometry;
             std::string ignored;
@@ -796,7 +796,8 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
 std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
                                            const std::atomic<bool>* cancel,
                                            const std::function<void(int, int)>& progress,
-                                           const PreflightTiming& timing) {
+                                           const PreflightTiming& timing,
+                                           RenderUsage usage) {
     using Clock = std::chrono::steady_clock;
     std::vector<PageReport> reports;
     const int total = engine.pageCount();
@@ -831,13 +832,15 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         if (needImageMetadata) {
             ScanOptions options;
             options.imageDetail = ImageDetail::Metadata;
+            options.usage = usage;
             report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
         } else if (needImageGeometry) {
             ScanOptions options;
             options.imageDetail = ImageDetail::Geometry;
+            options.usage = usage;
             report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
         } else {
-            report.scanned = engine.scanObjects(i, &objects, &report.error);
+            { ScanOptions opts; opts.usage = usage; report.scanned = engine.scanObjects(i, opts, &objects, nullptr, &report.error); }
         }
         auto mark = [&](const char* phase) {
             if (timing) timing(i, phase, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
@@ -861,7 +864,7 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                 }
             }
             PageSeparation raster;
-            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored, false);
+            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored, false, usage);
             if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                                             haveRaster ? &raster : nullptr,

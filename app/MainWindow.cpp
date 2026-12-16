@@ -1195,6 +1195,23 @@ void MainWindow::buildUi() {
     // --- status bar (reusable StatusInfoBar + embedded ZoomControl) -----
     statusInfoBar_ = new librexpress::ui::StatusInfoBar(this);
     statusBar()->addPermanentWidget(statusInfoBar_, 1);
+    usageSegment_ = new SegmentedControl(statusBar());
+    usageSegment_->setObjectName(QStringLiteral("usageSegmentedControl"));
+    usageSegment_->setAccessibleName(tr("Rendering usage"));
+    usageSegment_->setCompact(true);
+    usageSegment_->addSegment(
+        tr("View"),
+        tr("Display PDF content according to screen-viewing visibility."),
+        tr("View visibility"));
+    usageSegment_->addSegment(
+        tr("Print"),
+        tr("Display PDF content according to supported print visibility."),
+        tr("Print visibility"));
+    usageSegment_->setCurrentIndex(0);
+    connect(usageSegment_, &SegmentedControl::currentIndexChanged, this, [this](int index) {
+        setRenderUsage(index == 1 ? pdffix::RenderUsage::Print : pdffix::RenderUsage::View);
+    });
+    statusBar()->addPermanentWidget(usageSegment_, 0);
     if (auto* zc = statusInfoBar_->zoomControl()) {
         connect(zc, &librexpress::ui::ZoomControl::zoomOutRequested, view_, &PageView::zoomOut);
         connect(zc, &librexpress::ui::ZoomControl::zoomInRequested, view_, &PageView::zoomIn);
@@ -1404,12 +1421,13 @@ void MainWindow::renderCurrentPage() {
     pdffix::PdfSeparationEngine* engine = activeEngine();
     const pdffix::ImageDetail detail = requiredImageDetail(activeProfile_);
 
-    watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width, detail, renderContext]() {
+    const pdffix::RenderUsage usage = viewerUsage_;
+    watcher_.setFuture(QtConcurrent::run([engine, pageIndex, width, detail, renderContext, usage]() {
         RenderResult result;
         result.pageIndex = pageIndex;
         result.propertyContext = renderContext;
         result.detail = detail;
-        result.ok = engine->extractPage(pageIndex, width, &result.page, &result.error);
+        result.ok = engine->extractPage(pageIndex, width, &result.page, &result.error, true, usage);
         if (result.ok) {
             // Object pass for hover / selection; a failure here does not discard the render.
             // The image rules' required detail level rides along (PageObjects are identical in
@@ -1417,10 +1435,14 @@ void MainWindow::renderCurrentPage() {
             pdffix::ScanOptions options;
             options.imageDetail = detail;
             options.qualifyCmykReplacementSample = renderContext.documentVersion == 0;
+            options.usage = usage;
             result.objectsOk = engine->scanObjects(pageIndex, options, &result.objects,
                 detail == pdffix::ImageDetail::None ? nullptr : &result.images, &result.objectsError);
             std::string ignored;
             result.geometryOk = engine->pageGeometry(pageIndex, &result.geometry, &ignored);
+            if (usage == pdffix::RenderUsage::Print) {
+                engine->detectUnsupportedVisibility(pageIndex, &result.visibilityWarnings, &ignored);
+            }
         }
         return result;
     }));
@@ -1510,6 +1532,8 @@ void MainWindow::onRenderFinished() {
             8000);
     } else if (objects_.truncated) {
         showStatusMessage(tr("Page has too many objects; the object list is incomplete."), 8000);
+    } else if (!result.visibilityWarnings.empty()) {
+        showStatusMessage(QString::fromStdString(result.visibilityWarnings.front()), 8000);
     }
 
     if (statusInfoBar_) {
@@ -1532,7 +1556,7 @@ void MainWindow::onRenderFinished() {
 
     if (pendingImageLocator_.isValid()) {
         if (pendingImageLocator_.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(),
-                                                previewRevision_) &&
+                                                previewRevision_, viewerUsage_) &&
             pendingImageLocator_.pageIndex == result.pageIndex) {
             const pdffix::PlacementLocator loc = pendingImageLocator_;
             const bool zoom = pendingImageZoom_;
@@ -1730,11 +1754,13 @@ void MainWindow::startDetailRender() {
     const float x1 = static_cast<float>(region.right()), y1 = static_cast<float>(region.bottom());
     const float sc = static_cast<float>(scale);
 
-    detailWatcher_.setFuture(QtConcurrent::run([engine, pageIndex, x0, y0, x1, y1, sc]() {
+    const pdffix::RenderUsage usage = viewerUsage_;
+    detailWatcher_.setFuture(QtConcurrent::run([engine, pageIndex, x0, y0, x1, y1, sc, usage]() {
         DetailResult result;
         result.pageIndex = pageIndex;
+        result.usage = usage;
         result.regionPt = QRectF(QPointF(x0, y0), QPointF(x1, y1));
-        result.ok = engine->extractRegion(pageIndex, x0, y0, x1, y1, sc, &result.page, &result.error);
+        result.ok = engine->extractRegion(pageIndex, x0, y0, x1, y1, sc, &result.page, &result.error, usage);
         return result;
     }));
 }
@@ -1754,7 +1780,7 @@ void MainWindow::onDetailFinished() {
         showStatusMessage(tr("Detail render failed: %1").arg(QString::fromStdString(result.error)), 6000);
         return;
     }
-    if (result.pageIndex != pageIndex_) {
+    if (result.pageIndex != pageIndex_ || result.usage != viewerUsage_) {
         scheduleDetail();
         return;
     }
@@ -2109,7 +2135,8 @@ void MainWindow::updateImageHighlight() {
         return;
     }
     const pdffix::ImageObservation* obs = nullptr;
-    if (activeImageLocator_.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(), previewRevision_) &&
+    if (activeImageLocator_.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(),
+                                           previewRevision_, viewerUsage_) &&
         activeImageLocator_.pageIndex == pageIndex_ &&
         activeImageLocator_.objectId && *activeImageLocator_.objectId == primary_ &&
         imagesPanel_ && imagesPanel_->model()) {
@@ -2160,6 +2187,7 @@ void MainWindow::activateImagePlacement(int pageIndex, int paintOrdinal, bool zo
     locator.generation = inventoryGeneration_.current();
     locator.version = activeDocumentVersion();
     locator.previewRevision = previewRevision_;
+    locator.usage = viewerUsage_;
     locator.pageIndex = pageIndex;
     locator.paintOrdinal = paintOrdinal;
     locator.resourceKey = obs->resourceKey;
@@ -2182,7 +2210,8 @@ void MainWindow::activateImagePlacement(int pageIndex, int paintOrdinal, bool zo
 }
 
 void MainWindow::applyImageLocator(const pdffix::PlacementLocator& locator, bool zoomToImage) {
-    if (!locator.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(), previewRevision_)) {
+    if (!locator.matchesContext(inventoryGeneration_.current(), activeDocumentVersion(),
+                                previewRevision_, viewerUsage_)) {
         return;
     }
     if (!havePage_ || objects_.pageIndex != locator.pageIndex || !locator.objectId) return;
@@ -3096,6 +3125,7 @@ void MainWindow::updateSelectionUi() {
                 activeImageLocator_.generation = inventoryGeneration_.current();
                 activeImageLocator_.version = activeDocumentVersion();
                 activeImageLocator_.previewRevision = previewRevision_;
+                activeImageLocator_.usage = viewerUsage_;
                 activeImageLocator_.pageIndex = pageIndex_;
                 activeImageLocator_.paintOrdinal = obs->paintOrdinal;
                 activeImageLocator_.resourceKey = obs->resourceKey;
@@ -3119,7 +3149,34 @@ pdffix::PropertyContext MainWindow::currentPropertyContext() const {
     const auto version = activeDocumentVersion();
     // A regenerated/discarded After PDF does not invalidate the original scan.
     const auto revision = version == pdffix::DocumentVersion::Preview ? previewRevision_ : 0;
-    return {inventoryGeneration_.current(), revision, scannerRevision_, static_cast<int>(version), pageIndex_};
+    return {inventoryGeneration_.current(), revision, scannerRevision_, static_cast<int>(version),
+            pageIndex_, static_cast<int>(viewerUsage_)};
+}
+
+void MainWindow::setRenderUsage(pdffix::RenderUsage usage) {
+    if (viewerUsage_ == usage) return;
+    viewerUsage_ = usage;
+    if (usageSegment_) {
+        const int targetIdx = usage == pdffix::RenderUsage::Print ? 1 : 0;
+        if (usageSegment_->currentIndex() != targetIdx) {
+            usageSegment_->setCurrentIndex(targetIdx);
+        }
+    }
+    detailActive_ = false;
+    detailPageIndex_ = -1;
+    detailPage_ = pdffix::PageSeparation{};
+    if (view_) {
+        view_->clearDetail();
+        view_->clearImageHighlights();
+    }
+    activeImageLocator_ = pdffix::PlacementLocator{};
+    pendingImageLocator_ = pdffix::PlacementLocator{};
+    selected_.clear();
+    primary_ = -1;
+    if (haveDocument()) {
+        if (busy_) pendingRender_ = true;
+        else renderCurrentPage();
+    }
 }
 
 void MainWindow::updateObjectProperties() {

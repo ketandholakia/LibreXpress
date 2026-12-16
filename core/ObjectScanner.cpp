@@ -990,7 +990,7 @@ bool canSampleCmyk(fz_context* ctx, fz_page* page) {
 
 bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, float* widthPt,
              float* heightPt, char* err, size_t errCap, imgid::AdapterState* adapter, int* hooked,
-             bool qualifyReplacementSample) {
+             bool qualifyReplacementSample, RenderUsage usage) {
     fz_page* page = nullptr;
     fz_device* dev = nullptr;
     bool ok = false;
@@ -1031,14 +1031,21 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
         // 1 unit = 1 point (so results do not depend on the raster width).
         const fz_matrix base = fz_translate(-bounds.x0, -bounds.y0);
         int ran = 0;
+        const char* usageStr = renderUsageName(usage);
         if (adapter) {
-            // Identity: the same page run as fz_run_page, but on run processors with the identity hooks.
+            // Identity: the same page run as pdf_run_page_with_usage, with the identity hooks.
             const float t[6] = {base.a, base.b, base.c, base.d, base.e, base.f};
             if (st->img) st->img->hooked = true;
-            ran = imgid::runPageWithIdentity(ctx, page, dev, t, adapter);
+            ran = imgid::runPageWithIdentity(ctx, page, dev, t, adapter, usageStr);
             if (!ran && st->img) st->img->hooked = false;
         }
-        if (!ran) fz_run_page(ctx, page, dev, base, nullptr);
+        if (!ran) {
+            if (pdf_page* pdfPage = pdf_page_from_fz_page(ctx, page)) {
+                pdf_run_page_with_usage(ctx, pdfPage, dev, base, usageStr, nullptr);
+            } else {
+                fz_run_page(ctx, page, dev, base, nullptr);
+            }
+        }
         if (hooked) *hooked = ran;
         fz_close_device(ctx, dev);
         ok = true;
@@ -1162,7 +1169,7 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
 
     // No fz_try in this frame: runScan() contains it.
     const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err),
-                            adapter.get(), &hooked, options.qualifyCmykReplacementSample);
+                            adapter.get(), &hooked, options.qualifyCmykReplacementSample, options.usage);
     if (!ok) {
         if (error) *error = err[0] ? err : "Failed to scan the page.";
         return false;

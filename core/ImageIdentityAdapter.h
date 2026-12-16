@@ -118,7 +118,8 @@ Attribution attribute(AdapterState* st, fz_image* image, PaintKind kind) noexcep
  * Returns 0 without running anything when the page is not a PDF page or the adapter is not compiled for this
  * MuPDF version (the caller then runs fz_run_page itself).
  */
-int runPageWithIdentity(fz_context* ctx, fz_page* page, fz_device* dev, const float transform[6], AdapterState* st);
+int runPageWithIdentity(fz_context* ctx, fz_page* page, fz_device* dev, const float transform[6], AdapterState* st,
+                        const char* usage = "View");
 
 // ---------------------------------------------------------------------------------------------
 // Test control (used by image_identity_test only; production code never calls these)

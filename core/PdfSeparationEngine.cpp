@@ -12,6 +12,7 @@
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/fitz.h>
+#include <mupdf/pdf.h>
 #endif
 
 namespace pdffix {
@@ -238,6 +239,15 @@ size_t PdfSeparationEngine::imageMetadataCacheEntries() const {
     return metaCache_ ? metaCache_->byXref.size() : 0;
 }
 
+void runFzPageWithUsage(fz_context* ctx, fz_page* page, fz_device* dev, fz_matrix ctm,
+                        RenderUsage usage, fz_cookie* cookie) {
+    if (pdf_page* pdfPage = pdf_page_from_fz_page(ctx, page)) {
+        pdf_run_page_with_usage(ctx, pdfPage, dev, ctm, renderUsageName(usage), cookie);
+    } else {
+        fz_run_page(ctx, page, dev, ctm, cookie);
+    }
+}
+
 void PdfSeparationEngine::closeDocumentLocked() {
 #if PDFFIX_HAVE_MUPDF
     auto* ctx = static_cast<fz_context*>(ctx_);
@@ -340,7 +350,8 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
 }
 
 bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSeparation* out,
-                                       std::string* error, bool cacheForSampling) {
+                                       std::string* error, bool cacheForSampling,
+                                       RenderUsage usage) {
     std::lock_guard<std::mutex> lock(mutex_);
 
 #if !PDFFIX_HAVE_MUPDF
@@ -448,7 +459,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         dev = fz_new_draw_device(ctx, fz_identity, pix);
         const fz_matrix ctm =
             fz_concat(fz_scale(zoom, zoom), fz_translate(-bounds.x0, -bounds.y0));
-        fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
+        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, nullptr);
         fz_close_device(ctx, dev);
 
         components = fz_pixmap_components(ctx, pix);
@@ -504,6 +515,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
     }
 
     PageSeparation page;
+    page.usage = usage;
     page.pageIndex = pageIndex;
     page.widthPx = width;
     page.heightPx = height;
@@ -560,6 +572,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         // Build the new cache completely before touching `raster_`, so a failure
         // leaves the previous cached raster intact.
         CachedRaster nextRaster;
+        nextRaster.usage = usage;
         nextRaster.pageIndex = pageIndex;
         nextRaster.width = width;
         nextRaster.height = height;
@@ -594,7 +607,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
 
 bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt,
                                          float y1Pt, float scale, PageSeparation* out,
-                                         std::string* error) {
+                                         std::string* error, RenderUsage usage) {
     std::lock_guard<std::mutex> lock(mutex_);
 
 #if !PDFFIX_HAVE_MUPDF
@@ -709,7 +722,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         // fz_concat(a, b) applies a first: move the region's corner to the origin (in points), then scale.
         const fz_matrix ctm =
             fz_concat(fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)), fz_scale(sx, sy));
-        fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
+        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, nullptr);
         fz_close_device(ctx, dev);
 
         components = fz_pixmap_components(ctx, pix);
@@ -757,6 +770,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     }
 
     PageSeparation page;
+    page.usage = usage;
     page.pageIndex = pageIndex;
     page.widthPx = width;
     page.heightPx = height;
@@ -806,6 +820,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         }
 
         CachedRaster nextRaster;
+        nextRaster.usage = usage;
         nextRaster.pageIndex = pageIndex;
         nextRaster.width = width;
         nextRaster.height = height;
@@ -839,6 +854,7 @@ bool PdfSeparationEngine::sampleInk(const PageSeparation& displayed, int x, int 
     if (!out) return false;
     const CachedRaster& raster = fromRegion ? regionRaster_ : baseRaster_;
     if (!displayed.samplingId || raster.samplingId != displayed.samplingId ||
+        raster.usage != displayed.usage ||
         raster.pageIndex != displayed.pageIndex || raster.width != displayed.widthPx ||
         raster.height != displayed.heightPx ||
         raster.components != static_cast<int>(displayed.planes.size())) return false;
@@ -868,6 +884,115 @@ bool PdfSeparationEngine::sampleInk(const PageSeparation& displayed, int x, int 
 
     *out = sample;
     return true;
+}
+
+bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
+                                                        std::vector<std::string>* warningsOut,
+                                                        std::string* error) const {
+    if (warningsOut) warningsOut->clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+#if !PDFFIX_HAVE_MUPDF
+    (void)pageIndex;
+    setError(error, "The LibreXpress native engine was built without libmupdf.");
+    return false;
+#else
+    if (!ctx_ || !doc_) {
+        setError(error, "No document is loaded.");
+        return false;
+    }
+    auto* ctx = static_cast<fz_context*>(ctx_);
+    auto* doc = static_cast<fz_document*>(doc_);
+    pdf_document* pdf = pdf_specifics(ctx, doc);
+    if (!pdf) return true;
+
+    bool hasBaseOffPrintOn = false;
+    bool hasOcmdVe = false;
+    fz_page* pageHandle = nullptr;
+    fz_var(pageHandle);
+
+    fz_try(ctx) {
+        pdf_obj* root = pdf_dict_get(ctx, pdf_trailer(ctx, pdf), PDF_NAME(Root));
+        pdf_obj* ocProps = pdf_dict_get(ctx, root, PDF_NAME(OCProperties));
+        if (ocProps) {
+            pdf_obj* d = pdf_dict_get(ctx, ocProps, PDF_NAME(D));
+            pdf_obj* baseState = d ? pdf_dict_get(ctx, d, PDF_NAME(BaseState)) : nullptr;
+            const bool baseOff = baseState && pdf_name_eq(ctx, baseState, PDF_NAME(OFF));
+            pdf_obj* offArr = d ? pdf_dict_get(ctx, d, PDF_NAME(OFF)) : nullptr;
+            pdf_obj* onArr = d ? pdf_dict_get(ctx, d, PDF_NAME(ON)) : nullptr;
+            pdf_obj* ocgs = pdf_dict_get(ctx, ocProps, PDF_NAME(OCGs));
+            const int n = pdf_is_array(ctx, ocgs) ? std::min(pdf_array_len(ctx, ocgs), 512) : 0;
+            for (int i = 0; i < n; ++i) {
+                pdf_obj* ocg = pdf_array_get(ctx, ocgs, i);
+                if (!pdf_is_dict(ctx, ocg)) continue;
+                bool isOff = baseOff;
+                if (pdf_is_array(ctx, offArr)) {
+                    const int m = std::min(pdf_array_len(ctx, offArr), 512);
+                    for (int j = 0; j < m; ++j) {
+                        if (pdf_objcmp(ctx, pdf_array_get(ctx, offArr, j), ocg) == 0) {
+                            isOff = true;
+                            break;
+                        }
+                    }
+                }
+                if (pdf_is_array(ctx, onArr)) {
+                    const int m = std::min(pdf_array_len(ctx, onArr), 512);
+                    for (int j = 0; j < m; ++j) {
+                        if (pdf_objcmp(ctx, pdf_array_get(ctx, onArr, j), ocg) == 0) {
+                            isOff = false;
+                            break;
+                        }
+                    }
+                }
+                if (isOff) {
+                    pdf_obj* usageDict = pdf_dict_get(ctx, ocg, PDF_NAME(Usage));
+                    pdf_obj* printDict = usageDict ? pdf_dict_get(ctx, usageDict, PDF_NAME(Print)) : nullptr;
+                    pdf_obj* printState = printDict ? pdf_dict_gets(ctx, printDict, "PrintState") : nullptr;
+                    if (printState && pdf_name_eq(ctx, printState, PDF_NAME(ON))) {
+                        hasBaseOffPrintOn = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (pageIndex >= 0 && pageIndex < fz_count_pages(ctx, doc)) {
+            pageHandle = fz_load_page(ctx, doc, pageIndex);
+            if (pdf_page* pp = pdf_page_from_fz_page(ctx, pageHandle)) {
+                pdf_obj* res = pdf_page_resources(ctx, pp);
+                pdf_obj* props = res ? pdf_dict_get(ctx, res, PDF_NAME(Properties)) : nullptr;
+                const int pn = pdf_is_dict(ctx, props) ? std::min(pdf_dict_len(ctx, props), 512) : 0;
+                for (int i = 0; i < pn; ++i) {
+                    pdf_obj* val = pdf_dict_get_val(ctx, props, i);
+                    if (pdf_is_dict(ctx, val) && pdf_name_eq(ctx, pdf_dict_get(ctx, val, PDF_NAME(Type)), PDF_NAME(OCMD)) &&
+                        pdf_is_array(ctx, pdf_dict_get(ctx, val, PDF_NAME(VE)))) {
+                        hasOcmdVe = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    fz_always(ctx) {
+        if (pageHandle) fz_drop_page(ctx, pageHandle);
+    }
+    fz_catch(ctx) {
+        const char* message = fz_caught_message(ctx);
+        setError(error, message ? message : "Failed to inspect visibility metadata.");
+        return false;
+    }
+
+    if (warningsOut) {
+        if (hasBaseOffPrintOn) {
+            warningsOut->push_back(
+                "Unsupported OCG configuration: a layer that is OFF by default with PrintState=ON "
+                "remains hidden in MuPDF 1.28.7 Print rendering.");
+        }
+        if (hasOcmdVe) {
+            warningsOut->push_back(
+                "Unsupported OCMD visibility expression (/VE): MuPDF 1.28.7 treats /VE as visible.");
+        }
+    }
+    return true;
+#endif
 }
 
 }  // namespace pdffix

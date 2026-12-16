@@ -17,6 +17,16 @@ struct MetadataCache;  // see ImageMetadataReader.h
 }
 struct PageImageScan;
 
+/** PDF rendering usage intent (ISO 32000-1 §8.11.4.4, §12.5.3). */
+enum class RenderUsage {
+    View = 0,
+    Print = 1
+};
+
+inline const char* renderUsageName(RenderUsage usage) {
+    return usage == RenderUsage::Print ? "Print" : "View";
+}
+
 /** The five plate families LibreXpress understands. Mirrors `InkKind` on the Kotlin side. */
 enum InkKind : int32_t {
     kInkCyan = 0,
@@ -56,6 +66,7 @@ struct PageSeparation {
     /** Opaque sampling identity, unique across engines, documents and render calls.
      * Not serialized and not part of the rendered plate data. Zero = not cached. */
     std::uint64_t samplingId = 0;
+    RenderUsage usage = RenderUsage::View;
     int pageIndex = 0;
     int widthPx = 0;
     int heightPx = 0;
@@ -136,14 +147,18 @@ public:
      *                      both displayed base and region sampling rasters.
      */
     bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error,
-                     bool cacheForSampling = true);
+                     bool cacheForSampling = true, RenderUsage usage = RenderUsage::View);
 
     /**
      * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
      * origin) at [scale] pixels per point.
      */
     bool extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
-                       PageSeparation* out, std::string* error);
+                       PageSeparation* out, std::string* error,
+                       RenderUsage usage = RenderUsage::View);
+
+    bool detectUnsupportedVisibility(int pageIndex, std::vector<std::string>* warningsOut,
+                                     std::string* error) const;
 
     /**
      * Reads ink percentages only for the exact displayed render (including its
@@ -186,6 +201,7 @@ public:
 private:
     struct CachedRaster {
         std::uint64_t samplingId = 0;
+        RenderUsage usage = RenderUsage::View;
         int pageIndex = -1;
         int width = 0;
         int height = 0;

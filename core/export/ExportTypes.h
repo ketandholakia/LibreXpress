@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+#include "PdfSeparationEngine.h"
+
 #include "Cancellation.h"  // DocumentGeneration (Phase 7.1 foundation)
 
 namespace pdffix::pexport {
@@ -176,6 +178,7 @@ struct ExportSettings {
     PageBoxKind pageBox = PageBoxKind::Crop;
 
     double dpi = 300.0;
+    RenderUsage renderUsage = RenderUsage::Print;
     RenderStrategy renderStrategy = RenderStrategy::Automatic;
     Antialias compositeAntialias = Antialias::On;    // D6
     Antialias separationAntialias = Antialias::On;   // explicit separate setting; AA-off is not "calibrated RIP output"

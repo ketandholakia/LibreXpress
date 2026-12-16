@@ -165,7 +165,7 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
     contentLayout->addLayout(sourceForm);
     const QString documentName = QFileInfo(QString::fromUtf8(sources_.original.path.data(),
         static_cast<int>(sources_.original.path.size()))).fileName();
-    auto* sourceNote = new QLabel(tr("Document: %1. Source and current-page scope are captured when this dialog opens; viewer selection, hover, proof profile, theme, and later page navigation do not change this export.")
+    auto* sourceNote = new QLabel(tr("Document: %1. Source and current-page scope are captured when this dialog opens; viewer selection, hover, proof profile, theme, and later page navigation do not change this export. Uses PDF Print rendering usage (print-enabled annotations and print layers).")
                                       .arg(documentName),
                                   content);
     sourceNote->setWordWrap(true);

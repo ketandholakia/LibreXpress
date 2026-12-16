@@ -20,11 +20,13 @@ struct PropertyContext {
     uint64_t scannerRevision = 0;
     int documentVersion = 0; // original / temporary preview
     int pageIndex = -1;
+    int renderUsage = 0;     // 0 = View, 1 = Print
     bool operator==(const PropertyContext& o) const {
         return documentGeneration == o.documentGeneration &&
                previewRevision == o.previewRevision &&
                scannerRevision == o.scannerRevision &&
-               documentVersion == o.documentVersion && pageIndex == o.pageIndex;
+               documentVersion == o.documentVersion && pageIndex == o.pageIndex &&
+               renderUsage == o.renderUsage;
     }
 };
 struct PropertySelection {

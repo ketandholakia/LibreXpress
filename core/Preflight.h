@@ -107,7 +107,8 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
 std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
                                            const std::atomic<bool>* cancel,
                                            const std::function<void(int, int)>& progress,
-                                           const PreflightTiming& timing = {});
+                                           const PreflightTiming& timing = {},
+                                           RenderUsage usage = RenderUsage::Print);
 
 /** Plain-text report for the whole document, grouped by page. Pages without findings are summarised. */
 std::string formatDocumentReport(const std::vector<PageReport>& pages);

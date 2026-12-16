@@ -1702,7 +1702,7 @@ void testJobBehaviour() {
         {
             tt::MiniPdf pAnn;
             int ap = pAnn.stream("/Type /XObject /Subtype /Form /BBox [0 0 50 50] /Resources << >>", "0 0 0 1 K 0.5 w 0 0 m 50 50 l S\n");
-            int ann = pAnn.add("<< /Type /Annot /Subtype /Stamp /Rect [20 20 70 70] /AP << /N " + std::to_string(ap) + " 0 R >> >>");
+            int ann = pAnn.add("<< /Type /Annot /Subtype /Stamp /Rect [20 20 70 70] /F 4 /AP << /N " + std::to_string(ap) + " 0 R >> >>");
             pAnn.page("1 0 0 0 k 10 10 100 100 re f\n", "", "/MediaBox [0 0 200 200]", "/Annots [" + std::to_string(ann) + " 0 R]");
             checkDual("annot_ap_stroke", writePdf(sb, "cls_annot.pdf", pAnn), false);
         }
