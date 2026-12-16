@@ -1,0 +1,176 @@
+Test project D:/ketan/github/pdffix_quality_deps/qr3a_fresh_build
+      Start  1: core_test
+ 1/48 Test  #1: core_test ........................   Passed    7.74 sec
+      Start  2: oe1_properties_test
+ 2/48 Test  #2: oe1_properties_test ..............   Passed    5.34 sec
+      Start  3: ink_component_model_test
+ 3/48 Test  #3: ink_component_model_test .........   Passed    3.02 sec
+      Start  4: ink_component_scanner_test
+ 4/48 Test  #4: ink_component_scanner_test .......   Passed    5.37 sec
+      Start  5: oe3_replacement_test
+ 5/48 Test  #5: oe3_replacement_test .............   Passed    4.64 sec
+      Start  6: oe3a_restricted_test
+ 6/48 Test  #6: oe3a_restricted_test .............   Passed    5.81 sec
+      Start  7: quality_c1_blend_test
+ 7/48 Test  #7: quality_c1_blend_test ............   Passed    5.20 sec
+      Start  8: quality_qr1_core_test
+ 8/48 Test  #8: quality_qr1_core_test ............   Passed    5.42 sec
+      Start  9: quality_qr2_core_test
+ 9/48 Test  #9: quality_qr2_core_test ............   Passed    8.69 sec
+      Start 10: quality_qr3_core_test
+10/48 Test #10: quality_qr3_core_test ............   Passed    6.07 sec
+      Start 11: export_geometry_test
+11/48 Test #11: export_geometry_test .............   Passed    2.68 sec
+      Start 12: export_planner_test
+12/48 Test #12: export_planner_test ..............   Passed    2.68 sec
+      Start 13: export_job_test
+13/48 Test #13: export_job_test ..................   Passed   15.35 sec
+      Start 14: tiff_composite_export_test
+14/48 Test #14: tiff_composite_export_test .......   Passed   16.48 sec
+      Start 15: tiff_separation_export_test
+15/48 Test #15: tiff_separation_export_test ......   Passed    5.13 sec
+      Start 16: render_golden_test
+16/48 Test #16: render_golden_test ...............   Passed    3.11 sec
+      Start 17: image_inspection_test
+17/48 Test #17: image_inspection_test ............   Passed    5.96 sec
+      Start 18: scanner_equivalence_test
+18/48 Test #18: scanner_equivalence_test .........   Passed    2.98 sec
+      Start 19: image_identity_test
+19/48 Test #19: image_identity_test ..............   Passed    6.06 sec
+      Start 20: image_metadata_test
+20/48 Test #20: image_metadata_test ..............   Passed    6.41 sec
+      Start 21: image_inventory_test
+21/48 Test #21: image_inventory_test .............   Passed    5.57 sec
+      Start 22: image_preflight_test
+22/48 Test #22: image_preflight_test .............   Passed    5.41 sec
+      Start 23: oe3a_form_rejection_test
+23/48 Test #23: oe3a_form_rejection_test .........   Passed    4.61 sec
+      Start 24: oe3b_spot_eligibility_test
+24/48 Test #24: oe3b_spot_eligibility_test .......   Passed    2.43 sec
+      Start 25: settings_migration_test
+25/48 Test #25: settings_migration_test ..........   Passed    1.26 sec
+      Start 26: about_info_test
+26/48 Test #26: about_info_test ..................   Passed    2.73 sec
+      Start 27: splash_test
+27/48 Test #27: splash_test ......................   Passed    2.61 sec
+      Start 28: ui_smoke_test
+28/48 Test #28: ui_smoke_test ....................   Passed   19.09 sec
+      Start 29: oe1a_properties_panel_test
+29/48 Test #29: oe1a_properties_panel_test .......   Passed   20.56 sec
+      Start 30: ink_component_inspector_test
+30/48 Test #30: ink_component_inspector_test .....   Passed    8.87 sec
+      Start 31: oe3_replacement_ui_test
+31/48 Test #31: oe3_replacement_ui_test ..........   Passed    9.48 sec
+      Start 32: quality_qr1_ui_test
+32/48 Test #32: quality_qr1_ui_test ..............   Passed    9.74 sec
+      Start 33: oe3a_restricted_ui_test
+33/48 Test #33: oe3a_restricted_ui_test ..........   Passed    6.89 sec
+      Start 34: export_dialog_test
+34/48 Test #34: export_dialog_test ...............   Passed    5.30 sec
+      Start 35: export_app_integration_test
+35/48 Test #35: export_app_integration_test ......   Passed   25.73 sec
+      Start 36: theme_test
+36/48 Test #36: theme_test .......................   Passed   11.12 sec
+      Start 37: icons_test
+37/48 Test #37: icons_test .......................   Passed    5.52 sec
+      Start 38: segmented_control_test
+38/48 Test #38: segmented_control_test ...........   Passed    7.65 sec
+      Start 39: images_panel_test
+39/48 Test #39: images_panel_test ................   Passed    5.18 sec
+      Start 40: phase7_7_integration_test
+40/48 Test #40: phase7_7_integration_test ........***Failed   37.66 sec
+QFontDatabase: Cannot find font directory D:/ketan/github/pdffix_quality_deps/qr3a_fresh_build/lib/fonts.
+Note that Qt no longer ships fonts. Deploy some (from https://dejavu-fonts.github.io/ for example) or switch to fontconfig.
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+FAIL phase7_7_integration_test check #37 (line 304): panel->nextPlacementButton()->isEnabled()
+FAIL phase7_7_integration_test check #38 (line 306): waitFor([&] { return win.activeImageLocatorForTest().isValid(); }, 15000)
+FAIL phase7_7_integration_test check #39 (line 307): panel->prevPlacementButton()->isEnabled()
+FAIL phase7_7_integration_test check #40 (line 309): waitFor([&] { return win.activeImageLocatorForTest().isValid(); }, 15000)
+This plugin does not support propagateSizeHints()
+warning: padding truncated image
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+warning: ... repeated 3 times...
+This plugin does not support propagateSizeHints()
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+This plugin does not support propagateSizeHints()
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+This plugin does not support propagateSizeHints()
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+   Before->After switch + inventory routing: 176 ms
+   5ms timer delay (N=29): median=10.64 ms, p95=11.10 ms, p99=81.24 ms, worst=81.24 ms
+   open+scan=167 ms, select=29 ms, zoom=21 ms, crossPage=161 ms, cancel=0 ms, docReplace=176 ms, peakMem=196.8 MB
+phase7_7_integration_test: 55 checks, 4 failures
+
+      Start 41: phase7_8_acceptance_test
+41/48 Test #41: phase7_8_acceptance_test .........   Passed    7.59 sec
+      Start 42: panels_test
+42/48 Test #42: panels_test ......................   Passed    7.58 sec
+      Start 43: workspace_test
+43/48 Test #43: workspace_test ...................   Passed    8.31 sec
+      Start 44: hover_card_test
+44/48 Test #44: hover_card_test ..................   Passed    8.11 sec
+      Start 45: combined_integration_test
+45/48 Test #45: combined_integration_test ........   Passed    7.07 sec
+      Start 46: workspace_layout_test
+46/48 Test #46: workspace_layout_test ............   Passed   11.92 sec
+      Start 47: screen_geometry_test
+47/48 Test #47: screen_geometry_test .............   Passed    4.53 sec
+      Start 48: accessibility_test
+48/48 Test #48: accessibility_test ...............   Passed    5.97 sec
+
+98% tests passed, 1 tests failed out of 48
+
+Total Test time (real) = 382.82 sec
+
+The following tests FAILED:
+	 40 - phase7_7_integration_test (Failed)
+Errors while running CTest
