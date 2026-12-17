@@ -869,6 +869,20 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                                             haveRaster ? &raster : nullptr,
                                             needImageGeometry || needImageMetadata ? &images : nullptr);
+            if (usage == RenderUsage::Print) {
+                std::vector<std::string> visWarnings;
+                std::string visErr;
+                if (!engine.detectUnsupportedVisibility(i, &visWarnings, &visErr)) {
+                    report.findings.push_back(PreflightFinding{
+                        Severity::Error, "unsupported-print-visibility",
+                        visErr.empty() ? "Print visibility could not be verified." : visErr, {}});
+                } else {
+                    for (const auto& w : visWarnings) {
+                        report.findings.push_back(PreflightFinding{
+                            Severity::Error, "unsupported-print-visibility", w, {}});
+                    }
+                }
+            }
             mark("rules");
         }
         reports.push_back(std::move(report));

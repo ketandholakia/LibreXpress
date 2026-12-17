@@ -1309,6 +1309,20 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
             h_dropPage(d.ctx, &d.page);
             return BackendStatus::failed("render.content_errors", "MuPDF reported " + std::to_string(n) + " error(s) while interpreting page " + std::to_string(rq.pageIndex + 1) + "; the page content is damaged and is not exported silently.");
         }
+        if (d.settings.renderUsage == RenderUsage::Print) {
+            std::vector<std::string> visWarnings;
+            std::string visErr;
+            if (!PdfSeparationEngine::detectPrintVisibilityLimitations(d.ctx, d.doc, rq.pageIndex, &visWarnings, &visErr)) {
+                h_dropPage(d.ctx, &d.page);
+                return BackendStatus::failed("render.unsupported_visibility",
+                    "Page " + std::to_string(rq.pageIndex + 1) + " visibility inspection failed: " + visErr);
+            }
+            if (!visWarnings.empty()) {
+                h_dropPage(d.ctx, &d.page);
+                return BackendStatus::failed("render.unsupported_visibility",
+                    "Page " + std::to_string(rq.pageIndex + 1) + " cannot be exported with verified Print visibility: " + visWarnings.front());
+            }
+        }
         unsigned ce = 0; std::string ceMsg;
         if (d.takeContentErrors(&ce, &ceMsg)) {
             h_dropPage(d.ctx, &d.page);

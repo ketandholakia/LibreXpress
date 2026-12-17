@@ -121,6 +121,21 @@ int main(int argc, char** argv) {
     CHECK(win.objectsForTest().objects.size() == 2);
     CHECK(win.objectsForTest().objects[1].fill.cmyk[0] > 0.9f);
 
+    // Unsupported Print visibility diagnostic in Print mode
+    const QString unsupPath = dir.filePath(QStringLiteral("ui_unsup.pdf"));
+    writeFile(unsupPath, buildPdf({
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [5 0 R] /D << /BaseState /ON /OFF [5 0 R] >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R >>",
+        "<< /Length 20 >>\nstream\n0 0 0 1 k 0 0 10 10 re f\nendstream",
+        "<< /Type /OCG /Name (OffPrintOn) /Usage << /Print << /PrintState /ON >> >> >>"
+    }));
+    win.openPath(unsupPath);
+    CHECK(waitFor([&] { return !win.engineBusyForTest(); }));
+    seg->setCurrentIndex(1);
+    CHECK(waitFor([&] { return !win.engineBusyForTest() && win.renderUsageForTest() == pdffix::RenderUsage::Print; }));
+    CHECK(win.findingsCountForTest() >= 1);
+
     // Light/Dark theme compatibility
     librexpress::ui::ThemeManager::instance().setThemeMode(librexpress::ui::ThemeMode::Dark, false);
     QApplication::processEvents();

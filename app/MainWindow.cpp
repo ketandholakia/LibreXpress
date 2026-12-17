@@ -1515,6 +1515,7 @@ void MainWindow::onRenderFinished() {
     pendingSelect_.clear();
     objectsPanel_->setHasDocument(true);
     rebuildColorTable();
+    visibilityWarnings_ = result.visibilityWarnings;
     runPreflightChecks();
     const bool preserveResourceSelection =
         !syncingImagePanel_ && imagesPanel_ &&
@@ -1532,8 +1533,8 @@ void MainWindow::onRenderFinished() {
             8000);
     } else if (objects_.truncated) {
         showStatusMessage(tr("Page has too many objects; the object list is incomplete."), 8000);
-    } else if (!result.visibilityWarnings.empty()) {
-        showStatusMessage(QString::fromStdString(result.visibilityWarnings.front()), 8000);
+    } else if (!visibilityWarnings_.empty()) {
+        showStatusMessage(QString::fromStdString(visibilityWarnings_.front()), 8000);
     }
 
     if (statusInfoBar_) {
@@ -2051,6 +2052,12 @@ void MainWindow::runPreflightChecks() {
     findings_ = pdffix::runPreflight(objects_, activeProfile_, haveGeometry_ ? &geometry_ : nullptr,
                                      havePage_ ? &page_ : nullptr,
                                      observationDetail_ >= pdffix::ImageDetail::Geometry ? &pageImages_ : nullptr);
+    if (viewerUsage_ == pdffix::RenderUsage::Print) {
+        for (const auto& w : visibilityWarnings_) {
+            findings_.push_back(pdffix::PreflightFinding{
+                pdffix::Severity::Error, "unsupported-print-visibility", w, {}});
+        }
+    }
     QVector<librexpress::ui::PreflightFindingRow> rows;
     rows.reserve(static_cast<int>(findings_.size()));
     for (const pdffix::PreflightFinding& f : findings_) {
@@ -3173,6 +3180,7 @@ void MainWindow::setRenderUsage(pdffix::RenderUsage usage) {
     pendingImageLocator_ = pdffix::PlacementLocator{};
     selected_.clear();
     primary_ = -1;
+    visibilityWarnings_.clear();
     if (haveDocument()) {
         if (busy_) pendingRender_ = true;
         else renderCurrentPage();

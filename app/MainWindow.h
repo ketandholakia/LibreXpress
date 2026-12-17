@@ -259,6 +259,7 @@ private:
     librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
     librexpress::ui::SegmentedControl* usageSegment_ = nullptr;
     pdffix::RenderUsage viewerUsage_ = pdffix::RenderUsage::View;
+    std::vector<std::string> visibilityWarnings_;
     librexpress::ui::ToolbarDisplayMode toolbarMode_ = librexpress::ui::ToolbarDisplayMode::IconsAndText;
     QAction* simpleCmykAction_ = nullptr;
     QAction* hoverInspectorAction_ = nullptr;

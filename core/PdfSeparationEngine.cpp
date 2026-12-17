@@ -886,29 +886,91 @@ bool PdfSeparationEngine::sampleInk(const PageSeparation& displayed, int x, int 
     return true;
 }
 
-bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
-                                                        std::vector<std::string>* warningsOut,
-                                                        std::string* error) const {
+bool PdfSeparationEngine::detectPrintVisibilityLimitations(void* fzCtx, void* fzDoc, int pageIndex,
+                                                             std::vector<std::string>* warningsOut,
+                                                             std::string* error) {
     if (warningsOut) warningsOut->clear();
-    std::lock_guard<std::mutex> lock(mutex_);
 #if !PDFFIX_HAVE_MUPDF
-    (void)pageIndex;
+    (void)fzCtx; (void)fzDoc; (void)pageIndex;
     setError(error, "The LibreXpress native engine was built without libmupdf.");
     return false;
 #else
-    if (!ctx_ || !doc_) {
+    if (!fzCtx || !fzDoc) {
         setError(error, "No document is loaded.");
         return false;
     }
-    auto* ctx = static_cast<fz_context*>(ctx_);
-    auto* doc = static_cast<fz_document*>(doc_);
+    auto* ctx = static_cast<fz_context*>(fzCtx);
+    auto* doc = static_cast<fz_document*>(fzDoc);
     pdf_document* pdf = pdf_specifics(ctx, doc);
     if (!pdf) return true;
 
-    bool hasBaseOffPrintOn = false;
-    bool hasOcmdVe = false;
+    struct VisFlags {
+        bool hasBaseOffPrintOn = false;
+        bool hasOcmdVe = false;
+        bool incomplete = false;
+        int visitedXrefs[512] = {};
+        int visitedCount = 0;
+    } vis;
     fz_page* pageHandle = nullptr;
     fz_var(pageHandle);
+
+    auto markVisited = [&](pdf_obj* obj) -> bool {
+        const int num = pdf_to_num(ctx, obj);
+        if (num <= 0) return true;
+        for (int i = 0; i < vis.visitedCount; ++i) {
+            if (vis.visitedXrefs[i] == num) return false;
+        }
+        if (vis.visitedCount >= 512) {
+            vis.incomplete = true;
+            return false;
+        }
+        vis.visitedXrefs[vis.visitedCount++] = num;
+        return true;
+    };
+
+    auto inspectOcObj = [&](pdf_obj* oc) {
+        if (!oc || !pdf_is_dict(ctx, oc)) return;
+        if (pdf_name_eq(ctx, pdf_dict_get(ctx, oc, PDF_NAME(Type)), PDF_NAME(OCMD)) &&
+            pdf_is_array(ctx, pdf_dict_get(ctx, oc, PDF_NAME(VE)))) {
+            vis.hasOcmdVe = true;
+        }
+    };
+
+    auto inspectResources = [&](auto& self, pdf_obj* res, int depth) -> void {
+        if (!res || !pdf_is_dict(ctx, res)) return;
+        if (depth >= 32) {
+            vis.incomplete = true;
+            return;
+        }
+        if (!markVisited(res)) return;
+
+        pdf_obj* props = pdf_dict_get(ctx, res, PDF_NAME(Properties));
+        if (pdf_is_dict(ctx, props)) {
+            const int pn = pdf_dict_len(ctx, props);
+            if (pn > 512) vis.incomplete = true;
+            const int cap = std::min(pn, 512);
+            for (int i = 0; i < cap; ++i) {
+                inspectOcObj(pdf_dict_get_val(ctx, props, i));
+            }
+        }
+
+        pdf_obj* xobjs = pdf_dict_get(ctx, res, PDF_NAME(XObject));
+        if (pdf_is_dict(ctx, xobjs)) {
+            const int xn = pdf_dict_len(ctx, xobjs);
+            if (xn > 512) vis.incomplete = true;
+            const int cap = std::min(xn, 512);
+            for (int i = 0; i < cap; ++i) {
+                pdf_obj* xo = pdf_dict_get_val(ctx, xobjs, i);
+                if (!pdf_is_stream(ctx, xo)) continue;
+                inspectOcObj(pdf_dict_get(ctx, xo, PDF_NAME(OC)));
+                if (pdf_name_eq(ctx, pdf_dict_get(ctx, xo, PDF_NAME(Subtype)), PDF_NAME(Form))) {
+                    if (markVisited(xo)) {
+                        self(self, pdf_dict_get(ctx, xo, PDF_NAME(Resources)), depth + 1);
+                    }
+                }
+            }
+        }
+    };
 
     fz_try(ctx) {
         pdf_obj* root = pdf_dict_get(ctx, pdf_trailer(ctx, pdf), PDF_NAME(Root));
@@ -919,11 +981,8 @@ bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
             const bool baseOff = baseState && pdf_name_eq(ctx, baseState, PDF_NAME(OFF));
             pdf_obj* offArr = d ? pdf_dict_get(ctx, d, PDF_NAME(OFF)) : nullptr;
             pdf_obj* onArr = d ? pdf_dict_get(ctx, d, PDF_NAME(ON)) : nullptr;
-            pdf_obj* ocgs = pdf_dict_get(ctx, ocProps, PDF_NAME(OCGs));
-            const int n = pdf_is_array(ctx, ocgs) ? std::min(pdf_array_len(ctx, ocgs), 512) : 0;
-            for (int i = 0; i < n; ++i) {
-                pdf_obj* ocg = pdf_array_get(ctx, ocgs, i);
-                if (!pdf_is_dict(ctx, ocg)) continue;
+
+            auto isOcgOffInDefault = [&](pdf_obj* ocg) -> bool {
                 bool isOff = baseOff;
                 if (pdf_is_array(ctx, offArr)) {
                     const int m = std::min(pdf_array_len(ctx, offArr), 512);
@@ -943,29 +1002,80 @@ bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
                         }
                     }
                 }
-                if (isOff) {
-                    pdf_obj* usageDict = pdf_dict_get(ctx, ocg, PDF_NAME(Usage));
-                    pdf_obj* printDict = usageDict ? pdf_dict_get(ctx, usageDict, PDF_NAME(Print)) : nullptr;
-                    pdf_obj* printState = printDict ? pdf_dict_gets(ctx, printDict, "PrintState") : nullptr;
-                    if (printState && pdf_name_eq(ctx, printState, PDF_NAME(ON))) {
-                        hasBaseOffPrintOn = true;
-                        break;
+                return isOff;
+            };
+
+            pdf_obj* ocgs = pdf_dict_get(ctx, ocProps, PDF_NAME(OCGs));
+            if (pdf_is_array(ctx, ocgs)) {
+                const int n = pdf_array_len(ctx, ocgs);
+                if (n > 512) vis.incomplete = true;
+                const int cap = std::min(n, 512);
+                for (int i = 0; i < cap; ++i) {
+                    pdf_obj* ocg = pdf_array_get(ctx, ocgs, i);
+                    if (!pdf_is_dict(ctx, ocg)) continue;
+                    if (isOcgOffInDefault(ocg)) {
+                        pdf_obj* usageDict = pdf_dict_get(ctx, ocg, PDF_NAME(Usage));
+                        pdf_obj* printDict = usageDict ? pdf_dict_get(ctx, usageDict, PDF_NAME(Print)) : nullptr;
+                        pdf_obj* printState = printDict ? pdf_dict_gets(ctx, printDict, "PrintState") : nullptr;
+                        if (printState && pdf_name_eq(ctx, printState, PDF_NAME(ON))) {
+                            vis.hasBaseOffPrintOn = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Also inspect /D /AS (automatic-state application) dictionaries targeting /Print.
+            pdf_obj* asArr = d ? pdf_dict_get(ctx, d, PDF_NAME(AS)) : nullptr;
+            if (pdf_is_array(ctx, asArr) && !vis.hasBaseOffPrintOn) {
+                const int an = std::min(pdf_array_len(ctx, asArr), 512);
+                for (int i = 0; i < an && !vis.hasBaseOffPrintOn; ++i) {
+                    pdf_obj* entry = pdf_array_get(ctx, asArr, i);
+                    if (!pdf_is_dict(ctx, entry)) continue;
+                    pdf_obj* evt = pdf_dict_gets(ctx, entry, "Event");
+                    if (!evt || !pdf_name_eq(ctx, evt, PDF_NAME(Print))) continue;
+                    pdf_obj* eOcgs = pdf_dict_get(ctx, entry, PDF_NAME(OCGs));
+                    if (!pdf_is_array(ctx, eOcgs)) continue;
+                    const int en = std::min(pdf_array_len(ctx, eOcgs), 512);
+                    for (int j = 0; j < en; ++j) {
+                        pdf_obj* ocg = pdf_array_get(ctx, eOcgs, j);
+                        if (pdf_is_dict(ctx, ocg) && isOcgOffInDefault(ocg)) {
+                            vis.hasBaseOffPrintOn = true;
+                            break;
+                        }
                     }
                 }
             }
         }
+
         if (pageIndex >= 0 && pageIndex < fz_count_pages(ctx, doc)) {
             pageHandle = fz_load_page(ctx, doc, pageIndex);
             if (pdf_page* pp = pdf_page_from_fz_page(ctx, pageHandle)) {
-                pdf_obj* res = pdf_page_resources(ctx, pp);
-                pdf_obj* props = res ? pdf_dict_get(ctx, res, PDF_NAME(Properties)) : nullptr;
-                const int pn = pdf_is_dict(ctx, props) ? std::min(pdf_dict_len(ctx, props), 512) : 0;
-                for (int i = 0; i < pn; ++i) {
-                    pdf_obj* val = pdf_dict_get_val(ctx, props, i);
-                    if (pdf_is_dict(ctx, val) && pdf_name_eq(ctx, pdf_dict_get(ctx, val, PDF_NAME(Type)), PDF_NAME(OCMD)) &&
-                        pdf_is_array(ctx, pdf_dict_get(ctx, val, PDF_NAME(VE)))) {
-                        hasOcmdVe = true;
-                        break;
+                inspectResources(inspectResources, pdf_page_resources(ctx, pp), 0);
+
+                // Inspect page /Annots (including widgets): /OC and /AP /N appearance Forms.
+                pdf_obj* annots = pdf_dict_get(ctx, pp->obj, PDF_NAME(Annots));
+                if (pdf_is_array(ctx, annots)) {
+                    const int an = std::min(pdf_array_len(ctx, annots), 512);
+                    for (int i = 0; i < an; ++i) {
+                        pdf_obj* annot = pdf_array_get(ctx, annots, i);
+                        if (!pdf_is_dict(ctx, annot)) continue;
+                        inspectOcObj(pdf_dict_get(ctx, annot, PDF_NAME(OC)));
+                        pdf_obj* ap = pdf_dict_get(ctx, annot, PDF_NAME(AP));
+                        pdf_obj* nAp = ap ? pdf_dict_get(ctx, ap, PDF_NAME(N)) : nullptr;
+                        if (pdf_is_stream(ctx, nAp)) {
+                            if (markVisited(nAp)) {
+                                inspectResources(inspectResources, pdf_dict_get(ctx, nAp, PDF_NAME(Resources)), 1);
+                            }
+                        } else if (pdf_is_dict(ctx, nAp)) {
+                            const int sn = std::min(pdf_dict_len(ctx, nAp), 64);
+                            for (int j = 0; j < sn; ++j) {
+                                pdf_obj* stForm = pdf_dict_get_val(ctx, nAp, j);
+                                if (pdf_is_stream(ctx, stForm) && markVisited(stForm)) {
+                                    inspectResources(inspectResources, pdf_dict_get(ctx, stForm, PDF_NAME(Resources)), 1);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -981,18 +1091,34 @@ bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
     }
 
     if (warningsOut) {
-        if (hasBaseOffPrintOn) {
+        if (vis.hasBaseOffPrintOn) {
             warningsOut->push_back(
                 "Unsupported OCG configuration: a layer that is OFF by default with PrintState=ON "
-                "remains hidden in MuPDF 1.28.7 Print rendering.");
+                "(or /AS /Print) remains hidden in MuPDF 1.28.7 Print rendering.");
         }
-        if (hasOcmdVe) {
+        if (vis.hasOcmdVe) {
             warningsOut->push_back(
                 "Unsupported OCMD visibility expression (/VE): MuPDF 1.28.7 treats /VE as visible.");
+        }
+        if (vis.incomplete) {
+            warningsOut->push_back(
+                "Incomplete optional-content visibility inspection: resource traversal limit reached.");
         }
     }
     return true;
 #endif
+}
+
+bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
+                                                        std::vector<std::string>* warningsOut,
+                                                        std::string* error) const {
+    if (warningsOut) warningsOut->clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!ctx_ || !doc_) {
+        setError(error, "No document is loaded.");
+        return false;
+    }
+    return detectPrintVisibilityLimitations(ctx_, doc_, pageIndex, warningsOut, error);
 }
 
 }  // namespace pdffix

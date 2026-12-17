@@ -321,6 +321,123 @@ int main() {
         CHECK(eng.extractPage(0, 100, &sP, &err, true, RenderUsage::Print));
     }
 
+    // =========================================================================
+    // 5. QR-4A: Nested Form /VE, /D /AS /Print, Preflight Error, and fail-closed TIFF export
+    // =========================================================================
+    {
+        // Nested Form XObject containing /OCMD /VE + /D /AS /Event /Print on OFF OCG
+        const std::string formBody = "/OC /Mve BDC\n0 0 0 1 k 10 10 20 20 re f\nEMC\n";
+        const std::string nestedUnsupPdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [5 0 R] "
+            "/D << /BaseState /ON /OFF [5 0 R] /AS [ << /Event /Print /OCGs [5 0 R] /Category [/Print] >> ] >> >> >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /XObject << /Fm 7 0 R >> >> /Contents 4 0 R >>",
+            "<< /Length 8 >>\nstream\n/Fm Do\nendstream",
+            "<< /Type /OCG /Name (AsOff) >>",
+            "<< /Type /OCMD /VE [/Not 5 0 R] >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Resources << /Properties << /Mve 6 0 R >> >> /Length " +
+                std::to_string(formBody.size()) + " >>\nstream\n" + formBody + "endstream"
+        });
+        const std::string nestedPath = pathOf("qr4a_nested_unsup.pdf");
+        writeBytes(nestedPath, nestedUnsupPdf);
+
+        PdfSeparationEngine eng;
+        CHECK(eng.loadDocument(nestedPath, &err));
+        std::vector<std::string> warnings;
+        CHECK(eng.detectUnsupportedVisibility(0, &warnings, &err));
+        CHECK(warnings.size() == 2);  // both /D /AS /Print and nested Form /OCMD /VE!
+
+        // Print Preflight must report unsupported-print-visibility Error!
+        PreflightProfile prof;
+        const auto pfReports = preflightDocument(eng, prof, nullptr, nullptr, {}, RenderUsage::Print);
+        CHECK(pfReports.size() == 1 && pfReports[0].scanned);
+        int visErrors = 0;
+        for (const auto& f : pfReports[0].findings) {
+            if (f.code == "unsupported-print-visibility" && f.severity == Severity::Error) ++visErrors;
+        }
+        CHECK(visErrors == 2);
+
+        // Print TIFF export (ExportRasterizer) must FAIL CLOSED before publishing!
+        pexport::MupdfRasterizer rast;
+        pexport::ExportSettings es;
+        es.source.path = nestedPath;
+        es.colorMode = pexport::TiffColorMode::CompositeCmyk;
+        es.color.conversion = pexport::IccConversionPolicy::DeviceValuesUnchanged;
+        es.dpi = 72.0;
+        CancellationToken tok;
+        CHECK(rast.open(nestedPath, es, tok).isOk());
+        pexport::BandRequest br;
+        br.pageIndex = 0;
+        br.box = pexport::PageBoxKind::Crop;
+        br.colorMode = pexport::TiffColorMode::CompositeCmyk;
+        br.dpi = 72.0;
+        br.firstRow = 0;
+        br.rowCount = 100;
+        br.expectedWidthPx = 100;
+        br.expectedHeightPx = 100;
+        const auto st = rast.renderBand(br, [&](const pexport::BandView&) {
+            return pexport::BackendStatus::ok();
+        }, tok);
+        CHECK(!st.isOk());
+        CHECK(st.code == "render.unsupported_visibility");
+        rast.close();
+    }
+
+    // =========================================================================
+    // 6. QR-4A: Annotation Print exclusion + printable overprint annotation in ExportRasterizer
+    // =========================================================================
+    {
+        // Background Cyan [0..100, 0..100]
+        // Screen-only annot (F=0) in Magenta [10..40, 10..40] -> must be EXCLUDED from Print export
+        // Print annot (F=4) with /op true /OPM 1 in Black [60..90, 10..40] -> must OVERPRINT Cyan!
+        const std::string bg = "1 0 0 0 k 0 0 100 100 re f\n";
+        const std::string apScreen = "0 1 0 0 k 0 0 30 30 re f\n";
+        const std::string apPrintOp = "/GSop gs 0 0 0 1 k 0 0 30 30 re f\n";
+        const std::string annotOpPdf = buildPdfFromObjects({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R /Annots [5 0 R 6 0 R] >>",
+            "<< /Length " + std::to_string(bg.size()) + " >>\nstream\n" + bg + "endstream",
+            "<< /Type /Annot /Subtype /Stamp /Rect [10 10 40 40] /F 0 /AP << /N 7 0 R >> >>",
+            "<< /Type /Annot /Subtype /Stamp /Rect [60 10 90 40] /F 4 /AP << /N 8 0 R >> >>",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 30 30] /Length " + std::to_string(apScreen.size()) + " >>\nstream\n" + apScreen + "endstream",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 30 30] /Resources << /ExtGState << /GSop << /Type /ExtGState /op true /OPM 1 >> >> >> /Length " +
+                std::to_string(apPrintOp.size()) + " >>\nstream\n" + apPrintOp + "endstream"
+        });
+        const std::string annotOpPath = pathOf("qr4a_annot_op.pdf");
+        writeBytes(annotOpPath, annotOpPdf);
+
+        pexport::MupdfRasterizer rast;
+        pexport::ExportSettings es;
+        es.source.path = annotOpPath;
+        es.colorMode = pexport::TiffColorMode::CompositeCmyk;
+        es.color.conversion = pexport::IccConversionPolicy::DeviceValuesUnchanged;
+        es.dpi = 72.0;
+        CancellationToken tok;
+        CHECK(rast.open(annotOpPath, es, tok).isOk());
+        std::vector<uint8_t> cmykBuf;
+        pexport::BandRequest br;
+        br.pageIndex = 0;
+        br.box = pexport::PageBoxKind::Crop;
+        br.colorMode = pexport::TiffColorMode::CompositeCmyk;
+        br.dpi = 72.0;
+        br.firstRow = 0;
+        br.rowCount = 100;
+        br.expectedWidthPx = 100;
+        br.expectedHeightPx = 100;
+        CHECK(rast.renderBand(br, [&](const pexport::BandView& bv) {
+            cmykBuf.assign(bv.samples, bv.samples + bv.rowBytes * static_cast<size_t>(bv.rows));
+            return pexport::BackendStatus::ok();
+        }, tok).isOk());
+        // Screen-only annot at (25, 75): Magenta must be 0 (Cyan=255)
+        const size_t offScr = (75u * 100u + 25u) * 4u;
+        CHECK(cmykBuf[offScr + 0] == 255 && cmykBuf[offScr + 1] == 0);
+        // Printable overprint annot at (75, 75): both Cyan=255 and Black=255!
+        const size_t offPrn = (75u * 100u + 75u) * 4u;
+        CHECK(cmykBuf[offPrn + 0] == 255 && cmykBuf[offPrn + 3] == 255);
+        rast.close();
+    }
+
     std::printf("quality_qr4_core_test: all checks passed\n");
     return 0;
 }

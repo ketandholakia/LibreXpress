@@ -160,6 +160,11 @@ public:
     bool detectUnsupportedVisibility(int pageIndex, std::vector<std::string>* warningsOut,
                                      std::string* error) const;
 
+    /** Shared MuPDF-level visibility-limitation check (ctx/doc are fz_context* / fz_document*). */
+    static bool detectPrintVisibilityLimitations(void* fzCtx, void* fzDoc, int pageIndex,
+                                                 std::vector<std::string>* warningsOut,
+                                                 std::string* error);
+
     /**
      * Reads ink percentages only for the exact displayed render (including its
      * engine/document generation, region origin and scale via samplingId).
