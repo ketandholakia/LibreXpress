@@ -1,0 +1,15 @@
+﻿[QR5] Section 1: H12 Missing 1-bit Plate Polarity
+[QR5] Section 2: M1 Gray + 1-bit Compatibility
+[QR5] Section 3: M2 CCITT Group 4 FillOrder 1
+[QR5] Section 4: M3 FullPage Cooperative Cancellation
+   M3 deterministic FullPage cancel latency (after draw entry): 1646.75 ms (terminal=8)
+D:\ketan\github\pdffix_quality_deps\release\quality_qr5_core_test.exe : FAIL 455: lastRasterAbortedMidDrawForTest()
+At line:1 char:457
++ ... | Out-Null; D:\ketan\github\pdffix_quality_deps\release\quality_qr5_c ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL 455: lastR...idDrawForTest():String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[QR5] Section 5: M4 Technical Spot-Ink Composite Warnings
+quality_qr5_core_test: 1 FAILURE(S)
+EXIT=1
