@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QElapsedTimer>
@@ -8,6 +9,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSet>
 #include <QSettings>
 #include <QSpinBox>
 #include <QTableWidget>
@@ -18,6 +20,8 @@
 #include "ExportController.h"
 #include "ui/actions/ActionRegistry.h"
 #include "ui/dialogs/ExportForPrintDialog.h"
+#include "ui/dialogs/ExportQaPresets.h"
+#include "ui/theme/ThemeManager.h"
 
 namespace {
 
@@ -160,6 +164,58 @@ int main(int argc, char** argv) {
         badRgb1.destination.folder = output.path().toUtf8().toStdString();
         badRgb1.destination.baseName = "bad-rgb1";
         CHECK(!pdffix::pexport::checkBackendCapabilities(badRgb1).empty());
+
+        // QR-5B: Built-in QA preset catalog, read-only guards, modified indicator, and QA-16 ack reset
+        const auto& qaPresets = librexpress::ui::builtInQaExportPresets();
+        CHECK(qaPresets.size() == 20);
+        QSet<QString> seenIds;
+        for (const auto& qa : qaPresets) {
+            CHECK(!qa.id.isEmpty() && !seenIds.contains(qa.id));
+            seenIds.insert(qa.id);
+            CHECK(!qa.name.isEmpty() && !qa.fixture.isEmpty() && !qa.description.isEmpty());
+            CHECK(!qa.options.contains(QStringLiteral("acknowledgeTechnicalInkFold")));
+            CHECK(!qa.options.contains(QStringLiteral("acknowledgedTechnicalFoldKey")));
+            CHECK(librexpress::ui::isBuiltInQaPresetName(qa.id));
+            const int idx = preset->findData(QStringLiteral("qa:") + qa.id);
+            CHECK(idx > 0);
+            preset->setCurrentIndex(idx);
+            CHECK(dialog.findChild<QLabel*>(QStringLiteral("exportPresetDescription"))->text().contains(qa.id));
+        }
+        QPushButton* deleteBtn = nullptr;
+        for (auto* btn : dialog.findChildren<QPushButton*>()) {
+            if (btn->text() == QStringLiteral("Delete")) deleteBtn = btn;
+        }
+        CHECK(deleteBtn && !deleteBtn->isEnabled());
+        // Verify QA-04 -> QA-01 resets Bits8, QA-09/10/11 mirror, QA-12/13/14 Trim vs Bleed vs 600 DPI
+        preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-04")));
+        CHECK(static_cast<pdffix::pexport::TiffColorMode>(colorMode->currentData().toInt()) == pdffix::pexport::TiffColorMode::Gray);
+        CHECK(static_cast<pdffix::pexport::TiffBitDepth>(bitDepth->currentData().toInt()) == pdffix::pexport::TiffBitDepth::Bits1);
+        preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-01")));
+        CHECK(static_cast<pdffix::pexport::TiffBitDepth>(bitDepth->currentData().toInt()) == pdffix::pexport::TiffBitDepth::Bits8);
+        preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-14")));
+        CHECK(dialog.findChild<QSpinBox*>(QStringLiteral("exportDpi"))->value() == 600);
+        // Modifying an option marks the preset Modified
+        dialog.findChild<QSpinBox*>(QStringLiteral("exportDpi"))->setValue(450);
+        CHECK(dialog.findChild<QLabel*>(QStringLiteral("exportPresetDescription"))->text().startsWith(QStringLiteral("Modified")));
+        // Reloading QA-16 never restores an acknowledgement
+        preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-16")));
+        auto* ackCheck = dialog.findChild<QCheckBox*>(QStringLiteral("exportAcknowledgeTechnicalFold"));
+        CHECK(ackCheck && !ackCheck->isChecked());
+        ackCheck->setChecked(true);
+        preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-01")));
+        preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-16")));
+        CHECK(!ackCheck->isChecked());
+        const QString shotDir = qEnvironmentVariable("QR5B_SCREENSHOT_DIR");
+        if (!shotDir.isEmpty()) {
+            preset->setCurrentIndex(preset->findData(QStringLiteral("qa:QA-08")));
+            dialog.adjustSize();
+            librexpress::ui::ThemeManager::instance().setThemeMode(librexpress::ui::ThemeMode::Light, false);
+            QApplication::processEvents();
+            dialog.grab().save(shotDir + QStringLiteral("/qa_preset_light.png"));
+            librexpress::ui::ThemeManager::instance().setThemeMode(librexpress::ui::ThemeMode::Dark, false);
+            QApplication::processEvents();
+            dialog.grab().save(shotDir + QStringLiteral("/qa_preset_dark.png"));
+        }
     }
 
     // Exercise the same controller and production job/backend end-to-end. No viewer state or

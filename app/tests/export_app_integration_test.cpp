@@ -14,6 +14,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QSettings>
 #include <QSpinBox>
 #include <QProcess>
 #include <QStandardPaths>
@@ -905,6 +906,119 @@ void runQr5aAppScenarios(MainWindow& window) {
     }
 }
 
+void runQr5bQaPresetScenarios(MainWindow& window) {
+    std::puts("QR-5B QA PRESET SCENARIOS: QA-01, QA-04, QA-08, QA-09, QA-15, QA-16, QA-19, QA-20");
+    auto runQa = [&](const char* pdfRel, const QString& qaId, const QString& baseName,
+                     bool expectAckNeeded, bool expectCollision,
+                     const std::function<void(const QTemporaryDir&, const ExportResult&)>& verifyFn) {
+        QTemporaryDir outDir;
+        CHECK(outDir.isValid());
+        const QString pdfPath = testData(pdfRel);
+        window.openPath(pdfPath);
+        QAction* action = window.actionRegistry()->action(QStringLiteral("file.exportForPrint"));
+        auto* status = window.findChild<librexpress::ui::StatusInfoBar*>();
+        CHECK(waitFor([&] {
+            return window.windowTitle().contains(QFileInfo(pdfPath).fileName()) &&
+                   action && action->isEnabled() && window.pageViewForTest()->hasImage() &&
+                   status && !status->currentDisplayMessage().startsWith(QStringLiteral("Rendering"));
+        }));
+        auto openAndSelect = [&](ExportForPrintDialog*& dlg) {
+            action->trigger();
+            CHECK(waitFor([&] {
+                dlg = window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog"));
+                return dlg && dlg->isVisible();
+            }));
+            if (!dlg) return false;
+            auto* ctrl = dlg->findChild<ExportController*>();
+            CHECK(waitFor([&] { return ctrl && ctrl->inspection() && ctrl->inspection()->ok; }));
+            auto* preset = dlg->findChild<QComboBox*>(QStringLiteral("exportPreset"));
+            const int idx = preset ? preset->findData(QStringLiteral("qa:") + qaId) : -1;
+            CHECK(idx > 0);
+            if (preset && idx > 0) preset->setCurrentIndex(idx);
+            auto* folder = named<QLineEdit>(dlg, QStringLiteral("Output folder"));
+            auto* base = named<QLineEdit>(dlg, QStringLiteral("Output base filename"));
+            if (folder) folder->setText(outDir.path());
+            if (base) base->setText(baseName);
+            return true;
+        };
+
+        ExportForPrintDialog* dialog = nullptr;
+        if (!openAndSelect(dialog)) return;
+        auto* ctrl = dialog->findChild<ExportController*>();
+        auto* exportBtn = dialog->findChild<QPushButton*>(QStringLiteral("exportSubmit"));
+        if (expectAckNeeded) {
+            auto* ack = dialog->findChild<QCheckBox*>(QStringLiteral("exportAcknowledgeTechnicalFold"));
+            CHECK(ack && !ack->isHidden() && !ack->isChecked());
+            CHECK(exportBtn && !exportBtn->isEnabled());
+            if (ack) ack->setChecked(true);
+        }
+        CHECK(waitFor([&] { return exportBtn && exportBtn->isEnabled(); }));
+        ExportResult res;
+        int doneCount = 0;
+        QObject::connect(ctrl, &ExportController::exportFinished, dialog, [&](const ExportResult& r) {
+            res = r; ++doneCount;
+        });
+        exportBtn->click();
+        CHECK(waitFor([&] { return doneCount == 1; }, 120000));
+        CHECK(res.terminal == ExportState::Completed);
+        verifyFn(outDir, res);
+        dialog->close();
+        CHECK(waitFor([&] { return window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog")) == nullptr; }));
+
+        if (expectCollision) {
+            // Re-open with same QA-20 preset and same destination -> must refuse overwrite and keep file intact
+            const QString target = outDir.filePath(baseName + QStringLiteral(".tif"));
+            const QByteArray beforeBytes = [&]() { QFile f(target); f.open(QIODevice::ReadOnly); return f.readAll(); }();
+            ExportForPrintDialog* dlg2 = nullptr;
+            if (!openAndSelect(dlg2)) return;
+            auto* btn2 = dlg2->findChild<QPushButton*>(QStringLiteral("exportSubmit"));
+            CHECK(btn2 && !btn2->isEnabled());
+            const QByteArray afterBytes = [&]() { QFile f(target); f.open(QIODevice::ReadOnly); return f.readAll(); }();
+            CHECK(beforeBytes == afterBytes);
+            dlg2->close();
+            CHECK(waitFor([&] { return window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog")) == nullptr; }));
+        }
+    };
+
+    runQa("cmyk_spot_test.pdf", QStringLiteral("QA-01"), QStringLiteral("qa01"), false, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodePython(d.filePath(QStringLiteral("qa01.tif")), 300));
+          });
+    runQa("cmyk_spot_test.pdf", QStringLiteral("QA-04"), QStringLiteral("qa04"), false, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodeMuPdfFax(d.filePath(QStringLiteral("qa04.tif"))));
+          });
+    runQa("phase8/p8_cmyk_steps.pdf", QStringLiteral("QA-08"), QStringLiteral("qa08"), false, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodeMuPdfFax(d.filePath(QStringLiteral("qa08_K.tif"))));
+          });
+    runQa("phase8/p8_text.pdf", QStringLiteral("QA-09"), QStringLiteral("qa09"), false, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodePython(d.filePath(QStringLiteral("qa09.tif")), 300));
+          });
+    runQa("phase8/p8_spot.pdf", QStringLiteral("QA-15"), QStringLiteral("qa15"), false, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodePython(d.filePath(QStringLiteral("qa15.tif")), 300));
+          });
+    runQa("phase8/p8_spot.pdf", QStringLiteral("QA-16"), QStringLiteral("qa16"), true, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodePython(d.filePath(QStringLiteral("qa16.tif")), 300));
+          });
+    runQa("qr5b/qr5b_missing_plate_2page.pdf", QStringLiteral("QA-19"), QStringLiteral("qa19"), false, false,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              const QString diePath = d.filePath(QStringLiteral("qa19_DieCut.tif"));
+              CHECK(independentlyDecodeMuPdfFax(diePath));
+              TiffReadback rb;
+              CHECK(readTiffBack(diePath.toUtf8().toStdString(), &rb, pdffix::CancellationToken{}).isOk());
+              CHECK(rb.pages.size() == 2 && rb.pages[0].fillOrder == 1 && rb.pages[1].fillOrder == 1);
+              CHECK(rb.pages[0].sampleSha256 != rb.pages[1].sampleSha256);
+          });
+    runQa("cmyk_spot_test.pdf", QStringLiteral("QA-20"), QStringLiteral("qa20"), false, true,
+          [&](const QTemporaryDir& d, const ExportResult&) {
+              CHECK(independentlyDecodePython(d.filePath(QStringLiteral("qa20.tif")), 300));
+          });
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -916,6 +1030,7 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     QApplication::setOrganizationName(QStringLiteral("LibreXpressPhase84C"));
     QApplication::setApplicationName(QStringLiteral("ExportAppIntegrationTest"));
+    QSettings().clear();
 
     const Scenario scenarios[] = {
         {"Composite CMYK", "phase8/p8_cmyk_steps.pdf", TiffColorMode::CompositeCmyk, TiffLayout::SingleFile, TiffBitDepth::Bits8, TiffCompression::Lzw, PageBoxKind::Crop, 300},
@@ -959,6 +1074,7 @@ int main(int argc, char** argv) {
     if (onlyCase == 0) {
         runLifecycleChecks(window);
         runQr5aAppScenarios(window);
+        runQr5bQaPresetScenarios(window);
     }
 
     std::printf("Application integration: %d scenarios; libtiff files=%llu; independent Python decodes=%llu; MuPDF fax decodes=%llu; decoded samples=%llu; nonzero bytes=%llu; failures=%d\n",
