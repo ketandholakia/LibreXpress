@@ -7,6 +7,7 @@
 #include "export/ExportFileOps.h"  // samePathCaseInsensitive
 #include "export/ExportManifest.h"
 #include "export/ExportValidation.h"
+#include "export/Sha256.h"
 
 namespace pdffix::pexport {
 namespace {
@@ -58,6 +59,31 @@ std::uint64_t planePayloadBytes(std::uint32_t w, std::uint32_t h, int samples, i
     rowBytes = (bitsPerRow + 7) / 8;
     if (!checkedMul(rowBytes, h, &total)) { *overflow = true; return 0; }
     return total;
+}
+
+std::string computeTechnicalInkFoldKey(const ExportSettings& settings, const SourceIdentity& source,
+                                       const std::vector<int>& pageIndices,
+                                       const std::vector<std::string>& technicalInks) {
+    std::vector<int> sortedPages = pageIndices;
+    std::sort(sortedPages.begin(), sortedPages.end());
+    sortedPages.erase(std::unique(sortedPages.begin(), sortedPages.end()), sortedPages.end());
+
+    std::vector<std::string> sortedInks = technicalInks;
+    std::sort(sortedInks.begin(), sortedInks.end());
+    sortedInks.erase(std::unique(sortedInks.begin(), sortedInks.end()), sortedInks.end());
+
+    std::ostringstream o;
+    o << "qr5a.techfold.v1\n"
+      << source.sha256 << "\n"
+      << static_cast<int>(source.kind) << "\n"
+      << source.generation << "\n"
+      << source.previewRevision << "\n"
+      << static_cast<int>(settings.colorMode) << "\n"
+      << static_cast<int>(settings.compositeInks.technicalInks) << "\n";
+    for (int p : sortedPages) o << "p:" << p << "\n";
+    for (const auto& ink : sortedInks) o << "i:" << ink << "\n";
+    const std::string payload = o.str();
+    return Sha256::hashHex(payload.data(), payload.size());
 }
 
 SizeBound planeSizeBound(std::uint32_t w, std::uint32_t h, int samples, int bits, TiffCompression c, TiffContainer container, bool* overflow) {
@@ -248,14 +274,20 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
                     "Technical ink identity could not be verified on all selected pages (" + joinNames(visibleTechFold) +
                         "); composite folding is refused.");
             } else if (!visibleTechFold.empty()) {
+                std::vector<int> pageIndices;
+                pageIndices.reserve(plan.pages.size());
+                for (const auto& pp : plan.pages) pageIndices.push_back(pp.pageIndex);
+                plan.technicalFoldKey = computeTechnicalInkFoldKey(s, source, pageIndices, visibleTechFold);
                 const std::string msg =
                     "Composite output will convert the following technical inks into composite channels: " +
                     joinNames(visibleTechFold) +
                     ". Use separation TIFF if these inks must remain independent printing plates.";
-                if (!s.compositeInks.acknowledgeTechnicalInkFold)
+                if (!s.compositeInks.acknowledgeTechnicalInkFold ||
+                    s.compositeInks.acknowledgedTechnicalFoldKey != plan.technicalFoldKey) {
                     err(plan, "ink.technical_fold_unacknowledged", msg);
-                else
+                } else {
                     warn(plan, "ink.technical_fold_acknowledged", msg);
+                }
             }
         } else if (!visibleTechOmit.empty()) {
             warn(plan, "ink.technical_omitted",

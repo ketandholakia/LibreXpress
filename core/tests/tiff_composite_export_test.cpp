@@ -780,9 +780,16 @@ void testRenderPolicies() {
         CHECK_MSG(!e.r.completed(), "unacknowledged technical ink fold must be refused");
     }
     {
-        Ex e = exportOne(sb, pdf, [](ExportSettings& s) {
+        Ex e = exportOne(sb, pdf, [&](ExportSettings& s) {
             s.compositeInks.technicalInks = SpotFoldPolicy::FoldIntoComposite;
             s.compositeInks.acknowledgeTechnicalInkFold = true;
+            SourceIdentity sid;
+            sid.kind = s.source.kind;
+            sid.path = pdf;
+            sid.generation = s.source.generation;
+            sid.sha256 = fileSha(pdf);
+            s.compositeInks.acknowledgedTechnicalFoldKey =
+                computeTechnicalInkFoldKey(s, sid, {0}, {"DieCut"});
         });
         CHECK_MSG(e.r.completed(), errText(e));
         if (e.im.ok) expectCmyk(e.im, 155, 35, 0, 255, 255, 0, 1, "technical ink folded when acknowledged");

@@ -117,6 +117,49 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "export dialog label: %s\n", label->text().toUtf8().constData());
         }
         CHECK(exportSubmit && exportSubmit->isEnabled());
+
+        // Scenario C (QR-5A): Gray 1-bit UI controls, G4 availability, RGB/CMYK reset to Bits8, and preset rejection
+        auto* threshold = dialog.findChild<QSpinBox*>(QStringLiteral("exportThreshold"));
+        QComboBox* photo = nullptr;
+        QComboBox* polarity = nullptr;
+        for (auto* cb : dialog.findChildren<QComboBox*>()) {
+            if (cb->accessibleName() == QStringLiteral("TIFF photometric interpretation")) photo = cb;
+            else if (cb->accessibleName() == QStringLiteral("Plate polarity")) polarity = cb;
+        }
+        auto* comp = dialog.findChild<QComboBox*>(QStringLiteral("exportCompression"));
+        const int grayIdx = colorMode->findData(static_cast<int>(pdffix::pexport::TiffColorMode::Gray));
+        const int rgbIdx = colorMode->findData(static_cast<int>(pdffix::pexport::TiffColorMode::CompositeRgb));
+        const int cmykIdx = colorMode->findData(static_cast<int>(pdffix::pexport::TiffColorMode::CompositeCmyk));
+        const int bits1Idx = bitDepth->findData(static_cast<int>(pdffix::pexport::TiffBitDepth::Bits1));
+        CHECK(grayIdx >= 0 && rgbIdx >= 0 && cmykIdx >= 0 && bits1Idx >= 0);
+
+        colorMode->setCurrentIndex(grayIdx);
+        CHECK(!bitDepth->isHidden());
+        bitDepth->setCurrentIndex(bits1Idx);
+        CHECK(threshold && !threshold->isHidden());
+        CHECK(photo && !photo->isHidden());
+        CHECK(polarity && polarity->isHidden());
+        CHECK(comp && comp->findData(static_cast<int>(pdffix::pexport::TiffCompression::CcittG4)) >= 0);
+
+        // Switching to Composite RGB or CMYK resets bitDepth to Bits8 and hides G4
+        colorMode->setCurrentIndex(rgbIdx);
+        CHECK(static_cast<pdffix::pexport::TiffBitDepth>(bitDepth->currentData().toInt()) ==
+              pdffix::pexport::TiffBitDepth::Bits8);
+        CHECK(comp->findData(static_cast<int>(pdffix::pexport::TiffCompression::CcittG4)) < 0);
+        colorMode->setCurrentIndex(grayIdx);
+        bitDepth->setCurrentIndex(bits1Idx);
+        colorMode->setCurrentIndex(cmykIdx);
+        CHECK(static_cast<pdffix::pexport::TiffBitDepth>(bitDepth->currentData().toInt()) ==
+              pdffix::pexport::TiffBitDepth::Bits8);
+
+        // Unsupported preset combinations are explicitly rejected (never silently changed)
+        pdffix::pexport::ExportSettings badRgb1;
+        badRgb1.source = sources.original;
+        badRgb1.colorMode = pdffix::pexport::TiffColorMode::CompositeRgb;
+        badRgb1.bitDepth = pdffix::pexport::TiffBitDepth::Bits1;
+        badRgb1.destination.folder = output.path().toUtf8().toStdString();
+        badRgb1.destination.baseName = "bad-rgb1";
+        CHECK(!pdffix::pexport::checkBackendCapabilities(badRgb1).empty());
     }
 
     // Exercise the same controller and production job/backend end-to-end. No viewer state or

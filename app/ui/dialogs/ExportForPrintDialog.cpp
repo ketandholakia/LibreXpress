@@ -301,14 +301,24 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
     addEnum(missingInkCombo_, tr("Skip absent plates/pages"), MissingInkPolicy::SkipAbsentPlates);
     missingInkCombo_->setAccessibleName(tr("Missing ink policy"));
     colorSection->contentLayout()->addWidget(labeledRow(tr("Missing inks"), missingInkCombo_));
-    auto* colorNote = new QLabel(tr("CMYK uses document/device CMYK preservation policy. RGB is a direct render, not RGB soft proof. ICC embedding and destination-profile conversion are unavailable. Technical inks are omitted from composite output unless explicitly acknowledged."),
+    auto* colorNote = new QLabel(tr("CMYK uses document/device CMYK preservation policy. RGB is a direct render, not RGB soft proof. ICC embedding and destination-profile conversion are unavailable. Technical inks are omitted from composite output unless explicitly folded and acknowledged."),
                                  colorSection);
     colorNote->setWordWrap(true);
     colorSection->contentLayout()->addWidget(colorNote);
+    techInkPolicyCombo_ = new QComboBox(colorSection);
+    techInkPolicyCombo_->setObjectName(QStringLiteral("exportTechnicalInksPolicy"));
+    addEnum(techInkPolicyCombo_, tr("Omit technical inks from composite (recommended)"), SpotFoldPolicy::OmitFromComposite);
+    addEnum(techInkPolicyCombo_, tr("Convert technical inks into composite channels"), SpotFoldPolicy::FoldIntoComposite);
+    techInkPolicyCombo_->setAccessibleName(tr("Composite technical ink policy"));
+    connect(techInkPolicyCombo_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ExportForPrintDialog::updatePlan);
+    colorSection->contentLayout()->addWidget(labeledRow(tr("Technical inks"), techInkPolicyCombo_));
     ackTechFoldCheck_ = new QCheckBox(tr("Acknowledge converting technical spot inks into composite channels (no independent technical plates)"), colorSection);
     ackTechFoldCheck_->setObjectName(QStringLiteral("exportAcknowledgeTechnicalFold"));
     ackTechFoldCheck_->setVisible(false);
-    connect(ackTechFoldCheck_, &QCheckBox::toggled, this, &ExportForPrintDialog::updatePlan);
+    connect(ackTechFoldCheck_, &QCheckBox::toggled, this, [this](bool checked) {
+        ackTechFoldKey_ = checked ? pendingTechFoldKey_ : QString();
+        updatePlan();
+    });
     colorSection->contentLayout()->addWidget(ackTechFoldCheck_);
     contentLayout->addWidget(colorSection);
 
@@ -810,7 +820,11 @@ ExportSettings ExportForPrintDialog::settingsFromControls() const {
     settings.mirror.vertical = mirrorVCheck_->isChecked();
     settings.compositeAntialias = aaCheck_->isChecked() ? Antialias::On : Antialias::Off;
     settings.separationAntialias = settings.compositeAntialias;
+    if (techInkPolicyCombo_)
+        settings.compositeInks.technicalInks = enumValue<SpotFoldPolicy>(techInkPolicyCombo_);
     settings.compositeInks.acknowledgeTechnicalInkFold = ackTechFoldCheck_ && ackTechFoldCheck_->isChecked();
+    settings.compositeInks.acknowledgedTechnicalFoldKey =
+        settings.compositeInks.acknowledgeTechnicalInkFold ? ackTechFoldKey_.toStdString() : std::string();
     settings.missingInk = enumValue<MissingInkPolicy>(missingInkCombo_);
     settings.destination.folder = QDir::cleanPath(folderEdit_->text()).toUtf8().toStdString();
     settings.destination.baseName = baseNameEdit_->text().toUtf8().toStdString();
@@ -871,6 +885,7 @@ void ExportForPrintDialog::updateModeControls() {
     const bool oneBit = supportsOneBit && enumValue<TiffBitDepth>(depthCombo_) == TiffBitDepth::Bits1;
     thresholdSpin_->setVisible(oneBit);
     missingInkCombo_->setVisible(plates);
+    if (techInkPolicyCombo_) techInkPolicyCombo_->parentWidget()->setVisible(!plates);
     photoCombo_->setVisible(supportsOneBit);
     polarityCombo_->setVisible(plates);
     negativeCheck_->setVisible(plates);
@@ -905,7 +920,16 @@ void ExportForPrintDialog::updatePlan() {
         return;
     }
     ExportSettings settings = settingsFromControls();
-    const ExportPlan plan = planExport(settings, inspection->source, inspection->facts);
+    ExportPlan plan = planExport(settings, inspection->source, inspection->facts);
+    pendingTechFoldKey_ = QString::fromStdString(plan.technicalFoldKey);
+    if (ackTechFoldCheck_ && ackTechFoldCheck_->isChecked() &&
+        (pendingTechFoldKey_.isEmpty() || pendingTechFoldKey_ != ackTechFoldKey_)) {
+        const QSignalBlocker blocker(ackTechFoldCheck_);
+        ackTechFoldCheck_->setChecked(false);
+        ackTechFoldKey_.clear();
+        settings = settingsFromControls();
+        plan = planExport(settings, inspection->source, inspection->facts);
+    }
     QStringList errors, warnings, names;
     for (const auto& issue : inspection->issues) {
         const QString text = QStringLiteral("%1: %2").arg(QString::fromStdString(issue.code),

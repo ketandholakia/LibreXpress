@@ -125,6 +125,7 @@ struct CompositeInkPolicy {
     SpotFoldPolicy ordinarySpots = SpotFoldPolicy::FoldIntoComposite;
     SpotFoldPolicy technicalInks = SpotFoldPolicy::OmitFromComposite;  // White/Varnish/Foil/DieCut/Crease/Other
     bool acknowledgeTechnicalInkFold = false;
+    std::string acknowledgedTechnicalFoldKey;  // bound to source, page scope, mode, and affected technical inks
 };
 
 // ---- colour management ------------------------------------------------------------------------------------------

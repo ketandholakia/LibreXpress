@@ -23,6 +23,7 @@
 // (reported per page as warning render.overprint_not_simulated).
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -33,6 +34,8 @@
 namespace pdffix::pexport {
 
 bool mupdfAvailable();
+void setRasterDrawHookForTest(std::function<void()> hook);
+bool lastRasterAbortedMidDrawForTest();
 
 struct RasterColorInfo {
     enum class ProfileSource { None, OutputIntent, ExplicitFile };

@@ -27,6 +27,21 @@ namespace pdffix::pexport {
 bool mupdfAvailable() { return true; }
 
 namespace {
+std::mutex gDrawHookMu;
+std::function<void()> gDrawHook;
+std::atomic<bool> gLastAbortedMidDraw{false};
+}  // namespace
+
+void setRasterDrawHookForTest(std::function<void()> hook) {
+    std::lock_guard<std::mutex> lk(gDrawHookMu);
+    gDrawHook = std::move(hook);
+}
+
+bool lastRasterAbortedMidDrawForTest() {
+    return gLastAbortedMidDraw.load(std::memory_order_acquire);
+}
+
+namespace {
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // MuPDF helpers. Every fz_try block lives in a small function whose locals are plain data (setjmp/longjmp rules); results leave
@@ -794,13 +809,24 @@ struct CancelCheckDevice {
     fz_device super;
     fz_cookie* cookie = nullptr;
     const CancellationToken* token = nullptr;
+    bool notifyDraw = false;
 };
 
 bool ccAborted(fz_device* dev) {
     auto* cd = reinterpret_cast<CancelCheckDevice*>(dev);
+    if (cd->notifyDraw) {
+        cd->notifyDraw = false;
+        std::function<void()> hook;
+        {
+            std::lock_guard<std::mutex> lk(gDrawHookMu);
+            hook = gDrawHook;
+        }
+        if (hook) hook();
+    }
     if (cd->cookie && cd->cookie->abort) return true;
     if (cd->token && cd->token->isCancellationRequested()) {
         if (cd->cookie) cd->cookie->abort = 1;
+        gLastAbortedMidDraw.store(true, std::memory_order_release);
         return true;
     }
     return false;
@@ -835,11 +861,12 @@ void ccFillImageMask(fz_context* ctx, fz_device* dev, fz_image* image, fz_matrix
     fz_fill_image_mask(ctx, dev->passthrough, image, ctm, cs, color, alpha, cp);
 }
 
-fz_device* wrapWithCancelCheck(fz_context* ctx, fz_device* inner, fz_cookie* cookie, const CancellationToken* token) {
+fz_device* wrapWithCancelCheck(fz_context* ctx, fz_device* inner, fz_cookie* cookie, const CancellationToken* token, bool notifyDraw = false) {
     if (!token || !token->canBeCancelled()) return inner;
     CancelCheckDevice* cd = fz_new_derived_passthrough_device(ctx, inner, CancelCheckDevice);
     cd->cookie = cookie;
     cd->token = token;
+    cd->notifyDraw = notifyDraw;
     cd->super.fill_path = ccFillPath;
     cd->super.stroke_path = ccStrokePath;
     cd->super.fill_text = ccFillText;
@@ -1000,7 +1027,7 @@ int h_renderBand(fz_context* ctx, PageState* st, fz_colorspace* cs, int whiteBac
         pix = fz_new_pixmap_with_bbox(ctx, cs, bbox, st->seps, 0);
         if (whiteBackground) fz_clear_pixmap_with_value(ctx, pix, 255);  // RGB/Gray: 0 would be black paper
         else fz_clear_pixmap(ctx, pix);                                    // CMYK: 0 = no ink = white paper
-        dev = wrapWithCancelCheck(ctx, fz_new_draw_device(ctx, fz_identity, pix), cookie, token);
+        dev = wrapWithCancelCheck(ctx, fz_new_draw_device(ctx, fz_identity, pix), cookie, token, true);
         const fz_rect scissor = {0.0f, static_cast<float>(y0), static_cast<float>(width), static_cast<float>(y1)};
         fz_run_display_list(ctx, st->list, dev, st->ctm, scissor, cookie);
         fz_close_device(ctx, dev);
@@ -1532,6 +1559,7 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
 
     fz_cookie cookie;
     std::memset(&cookie, 0, sizeof cookie);
+    gLastAbortedMidDraw.store(false, std::memory_order_release);
     const auto t0 = std::chrono::steady_clock::now();
     fz_pixmap* pix = nullptr;
     Err err;

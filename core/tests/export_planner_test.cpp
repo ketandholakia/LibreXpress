@@ -465,8 +465,9 @@ void testInventoryAndPolicies() {
     CHECK(has(p.compositeFolded, "PANTONE 485 C") && has(p.compositeOmitted, "Varnish") && has(p.compositeOmitted, "White") && has(p.compositeFolded, "Cyan"));
     s = composite(); s.compositeInks.technicalInks = SpotFoldPolicy::FoldIntoComposite; s.compositeInks.ordinarySpots = SpotFoldPolicy::OmitFromComposite;
     p = planExport(s, source(), f);
-    CHECK(!p.ok() && hasIssue(p.issues, "ink.technical_fold_unacknowledged"));
+    CHECK(!p.ok() && hasIssue(p.issues, "ink.technical_fold_unacknowledged") && !p.technicalFoldKey.empty());
     s.compositeInks.acknowledgeTechnicalInkFold = true;
+    s.compositeInks.acknowledgedTechnicalFoldKey = p.technicalFoldKey;
     p = planExport(s, source(), f);
     CHECK(p.ok() && hasIssue(p.issues, "ink.technical_fold_acknowledged"));
     CHECK(has(p.compositeFolded, "Varnish") && has(p.compositeOmitted, "PANTONE 485 C"));

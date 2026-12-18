@@ -716,6 +716,195 @@ void runLifecycleChecks(MainWindow& window) {
     }));
 }
 
+QString writeQr5aPdf(const QString& dir, const QString& name, const QStringList& objs) {
+    QByteArray out = "%PDF-1.4\n";
+    QList<int> off;
+    off << 0;
+    for (int i = 0; i < objs.size(); ++i) {
+        off << out.size();
+        out += QByteArray::number(i + 1) + " 0 obj\n" + objs[i].toUtf8() + "\nendobj\n";
+    }
+    const int xref = out.size();
+    out += "xref\n0 " + QByteArray::number(objs.size() + 1) + "\n0000000000 65535 f \n";
+    for (int i = 1; i <= objs.size(); ++i) {
+        out += QString::asprintf("%010d 00000 n \n", off[i]).toUtf8();
+    }
+    out += "trailer << /Size " + QByteArray::number(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" +
+           QByteArray::number(xref) + "\n%%EOF\n";
+    const QString path = QDir(dir).filePath(name);
+    QFile f(path);
+    if (f.open(QIODevice::WriteOnly)) f.write(out);
+    return path;
+}
+
+QString pdfStreamObj(const QString& s) {
+    const QByteArray b = s.toUtf8();
+    return QStringLiteral("<< /Length %1 >>\nstream\n%2\nendstream").arg(b.size()).arg(s);
+}
+
+void runQr5aAppScenarios(MainWindow& window) {
+    std::puts("QR-5A APP SCENARIOS: missing negative 1-bit plate + technical-ink acknowledgement");
+    QTemporaryDir tempDir;
+    CHECK(tempDir.isValid());
+    auto setScopeRadio = [](ExportForPrintDialog* dlg, const QString& prefix) {
+        for (QRadioButton* r : dlg->findChildren<QRadioButton*>()) {
+            if (r->text().startsWith(prefix)) { r->setChecked(true); return true; }
+        }
+        return false;
+    };
+
+    // Scenario A: Missing negative 1-bit plate through MainWindow + ExportForPrintDialog
+    {
+        const QString pdf = writeQr5aPdf(tempDir.path(), QStringLiteral("qr5a_neg_missing.pdf"), {
+            QStringLiteral("<< /Type /Catalog /Pages 2 0 R >>"),
+            QStringLiteral("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>"),
+            QStringLiteral("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 101 100] /Resources << /ColorSpace << /CS1 5 0 R >> >> /Contents 6 0 R >>"),
+            QStringLiteral("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 101 100] /Contents 7 0 R >>"),
+            QStringLiteral("[ /Separation /SpotMiss /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >> ]"),
+            pdfStreamObj(QStringLiteral("q /CS1 cs 1 scn 0 0 101 100 re f Q")),
+            pdfStreamObj(QStringLiteral("q 1 0 0 0 k 0 0 101 100 re f Q")),
+        });
+        QTemporaryDir outDir;
+        CHECK(outDir.isValid());
+        window.openPath(pdf);
+        QAction* action = window.actionRegistry()->action(QStringLiteral("file.exportForPrint"));
+        auto* status = window.findChild<librexpress::ui::StatusInfoBar*>();
+        CHECK(waitFor([&] {
+            return window.windowTitle().contains(QStringLiteral("qr5a_neg_missing.pdf")) &&
+                   action && action->isEnabled() && window.pageViewForTest()->hasImage() &&
+                   status && !status->currentDisplayMessage().startsWith(QStringLiteral("Rendering"));
+        }));
+        action->trigger();
+        ExportForPrintDialog* dialog = nullptr;
+        CHECK(waitFor([&] {
+            dialog = window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog"));
+            return dialog && dialog->isVisible();
+        }));
+        if (!dialog) return;
+        auto* controller = dialog->findChild<ExportController*>();
+        CHECK(waitFor([&] { return controller && controller->inspection() && controller->inspection()->ok; }));
+
+        CHECK(setScopeRadio(dialog, QStringLiteral("All pages")));
+        dialog->findChild<QSpinBox*>(QStringLiteral("exportDpi"))->setValue(300);
+        auto* colorMode = dialog->findChild<QComboBox*>(QStringLiteral("exportColorMode"));
+        colorMode->setCurrentIndex(colorMode->findData(static_cast<int>(TiffColorMode::Plates)));
+        auto* bitDepth = dialog->findChild<QComboBox*>(QStringLiteral("exportBitDepth"));
+        bitDepth->setCurrentIndex(bitDepth->findData(static_cast<int>(TiffBitDepth::Bits1)));
+        auto* comp = dialog->findChild<QComboBox*>(QStringLiteral("exportCompression"));
+        comp->setCurrentIndex(comp->findData(static_cast<int>(TiffCompression::CcittG4)));
+        auto* neg = named<QCheckBox>(dialog, QStringLiteral("Negative output polarity"));
+        CHECK(neg != nullptr);
+        if (neg) neg->setChecked(true);
+        auto* folder = named<QLineEdit>(dialog, QStringLiteral("Output folder"));
+        auto* base = named<QLineEdit>(dialog, QStringLiteral("Output base filename"));
+        CHECK(folder && base);
+        if (folder) folder->setText(outDir.path());
+        if (base) base->setText(QStringLiteral("qr5a_neg"));
+
+        auto* exportBtn = dialog->findChild<QPushButton*>(QStringLiteral("exportSubmit"));
+        CHECK(waitFor([&] { return exportBtn && exportBtn->isEnabled(); }));
+        ExportResult res;
+        int termCount = 0;
+        QObject::connect(controller, &ExportController::exportFinished, dialog, [&](const ExportResult& r) {
+            res = r; ++termCount;
+        });
+        exportBtn->click();
+        CHECK(waitFor([&] { return termCount == 1; }, 120000));
+        CHECK(res.terminal == ExportState::Completed);
+
+        const QString spotPath = outDir.filePath(QStringLiteral("qr5a_neg_SpotMiss.tif"));
+        CHECK(QFile::exists(spotPath));
+        CHECK(inspectTiff(spotPath, TiffColorMode::Plates, TiffBitDepth::Bits1, TiffCompression::CcittG4, true, false, false, 2, 300, false, false));
+        CHECK(independentlyDecodeMuPdfFax(spotPath));
+        TiffReadback rb;
+        CHECK(readTiffBack(spotPath.toUtf8().toStdString(), &rb, pdffix::CancellationToken{}).isOk());
+        CHECK(rb.pages.size() == 2 && rb.pages[0].fillOrder == 1 && rb.pages[1].fillOrder == 1);
+        CHECK(rb.pages[0].sampleSha256 != rb.pages[1].sampleSha256);
+
+        dialog->close();
+        CHECK(waitFor([&] { return window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog")) == nullptr; }));
+    }
+
+    // Scenario B: Technical-ink acknowledgement + PageScope invalidation in ExportForPrintDialog
+    {
+        const QString pdf = writeQr5aPdf(tempDir.path(), QStringLiteral("qr5a_tech_ack.pdf"), {
+            QStringLiteral("<< /Type /Catalog /Pages 2 0 R >>"),
+            QStringLiteral("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>"),
+            QStringLiteral("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace << /CSDie 5 0 R >> >> /Contents 7 0 R >>"),
+            QStringLiteral("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace << /CSVar 6 0 R >> >> /Contents 8 0 R >>"),
+            QStringLiteral("[ /Separation /DieCut /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 1 0] /N 1 >> ]"),
+            QStringLiteral("[ /Separation /Varnish /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0 0 0.2] /N 1 >> ]"),
+            pdfStreamObj(QStringLiteral("q /CSDie cs 1 scn 10 10 40 40 re f Q")),
+            pdfStreamObj(QStringLiteral("q /CSVar cs 1 scn 10 10 40 40 re f Q")),
+        });
+        QTemporaryDir outDir;
+        CHECK(outDir.isValid());
+        window.openPath(pdf);
+        QAction* action = window.actionRegistry()->action(QStringLiteral("file.exportForPrint"));
+        auto* status = window.findChild<librexpress::ui::StatusInfoBar*>();
+        CHECK(waitFor([&] {
+            return window.windowTitle().contains(QStringLiteral("qr5a_tech_ack.pdf")) &&
+                   action && action->isEnabled() && window.pageViewForTest()->hasImage() &&
+                   status && !status->currentDisplayMessage().startsWith(QStringLiteral("Rendering"));
+        }));
+        action->trigger();
+        ExportForPrintDialog* dialog = nullptr;
+        CHECK(waitFor([&] {
+            dialog = window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog"));
+            return dialog && dialog->isVisible();
+        }));
+        if (!dialog) return;
+        auto* controller = dialog->findChild<ExportController*>();
+        CHECK(waitFor([&] { return controller && controller->inspection() && controller->inspection()->ok; }));
+
+        CHECK(setScopeRadio(dialog, QStringLiteral("Current page")));
+        dialog->findChild<QSpinBox*>(QStringLiteral("exportDpi"))->setValue(300);
+        auto* colorMode = dialog->findChild<QComboBox*>(QStringLiteral("exportColorMode"));
+        colorMode->setCurrentIndex(colorMode->findData(static_cast<int>(TiffColorMode::CompositeCmyk)));
+        auto* techPol = dialog->findChild<QComboBox*>(QStringLiteral("exportTechnicalInksPolicy"));
+        CHECK(techPol != nullptr);
+        techPol->setCurrentIndex(techPol->findData(static_cast<int>(SpotFoldPolicy::FoldIntoComposite)));
+        auto* folder = named<QLineEdit>(dialog, QStringLiteral("Output folder"));
+        auto* base = named<QLineEdit>(dialog, QStringLiteral("Output base filename"));
+        CHECK(folder && base);
+        if (folder) folder->setText(outDir.path());
+        if (base) base->setText(QStringLiteral("qr5a_ack"));
+
+        auto* ackCheck = dialog->findChild<QCheckBox*>(QStringLiteral("exportAcknowledgeTechnicalFold"));
+        auto* exportBtn = dialog->findChild<QPushButton*>(QStringLiteral("exportSubmit"));
+        CHECK(ackCheck && !ackCheck->isHidden() && !ackCheck->isChecked());
+        CHECK(exportBtn && !exportBtn->isEnabled());
+
+        // Acknowledge Page 1 (DieCut)
+        ackCheck->setChecked(true);
+        CHECK(exportBtn->isEnabled());
+
+        // Expanding PageScope to AllPages introduces Varnish -> acknowledgement MUST invalidate!
+        CHECK(setScopeRadio(dialog, QStringLiteral("All pages")));
+        dialog->findChild<QSpinBox*>(QStringLiteral("exportDpi"))->setValue(300);
+        CHECK(!ackCheck->isChecked());
+        CHECK(!exportBtn->isEnabled());
+
+        // Re-acknowledge AllPages (DieCut + Varnish) and export
+        ackCheck->setChecked(true);
+        CHECK(exportBtn->isEnabled());
+        ExportResult res;
+        int termCount = 0;
+        QObject::connect(controller, &ExportController::exportFinished, dialog, [&](const ExportResult& r) {
+            res = r; ++termCount;
+        });
+        exportBtn->click();
+        CHECK(waitFor([&] { return termCount == 1; }, 120000));
+        CHECK(res.terminal == ExportState::Completed);
+        const QString outTif = outDir.filePath(QStringLiteral("qr5a_ack.tif"));
+        CHECK(QFile::exists(outTif));
+        CHECK(independentlyDecodePython(outTif, 300));
+
+        dialog->close();
+        CHECK(waitFor([&] { return window.findChild<ExportForPrintDialog*>(QStringLiteral("exportForPrintDialog")) == nullptr; }));
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -767,7 +956,10 @@ int main(int argc, char** argv) {
             runScenario(window, scenario, index);
         }
     }
-    if (onlyCase == 0) runLifecycleChecks(window);
+    if (onlyCase == 0) {
+        runLifecycleChecks(window);
+        runQr5aAppScenarios(window);
+    }
 
     std::printf("Application integration: %d scenarios; libtiff files=%llu; independent Python decodes=%llu; MuPDF fax decodes=%llu; decoded samples=%llu; nonzero bytes=%llu; failures=%d\n",
                 executed, static_cast<unsigned long long>(verifiedFiles),

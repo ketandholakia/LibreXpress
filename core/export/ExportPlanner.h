@@ -72,6 +72,7 @@ struct ExportPlan {
     std::vector<InkIdentity> outputInks;   // plates: selected inks in output order (explicit-but-missing ones included)
     std::vector<std::string> compositeFolded;   // names folded into composite (informational)
     std::vector<std::string> compositeOmitted;  // names left out of composite
+    std::string technicalFoldKey;               // immutable key binding technical-ink fold acknowledgement
     std::vector<PlannedFile> files;
     std::string manifestFileName;          // plates: "<base>_manifest.json", published with the files ("" otherwise)
 
@@ -99,6 +100,11 @@ struct ExportPlan {
 
 /** Pure function: same inputs => identical plan. Never allocates raster buffers, never touches the file system. */
 ExportPlan planExport(const ExportSettings& settings, const SourceIdentity& source, const DocumentFacts& facts);
+
+/** Computes the deterministic key binding technical-ink fold acknowledgement to source, page scope, mode, and ink names. */
+std::string computeTechnicalInkFoldKey(const ExportSettings& settings, const SourceIdentity& source,
+                                       const std::vector<int>& pageIndices,
+                                       const std::vector<std::string>& technicalInks);
 
 // Exposed for tests of the arithmetic.
 SizeBound planeSizeBound(std::uint32_t widthPx, std::uint32_t heightPx, int samples, int bitsPerSample, TiffCompression c,

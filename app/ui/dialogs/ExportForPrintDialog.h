@@ -81,7 +81,10 @@ private:
     QCheckBox* mirrorHCheck_ = nullptr;
     QCheckBox* mirrorVCheck_ = nullptr;
     QCheckBox* aaCheck_ = nullptr;
+    QComboBox* techInkPolicyCombo_ = nullptr;
     QCheckBox* ackTechFoldCheck_ = nullptr;
+    QString ackTechFoldKey_;
+    QString pendingTechFoldKey_;
     QComboBox* missingInkCombo_ = nullptr;
     QTableWidget* inkTable_ = nullptr;
     QLineEdit* folderEdit_ = nullptr;

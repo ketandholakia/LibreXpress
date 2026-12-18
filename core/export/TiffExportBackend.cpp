@@ -109,20 +109,28 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     const ExportSettings& st = settings_;
     if (file.planes.empty()) return BackendStatus::failed("backend.empty_file", "The planned file has no pages.");
     if (token.isCancellationRequested()) return BackendStatus::cancelled();
-    if (st.colorMode != TiffColorMode::Plates && st.compositeInks.technicalInks == SpotFoldPolicy::FoldIntoComposite &&
-        !st.compositeInks.acknowledgeTechnicalInkFold) {
+    if (st.colorMode != TiffColorMode::Plates && st.compositeInks.technicalInks == SpotFoldPolicy::FoldIntoComposite) {
+        std::vector<std::string> techList;
         std::string techNames;
         for (const auto& name : plan.compositeFolded) {
             if (name == "Cyan" || name == "Magenta" || name == "Yellow" || name == "Black") continue;
             if (classifyInk(name) != InkCategory::Spot) {
+                techList.push_back(name);
                 if (!techNames.empty()) techNames += ", ";
                 techNames += name;
             }
         }
-        if (!techNames.empty()) {
-            return BackendStatus::failed("ink.technical_fold_unacknowledged",
-                "Composite output will convert the following technical inks into composite channels: " + techNames +
-                    ". Use separation TIFF if these inks must remain independent printing plates.");
+        if (!techList.empty()) {
+            std::vector<int> pageIndices;
+            pageIndices.reserve(plan.pages.size());
+            for (const auto& pp : plan.pages) pageIndices.push_back(pp.pageIndex);
+            const std::string expectedKey = computeTechnicalInkFoldKey(st, plan.source, pageIndices, techList);
+            if (!st.compositeInks.acknowledgeTechnicalInkFold ||
+                st.compositeInks.acknowledgedTechnicalFoldKey != expectedKey) {
+                return BackendStatus::failed("ink.technical_fold_unacknowledged",
+                    "Composite output will convert the following technical inks into composite channels: " + techNames +
+                        ". Use separation TIFF if these inks must remain independent printing plates.");
+            }
         }
     }
 

@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -102,7 +103,8 @@ SourceIdentity makeSourceId(const std::string& path, DocumentGeneration gen = 1)
     s.path = path;
     s.generation = gen;
     s.sizeBytes = fs::file_size(path);
-    s.sha256 = std::string(64, 'a');
+    const tt::Bytes b = tt::readFile(path);
+    s.sha256 = Sha256::hashHex(b.data(), b.size());
     return s;
 }
 
@@ -429,6 +431,10 @@ void testM3FullPageCancellation(const std::string& root) {
     s.destination.folder = outSub;
     s.destination.baseName = "m3_cancel";
 
+    std::promise<void> drawEntered;
+    std::future<void> drawFuture = drawEntered.get_future();
+    setRasterDrawHookForTest([&] { drawEntered.set_value(); });
+
     ExportJobConfig cfg;
     cfg.settings = s;
     cfg.fileOps = makeWinFileOps();
@@ -436,14 +442,17 @@ void testM3FullPageCancellation(const std::string& root) {
     cfg.tempRoot = dir;
     ExportJob job(std::move(cfg));
     job.start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    const auto waitStatus = drawFuture.wait_for(std::chrono::seconds(30));
+    CHECK(waitStatus == std::future_status::ready);
     const auto tReq = std::chrono::steady_clock::now();
     job.cancel();
     const ExportResult res = job.wait();
+    setRasterDrawHookForTest({});
     const double cancelMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tReq).count();
-    std::cout << "   M3 FullPage cancel latency: " << cancelMs << " ms (terminal=" << static_cast<int>(res.terminal) << ")\n";
+    std::cout << "   M3 deterministic FullPage cancel latency (after draw entry): " << cancelMs << " ms (terminal=" << static_cast<int>(res.terminal) << ")\n";
 
     CHECK(res.terminal == ExportState::Cancelled);
+    CHECK(lastRasterAbortedMidDrawForTest());
     CHECK(res.published.empty());
     CHECK(res.cleanupComplete);
     CHECK(!fs::exists(fs::path(outSub) / "m3_cancel.tif"));
@@ -505,19 +514,134 @@ void testM4TechnicalInkWarnings(const std::string& root) {
         CHECK(!fs::exists(fs::path(dir) / "m4_unack.tif"));
     }
 
-    // 3. FoldIntoComposite WITH acknowledgement: succeeds with ink.technical_fold_acknowledged warning
+    // 3. FoldIntoComposite WITH plan-bound acknowledgement: succeeds with ink.technical_fold_acknowledged warning
     {
-        ExportSettings ack = base;
-        ack.compositeInks.technicalInks = SpotFoldPolicy::FoldIntoComposite;
+        ExportSettings unack = base;
+        unack.compositeInks.technicalInks = SpotFoldPolicy::FoldIntoComposite;
+        ExportPlan pUnack = planExport(unack, sid, facts);
+        CHECK(!pUnack.ok() && !pUnack.technicalFoldKey.empty());
+
+        ExportSettings ack = unack;
         ack.compositeInks.acknowledgeTechnicalInkFold = true;
+        ack.compositeInks.acknowledgedTechnicalFoldKey = pUnack.technicalFoldKey;
         ack.destination.baseName = "m4_ack";
         ExportPlan p = planExport(ack, sid, facts);
         CHECK(p.ok());
         CHECK(hasIssue(p.issues, "ink.technical_fold_acknowledged"));
 
+        // Direct backend bypass with stale key must be rejected even if acknowledgeTechnicalInkFold is true
+        {
+            ExportSettings stale = ack;
+            stale.compositeInks.acknowledgedTechnicalFoldKey = std::string(64, '0');
+            stale.destination.baseName = "m4_stale";
+            const ExportResult rStale = runJob(stale, dir);
+            CHECK(rStale.terminal == ExportState::Failed);
+            CHECK(!fs::exists(fs::path(dir) / "m4_stale.tif"));
+        }
+
+        // Direct TiffExportBackend::exportFile bypass (without planExport) with stale key must also reject
+        {
+            TiffExportBackend directBackend;
+            ExportSettings staleDirect = ack;
+            staleDirect.compositeInks.acknowledgedTechnicalFoldKey = std::string(64, 'f');
+            DocumentFacts directFacts;
+            CHECK(directBackend.inspect(pdf, staleDirect, &directFacts, CancellationToken{}).isOk());
+            ExportPlan forgedPlan = p;  // valid-looking plan
+            const std::string directOut = (fs::path(dir) / "m4_direct_stale.tif").string();
+            // Inject stale settings into backend by re-inspecting with staleDirect
+            TiffExportBackend bDirect;
+            CHECK(bDirect.inspect(pdf, staleDirect, &directFacts, CancellationToken{}).isOk());
+            const BackendStatus bs = bDirect.exportFile(forgedPlan, 0, directOut, CancellationToken{}, {});
+            CHECK(!bs.isOk() && bs.code == "ink.technical_fold_unacknowledged");
+            CHECK(!fs::exists(directOut));
+        }
+
         const ExportResult r3 = runJob(ack, dir);
         CHECK_MSG(r3.terminal == ExportState::Completed, r3.error.message);
         CHECK(fs::exists(fs::path(dir) / "m4_ack.tif"));
+    }
+
+    // 3b. Scope, source, preview revision, and multi-page technical-ink invalidation (Stage B)
+    {
+        const std::string twoPagePdf = writePdf(dir, "m4_2page_scope.pdf", {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace << /CSDie 5 0 R /CSOrd 6 0 R >> >> /Contents 8 0 R >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace << /CSVar 7 0 R >> >> /Contents 9 0 R >>",
+            "[ /Separation /DieCut /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 1 0] /N 1 >> ]",
+            "[ /Separation /PANTONE#20485#20C /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.9 0.9 0] /N 1 >> ]",
+            "[ /Separation /Varnish /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0 0 0.2] /N 1 >> ]",
+            pdfStream("q /CSDie cs 1 scn 10 10 30 30 re f /CSOrd cs 1 scn 50 10 30 30 re f Q"),
+            pdfStream("q /CSVar cs 1 scn 10 10 80 80 re f Q"),
+        });
+        ExportSettings scopeS = base;
+        scopeS.source = makeSourceRef(twoPagePdf);
+        scopeS.pages.kind = PageScopeKind::CurrentPage;
+        scopeS.pages.currentPageIndex = 0;
+        scopeS.compositeInks.technicalInks = SpotFoldPolicy::FoldIntoComposite;
+        DocumentFacts scopeFacts;
+        TiffExportBackend bScope;
+        CHECK(bScope.inspect(twoPagePdf, scopeS, &scopeFacts, CancellationToken{}).isOk());
+        const SourceIdentity scopeSid = makeSourceId(twoPagePdf);
+
+        ExportPlan p1 = planExport(scopeS, scopeSid, scopeFacts);
+        CHECK(!p1.ok() && !p1.technicalFoldKey.empty());
+
+        // Acknowledge Page 1 (DieCut only)
+        scopeS.compositeInks.acknowledgeTechnicalInkFold = true;
+        scopeS.compositeInks.acknowledgedTechnicalFoldKey = p1.technicalFoldKey;
+        CHECK(planExport(scopeS, scopeSid, scopeFacts).ok());
+
+        // Unrelated settings change (DPI, compression) keeps acknowledgement valid
+        scopeS.dpi = 150;
+        scopeS.compression = TiffCompression::None;
+        CHECK(planExport(scopeS, scopeSid, scopeFacts).ok());
+
+        // Expanding scope to AllPages introduces Varnish -> invalidates acknowledgement
+        scopeS.pages.kind = PageScopeKind::AllPages;
+        ExportPlan pAll = planExport(scopeS, scopeSid, scopeFacts);
+        CHECK(!pAll.ok() && hasIssue(pAll.issues, "ink.technical_fold_unacknowledged"));
+        bool mentionsBoth = false;
+        for (const auto& iss : pAll.issues) {
+            if (iss.code == "ink.technical_fold_unacknowledged" &&
+                iss.message.find("DieCut") != std::string::npos &&
+                iss.message.find("Varnish") != std::string::npos) {
+                mentionsBoth = true;
+            }
+        }
+        CHECK(mentionsBoth);
+
+        // Re-acknowledge for AllPages
+        scopeS.compositeInks.acknowledgedTechnicalFoldKey = pAll.technicalFoldKey;
+        CHECK(planExport(scopeS, scopeSid, scopeFacts).ok());
+
+        // Source change (sha256 / generation) invalidates acknowledgement
+        SourceIdentity diffSrc = scopeSid;
+        diffSrc.sha256 = std::string(64, 'b');
+        CHECK(!planExport(scopeS, diffSrc, scopeFacts).ok());
+
+        // AcceptedAfterPreview revision change invalidates acknowledgement
+        ExportSettings revS = scopeS;
+        revS.source.kind = SourceKind::AcceptedAfterPreview;
+        revS.source.previewRevision = 1;
+        SourceIdentity revSid = scopeSid;
+        revSid.kind = SourceKind::AcceptedAfterPreview;
+        revSid.previewRevision = 1;
+        ExportPlan pRev1 = planExport(revS, revSid, scopeFacts);
+        CHECK(!pRev1.ok());
+        revS.compositeInks.acknowledgedTechnicalFoldKey = pRev1.technicalFoldKey;
+        CHECK(planExport(revS, revSid, scopeFacts).ok());
+        revS.source.previewRevision = 2;
+        revSid.previewRevision = 2;
+        CHECK(!planExport(revS, revSid, scopeFacts).ok());
+
+        // Plates mode does not require composite-fold acknowledgement
+        ExportSettings platesS = scopeS;
+        platesS.colorMode = TiffColorMode::Plates;
+        platesS.layout = TiffLayout::FilePerInk;
+        platesS.compositeInks.acknowledgeTechnicalInkFold = false;
+        platesS.compositeInks.acknowledgedTechnicalFoldKey.clear();
+        CHECK(planExport(platesS, scopeSid, scopeFacts).ok());
     }
 
     // 4. Negative control: ordinary spot only (no technical ink) does NOT require acknowledgement
