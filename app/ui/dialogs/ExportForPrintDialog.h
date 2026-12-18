@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QDialog>
+#include <QJsonObject>
+#include <functional>
 
 #include "ExportController.h"
 
@@ -61,6 +63,13 @@ private:
     QWidget* resultPage_ = nullptr;
     QComboBox* sourceCombo_ = nullptr;
     QComboBox* presetCombo_ = nullptr;
+    QLabel* presetDescriptionLabel_ = nullptr;
+    QPushButton* deletePresetButton_ = nullptr;
+    QString activePresetId_;
+    QString activePresetDisplay_;
+    QString activePresetBaseDesc_;
+    QJsonObject activePresetSnapshot_;
+    std::function<QJsonObject()> currentPresetValues_;
     QRadioButton* currentPage_ = nullptr;
     QRadioButton* allPages_ = nullptr;
     QRadioButton* rangePages_ = nullptr;

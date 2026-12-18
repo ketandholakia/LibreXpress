@@ -449,6 +449,7 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/KeyboardShortcutsDialog.cpp
         app/ui/dialogs/ExportForPrintDialog.h
         app/ui/dialogs/ExportForPrintDialog.cpp
+        app/ui/dialogs/ExportQaPresets.cpp
         app/ui/panels/OverlaysSection.h
         app/ui/panels/OverlaysSection.cpp
         app/ui/panels/SeparationsPanel.h

@@ -1,4 +1,5 @@
 #include "ui/dialogs/ExportForPrintDialog.h"
+#include "ui/dialogs/ExportQaPresets.h"
 
 #include <algorithm>
 #include <limits>
@@ -27,6 +28,7 @@
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QStackedWidget>
+#include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTableWidget>
@@ -146,10 +148,16 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
         return button;
     };
     auto* savePresetButton = addPresetButton(tr("Save preset…"), tr("Save current TIFF options as a named preset"));
-    auto* deletePresetButton = addPresetButton(tr("Delete"), tr("Delete selected export preset"));
+    deletePresetButton_ = addPresetButton(tr("Delete"), tr("Delete selected export preset"));
+    deletePresetButton_->setEnabled(false);
     auto* importPresetButton = addPresetButton(tr("Import…"), tr("Import export preset JSON"));
     auto* exportPresetButton = addPresetButton(tr("Export…"), tr("Export selected preset as JSON"));
     contentLayout->addWidget(presetButtons);
+    presetDescriptionLabel_ = new QLabel(content);
+    presetDescriptionLabel_->setObjectName(QStringLiteral("exportPresetDescription"));
+    presetDescriptionLabel_->setWordWrap(true);
+    presetDescriptionLabel_->setVisible(false);
+    contentLayout->addWidget(presetDescriptionLabel_);
     auto* sourceForm = new QFormLayout;
     sourceCombo_ = new QComboBox(content);
     sourceCombo_->setObjectName(QStringLiteral("exportSource"));
@@ -529,14 +537,26 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
         values.insert(QStringLiteral("mirrorV"), mirrorVCheck_->isChecked());
         values.insert(QStringLiteral("antialias"), aaCheck_->isChecked());
         values.insert(QStringLiteral("missingInk"), missingInkCombo_->currentData().toInt());
+        if (techInkPolicyCombo_)
+            values.insert(QStringLiteral("technicalInks"), techInkPolicyCombo_->currentData().toInt());
+        if (allPages_)
+            values.insert(QStringLiteral("allPages"), allPages_->isChecked());
         return values;
     };
-    const auto applyPresetValues = [this](const QJsonObject& values) {
+    currentPresetValues_ = presetValues;
+    const auto applyPresetValues = [this](const QJsonObject& values, bool selectAllInksForQa = false) {
+        if (ackTechFoldCheck_) {
+            const QSignalBlocker blocker(ackTechFoldCheck_);
+            ackTechFoldCheck_->setChecked(false);
+        }
+        ackTechFoldKey_.clear();
         const auto setEnum = [&](QComboBox* combo, const QString& key) {
-            if (!values.contains(key) || !values.value(key).isDouble()) return;
+            if (!combo || !values.contains(key) || !values.value(key).isDouble()) return;
             const int index = combo->findData(values.value(key).toInt());
             if (index >= 0) combo->setCurrentIndex(index);
         };
+        if (values.value(QStringLiteral("allPages")).isBool() && values.value(QStringLiteral("allPages")).toBool() && allPages_)
+            allPages_->setChecked(true);
         if (values.value(QStringLiteral("dpi")).isDouble())
             dpiSpin_->setValue(values.value(QStringLiteral("dpi")).toInt());
         if (values.value(QStringLiteral("threshold")).isDouble())
@@ -547,6 +567,7 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
         setEnum(containerCombo_, QStringLiteral("container"));
         setEnum(strategyCombo_, QStringLiteral("strategy"));
         setEnum(missingInkCombo_, QStringLiteral("missingInk"));
+        setEnum(techInkPolicyCombo_, QStringLiteral("technicalInks"));
         setEnum(photoCombo_, QStringLiteral("photometric"));
         setEnum(polarityCombo_, QStringLiteral("polarity"));
         setEnum(compressionCombo_, QStringLiteral("compression"));
@@ -559,10 +580,17 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
             mirrorVCheck_->setChecked(values.value(QStringLiteral("mirrorV")).toBool());
         if (values.value(QStringLiteral("antialias")).isBool())
             aaCheck_->setChecked(values.value(QStringLiteral("antialias")).toBool());
+        if (selectAllInksForQa && enumValue<TiffColorMode>(colorCombo_) == TiffColorMode::Plates && inkTable_) {
+            const QSignalBlocker bTable(inkTable_);
+            for (int r = 0; r < inkTable_->rowCount(); ++r) {
+                if (auto* item = inkTable_->item(r, 0)) item->setCheckState(Qt::Checked);
+            }
+        }
         updatePlan();
     };
     const auto refreshPresets = [this]() {
-        const QString selected = presetCombo_->currentText();
+        const QString selectedTag = presetCombo_->currentData().toString();
+        const QString selectedText = presetCombo_->currentText();
         const QSignalBlocker blocker(presetCombo_);
         presetCombo_->clear();
         presetCombo_->addItem(tr("Choose preset…"));
@@ -570,22 +598,67 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
         settings.beginGroup(QStringLiteral("printExport/presets"));
         const QStringList names = settings.childKeys();
         settings.endGroup();
-        for (const QString& name : names) presetCombo_->addItem(name);
-        const int index = presetCombo_->findText(selected);
+        for (const QString& name : names) {
+            if (!isBuiltInQaPresetName(name))
+                presetCombo_->addItem(name, QStringLiteral("user:") + name);
+        }
+        presetCombo_->insertSeparator(presetCombo_->count());
+        presetCombo_->addItem(tr("Built-in QA Presets (Read-Only)"));
+        if (auto* model = qobject_cast<QStandardItemModel*>(presetCombo_->model())) {
+            if (auto* hdr = model->item(presetCombo_->count() - 1))
+                hdr->setFlags(Qt::NoItemFlags);
+        }
+        for (const auto& qa : builtInQaExportPresets()) {
+            presetCombo_->addItem(QStringLiteral("%1 — %2").arg(qa.id, qa.name),
+                                  QStringLiteral("qa:") + qa.id);
+        }
+        const int index = !selectedTag.isEmpty() ? presetCombo_->findData(selectedTag) : presetCombo_->findText(selectedText);
         presetCombo_->setCurrentIndex(index >= 0 ? index : 0);
+        if (deletePresetButton_) {
+            const QString tag = presetCombo_->currentData().toString();
+            deletePresetButton_->setEnabled(presetCombo_->currentIndex() > 0 && !tag.startsWith(QStringLiteral("qa:")));
+        }
     };
     refreshPresets();
     connect(presetCombo_, qOverload<int>(&QComboBox::currentIndexChanged), this,
-            [this, applyPresetValues](int index) {
-        if (index <= 0) return;
+            [this, applyPresetValues, presetValues](int index) {
+        if (index <= 0) {
+            if (deletePresetButton_) deletePresetButton_->setEnabled(false);
+            activePresetId_.clear();
+            activePresetDisplay_.clear();
+            activePresetBaseDesc_.clear();
+            activePresetSnapshot_ = QJsonObject{};
+            if (presetDescriptionLabel_) presetDescriptionLabel_->setVisible(false);
+            return;
+        }
+        const QString tag = presetCombo_->itemData(index).toString();
+        if (tag.startsWith(QStringLiteral("qa:"))) {
+            if (deletePresetButton_) deletePresetButton_->setEnabled(false);
+            if (const auto* qa = findBuiltInQaExportPreset(tag.mid(3))) {
+                applyPresetValues(qa->options, true);
+                activePresetId_ = tag;
+                activePresetDisplay_ = presetCombo_->currentText();
+                activePresetBaseDesc_ = tr("Recommended fixture: %1 — %2").arg(qa->fixture, qa->description);
+                activePresetSnapshot_ = presetValues();
+                updatePlan();
+            }
+            return;
+        }
+        if (deletePresetButton_) deletePresetButton_->setEnabled(true);
         QSettings settings;
         settings.beginGroup(QStringLiteral("printExport/presets"));
         const QByteArray encoded = settings.value(presetCombo_->currentText()).toByteArray();
         settings.endGroup();
         QJsonParseError parseError;
         const QJsonDocument doc = QJsonDocument::fromJson(encoded, &parseError);
-        if (parseError.error == QJsonParseError::NoError && doc.isObject())
-            applyPresetValues(doc.object());
+        if (parseError.error == QJsonParseError::NoError && doc.isObject()) {
+            applyPresetValues(doc.object(), false);
+            activePresetId_ = tag;
+            activePresetDisplay_ = presetCombo_->currentText();
+            activePresetBaseDesc_ = tr("User preset");
+            activePresetSnapshot_ = presetValues();
+            updatePlan();
+        }
     });
     connect(savePresetButton, &QPushButton::clicked, this,
             [this, presetValues, refreshPresets]() {
@@ -594,20 +667,28 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
                                                    tr("Preset name:"), QLineEdit::Normal,
                                                    QString(), &ok).trimmed();
         if (!ok || name.isEmpty()) return;
+        if (isBuiltInQaPresetName(name)) {
+            QMessageBox::warning(this, tr("Read-only preset"),
+                                 tr("Built-in QA presets are read-only. Choose a different name for your user preset."));
+            return;
+        }
         QSettings settings;
         settings.beginGroup(QStringLiteral("printExport/presets"));
         settings.setValue(name, QJsonDocument(presetValues()).toJson(QJsonDocument::Compact));
         settings.endGroup();
         refreshPresets();
-        presetCombo_->setCurrentText(name);
+        const int idx = presetCombo_->findData(QStringLiteral("user:") + name);
+        presetCombo_->setCurrentIndex(idx >= 0 ? idx : 0);
     });
-    connect(deletePresetButton, &QPushButton::clicked, this, [this, refreshPresets]() {
+    connect(deletePresetButton_, &QPushButton::clicked, this, [this, refreshPresets]() {
         if (presetCombo_->currentIndex() <= 0) return;
+        if (presetCombo_->currentData().toString().startsWith(QStringLiteral("qa:"))) return;
         QSettings settings;
         settings.beginGroup(QStringLiteral("printExport/presets"));
         settings.remove(presetCombo_->currentText());
         settings.endGroup();
         refreshPresets();
+        presetCombo_->setCurrentIndex(0);
     });
     connect(importPresetButton, &QPushButton::clicked, this,
             [this, applyPresetValues, refreshPresets]() {
@@ -627,15 +708,17 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
             QMessageBox::warning(this, tr("Invalid preset"), tr("This file is not a supported TIFF export preset."));
             return;
         }
-        const QString name = doc.object().value(QStringLiteral("name")).toString(QFileInfo(path).completeBaseName());
+        QString name = doc.object().value(QStringLiteral("name")).toString(QFileInfo(path).completeBaseName()).trimmed();
+        if (isBuiltInQaPresetName(name)) name = QStringLiteral("User: ") + name;
         const QJsonObject options = doc.object().value(QStringLiteral("options")).toObject();
         QSettings settings;
         settings.beginGroup(QStringLiteral("printExport/presets"));
         settings.setValue(name, QJsonDocument(options).toJson(QJsonDocument::Compact));
         settings.endGroup();
         refreshPresets();
-        presetCombo_->setCurrentText(name);
-        applyPresetValues(options);
+        const int idx = presetCombo_->findData(QStringLiteral("user:") + name);
+        presetCombo_->setCurrentIndex(idx >= 0 ? idx : 0);
+        applyPresetValues(options, false);
     });
     connect(exportPresetButton, &QPushButton::clicked, this,
             [this, presetValues]() {
@@ -978,6 +1061,17 @@ void ExportForPrintDialog::updatePlan() {
     if (!errors.isEmpty()) summary += tr("\nCannot export:\n• %1").arg(errors.join(QStringLiteral("\n• ")));
     if (!warnings.isEmpty()) summary += tr("\nWarnings:\n• %1").arg(warnings.join(QStringLiteral("\n• ")));
     planSummary_->setText(summary);
+    if (presetDescriptionLabel_) {
+        if (activePresetId_.isEmpty()) {
+            presetDescriptionLabel_->setVisible(false);
+        } else {
+            const bool modified = currentPresetValues_ && (currentPresetValues_() != activePresetSnapshot_);
+            presetDescriptionLabel_->setText(modified
+                ? tr("Modified (from %1)\n%2").arg(activePresetDisplay_, activePresetBaseDesc_)
+                : tr("%1\n%2").arg(activePresetDisplay_, activePresetBaseDesc_));
+            presetDescriptionLabel_->setVisible(true);
+        }
+    }
     planFiles_->setText(tr("Planned filenames (no files are created during preview):\n%1").arg(names.join(QStringLiteral("\n"))));
     std::vector<int> selected;
     std::vector<ExportIssue> pageIssues;
