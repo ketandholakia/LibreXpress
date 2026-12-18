@@ -76,6 +76,9 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     body->addLayout(sampleRow);
     sourceSpace_ = information({}, content);
     body->addWidget(sourceSpace_);
+    observedOverprint_ = information({}, content);
+    observedOverprint_->setObjectName(QStringLiteral("replacementObservedOverprint"));
+    body->addWidget(observedOverprint_);
 
     processPanel_ = new QWidget(content);
     auto* processLayout = new QVBoxLayout(processPanel_);
@@ -143,6 +146,48 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     body->addWidget(spotPanel_);
     connect(spotTarget_, &QLineEdit::textChanged, this, &InkColourReplacementDialog::updateDraft);
 
+    auto* opPanel = new QWidget(content);
+    auto* opGrid = new QGridLayout(opPanel);
+    opGrid->setContentsMargins(0, 0, 0, 0);
+    auto addOpCombo = [&](int row, const QString& labelText, const QString& objName,
+                          const QString& accName, std::initializer_list<std::pair<QString, int>> items) {
+        auto* lbl = new QLabel(labelText, opPanel);
+        auto* box = new QComboBox(opPanel);
+        box->setObjectName(objName);
+        box->setAccessibleName(accName);
+        for (const auto& item : items) box->addItem(item.first, item.second);
+        lbl->setBuddy(box);
+        opGrid->addWidget(lbl, row, 0);
+        opGrid->addWidget(box, row, 1);
+        connect(box, &QComboBox::currentIndexChanged, this, &InkColourReplacementDialog::updateDraft);
+        return box;
+    };
+    using OpCh = pdffix::ReplaceRule::OverprintChange;
+    using OpmCh = pdffix::ReplaceRule::OpmChange;
+    using ScopeCh = pdffix::ReplaceRule::ChannelScope;
+    fillOverprint_ = addOpCombo(0, tr("&Fill overprint:"), QStringLiteral("replacementFillOverprint"),
+                                tr("Fill overprint setting"),
+                                {{tr("Preserve"), static_cast<int>(OpCh::Preserve)},
+                                 {tr("Enable"), static_cast<int>(OpCh::Enable)},
+                                 {tr("Disable"), static_cast<int>(OpCh::Disable)}});
+    strokeOverprint_ = addOpCombo(1, tr("&Stroke overprint:"), QStringLiteral("replacementStrokeOverprint"),
+                                  tr("Stroke overprint setting"),
+                                  {{tr("Preserve"), static_cast<int>(OpCh::Preserve)},
+                                   {tr("Enable"), static_cast<int>(OpCh::Enable)},
+                                   {tr("Disable"), static_cast<int>(OpCh::Disable)}});
+    opmMode_ = addOpCombo(2, tr("&OPM (shared):"), QStringLiteral("replacementOpm"),
+                          tr("Shared overprint mode (OPM)"),
+                          {{tr("Preserve"), static_cast<int>(OpmCh::Preserve)},
+                           {tr("OPM 0"), static_cast<int>(OpmCh::Zero)},
+                           {tr("OPM 1"), static_cast<int>(OpmCh::One)}});
+    channelScope_ = addOpCombo(3, tr("&Matching channels:"), QStringLiteral("replacementChannelScope"),
+                               tr("Matching channel scope"),
+                               {{tr("Fill and stroke"), static_cast<int>(ScopeCh::FillAndStroke)},
+                                {tr("Fill only"), static_cast<int>(ScopeCh::FillOnly)},
+                                {tr("Stroke only"), static_cast<int>(ScopeCh::StrokeOnly)}});
+    opGrid->setColumnStretch(1, 1);
+    body->addWidget(opPanel);
+
     rows_ = new QTreeWidget(content);
     rows_->setObjectName(QStringLiteral("replacementInkInventory"));
     rows_->setAccessibleName(tr("Read-only source components and cached inks"));
@@ -196,8 +241,20 @@ QString InkColourReplacementDialog::formatPercent(float value) const {
 }
 
 void InkColourReplacementDialog::reset() {
-    const QSignalBlocker blocker(sourceChannel_);
-    sourceChannel_->setCurrentIndex(openingIndex_);
+    {
+        const QSignalBlocker blocker(sourceChannel_);
+        sourceChannel_->setCurrentIndex(openingIndex_);
+    }
+    {
+        const QSignalBlocker b1(fillOverprint_);
+        const QSignalBlocker b2(strokeOverprint_);
+        const QSignalBlocker b3(opmMode_);
+        const QSignalBlocker b4(channelScope_);
+        fillOverprint_->setCurrentIndex(0);
+        strokeOverprint_->setCurrentIndex(0);
+        opmMode_->setCurrentIndex(0);
+        channelScope_->setCurrentIndex(0);
+    }
     updateSample();
 }
 
@@ -257,6 +314,30 @@ void InkColourReplacementDialog::updateSample() {
                                              QString::fromStdString(paint->explanation))
         : samples_.empty() ? tr("Select a fill or stroke on the Before page, then reopen this dialog.")
                            : tr("Choose which selected paint supplies the matching values."));
+    const auto fmtOp = [&](const pdffix::Property<bool>& prop) -> QString {
+        switch (prop.state) {
+            case pdffix::PropertyState::Known: return prop.value ? tr("On") : tr("Off");
+            case pdffix::PropertyState::Mixed: return tr("Mixed");
+            case pdffix::PropertyState::NotApplicable: return tr("Not applicable");
+            case pdffix::PropertyState::Unknown: default: return tr("Unknown");
+        }
+    };
+    const auto fmtOpm = [&](const pdffix::Property<int>& prop) -> QString {
+        switch (prop.state) {
+            case pdffix::PropertyState::Known: return QString::number(prop.value);
+            case pdffix::PropertyState::Mixed: return tr("Mixed");
+            case pdffix::PropertyState::NotApplicable: return tr("Not applicable");
+            case pdffix::PropertyState::Unknown: default: return tr("Unknown");
+        }
+    };
+    observedOverprint_->setText(paint
+        ? tr("Observed overprint: %1  ·  Shared OPM: %2").arg(fmtOp(paint->overprint), fmtOpm(paint->opm))
+        : tr("Observed overprint: Unknown  ·  Shared OPM: Unknown"));
+    const bool canEdit = (spotMode && spotSample_ && spotRestriction_.isEmpty()) || source_.has_value();
+    fillOverprint_->setEnabled(canEdit);
+    strokeOverprint_->setEnabled(canEdit);
+    opmMode_->setEnabled(canEdit);
+    channelScope_->setEnabled(canEdit);
     for (size_t i = 0; i < targetValues_.size(); ++i) {
         const QSignalBlocker blocker(targetValues_[i]);
         sourceValues_[i]->setText(observed ? formatPercent((*observed)[i]) : QStringLiteral("—"));
@@ -322,6 +403,20 @@ void InkColourReplacementDialog::updateDraft() {
     const bool spotMode = channel >= 0 &&
         !samples_[static_cast<size_t>(channel)].paint.mixedSpaces &&
         samples_[static_cast<size_t>(channel)].paint.space == pdffix::ObservedSpaceClass::Separation;
+    const auto scope = static_cast<pdffix::ReplaceRule::ChannelScope>(channelScope_->currentData().toInt());
+    const bool canEdit = (spotMode && spotSample_ && spotRestriction_.isEmpty()) || source_.has_value();
+    {
+        const QSignalBlocker b1(fillOverprint_);
+        const QSignalBlocker b2(strokeOverprint_);
+        if (scope == pdffix::ReplaceRule::ChannelScope::FillOnly) strokeOverprint_->setCurrentIndex(0);
+        if (scope == pdffix::ReplaceRule::ChannelScope::StrokeOnly) fillOverprint_->setCurrentIndex(0);
+        fillOverprint_->setEnabled(canEdit && scope != pdffix::ReplaceRule::ChannelScope::StrokeOnly);
+        strokeOverprint_->setEnabled(canEdit && scope != pdffix::ReplaceRule::ChannelScope::FillOnly);
+    }
+    const auto fillOp = static_cast<pdffix::ReplaceRule::OverprintChange>(fillOverprint_->currentData().toInt());
+    const auto strokeOp = static_cast<pdffix::ReplaceRule::OverprintChange>(strokeOverprint_->currentData().toInt());
+    const auto opm = static_cast<pdffix::ReplaceRule::OpmChange>(opmMode_->currentData().toInt());
+
     if (spotMode) {
         message = spotRestriction_;
         if (spotSample_ && message.isEmpty()) {
@@ -332,11 +427,9 @@ void InkColourReplacementDialog::updateDraft() {
             const auto native = parsed ? pdffix::replacementNativeValue(value) : std::nullopt;
             if (!native) {
                 message = tr("Replacement tint: enter a number from 0 to 100.");
-            } else if (*native == static_cast<float>(spotSample_->value)) {
-                message = tr("Change the replacement tint.");
             } else {
                 std::string reason;
-                rule_ = pdffix::makeSpotTintReplacement(*spotSample_, *native, spot_, &reason);
+                rule_ = pdffix::makeIntegratedSpotRule(*spotSample_, native, spot_, fillOp, strokeOp, opm, scope, &reason);
                 message = QString::fromStdString(reason);
             }
         }
@@ -356,8 +449,9 @@ void InkColourReplacementDialog::updateDraft() {
         }
         if (message.isEmpty()) {
             target = components;
-            rule_ = pdffix::makeCmykReplacement(*source_, components, tolerance_);
-            if (!rule_) message = tr("Change at least one replacement component.");
+            std::string reason;
+            rule_ = pdffix::makeIntegratedCmykRule(*source_, components, tolerance_, fillOp, strokeOp, opm, scope, &reason);
+            if (!rule_) message = reason.empty() ? tr("Change a replacement component or overprint setting.") : QString::fromStdString(reason);
         }
     } else {
         if (!sourceRestriction_.isEmpty()) {

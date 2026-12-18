@@ -3462,7 +3462,11 @@ void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
         return;
     }
     if (modern(rule) && std::any_of(rules_.begin(), rules_.end(), [&](const pdffix::ReplaceRule& earlier) {
-            return earlier.mode == rule.mode && earlier.spotDefinition == rule.spotDefinition &&
+            const bool scopeOverlaps =
+                earlier.channelScope == rule.channelScope ||
+                earlier.channelScope == pdffix::ReplaceRule::ChannelScope::FillAndStroke ||
+                rule.channelScope == pdffix::ReplaceRule::ChannelScope::FillAndStroke;
+            return scopeOverlaps && earlier.mode == rule.mode && earlier.spotDefinition == rule.spotDefinition &&
                    earlier.tolerance >= rule.tolerance && pdffix::sameColor(earlier.source, rule.source, 0.f);
         })) {
         showStatusMessage(tr("An earlier pending rule already covers this source and tolerance."), 6000);
@@ -3527,6 +3531,10 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
                 paint.kind = observed.kind;
                 paint.inPatternTile = observed.inPatternTile;
                 paint.fill = role == pdffix::ColorRole::Fill ? observed.fill : observed.stroke;
+                paint.fillOverprintKnown = role == pdffix::ColorRole::Fill ? observed.fillOverprintKnown : observed.strokeOverprintKnown;
+                paint.fillOverprint = role == pdffix::ColorRole::Fill ? observed.fillOverprint : observed.strokeOverprint;
+                paint.opmKnown = observed.opmKnown;
+                paint.opm = observed.opm;
                 sampleSelection.ids.push_back(paint.id);
                 samplePage.objects.push_back(std::move(paint));
             }

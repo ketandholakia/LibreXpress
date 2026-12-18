@@ -60,6 +60,11 @@ private:
     std::array<QLineEdit*, 4> targetValues_{};
     QComboBox* sourceChannel_ = nullptr;
     QLabel* sourceSpace_ = nullptr;
+    QLabel* observedOverprint_ = nullptr;
+    QComboBox* fillOverprint_ = nullptr;
+    QComboBox* strokeOverprint_ = nullptr;
+    QComboBox* opmMode_ = nullptr;
+    QComboBox* channelScope_ = nullptr;
     QLabel* sourceSwatch_ = nullptr;
     QLabel* targetSwatch_ = nullptr;
     QLabel* sum_ = nullptr;
