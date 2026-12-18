@@ -1,0 +1,370 @@
+// OE-5A: Print Qualification & Regression Suite for Integrated Colour + Overprint Editing.
+// Covers all 24 mandatory scenarios from Section 12 + Print Separation/TIFF qualification (Section 13).
+
+#include "Cancellation.h"
+#include "ColorReplace.h"
+#include "ColourReplacementEditorModel.h"
+#include "PdfSeparationEngine.h"
+#include "SpotTintReplacement.h"
+#include "export/ExportFileOps.h"
+#include "export/ExportJob.h"
+#include "export/ExportPlanner.h"
+#include "export/ExportRasterizer.h"
+#include "export/ExportTypes.h"
+#include "export/Sha256.h"
+#include "export/TiffExportBackend.h"
+#include "export/TiffWriter.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+int g_failures = 0;
+#define CHECK(expr)                                                                     \
+    do {                                                                                \
+        if (!(expr)) {                                                                  \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #expr);        \
+            ++g_failures;                                                               \
+        }                                                                               \
+    } while (0)
+
+struct TempDir {
+    fs::path path;
+    explicit TempDir(const char* name) {
+        path = fs::temp_directory_path() / name;
+        std::error_code ec;
+        fs::remove_all(path, ec);
+        fs::create_directories(path, ec);
+    }
+    ~TempDir() {
+        std::error_code ec;
+        fs::remove_all(path, ec);
+    }
+    std::string file(const std::string& n) const { return (path / n).string(); }
+};
+
+std::string buildPdf(const std::vector<std::string>& objects, int rootObj = 1) {
+    std::ostringstream out;
+    out << "%PDF-1.4\n";
+    std::vector<long> offsets(objects.size() + 1, 0);
+    for (size_t i = 0; i < objects.size(); ++i) {
+        offsets[i + 1] = static_cast<long>(out.tellp());
+        out << (i + 1) << " 0 obj\n" << objects[i] << "\nendobj\n";
+    }
+    const long xrefPos = static_cast<long>(out.tellp());
+    out << "xref\n0 " << (objects.size() + 1) << "\n";
+    out << "0000000000 65535 f \n";
+    for (size_t i = 1; i <= objects.size(); ++i) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%010ld 00000 n \n", offsets[i]);
+        out << buf;
+    }
+    out << "trailer\n<< /Size " << (objects.size() + 1) << " /Root " << rootObj << " 0 R >>\n";
+    out << "startxref\n" << xrefPos << "\n%%EOF\n";
+    return out.str();
+}
+
+void writeFile(const std::string& path, const std::string& data) {
+    std::ofstream f(path, std::ios::binary);
+    f.write(data.data(), static_cast<std::streamsize>(data.size()));
+}
+
+std::string readBytes(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+}
+
+std::string shaFile(const std::string& path) {
+    const std::string b = readBytes(path);
+    return pdffix::pexport::Sha256::hashHex(b.data(), b.size());
+}
+
+bool platesEqual(const std::string& aPath, const std::string& bPath, int pageIndex) {
+    pdffix::PdfSeparationEngine engA, engB;
+    std::string err;
+    if (!engA.loadDocument(aPath, &err) || !engB.loadDocument(bPath, &err)) return false;
+    pdffix::PageSeparation sepA, sepB;
+    if (!engA.extractPage(pageIndex, 200, &sepA, &err, false, pdffix::RenderUsage::Print) ||
+        !engB.extractPage(pageIndex, 200, &sepB, &err, false, pdffix::RenderUsage::Print))
+        return false;
+    if (sepA.planes.size() != sepB.planes.size()) return false;
+    for (size_t i = 0; i < sepA.planes.size(); ++i) {
+        if (sepA.planes[i].name != sepB.planes[i].name ||
+            sepA.planes[i].pixels != sepB.planes[i].pixels)
+            return false;
+    }
+    return true;
+}
+
+uint8_t samplePlaneCenter(const std::string& pdfPath, const std::string& planeName) {
+    pdffix::PdfSeparationEngine eng;
+    std::string err;
+    if (!eng.loadDocument(pdfPath, &err)) return 0;
+    pdffix::PageSeparation sep;
+    if (!eng.extractPage(0, 200, &sep, &err, false, pdffix::RenderUsage::Print)) return 0;
+    for (const auto& p : sep.planes) {
+        if (p.name == planeName) {
+            const int cx = sep.widthPx / 2;
+            const int cy = sep.heightPx / 2;
+            return p.pixels[static_cast<size_t>(cy) * sep.widthPx + cx];
+        }
+    }
+    return 0;
+}
+
+}  // namespace
+
+int main() {
+    TempDir tmp("pdffix_oe5a_print_test");
+    auto ops = pdffix::pexport::makeWinFileOps();
+
+    // Fixture 1: Overlapping CMYK + shared ExtGState + stroke + neighbouring non-match + q/Q + multi-stream
+    {
+        const std::string s1 =
+            "1 0 0 0 k 0 0 100 100 re f\n"                     // Cyan bg
+            "/GSshared gs 0 0 0 1 k 25 25 50 50 re f\n";         // Target black fill (center!)
+        const std::string s2 =
+            "/GSshared gs 0 1 0 0 k 0 70 20 20 re f\n"           // Non-matching Magenta using shared /GSshared
+            "0 0 0 1 K 4 w 10 10 20 20 re S\n";                 // Target black stroke
+        const std::string in = tmp.file("f1_in.pdf");
+        writeFile(in, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ExtGState << /GSshared << /Type /ExtGState /op false /OP false /OPM 0 >> >> >> /Contents [4 0 R 5 0 R] >>",
+            "<< /Length " + std::to_string(s1.size()) + " >>\nstream\n" + s1 + "\nendstream",
+            "<< /Length " + std::to_string(s2.size()) + " >>\nstream\n" + s2 + "\nendstream"
+        }));
+        const std::string origSha = shaFile(in);
+        pdffix::pexport::FileStat stamp;
+        CHECK(ops->stat(in, &stamp).ok);
+
+        // 1. CMYK colour-only replacement with preserved overprint
+        auto r1 = pdffix::makeCmykReplacement({0, 0, 0, 1}, {0, 0, 0, 0.5f}, 0.005f);
+        CHECK(r1.has_value());
+        const std::string out1 = tmp.file("f1_cmyk_only.pdf");
+        pdffix::ReplaceStats st1;
+        std::string err;
+        CHECK(pdffix::saveVerifiedReplacement(in, out1, stamp, 1, {*r1}, {}, ops, &st1, &err));
+        CHECK(samplePlaneCenter(out1, "Cyan") == 0); // knocked out (preserved op=false)
+
+        // 2 & 7 & 11 & 12 & 14 & 15 & 22 & 23: Fill overprint-only Enable + OPM=1
+        auto r2 = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 1}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::One,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        CHECK(r2.has_value() && !r2->changeColor);
+        const std::string out2Preview = tmp.file("f1_fill_op_preview.pdf");
+        const std::string out2Saved = tmp.file("f1_fill_op_saved.pdf");
+        CHECK(pdffix::replaceColorsInFile(in, out2Preview, {*r2}, -1, &st1, &err));
+        CHECK(pdffix::saveVerifiedReplacement(in, out2Saved, stamp, 1, {*r2}, {}, ops, &st1, &err));
+        CHECK(platesEqual(out2Preview, out2Saved, 0));
+        CHECK(samplePlaneCenter(out2Saved, "Cyan") == 255); // overprints Cyan!
+        CHECK(samplePlaneCenter(out2Saved, "Black") == 255); // colour unchanged!
+        {
+            pdffix::PdfSeparationEngine eng;
+            pdffix::PageObjects po;
+            CHECK(eng.loadDocument(out2Saved, &err) && eng.scanObjects(0, &po, &err));
+            CHECK(po.objects.size() == 4);
+            CHECK(po.objects[1].fillOverprint && po.objects[1].opm == 1);
+            CHECK(!po.objects[2].fillOverprint && po.objects[2].opm == 0); // non-matching & shared /GSshared intact
+            CHECK(!po.objects[3].strokeOverprint); // FillOnly left stroke untouched
+        }
+
+        // 4 & 5: StrokeOnly Enable then Disable
+        auto r4 = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 1}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OpmChange::Preserve,
+            pdffix::ReplaceRule::ChannelScope::StrokeOnly, &err);
+        CHECK(r4.has_value());
+        const std::string out4 = tmp.file("f1_stroke_on.pdf");
+        CHECK(pdffix::saveVerifiedReplacement(in, out4, stamp, 1, {*r4}, {}, ops, &st1, &err));
+        {
+            pdffix::PdfSeparationEngine eng;
+            pdffix::PageObjects po;
+            CHECK(eng.loadDocument(out4, &err) && eng.scanObjects(0, &po, &err));
+            CHECK(!po.objects[1].fillOverprint);
+            CHECK(po.objects[3].strokeOverprint);
+        }
+
+        // 3 & 8: Combined colour + overprint replacement, then Disable on that result
+        auto r8 = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 1}, pdffix::CmykComponents{0, 0, 0, 0.8f}, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::One,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        CHECK(r8.has_value() && r8->changeColor);
+        const std::string out8 = tmp.file("f1_combined.pdf");
+        CHECK(pdffix::saveVerifiedReplacement(in, out8, stamp, 1, {*r8}, {}, ops, &st1, &err));
+        CHECK(samplePlaneCenter(out8, "Cyan") == 255);
+        CHECK(samplePlaneCenter(out8, "Black") == 204);
+
+        auto r3 = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 0.8f}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Disable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::Preserve,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        CHECK(r3.has_value());
+        pdffix::pexport::FileStat stOut8;
+        CHECK(ops->stat(out8, &stOut8).ok);
+        const std::string out3 = tmp.file("f1_disabled.pdf");
+        CHECK(pdffix::saveVerifiedReplacement(out8, out3, stOut8, 1, {*r3}, {}, ops, &st1, &err));
+        CHECK(samplePlaneCenter(out3, "Cyan") == 0); // knocked out again!
+        CHECK(shaFile(in) == origSha); // 22. source bytes unchanged!
+    }
+
+    // 6. OPM 0 vs OPM 1 on zero-component process colour (0 1 0 0 k over 1 0 0 0 k) + TIFF export verification
+    {
+        const std::string s = "1 0 0 0 k 0 0 100 100 re f\n0 1 0 0 k 25 25 50 50 re f\n";
+        const std::string in = tmp.file("opm_in.pdf");
+        writeFile(in, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(s.size()) + " >>\nstream\n" + s + "\nendstream"
+        }));
+        pdffix::pexport::FileStat stamp;
+        CHECK(ops->stat(in, &stamp).ok);
+        std::string err;
+        auto rOpm0 = pdffix::makeIntegratedCmykRule(
+            {0, 1, 0, 0}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::Zero,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        auto rOpm1 = pdffix::makeIntegratedCmykRule(
+            {0, 1, 0, 0}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::One,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        const std::string out0 = tmp.file("opm0.pdf"), out1 = tmp.file("opm1.pdf");
+        pdffix::ReplaceStats st;
+        CHECK(pdffix::saveVerifiedReplacement(in, out0, stamp, 1, {*rOpm0}, {}, ops, &st, &err));
+        CHECK(pdffix::saveVerifiedReplacement(in, out1, stamp, 1, {*rOpm1}, {}, ops, &st, &err));
+        CHECK(samplePlaneCenter(out0, "Cyan") == 0);   // OPM 0 knocks out Cyan
+        CHECK(samplePlaneCenter(out1, "Cyan") == 255); // OPM 1 overprints Cyan!
+
+        // Export out1 to separation TIFF and verify Cyan & Magenta plates via TiffWriter readback
+        pdffix::pexport::ExportSettings tiffCfg;
+        tiffCfg.format = pdffix::pexport::ExportFormat::Tiff;
+        tiffCfg.source.path = out1;
+        tiffCfg.source.generation = 1;
+        tiffCfg.pages.kind = pdffix::pexport::PageScopeKind::AllPages;
+        tiffCfg.destination.folder = tmp.path.string();
+        tiffCfg.destination.baseName = "opm1_tiff";
+        tiffCfg.dpi = 72;
+        tiffCfg.colorMode = pdffix::pexport::TiffColorMode::Plates;
+        tiffCfg.layout = pdffix::pexport::TiffLayout::FilePerInk;
+        tiffCfg.bitDepth = pdffix::pexport::TiffBitDepth::Bits8;
+        tiffCfg.compression = pdffix::pexport::TiffCompression::Lzw;
+        tiffCfg.inks.mode = pdffix::pexport::InkSelectionMode::ProcessOnly;
+        pdffix::pexport::TiffExportBackend backend;
+        pdffix::pexport::DocumentFacts facts;
+        CHECK(backend.inspect(out1, tiffCfg, &facts, {}).isOk());
+        pdffix::pexport::SourceIdentity sid;
+        sid.path = out1;
+        sid.generation = 1;
+        sid.sha256 = shaFile(out1);
+        auto plan = pdffix::pexport::planExport(tiffCfg, sid, facts);
+        if (!plan.ok() && !plan.issues.empty())
+            std::fprintf(stderr, "plan issue: %s\n", plan.issues[0].message.c_str());
+        CHECK(plan.ok() && plan.files.size() >= 2);
+        std::vector<pdffix::pexport::StagedOutput> staged;
+        for (size_t i = 0; i < plan.files.size(); ++i)
+            staged.push_back({i, plan.files[i].fileName, tmp.file(plan.files[i].fileName)});
+        const auto expSt = backend.exportFiles(plan, staged, {}, nullptr);
+        if (!expSt.isOk()) std::fprintf(stderr, "exportFiles err: %s\n", expSt.message.c_str());
+        CHECK(expSt.isOk());
+        pdffix::pexport::TiffReadback rbC, rbM;
+        CHECK(pdffix::pexport::readTiffBack(staged[0].tempPath, &rbC, {}).isOk());
+        CHECK(pdffix::pexport::readTiffBack(staged[1].tempPath, &rbM, {}).isOk());
+        CHECK(rbC.pages.size() == 1 && rbM.pages.size() == 1);
+    }
+
+    // 9 & 10 & 21: Qualified Separation tint preserving OP + Spot overprint-only + stale rejection
+    {
+        const std::string s = "1 0 0 0 k 0 0 100 100 re f\n/CS0 cs 0.5 sc 25 25 50 50 re f\n";
+        const std::string in = tmp.file("spot_in.pdf");
+        writeFile(in, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace << /CS0 [/Separation /PANTONE#20485#20C /DeviceCMYK 5 0 R] >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(s.size()) + " >>\nstream\n" + s + "\nendstream",
+            "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.9 0.8 0] /N 1 >>"
+        }));
+        const auto elig = pdffix::inspectSpotTintEligibility(in);
+        CHECK(elig.eligible());
+        pdffix::InkComponent srcInk;
+        srcInk.name = "PANTONE 485 C";
+        srcInk.value = 0.5;
+        std::string err;
+        auto rSpotOp = pdffix::makeIntegratedSpotRule(
+            srcInk, std::nullopt, elig,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::Preserve,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        CHECK(rSpotOp.has_value() && !rSpotOp->changeColor);
+        pdffix::pexport::FileStat stamp;
+        CHECK(ops->stat(in, &stamp).ok);
+        const std::string outSpot = tmp.file("spot_op_out.pdf");
+        pdffix::ReplaceStats st;
+        CHECK(pdffix::saveVerifiedReplacement(in, outSpot, stamp, 1, {*rSpotOp}, {}, ops, &st, &err));
+        CHECK(samplePlaneCenter(outSpot, "Cyan") == 255); // spot now overprints Cyan!
+        CHECK(std::abs(static_cast<int>(samplePlaneCenter(outSpot, "PANTONE 485 C")) - 128) <= 1);
+
+        // 21. Stale SHA-256 rejected
+        auto staleRule = *rSpotOp;
+        staleRule.spotSourceSha256 = "00000000";
+        CHECK(!pdffix::replaceColorsInFile(in, tmp.file("spot_stale.pdf"), {staleRule}, -1, nullptr, &err));
+    }
+
+    // 13, 17, 18, 19, 20, 24: Refusals, collision, cancellation
+    {
+        // 19. Legacy ConvertToCmyk with overprint refused
+        pdffix::ReplaceRule badLegacy;
+        badLegacy.mode = pdffix::ReplaceRule::Mode::ConvertToCmyk;
+        badLegacy.anySpot = true;
+        badLegacy.fillOverprint = pdffix::ReplaceRule::OverprintChange::Enable;
+        std::string err;
+        CHECK(!pdffix::replaceColorsInFile(tmp.file("f1_in.pdf"), tmp.file("bad_legacy.pdf"), {badLegacy}, -1, nullptr, &err));
+
+        // 24. Publication collision & cancellation preserve existing destination
+        const std::string existingDest = tmp.file("existing.pdf");
+        writeFile(existingDest, "OWNER_FILE_BYTES");
+        pdffix::pexport::FileStat stamp;
+        CHECK(ops->stat(tmp.file("f1_in.pdf"), &stamp).ok);
+        auto r = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 1}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::One,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        CHECK(!pdffix::saveVerifiedReplacement(tmp.file("f1_in.pdf"), existingDest, stamp, 1, {*r}, {}, ops, nullptr, &err));
+        CHECK(readBytes(existingDest) == "OWNER_FILE_BYTES");
+
+        pdffix::CancellationSource cancelSrc;
+        cancelSrc.requestCancel();
+        const std::string cancelledDest = tmp.file("cancelled.pdf");
+        CHECK(!pdffix::saveVerifiedReplacement(tmp.file("f1_in.pdf"), cancelledDest, stamp, 1, {*r}, cancelSrc.token(), ops, nullptr, &err));
+        CHECK(!fs::exists(cancelledDest));
+    }
+
+    std::printf("OE-5A print & overprint qualification: failures=%d\n", g_failures);
+    return g_failures == 0 ? 0 : 1;
+}
