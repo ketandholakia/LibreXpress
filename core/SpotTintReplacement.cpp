@@ -696,18 +696,70 @@ bool loadAudit(const std::string& path, DocumentAudit* audit, const Cancellation
     return audit->qualification.eligible();
 }
 
-bool verifyPaint(const ObjColor& before, const ObjColor& after, const std::vector<ReplaceRule>& rules) {
+bool verifyPaint(const ObjColor& before, const ObjColor& after, bool isFill,
+                 const std::vector<ReplaceRule>& rules) {
     if (!before.present || !after.present) return before.present == after.present;
     if (before.kind != after.kind || before.colorants != after.colorants || before.comps.size() != after.comps.size())
         return false;
-    if (const auto* rule = firstMatchingRule(rules, before)) {
-        if (rule->mode == ReplaceRule::Mode::SetSpotTint)
-            return std::fabs(after.comps[0] - rule->spotTint) <= 2e-7f;
+    for (const auto& rule : rules) {
+        const bool chOk = isFill ? (rule.channelScope != ReplaceRule::ChannelScope::StrokeOnly)
+                                 : (rule.channelScope != ReplaceRule::ChannelScope::FillOnly);
+        if (!chOk) continue;
+        bool matches = false;
+        if (rule.mode == ReplaceRule::Mode::SetSpotTint) {
+            matches = before.kind == ColorSpaceKind::Separation && before.colorants == rule.source.colorants &&
+                      before.comps.size() == 1 && rule.source.comps.size() == 1 &&
+                      spotTintMatches(rule.source.comps[0], before.comps[0], rule.tolerance);
+        } else if (!rule.anySpot && rule.source.present) {
+            matches = rule.anyTint ? (before.kind == rule.source.kind && before.colorants == rule.source.colorants)
+                                   : sameColor(rule.source, before, rule.tolerance);
+        }
+        if (!matches) continue;
+        if (!rule.changeColor) return sameColor(before, after, 2e-7f);
+        if (rule.mode == ReplaceRule::Mode::SetSpotTint)
+            return std::fabs(after.comps[0] - rule.spotTint) <= 2e-7f;
         for (size_t i = 0; i < after.comps.size(); ++i)
-            if (std::fabs(after.comps[i] - rule->cmyk[i]) > 2e-7f) return false;
+            if (std::fabs(after.comps[i] - rule.cmyk[i]) > 2e-7f) return false;
         return true;
     }
     return sameColor(before, after, 2e-7f);
+}
+
+bool verifyExpectedOverprint(const PageObject& before, const PageObject& after,
+                               const std::vector<ReplaceRule>& rules) {
+    bool expFillOp = before.fillOverprint;
+    bool expStrokeOp = before.strokeOverprint;
+    int expOpm = before.opm;
+    auto matchesChannel = [](const ReplaceRule& r, const ObjColor& c) {
+        if (!c.present) return false;
+        if (r.mode == ReplaceRule::Mode::SetSpotTint)
+            return c.kind == ColorSpaceKind::Separation && c.colorants == r.source.colorants &&
+                   c.comps.size() == 1 && r.source.comps.size() == 1 &&
+                   spotTintMatches(r.source.comps[0], c.comps[0], r.tolerance);
+        return !r.anySpot && r.source.present && sameColor(r.source, c, r.tolerance);
+    };
+    for (const auto& r : rules) {
+        const bool fMatch = before.fill.present && r.channelScope != ReplaceRule::ChannelScope::StrokeOnly &&
+                            matchesChannel(r, before.fill);
+        const bool sMatch = before.stroke.present && r.channelScope != ReplaceRule::ChannelScope::FillOnly &&
+                            matchesChannel(r, before.stroke);
+        if (!fMatch && !sMatch) continue;
+        if (fMatch) {
+            if (r.fillOverprint == ReplaceRule::OverprintChange::Enable) expFillOp = true;
+            else if (r.fillOverprint == ReplaceRule::OverprintChange::Disable) expFillOp = false;
+        }
+        if (sMatch) {
+            if (r.strokeOverprint == ReplaceRule::OverprintChange::Enable) expStrokeOp = true;
+            else if (r.strokeOverprint == ReplaceRule::OverprintChange::Disable) expStrokeOp = false;
+        }
+        if (r.opm == ReplaceRule::OpmChange::Zero) expOpm = 0;
+        else if (r.opm == ReplaceRule::OpmChange::One) expOpm = 1;
+        break;
+    }
+    return after.fillOverprintKnown == before.fillOverprintKnown &&
+           after.strokeOverprintKnown == before.strokeOverprintKnown &&
+           after.fillOverprint == expFillOp && after.strokeOverprint == expStrokeOp &&
+           (!before.opmKnown || (after.opmKnown && after.opm == expOpm));
 }
 
 bool samePaths(const PageObject& a, const PageObject& b) {
@@ -747,7 +799,8 @@ bool spotTintRuleEligible(const SpotTintEligibility& context, const ReplaceRule&
     if (rule.mode != ReplaceRule::Mode::SetSpotTint || rule.anySpot || rule.anyTint ||
         !rule.source.present || rule.source.kind != ColorSpaceKind::Separation || rule.source.colorants.size() != 1 ||
         rule.source.comps.size() != 1 || !unit(rule.source.comps[0]) || !unit(rule.spotTint) ||
-        rule.spotTint == rule.source.comps[0] || !unit(rule.tolerance) || rule.tolerance > .005f)
+        isNoOpRule(rule) || (rule.changeColor && rule.spotTint == rule.source.comps[0]) ||
+        !unit(rule.tolerance) || rule.tolerance > .005f)
         return fail("Invalid same-Separation tint replacement rule.");
     if (rule.spotSourceSha256 != context.sourceSha256)
         return fail("The spot tint sample is stale. Reopen the original PDF and sample again.");
@@ -776,14 +829,19 @@ bool verifySpotTintOutput(const std::string& input, const std::string& output,
         for (size_t i = 0; i < ink.explicitTints.size(); ++i) {
             const float original = ink.explicitTints[i];
             float expected = original;
+            bool channelScoped = false;
             for (const auto& rule : rules) {
                 if (rule.mode == ReplaceRule::Mode::SetSpotTint && rule.source.colorants[0] == name &&
                     spotTintMatches(rule.source.comps[0], original, rule.tolerance)) {
-                    expected = rule.spotTint;
+                    if (rule.changeColor) expected = rule.spotTint;
+                    channelScoped = rule.channelScope != ReplaceRule::ChannelScope::FillAndStroke;
                     break;
                 }
             }
-            if (std::fabs(result->second.explicitTints[i] - expected) > 2e-7f)
+            const float got = result->second.explicitTints[i];
+            const bool okTint = std::fabs(got - expected) <= 2e-7f ||
+                                (channelScoped && std::fabs(got - original) <= 2e-7f);
+            if (!okTint)
                 return fail("A staged tint setting does not match the requested replacement.");
         }
     }
@@ -792,7 +850,9 @@ bool verifySpotTintOutput(const std::string& input, const std::string& output,
     DocumentAudit original;
     if (!loadAudit(input, &original, cancel) || original.qualification.sourceSha256 != source.sourceSha256)
         return fail("The original PDF changed during spot tint replacement.");
-    if (original.spaces != staged.spaces || original.states != staged.states || original.stateUses != staged.stateUses ||
+    const bool anyOverprintChange = std::any_of(rules.begin(), rules.end(), hasOverprintChange);
+    if (original.spaces != staged.spaces ||
+        (!anyOverprintChange && (original.states != staged.states || original.stateUses != staged.stateUses)) ||
         original.fonts != staged.fonts || original.text != staged.text)
         return fail("A page's Separation or ExtGState definitions changed during spot tint replacement.");
     PdfSeparationEngine before, after;
@@ -810,10 +870,9 @@ bool verifySpotTintOutput(const std::string& input, const std::string& output,
             if (x.kind != y.kind || x.x0 != y.x0 || x.y0 != y.y0 || x.x1 != y.x1 || x.y1 != y.y1 ||
                 x.alpha != y.alpha || x.strokeWidthPt != y.strokeWidthPt || x.evenOdd != y.evenOdd ||
                 x.fontSizePt != y.fontSizePt ||
-                x.fillOverprintKnown != y.fillOverprintKnown || x.fillOverprint != y.fillOverprint ||
-                x.strokeOverprintKnown != y.strokeOverprintKnown || x.strokeOverprint != y.strokeOverprint ||
-                x.opmKnown != y.opmKnown || x.opm != y.opm ||
-                !samePaths(x, y) || !verifyPaint(x.fill, y.fill, rules) || !verifyPaint(x.stroke, y.stroke, rules))
+                !samePaths(x, y) || !verifyPaint(x.fill, y.fill, true, rules) ||
+                !verifyPaint(x.stroke, y.stroke, false, rules) ||
+                !verifyExpectedOverprint(x, y, rules))
                 return fail("A reopened paint, geometry or effective graphics state did not match.");
         }
     }

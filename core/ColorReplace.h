@@ -21,8 +21,13 @@ struct ReplaceRule {
         ConvertToCmyk,  // convert the matched colour to DeviceCMYK through its own alternate
         SetSpotTint,    // change only the tint of the qualified Separation
     };
+    enum class OverprintChange { Preserve, Enable, Disable };
+    enum class OpmChange { Preserve, Zero, One };
+    enum class ChannelScope { FillAndStroke, FillOnly, StrokeOnly };
 
     Mode mode = Mode::SetCmyk;
+    /** False for overprint-only rules (preserves source colour operands and ink identity). */
+    bool changeColor = true;
     /** ConvertToCmyk only: match every Separation / DeviceN colour. */
     bool anySpot = false;
     /** Match the source's colour space and colorants regardless of tint (spots). */
@@ -38,7 +43,21 @@ struct ReplaceRule {
     float spotTint = 0.f;
     std::string spotDefinition;
     std::string spotSourceSha256;
+    OverprintChange fillOverprint = OverprintChange::Preserve;
+    OverprintChange strokeOverprint = OverprintChange::Preserve;
+    OpmChange opm = OpmChange::Preserve;
+    ChannelScope channelScope = ChannelScope::FillAndStroke;
 };
+
+inline bool hasOverprintChange(const ReplaceRule& rule) {
+    return rule.fillOverprint != ReplaceRule::OverprintChange::Preserve ||
+           rule.strokeOverprint != ReplaceRule::OverprintChange::Preserve ||
+           rule.opm != ReplaceRule::OpmChange::Preserve;
+}
+
+inline bool isNoOpRule(const ReplaceRule& rule) {
+    return !rule.changeColor && !hasOverprintChange(rule);
+}
 
 struct SpotTintEligibility {
     struct Ink {

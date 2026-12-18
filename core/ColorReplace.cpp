@@ -12,6 +12,7 @@
 #include "ColorReplace.h"
 
 #include "MupdfContext.h"
+#include "PdfSeparationEngine.h"
 #include "SpotTintReplacement.h"
 #include "export/ExportOutputTransaction.h"
 
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/pdf.h>
@@ -75,6 +77,30 @@ const ReplaceRule* firstMatchingRule(const std::vector<ReplaceRule>& rules, cons
     return nullptr;
 }
 
+std::string describeOverprintSuffix(const ReplaceRule& rule) {
+    std::string s;
+    const auto addOp = [&](const char* label, ReplaceRule::OverprintChange ch) {
+        if (ch == ReplaceRule::OverprintChange::Preserve) return;
+        if (!s.empty()) s += ", ";
+        s += label;
+        s += (ch == ReplaceRule::OverprintChange::Enable ? " OP: On" : " OP: Off");
+    };
+    addOp("Fill", rule.fillOverprint);
+    addOp("Stroke", rule.strokeOverprint);
+    if (rule.opm != ReplaceRule::OpmChange::Preserve) {
+        if (!s.empty()) s += ", ";
+        s += (rule.opm == ReplaceRule::OpmChange::One ? "OPM: 1" : "OPM: 0");
+    }
+    if (rule.channelScope == ReplaceRule::ChannelScope::FillOnly) {
+        if (!s.empty()) s += " ";
+        s += "[Fill only]";
+    } else if (rule.channelScope == ReplaceRule::ChannelScope::StrokeOnly) {
+        if (!s.empty()) s += " ";
+        s += "[Stroke only]";
+    }
+    return s;
+}
+
 std::string describeRule(const ReplaceRule& rule) {
     std::string from;
     if (rule.anySpot) {
@@ -88,13 +114,20 @@ std::string describeRule(const ReplaceRule& rule) {
     if (rule.mode == ReplaceRule::Mode::ConvertToCmyk) {
         return from + "  ->  CMYK (from the spot alternate)";
     }
+    const std::string opSuffix = describeOverprintSuffix(rule);
+    if (!rule.changeColor) {
+        return from + "  ->  Keep colour" + (opSuffix.empty() ? std::string{} : " (" + opSuffix + ")");
+    }
+    std::string targetDesc;
     if (rule.mode == ReplaceRule::Mode::SetSpotTint) {
         char target[32];
         std::snprintf(target, sizeof(target), "%.8g", rule.spotTint * 100.f);
-        return from + "  ->  same Separation, " + target + "%";
+        targetDesc = "same Separation, " + std::string(target) + "%";
+    } else {
+        targetDesc = "CMYK " + pct(rule.cmyk[0]) + "/" + pct(rule.cmyk[1]) + "/" +
+                     pct(rule.cmyk[2]) + "/" + pct(rule.cmyk[3]);
     }
-    return from + "  ->  CMYK " + pct(rule.cmyk[0]) + "/" + pct(rule.cmyk[1]) + "/" +
-           pct(rule.cmyk[2]) + "/" + pct(rule.cmyk[3]);
+    return from + "  ->  " + targetDesc + (opSuffix.empty() ? std::string{} : " (" + opSuffix + ")");
 }
 
 #if !PDFFIX_HAVE_MUPDF
@@ -114,7 +147,9 @@ struct RewriteCtx {
     int replaced;
     int conversionFailures;
     int unreadable;
+    int refused = 0;
     bool explicitOnly;
+    bool needsOe5a = false;
     bool stencil = false;
     bool spotTint = false;
     int beforePage = 0;
@@ -325,6 +360,524 @@ void checkReplacementResources(fz_context* ctx, pdf_obj* res) {
     }
 }
 
+// ---- OE-5A Graphics-State-Isolated Colour + Overprint Processor ----
+
+struct Oe5aState {
+    bool cmykFill, cmykStroke;
+    float fillCmyk[4], strokeCmyk[4];
+    bool sepFill, sepStroke;
+    char fillSepName[128], strokeSepName[128];
+    float fillSepTint, strokeSepTint;
+    bool fillOverprint, strokeOverprint;
+    int opm;
+    int textMode;
+    bool type3;
+};
+
+enum Oe5aPathKind { kOeM = 0, kOeL, kOeC, kOeV, kOeY, kOeH, kOeRe };
+struct Oe5aPathOp {
+    Oe5aPathKind kind;
+    float a[6];
+};
+enum Oe5aClipKind { kOeClipNone = 0, kOeClipNz, kOeClipEo };
+
+struct Oe5aProcessor {
+    pdf_processor super;
+    pdf_document* doc;
+    RewriteCtx* rc;
+    pdf_obj* resCopy;
+    pdf_obj* resStack[128];
+    int resDepth;
+    pdf_obj* gsStates[8];
+    char gsNames[8][32];
+    Oe5aState state;
+    Oe5aState stack[128];
+    int depth;
+    bool insideText;
+    bool inType3Glyph;
+    Oe5aPathOp* pathOps;
+    size_t pathCount;
+    size_t pathCap;
+    Oe5aClipKind pendingClip;
+    bool pathDirty;
+};
+
+const ReplaceRule* findOe5aRule(const std::vector<ReplaceRule>& rules, const Oe5aState& st, bool isFill) {
+    for (const ReplaceRule& r : rules) {
+        if (isFill && r.channelScope == ReplaceRule::ChannelScope::StrokeOnly) continue;
+        if (!isFill && r.channelScope == ReplaceRule::ChannelScope::FillOnly) continue;
+        if (r.mode == ReplaceRule::Mode::SetCmyk) {
+            if (!(isFill ? st.cmykFill : st.cmykStroke)) continue;
+            const float* c = isFill ? st.fillCmyk : st.strokeCmyk;
+            bool eq = true;
+            for (int i = 0; i < 4; ++i) {
+                if (std::fabs(c[i] - r.source.comps[i]) > r.tolerance) { eq = false; break; }
+            }
+            if (eq) return &r;
+        } else if (r.mode == ReplaceRule::Mode::SetSpotTint) {
+            if (!(isFill ? st.sepFill : st.sepStroke)) continue;
+            const char* name = isFill ? st.fillSepName : st.strokeSepName;
+            const float tint = isFill ? st.fillSepTint : st.strokeSepTint;
+            if (!r.source.colorants.empty() && r.source.colorants[0] == name &&
+                !r.source.comps.empty() && spotTintMatches(r.source.comps[0], tint, r.tolerance))
+                return &r;
+        }
+    }
+    return nullptr;
+}
+
+void oe5aPushPath(fz_context* ctx, Oe5aProcessor* p, Oe5aPathKind kind, float a0 = 0, float a1 = 0,
+                  float a2 = 0, float a3 = 0, float a4 = 0, float a5 = 0) {
+    if (p->pathCount >= p->pathCap) {
+        const size_t next = p->pathCap ? p->pathCap * 2 : 64;
+        p->pathOps = fz_realloc_array(ctx, p->pathOps, next, Oe5aPathOp);
+        p->pathCap = next;
+    }
+    Oe5aPathOp& op = p->pathOps[p->pathCount++];
+    op.kind = kind;
+    op.a[0] = a0; op.a[1] = a1; op.a[2] = a2;
+    op.a[3] = a3; op.a[4] = a4; op.a[5] = a5;
+}
+
+void oe5aFlushPath(fz_context* ctx, Oe5aProcessor* p) {
+    pdf_processor* ch = p->super.chain;
+    for (size_t i = 0; i < p->pathCount; ++i) {
+        const Oe5aPathOp& op = p->pathOps[i];
+        switch (op.kind) {
+            case kOeM: ch->op_m(ctx, ch, op.a[0], op.a[1]); break;
+            case kOeL: ch->op_l(ctx, ch, op.a[0], op.a[1]); break;
+            case kOeC: ch->op_c(ctx, ch, op.a[0], op.a[1], op.a[2], op.a[3], op.a[4], op.a[5]); break;
+            case kOeV: ch->op_v(ctx, ch, op.a[0], op.a[1], op.a[2], op.a[3]); break;
+            case kOeY: ch->op_y(ctx, ch, op.a[0], op.a[1], op.a[2], op.a[3]); break;
+            case kOeH: ch->op_h(ctx, ch); break;
+            case kOeRe: ch->op_re(ctx, ch, op.a[0], op.a[1], op.a[2], op.a[3]); break;
+        }
+    }
+    p->pathCount = 0;
+    if (p->pendingClip == kOeClipNz) ch->op_W(ctx, ch);
+    else if (p->pendingClip == kOeClipEo) ch->op_Wstar(ctx, ch);
+    p->pendingClip = kOeClipNone;
+    p->pathDirty = false;
+}
+
+void oe5aPushRes(fz_context* ctx, pdf_processor* base, pdf_obj* res) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->resDepth >= 128) fz_throw(ctx, FZ_ERROR_LIMIT, "Resource stack exceeded.");
+    p->resCopy = res ? pdf_copy_dict(ctx, res) : pdf_new_dict(ctx, p->doc, 4);
+    p->resStack[p->resDepth++] = p->resCopy;
+    pdf_obj* orig = pdf_dict_get(ctx, p->resCopy, PDF_NAME(ExtGState));
+    pdf_obj* gs = orig ? pdf_copy_dict(ctx, orig) : pdf_new_dict(ctx, p->doc, 16);
+    pdf_dict_put_drop(ctx, p->resCopy, PDF_NAME(ExtGState), gs);
+    for (int i = 0; i < 8; ++i) {
+        for (int n = 0;; ++n) {
+            std::snprintf(p->gsNames[i], sizeof(p->gsNames[i]),
+                          n ? "PdffixOe5aGS%d_%d" : "PdffixOe5aGS%d", i, n);
+            if (!pdf_dict_gets(ctx, gs, p->gsNames[i])) break;
+        }
+        pdf_dict_puts(ctx, gs, p->gsNames[i], p->gsStates[i]);
+    }
+    pdf_processor_push_resources(ctx, base->chain, p->resCopy);
+}
+
+pdf_obj* oe5aPopRes(fz_context* ctx, pdf_processor* base) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    pdf_obj* r = pdf_processor_pop_resources(ctx, base->chain);
+    if (p->resDepth > 0) {
+        pdf_drop_obj(ctx, p->resStack[--p->resDepth]);
+        p->resStack[p->resDepth] = nullptr;
+    }
+    p->resCopy = p->resDepth ? p->resStack[p->resDepth - 1] : nullptr;
+    return r;
+}
+
+void oe5aReset(fz_context* ctx, pdf_processor* base) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    std::memset(&p->state, 0, sizeof(p->state));
+    p->depth = 0;
+    p->insideText = false;
+    p->inType3Glyph = false;
+    p->pathCount = 0;
+    p->pendingClip = kOeClipNone;
+    p->pathDirty = false;
+    if (base->chain->reset_processor) base->chain->reset_processor(ctx, base->chain);
+}
+
+void oe5aDrop(fz_context* ctx, pdf_processor* base) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    while (p->resDepth > 0) pdf_drop_obj(ctx, p->resStack[--p->resDepth]);
+    for (auto& g : p->gsStates) pdf_drop_obj(ctx, g);
+    fz_free(ctx, p->pathOps);
+    p->pathOps = nullptr;
+    p->pathCount = p->pathCap = 0;
+}
+
+void oe5aQ(fz_context* ctx, pdf_processor* base) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->pathCount > 0 || p->pendingClip != kOeClipNone) oe5aFlushPath(ctx, p);
+    if (p->depth >= 128) fz_throw(ctx, FZ_ERROR_LIMIT, "Graphics state stack exceeded.");
+    p->stack[p->depth++] = p->state;
+    base->chain->op_q(ctx, base->chain);
+}
+
+void oe5aEndQ(fz_context* ctx, pdf_processor* base) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->pathCount > 0 || p->pendingClip != kOeClipNone) oe5aFlushPath(ctx, p);
+    if (p->depth) p->state = p->stack[--p->depth];
+    base->chain->op_Q(ctx, base->chain);
+}
+
+void oe5aCm(fz_context* ctx, pdf_processor* base, float a, float b, float c, float d, float e, float f) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->pathCount > 0) { oe5aFlushPath(ctx, p); p->pathDirty = true; }
+    base->chain->op_cm(ctx, base->chain, a, b, c, d, e, f);
+}
+
+void oe5aFillK(fz_context* ctx, pdf_processor* base, float c, float m, float y, float k) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    p->state.cmykFill = true; p->state.sepFill = false;
+    p->state.fillCmyk[0] = c; p->state.fillCmyk[1] = m; p->state.fillCmyk[2] = y; p->state.fillCmyk[3] = k;
+    base->chain->op_k(ctx, base->chain, c, m, y, k);
+}
+
+void oe5aStrokeK(fz_context* ctx, pdf_processor* base, float c, float m, float y, float k) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    p->state.cmykStroke = true; p->state.sepStroke = false;
+    p->state.strokeCmyk[0] = c; p->state.strokeCmyk[1] = m; p->state.strokeCmyk[2] = y; p->state.strokeCmyk[3] = k;
+    base->chain->op_K(ctx, base->chain, c, m, y, k);
+}
+
+void oe5aClearFill(Oe5aProcessor* p) { p->state.cmykFill = false; p->state.sepFill = false; }
+void oe5aClearStroke(Oe5aProcessor* p) { p->state.cmykStroke = false; p->state.sepStroke = false; }
+
+void oe5aFillG(fz_context* ctx, pdf_processor* base, float v) { oe5aClearFill(reinterpret_cast<Oe5aProcessor*>(base)); base->chain->op_g(ctx, base->chain, v); }
+void oe5aStrokeG(fz_context* ctx, pdf_processor* base, float v) { oe5aClearStroke(reinterpret_cast<Oe5aProcessor*>(base)); base->chain->op_G(ctx, base->chain, v); }
+void oe5aFillRgb(fz_context* ctx, pdf_processor* base, float r, float g, float b) { oe5aClearFill(reinterpret_cast<Oe5aProcessor*>(base)); base->chain->op_rg(ctx, base->chain, r, g, b); }
+void oe5aStrokeRgb(fz_context* ctx, pdf_processor* base, float r, float g, float b) { oe5aClearStroke(reinterpret_cast<Oe5aProcessor*>(base)); base->chain->op_RG(ctx, base->chain, r, g, b); }
+
+void oe5aFillCs(fz_context* ctx, pdf_processor* base, const char* name, fz_colorspace* cs) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    oe5aClearFill(p);
+    if (cs && fz_colorspace_type(ctx, cs) == FZ_COLORSPACE_CMYK && name && std::strcmp(name, "DeviceCMYK") == 0) {
+        p->state.cmykFill = true;
+    } else if (cs && fz_colorspace_type(ctx, cs) == FZ_COLORSPACE_SEPARATION) {
+        p->state.sepFill = true;
+        const char* ink = fz_colorspace_colorant(ctx, cs, 0);
+        std::snprintf(p->state.fillSepName, sizeof(p->state.fillSepName), "%s", ink ? ink : "");
+    }
+    base->chain->op_cs(ctx, base->chain, name, cs);
+}
+
+void oe5aStrokeCs(fz_context* ctx, pdf_processor* base, const char* name, fz_colorspace* cs) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    oe5aClearStroke(p);
+    if (cs && fz_colorspace_type(ctx, cs) == FZ_COLORSPACE_CMYK && name && std::strcmp(name, "DeviceCMYK") == 0) {
+        p->state.cmykStroke = true;
+    } else if (cs && fz_colorspace_type(ctx, cs) == FZ_COLORSPACE_SEPARATION) {
+        p->state.sepStroke = true;
+        const char* ink = fz_colorspace_colorant(ctx, cs, 0);
+        std::snprintf(p->state.strokeSepName, sizeof(p->state.strokeSepName), "%s", ink ? ink : "");
+    }
+    base->chain->op_CS(ctx, base->chain, name, cs);
+}
+
+void oe5aFillColor(fz_context* ctx, pdf_processor* base, int n, float* color) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->state.cmykFill && n == 4) {
+        for (int i = 0; i < 4; ++i) p->state.fillCmyk[i] = color[i];
+    } else if (p->state.sepFill && n == 1) {
+        p->state.fillSepTint = color[0];
+    } else {
+        oe5aClearFill(p);
+    }
+    base->chain->op_sc_color(ctx, base->chain, n, color);
+}
+
+void oe5aStrokeColor(fz_context* ctx, pdf_processor* base, int n, float* color) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->state.cmykStroke && n == 4) {
+        for (int i = 0; i < 4; ++i) p->state.strokeCmyk[i] = color[i];
+    } else if (p->state.sepStroke && n == 1) {
+        p->state.strokeSepTint = color[0];
+    } else {
+        oe5aClearStroke(p);
+    }
+    base->chain->op_SC_color(ctx, base->chain, n, color);
+}
+
+void oe5aFillPattern(fz_context* ctx, pdf_processor* base, const char* name, pdf_pattern* pat, int n, float* color) {
+    oe5aClearFill(reinterpret_cast<Oe5aProcessor*>(base));
+    base->chain->op_sc_pattern(ctx, base->chain, name, pat, n, color);
+}
+void oe5aStrokePattern(fz_context* ctx, pdf_processor* base, const char* name, pdf_pattern* pat, int n, float* color) {
+    oe5aClearStroke(reinterpret_cast<Oe5aProcessor*>(base));
+    base->chain->op_SC_pattern(ctx, base->chain, name, pat, n, color);
+}
+void oe5aFillShade(fz_context* ctx, pdf_processor* base, const char* name, fz_shade* shade) {
+    oe5aClearFill(reinterpret_cast<Oe5aProcessor*>(base));
+    base->chain->op_sc_shade(ctx, base->chain, name, shade);
+}
+void oe5aStrokeShade(fz_context* ctx, pdf_processor* base, const char* name, fz_shade* shade) {
+    oe5aClearStroke(reinterpret_cast<Oe5aProcessor*>(base));
+    base->chain->op_SC_shade(ctx, base->chain, name, shade);
+}
+
+void oe5aGsOp(fz_context* ctx, pdf_processor* base, int yes) {
+    reinterpret_cast<Oe5aProcessor*>(base)->state.fillOverprint = yes != 0;
+    if (base->chain->op_gs_op) base->chain->op_gs_op(ctx, base->chain, yes);
+}
+void oe5aGsStrokeOp(fz_context* ctx, pdf_processor* base, int yes) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    p->state.strokeOverprint = yes != 0;
+    p->state.fillOverprint = yes != 0;
+    if (base->chain->op_gs_OP) base->chain->op_gs_OP(ctx, base->chain, yes);
+}
+void oe5aGsOpm(fz_context* ctx, pdf_processor* base, int i) {
+    reinterpret_cast<Oe5aProcessor*>(base)->state.opm = (i != 0) ? 1 : 0;
+    if (base->chain->op_gs_OPM) base->chain->op_gs_OPM(ctx, base->chain, i);
+}
+void oe5aTr(fz_context* ctx, pdf_processor* base, int render) {
+    reinterpret_cast<Oe5aProcessor*>(base)->state.textMode = render;
+    base->chain->op_Tr(ctx, base->chain, render);
+}
+void oe5aTf(fz_context* ctx, pdf_processor* base, const char* name, pdf_font_desc* desc, float size) {
+    reinterpret_cast<Oe5aProcessor*>(base)->state.type3 = desc && desc->font && fz_font_t3_procs(ctx, desc->font);
+    base->chain->op_Tf(ctx, base->chain, name, desc, size);
+}
+void oe5aD0(fz_context* ctx, pdf_processor* base, float wx, float wy) {
+    reinterpret_cast<Oe5aProcessor*>(base)->inType3Glyph = true;
+    if (base->chain->op_d0) base->chain->op_d0(ctx, base->chain, wx, wy);
+}
+void oe5aD1(fz_context* ctx, pdf_processor* base, float wx, float wy, float x0, float y0, float x1, float y1) {
+    reinterpret_cast<Oe5aProcessor*>(base)->inType3Glyph = true;
+    if (base->chain->op_d1) base->chain->op_d1(ctx, base->chain, wx, wy, x0, y0, x1, y1);
+}
+void oe5aBt(fz_context* ctx, pdf_processor* base) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (p->pathCount > 0 || p->pendingClip != kOeClipNone) oe5aFlushPath(ctx, p);
+    p->insideText = true;
+    base->chain->op_BT(ctx, base->chain);
+}
+void oe5aEt(fz_context* ctx, pdf_processor* base) {
+    reinterpret_cast<Oe5aProcessor*>(base)->insideText = false;
+    base->chain->op_ET(ctx, base->chain);
+}
+void oe5aImage(fz_context* ctx, pdf_processor* base, const char* name, fz_image* image) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (image && image->imagemask) p->rc->stencil = true;
+    base->chain->op_Do_image(ctx, base->chain, name, image);
+}
+
+void oe5aEmitRuleColor(fz_context* ctx, pdf_processor* chain, const ReplaceRule& r, bool isFill) {
+    if (r.mode == ReplaceRule::Mode::SetCmyk) {
+        if (isFill) chain->op_k(ctx, chain, r.cmyk[0], r.cmyk[1], r.cmyk[2], r.cmyk[3]);
+        else chain->op_K(ctx, chain, r.cmyk[0], r.cmyk[1], r.cmyk[2], r.cmyk[3]);
+    } else if (r.mode == ReplaceRule::Mode::SetSpotTint) {
+        float tint = r.spotTint;
+        if (isFill) chain->op_sc_color(ctx, chain, 1, &tint);
+        else chain->op_SC_color(ctx, chain, 1, &tint);
+    }
+}
+
+void oe5aRestoreColor(fz_context* ctx, pdf_processor* chain, const Oe5aState& st, bool isFill) {
+    if (isFill) {
+        if (st.cmykFill) chain->op_k(ctx, chain, st.fillCmyk[0], st.fillCmyk[1], st.fillCmyk[2], st.fillCmyk[3]);
+        else if (st.sepFill) { float t = st.fillSepTint; chain->op_sc_color(ctx, chain, 1, &t); }
+    } else {
+        if (st.cmykStroke) chain->op_K(ctx, chain, st.strokeCmyk[0], st.strokeCmyk[1], st.strokeCmyk[2], st.strokeCmyk[3]);
+        else if (st.sepStroke) { float t = st.strokeSepTint; chain->op_SC_color(ctx, chain, 1, &t); }
+    }
+}
+
+bool oe5aPrepareOp(Oe5aProcessor* p, bool hasFill, bool hasStroke,
+                   const ReplaceRule** fillRuleOut, const ReplaceRule** strokeRuleOut,
+                   int* targetIdxOut, int* restoreIdxOut, bool* needFillColOut, bool* needStrokeColOut) {
+    const ReplaceRule* fRule = hasFill ? findOe5aRule(*p->rc->rules, p->state, true) : nullptr;
+    const ReplaceRule* sRule = hasStroke ? findOe5aRule(*p->rc->rules, p->state, false) : nullptr;
+    *fillRuleOut = fRule;
+    *strokeRuleOut = sRule;
+    if (!fRule && !sRule) return false;
+    bool targetFillOp = p->state.fillOverprint;
+    bool targetStrokeOp = p->state.strokeOverprint;
+    int targetOpm = p->state.opm;
+    int fillOpmReq = -1, strokeOpmReq = -1;
+    if (fRule) {
+        if (fRule->fillOverprint == ReplaceRule::OverprintChange::Enable) targetFillOp = true;
+        else if (fRule->fillOverprint == ReplaceRule::OverprintChange::Disable) targetFillOp = false;
+        if (fRule->opm == ReplaceRule::OpmChange::Zero) fillOpmReq = 0;
+        else if (fRule->opm == ReplaceRule::OpmChange::One) fillOpmReq = 1;
+    }
+    if (sRule) {
+        if (sRule->strokeOverprint == ReplaceRule::OverprintChange::Enable) targetStrokeOp = true;
+        else if (sRule->strokeOverprint == ReplaceRule::OverprintChange::Disable) targetStrokeOp = false;
+        if (sRule->opm == ReplaceRule::OpmChange::Zero) strokeOpmReq = 0;
+        else if (sRule->opm == ReplaceRule::OpmChange::One) strokeOpmReq = 1;
+    }
+    if (fillOpmReq >= 0 && strokeOpmReq >= 0 && fillOpmReq != strokeOpmReq) {
+        ++p->rc->refused;
+        return false;
+    }
+    if (fillOpmReq >= 0) targetOpm = fillOpmReq;
+    else if (strokeOpmReq >= 0) targetOpm = strokeOpmReq;
+
+    if (targetOpm != p->state.opm) {
+        if ((hasFill && !fRule && p->state.fillOverprint) ||
+            (hasStroke && !sRule && p->state.strokeOverprint)) {
+            ++p->rc->refused;
+            return false;
+        }
+    }
+    *targetIdxOut = (targetFillOp ? 4 : 0) | (targetStrokeOp ? 2 : 0) | (targetOpm ? 1 : 0);
+    *restoreIdxOut = (p->state.fillOverprint ? 4 : 0) | (p->state.strokeOverprint ? 2 : 0) | (p->state.opm ? 1 : 0);
+    *needFillColOut = fRule && fRule->changeColor;
+    *needStrokeColOut = sRule && sRule->changeColor;
+    return (*targetIdxOut != *restoreIdxOut) || *needFillColOut || *needStrokeColOut;
+}
+
+void oe5aPaint(fz_context* ctx, pdf_processor* base, void (*next)(fz_context*, pdf_processor*),
+               bool hasFill, bool hasStroke) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    const ReplaceRule* fRule = nullptr;
+    const ReplaceRule* sRule = nullptr;
+    int targetIdx = 0, restoreIdx = 0;
+    bool needFillCol = false, needStrokeCol = false;
+    const bool apply = oe5aPrepareOp(p, hasFill, hasStroke, &fRule, &sRule, &targetIdx, &restoreIdx, &needFillCol, &needStrokeCol);
+    if (!apply) {
+        oe5aFlushPath(ctx, p);
+        next(ctx, base->chain);
+        return;
+    }
+    if (p->pathDirty) {
+        ++p->rc->refused;
+        oe5aFlushPath(ctx, p);
+        next(ctx, base->chain);
+        return;
+    }
+    ++p->rc->replaced;
+    const bool needGs = targetIdx != restoreIdx;
+    if (p->pendingClip == kOeClipNone) {
+        base->chain->op_q(ctx, base->chain);
+        if (needGs) {
+            base->chain->op_gs_begin(ctx, base->chain, p->gsNames[targetIdx], p->gsStates[targetIdx]);
+            base->chain->op_gs_end(ctx, base->chain);
+        }
+        if (needFillCol) oe5aEmitRuleColor(ctx, base->chain, *fRule, true);
+        if (needStrokeCol) oe5aEmitRuleColor(ctx, base->chain, *sRule, false);
+        oe5aFlushPath(ctx, p);
+        next(ctx, base->chain);
+        base->chain->op_Q(ctx, base->chain);
+    } else {
+        if (needGs) {
+            base->chain->op_gs_begin(ctx, base->chain, p->gsNames[targetIdx], p->gsStates[targetIdx]);
+            base->chain->op_gs_end(ctx, base->chain);
+        }
+        if (needFillCol) oe5aEmitRuleColor(ctx, base->chain, *fRule, true);
+        if (needStrokeCol) oe5aEmitRuleColor(ctx, base->chain, *sRule, false);
+        oe5aFlushPath(ctx, p);
+        next(ctx, base->chain);
+        if (needGs) {
+            base->chain->op_gs_begin(ctx, base->chain, p->gsNames[restoreIdx], p->gsStates[restoreIdx]);
+            base->chain->op_gs_end(ctx, base->chain);
+        }
+        if (needFillCol) oe5aRestoreColor(ctx, base->chain, p->state, true);
+        if (needStrokeCol) oe5aRestoreColor(ctx, base->chain, p->state, false);
+    }
+}
+
+void oe5aTextShow(fz_context* ctx, pdf_processor* base, const std::function<void()>& emitShow) {
+    auto* p = reinterpret_cast<Oe5aProcessor*>(base);
+    if (!p->insideText) { emitShow(); return; }
+    const int tm = p->state.textMode;
+    const bool hasFill = (tm == 0 || tm == 2 || tm == 4 || tm == 6);
+    const bool hasStroke = (tm == 1 || tm == 2 || tm == 5 || tm == 6);
+    const ReplaceRule* fRule = nullptr;
+    const ReplaceRule* sRule = nullptr;
+    int targetIdx = 0, restoreIdx = 0;
+    bool needFillCol = false, needStrokeCol = false;
+    const bool apply = oe5aPrepareOp(p, hasFill, hasStroke, &fRule, &sRule, &targetIdx, &restoreIdx, &needFillCol, &needStrokeCol);
+    if (!apply) { emitShow(); return; }
+    if (p->state.type3 || p->inType3Glyph) {
+        ++p->rc->refused;
+        emitShow();
+        return;
+    }
+    ++p->rc->replaced;
+    const bool needGs = targetIdx != restoreIdx;
+    if (needGs) {
+        base->chain->op_gs_begin(ctx, base->chain, p->gsNames[targetIdx], p->gsStates[targetIdx]);
+        base->chain->op_gs_end(ctx, base->chain);
+    }
+    if (needFillCol) oe5aEmitRuleColor(ctx, base->chain, *fRule, true);
+    if (needStrokeCol) oe5aEmitRuleColor(ctx, base->chain, *sRule, false);
+    emitShow();
+    if (needGs) {
+        base->chain->op_gs_begin(ctx, base->chain, p->gsNames[restoreIdx], p->gsStates[restoreIdx]);
+        base->chain->op_gs_end(ctx, base->chain);
+    }
+    if (needFillCol) oe5aRestoreColor(ctx, base->chain, p->state, true);
+    if (needStrokeCol) oe5aRestoreColor(ctx, base->chain, p->state, false);
+}
+
+void oe5aTj(fz_context* ctx, pdf_processor* b, char* t, size_t l) { oe5aTextShow(ctx, b, [&] { b->chain->op_Tj(ctx, b->chain, t, l); }); }
+void oe5aTJ(fz_context* ctx, pdf_processor* b, pdf_obj* a) { oe5aTextShow(ctx, b, [&] { b->chain->op_TJ(ctx, b->chain, a); }); }
+void oe5aSquote(fz_context* ctx, pdf_processor* b, char* t, size_t l) { oe5aTextShow(ctx, b, [&] { b->chain->op_squote(ctx, b->chain, t, l); }); }
+void oe5aDquote(fz_context* ctx, pdf_processor* b, float aw, float ac, char* t, size_t l) { oe5aTextShow(ctx, b, [&] { b->chain->op_dquote(ctx, b->chain, aw, ac, t, l); }); }
+
+void oe5aM(fz_context* ctx, pdf_processor* b, float x, float y) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeM, x, y); }
+void oe5aL(fz_context* ctx, pdf_processor* b, float x, float y) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeL, x, y); }
+void oe5aC(fz_context* ctx, pdf_processor* b, float x1, float y1, float x2, float y2, float x3, float y3) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeC, x1, y1, x2, y2, x3, y3); }
+void oe5aV(fz_context* ctx, pdf_processor* b, float x2, float y2, float x3, float y3) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeV, x2, y2, x3, y3); }
+void oe5aY(fz_context* ctx, pdf_processor* b, float x1, float y1, float x3, float y3) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeY, x1, y1, x3, y3); }
+void oe5aH(fz_context* ctx, pdf_processor* b) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeH); }
+void oe5aRe(fz_context* ctx, pdf_processor* b, float x, float y, float w, float h) { oe5aPushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b), kOeRe, x, y, w, h); }
+void oe5aW(fz_context*, pdf_processor* b) { reinterpret_cast<Oe5aProcessor*>(b)->pendingClip = kOeClipNz; }
+void oe5aWstar(fz_context*, pdf_processor* b) { reinterpret_cast<Oe5aProcessor*>(b)->pendingClip = kOeClipEo; }
+void oe5aN(fz_context* ctx, pdf_processor* b) { oe5aFlushPath(ctx, reinterpret_cast<Oe5aProcessor*>(b)); b->chain->op_n(ctx, b->chain); }
+
+#define OE5A_PAINT(nm, f, s) void oe5a_##nm(fz_context* ctx, pdf_processor* pr) { oe5aPaint(ctx, pr, pr->chain->op_##nm, f, s); }
+OE5A_PAINT(S, false, true) OE5A_PAINT(s, false, true)
+OE5A_PAINT(F, true, false) OE5A_PAINT(f, true, false) OE5A_PAINT(fstar, true, false)
+OE5A_PAINT(B, true, true) OE5A_PAINT(Bstar, true, true) OE5A_PAINT(b, true, true) OE5A_PAINT(bstar, true, true)
+#undef OE5A_PAINT
+
+pdf_processor* createOe5aProcessor(fz_context* ctx, pdf_document* doc, pdf_processor* chain,
+                                   int, fz_matrix, pdf_filter_options*, void* data) {
+    auto* p = static_cast<Oe5aProcessor*>(pdf_new_processor(ctx, sizeof(Oe5aProcessor)));
+    p->doc = doc;
+    p->rc = static_cast<RewriteCtx*>(data);
+    p->super.chain = chain;
+    p->super.reset_processor = oe5aReset;
+    p->super.push_resources = oe5aPushRes;
+    p->super.pop_resources = oe5aPopRes;
+    p->super.drop_processor = oe5aDrop;
+    p->super.op_q = oe5aQ; p->super.op_Q = oe5aEndQ; p->super.op_cm = oe5aCm;
+    p->super.op_k = oe5aFillK; p->super.op_K = oe5aStrokeK;
+    p->super.op_g = oe5aFillG; p->super.op_G = oe5aStrokeG;
+    p->super.op_rg = oe5aFillRgb; p->super.op_RG = oe5aStrokeRgb;
+    p->super.op_cs = oe5aFillCs; p->super.op_CS = oe5aStrokeCs;
+    p->super.op_sc_color = oe5aFillColor; p->super.op_SC_color = oe5aStrokeColor;
+    p->super.op_sc_pattern = oe5aFillPattern; p->super.op_SC_pattern = oe5aStrokePattern;
+    p->super.op_sc_shade = oe5aFillShade; p->super.op_SC_shade = oe5aStrokeShade;
+    p->super.op_gs_op = oe5aGsOp; p->super.op_gs_OP = oe5aGsStrokeOp; p->super.op_gs_OPM = oe5aGsOpm;
+    p->super.op_Tr = oe5aTr; p->super.op_Tf = oe5aTf; p->super.op_d0 = oe5aD0; p->super.op_d1 = oe5aD1;
+    p->super.op_BT = oe5aBt; p->super.op_ET = oe5aEt;
+    p->super.op_Tj = oe5aTj; p->super.op_TJ = oe5aTJ;
+    p->super.op_squote = oe5aSquote; p->super.op_dquote = oe5aDquote;
+    p->super.op_Do_image = oe5aImage;
+    p->super.op_m = oe5aM; p->super.op_l = oe5aL; p->super.op_c = oe5aC;
+    p->super.op_v = oe5aV; p->super.op_y = oe5aY; p->super.op_h = oe5aH; p->super.op_re = oe5aRe;
+    p->super.op_W = oe5aW; p->super.op_Wstar = oe5aWstar; p->super.op_n = oe5aN;
+    p->super.op_S = oe5a_S; p->super.op_s = oe5a_s;
+    p->super.op_F = oe5a_F; p->super.op_f = oe5a_f; p->super.op_fstar = oe5a_fstar;
+    p->super.op_B = oe5a_B; p->super.op_Bstar = oe5a_Bstar; p->super.op_b = oe5a_b; p->super.op_bstar = oe5a_bstar;
+    for (int i = 0; i < 8; ++i) {
+        p->gsStates[i] = pdf_new_dict(ctx, doc, 3);
+        pdf_dict_put_bool(ctx, p->gsStates[i], PDF_NAME(op), (i & 4) ? 1 : 0);
+        pdf_dict_put_bool(ctx, p->gsStates[i], PDF_NAME(OP), (i & 2) ? 1 : 0);
+        pdf_dict_put_int(ctx, p->gsStates[i], PDF_NAME(OPM), (i & 1) ? 1 : 0);
+    }
+    return &p->super;
+}
+
 /** All MuPDF work. POD locals only; the caller owns every C++ object. */
 bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
                 int* pagesDone, char* err, size_t errCap, const CancellationToken* cancel) {
@@ -367,8 +920,13 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
         copts.color_rewrite = colorRewrite;
         if (rc->explicitOnly) copts.image_rewrite = noteImage;
 
-        list[0].filter = pdf_new_color_filter;
-        list[0].options = &copts;
+        if (rc->needsOe5a) {
+            list[0].filter = createOe5aProcessor;
+            list[0].options = rc;
+        } else {
+            list[0].filter = pdf_new_color_filter;
+            list[0].options = &copts;
+        }
         options.filters = list;
         // The legacy conversion operation keeps its existing recursive
         // semantics. The CMYK editor protects shared auxiliary streams.
@@ -394,6 +952,8 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
             originalResources = nullptr;
             if (rc->explicitOnly && rc->stencil && !options.no_update)
                 fz_throw(ctx, FZ_ERROR_ARGUMENT, "A stencil image uses the current paint colour; safe replacement is unavailable.");
+            if (rc->refused > 0)
+                fz_throw(ctx, FZ_ERROR_ARGUMENT, "Overprint or channel-scoped replacement cannot be safely isolated on page %d.", i + 1);
             if (rc->explicitOnly && (reportedErrors || rc->unreadable))
                 fz_throw(ctx, FZ_ERROR_FORMAT, "Could not safely interpret the colour settings on page %d.", i + 1);
             fz_drop_page(ctx, &page->super);
@@ -422,6 +982,79 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
     *pagesDone = done;
     fz_drop_context(ctx);
     return ok;
+}
+
+bool verifyOe5aObjects(const std::string& inPath, const std::string& outPath,
+                       const std::vector<ReplaceRule>& rules, const CancellationToken& cancel,
+                       std::string* error) {
+    PdfSeparationEngine before, after;
+    if (!before.loadDocument(inPath, error) || !after.loadDocument(outPath, error)) return false;
+    if (before.pageCount() != after.pageCount()) {
+        if (error) *error = "Output page count differs during overprint verification.";
+        return false;
+    }
+    for (int i = 0; i < before.pageCount(); ++i) {
+        if (cancel.isCancellationRequested()) {
+            if (error) *error = "Overprint verification cancelled.";
+            return false;
+        }
+        PageObjects a, b;
+        if (!before.scanObjects(i, &a, error) || !after.scanObjects(i, &b, error)) return false;
+        if (a.truncated || b.truncated || a.objects.size() != b.objects.size()) {
+            if (error) *error = "The reopened output objects could not be verified.";
+            return false;
+        }
+        for (size_t j = 0; j < a.objects.size(); ++j) {
+            const auto& x = a.objects[j];
+            const auto& y = b.objects[j];
+            const ReplaceRule* fRule = x.fill.present ? nullptr : nullptr;
+            (void)fRule;
+            bool expFillOp = x.fillOverprint;
+            bool expStrokeOp = x.strokeOverprint;
+            int expOpm = x.opm;
+            ObjColor expFill = x.fill;
+            ObjColor expStroke = x.stroke;
+            auto matchRule = [&](const ObjColor& c, bool isFill) -> const ReplaceRule* {
+                if (!c.present) return nullptr;
+                for (const auto& r : rules) {
+                    if (isFill && r.channelScope == ReplaceRule::ChannelScope::StrokeOnly) continue;
+                    if (!isFill && r.channelScope == ReplaceRule::ChannelScope::FillOnly) continue;
+                    if (r.mode == ReplaceRule::Mode::SetCmyk && sameColor(r.source, c, r.tolerance))
+                        return &r;
+                }
+                return nullptr;
+            };
+            const ReplaceRule* fr = matchRule(x.fill, true);
+            const ReplaceRule* sr = matchRule(x.stroke, false);
+            if (fr) {
+                if (fr->changeColor) {
+                    expFill.comps.assign(fr->cmyk, fr->cmyk + 4);
+                }
+                if (fr->fillOverprint == ReplaceRule::OverprintChange::Enable) expFillOp = true;
+                else if (fr->fillOverprint == ReplaceRule::OverprintChange::Disable) expFillOp = false;
+                if (fr->opm == ReplaceRule::OpmChange::Zero) expOpm = 0;
+                else if (fr->opm == ReplaceRule::OpmChange::One) expOpm = 1;
+            }
+            if (sr) {
+                if (sr->changeColor) {
+                    expStroke.comps.assign(sr->cmyk, sr->cmyk + 4);
+                }
+                if (sr->strokeOverprint == ReplaceRule::OverprintChange::Enable) expStrokeOp = true;
+                else if (sr->strokeOverprint == ReplaceRule::OverprintChange::Disable) expStrokeOp = false;
+                if (sr->opm == ReplaceRule::OpmChange::Zero) expOpm = 0;
+                else if (sr->opm == ReplaceRule::OpmChange::One) expOpm = 1;
+            }
+            if (x.kind != y.kind ||
+                (expFill.present && !sameColor(expFill, y.fill, 2e-4f)) ||
+                (expStroke.present && !sameColor(expStroke, y.stroke, 2e-4f)) ||
+                y.fillOverprint != expFillOp || y.strokeOverprint != expStrokeOp ||
+                (x.opmKnown && (!y.opmKnown || y.opm != expOpm))) {
+                if (error) *error = "A reopened object colour or overprint state did not match the requested rule.";
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 }  // namespace
@@ -464,6 +1097,46 @@ bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
     rc.spotTint = std::any_of(rules.begin(), rules.end(), [](const ReplaceRule& rule) {
         return rule.mode == ReplaceRule::Mode::SetSpotTint;
     });
+    rc.needsOe5a = rc.explicitOnly && std::any_of(rules.begin(), rules.end(), [](const ReplaceRule& rule) {
+        return hasOverprintChange(rule) || !rule.changeColor ||
+               rule.channelScope != ReplaceRule::ChannelScope::FillAndStroke;
+    });
+    for (const auto& rule : rules) {
+        const auto validOp = [](ReplaceRule::OverprintChange v) {
+            return v == ReplaceRule::OverprintChange::Preserve ||
+                   v == ReplaceRule::OverprintChange::Enable ||
+                   v == ReplaceRule::OverprintChange::Disable;
+        };
+        const auto validOpm = [](ReplaceRule::OpmChange v) {
+            return v == ReplaceRule::OpmChange::Preserve || v == ReplaceRule::OpmChange::Zero ||
+                   v == ReplaceRule::OpmChange::One;
+        };
+        const auto validScope = [](ReplaceRule::ChannelScope v) {
+            return v == ReplaceRule::ChannelScope::FillAndStroke ||
+                   v == ReplaceRule::ChannelScope::FillOnly ||
+                   v == ReplaceRule::ChannelScope::StrokeOnly;
+        };
+        if (!validOp(rule.fillOverprint) || !validOp(rule.strokeOverprint) ||
+            !validOpm(rule.opm) || !validScope(rule.channelScope) || isNoOpRule(rule)) {
+            if (error) *error = "Invalid or no-op replacement rule.";
+            return false;
+        }
+        if (rule.channelScope == ReplaceRule::ChannelScope::FillOnly &&
+            rule.strokeOverprint != ReplaceRule::OverprintChange::Preserve) {
+            if (error) *error = "Incompatible Fill-only scope with stroke overprint change.";
+            return false;
+        }
+        if (rule.channelScope == ReplaceRule::ChannelScope::StrokeOnly &&
+            rule.fillOverprint != ReplaceRule::OverprintChange::Preserve) {
+            if (error) *error = "Incompatible Stroke-only scope with fill overprint change.";
+            return false;
+        }
+        if (!rc.explicitOnly && (hasOverprintChange(rule) || !rule.changeColor ||
+                                 rule.channelScope != ReplaceRule::ChannelScope::FillAndStroke)) {
+            if (error) *error = "Overprint and channel-scoped editing are unsupported for legacy spot-to-CMYK conversion.";
+            return false;
+        }
+    }
 #ifdef _WIN32
     const SourceReadGuard lock(rc.spotTint ? inPath : std::string{});
     if (rc.spotTint && !lock.locked()) {
@@ -511,6 +1184,12 @@ bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
         return false;
     }
     if (rc.spotTint && !verifySpotTintOutput(inPath, outPath, spot, rules, cancel, error)) {
+        std::error_code removeError;
+        std::filesystem::remove(std::filesystem::u8path(outPath), removeError);
+        if (removeError && error) *error += "\nCould not remove: " + outPath;
+        return false;
+    }
+    if (!rc.spotTint && rc.needsOe5a && !verifyOe5aObjects(inPath, outPath, rules, cancel, error)) {
         std::error_code removeError;
         std::filesystem::remove(std::filesystem::u8path(outPath), removeError);
         if (removeError && error) *error += "\nCould not remove: " + outPath;
