@@ -253,6 +253,10 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(quality_qr5_core_test PRIVATE pdffix_core)
         add_test(NAME quality_qr5_core_test COMMAND quality_qr5_core_test)
         set_tests_properties(quality_qr5_core_test PROPERTIES TIMEOUT 180)
+        add_executable(oe5a_stage_a_feasibility_test core/tests/oe5a_stage_a_feasibility_test.cpp)
+        target_link_libraries(oe5a_stage_a_feasibility_test PRIVATE pdffix_core)
+        add_test(NAME oe5a_stage_a_feasibility_test COMMAND oe5a_stage_a_feasibility_test)
+        set_tests_properties(oe5a_stage_a_feasibility_test PROPERTIES TIMEOUT 180)
     endif()
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
