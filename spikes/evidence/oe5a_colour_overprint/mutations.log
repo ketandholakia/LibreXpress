@@ -1,0 +1,11 @@
+﻿OE-5A Mutation Testing Log
+M1 | Fill/stroke overprint swapped | DETECTED (exit=-1073741819)
+M2 | Missing GS restoration (leak outside q/Q) | SURVIVED (exit=0)
+M3 | Overprint applied to non-matching paints | DETECTED (exit=-1073741819)
+M4 | Shared OPM treated as channel-specific | SURVIVED (exit=0)
+M5 | Preserve interpreted as Disable | SURVIVED (exit=0)
+M6 | Shared resource modified outside scope | SURVIVED (exit=0)
+M7 | Colour-only replacement alters overprint | SURVIVED (exit=0)
+M8 | Overprint-only replacement alters colours | DETECTED (exit=1)
+M9 | Preview/apply divergence | DETECTED (exit=1)
+M10 | Eligibility/verification bypass | DETECTED (exit=1)

@@ -133,7 +133,7 @@ int main() {
             "1 0 0 0 k 0 0 100 100 re f\n"                     // Cyan bg
             "/GSshared gs 0 0 0 1 k 25 25 50 50 re f\n";         // Target black fill (center!)
         const std::string s2 =
-            "/GSshared gs 0 1 0 0 k 0 70 20 20 re f\n"           // Non-matching Magenta using shared /GSshared
+            "0 1 0 0 k 0 70 20 20 re f\n"                        // Non-matching Magenta WITHOUT gs (catches state leak!)
             "0 0 0 1 K 4 w 10 10 20 20 re S\n";                 // Target black stroke
         const std::string in = tmp.file("f1_in.pdf");
         writeFile(in, buildPdf({
@@ -155,6 +155,12 @@ int main() {
         std::string err;
         CHECK(pdffix::saveVerifiedReplacement(in, out1, stamp, 1, {*r1}, {}, ops, &st1, &err));
         CHECK(samplePlaneCenter(out1, "Cyan") == 0); // knocked out (preserved op=false)
+        {
+            pdffix::PdfSeparationEngine eng;
+            pdffix::PageObjects po;
+            CHECK(eng.loadDocument(out1, &err) && eng.scanObjects(0, &po, &err));
+            CHECK(po.objects.size() == 4 && !po.objects[1].fillOverprint);
+        }
 
         // 2 & 7 & 11 & 12 & 14 & 15 & 22 & 23: Fill overprint-only Enable + OPM=1
         auto r2 = pdffix::makeIntegratedCmykRule(
@@ -224,6 +230,21 @@ int main() {
         const std::string out3 = tmp.file("f1_disabled.pdf");
         CHECK(pdffix::saveVerifiedReplacement(out8, out3, stOut8, 1, {*r3}, {}, ops, &st1, &err));
         CHECK(samplePlaneCenter(out3, "Cyan") == 0); // knocked out again!
+        // Preserve test on out8 (fillOverprint==true): changing OPM to Zero with Fill=Preserve must keep fillOverprint==true!
+        auto rPreserve = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 0.8f}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OverprintChange::Preserve,
+            pdffix::ReplaceRule::OpmChange::Zero,
+            pdffix::ReplaceRule::ChannelScope::FillOnly, &err);
+        const std::string outPres = tmp.file("f1_preserve.pdf");
+        CHECK(pdffix::saveVerifiedReplacement(out8, outPres, stOut8, 1, {*rPreserve}, {}, ops, &st1, &err));
+        {
+            pdffix::PdfSeparationEngine eng;
+            pdffix::PageObjects po;
+            CHECK(eng.loadDocument(outPres, &err) && eng.scanObjects(0, &po, &err));
+            CHECK(po.objects.size() == 4 && po.objects[1].fillOverprint && po.objects[1].opm == 0);
+        }
         CHECK(shaFile(in) == origSha); // 22. source bytes unchanged!
     }
 
@@ -363,6 +384,39 @@ int main() {
         const std::string cancelledDest = tmp.file("cancelled.pdf");
         CHECK(!pdffix::saveVerifiedReplacement(tmp.file("f1_in.pdf"), cancelledDest, stamp, 1, {*r}, cancelSrc.token(), ops, nullptr, &err));
         CHECK(!fs::exists(cancelledDest));
+
+        // 13. Combined fill/stroke shared-OPM conflict refused
+        const std::string bStream = "/GSs gs 0 0 0 1 k 0 1 0 0 K 4 w 20 20 60 60 re B\n";
+        const std::string bIn = tmp.file("b_conflict.pdf");
+        writeFile(bIn, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ExtGState << /GSs << /Type /ExtGState /op false /OP true /OPM 0 >> >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(bStream.size()) + " >>\nstream\n" + bStream + "\nendstream"
+        }));
+        CHECK(!pdffix::replaceColorsInFile(bIn, tmp.file("b_conflict_out.pdf"), {*r}, -1, nullptr, &err));
+
+        // 14/18. Form with own /Resources must NOT be modified by options.recurse=0
+        const std::string formBody = "0 0 0 1 k 5 5 10 10 re f\n";
+        const std::string pageBody = "0 0 0 1 k 25 25 50 50 re f /Fm1 Do\n";
+        const std::string formIn = tmp.file("form_own_res.pdf");
+        writeFile(formIn, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /XObject << /Fm1 5 0 R >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(pageBody.size()) + " >>\nstream\n" + pageBody + "\nendstream",
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << >> /Length " + std::to_string(formBody.size()) + " >>\nstream\n" + formBody + "\nendstream"
+        }));
+        pdffix::pexport::FileStat formStamp;
+        CHECK(ops->stat(formIn, &formStamp).ok);
+        const std::string formOut = tmp.file("form_own_res_out.pdf");
+        CHECK(pdffix::saveVerifiedReplacement(formIn, formOut, formStamp, 1, {*r}, {}, ops, nullptr, &err));
+        {
+            pdffix::PdfSeparationEngine eng;
+            pdffix::PageObjects po;
+            CHECK(eng.loadDocument(formOut, &err) && eng.scanObjects(0, &po, &err));
+            CHECK(po.objects.size() == 2 && po.objects[0].fillOverprint && !po.objects[1].fillOverprint);
+        }
     }
 
     std::printf("OE-5A print & overprint qualification: failures=%d\n", g_failures);

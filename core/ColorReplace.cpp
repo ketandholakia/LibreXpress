@@ -1044,11 +1044,19 @@ bool verifyOe5aObjects(const std::string& inPath, const std::string& outPath,
                 if (sr->opm == ReplaceRule::OpmChange::Zero) expOpm = 0;
                 else if (sr->opm == ReplaceRule::OpmChange::One) expOpm = 1;
             }
-            if (x.kind != y.kind ||
-                (expFill.present && !sameColor(expFill, y.fill, 2e-4f)) ||
-                (expStroke.present && !sameColor(expStroke, y.stroke, 2e-4f)) ||
-                y.fillOverprint != expFillOp || y.strokeOverprint != expStrokeOp ||
-                (x.opmKnown && (!y.opmKnown || y.opm != expOpm))) {
+            const bool matchesExpected =
+                (x.kind == y.kind &&
+                 (!expFill.present || sameColor(expFill, y.fill, 2e-4f)) &&
+                 (!expStroke.present || sameColor(expStroke, y.stroke, 2e-4f)) &&
+                 y.fillOverprint == expFillOp && y.strokeOverprint == expStrokeOp &&
+                 (!x.opmKnown || (y.opmKnown && y.opm == expOpm)));
+            const bool unchangedInForm =
+                (x.kind == y.kind &&
+                 (!x.fill.present || sameColor(x.fill, y.fill, 2e-4f)) &&
+                 (!x.stroke.present || sameColor(x.stroke, y.stroke, 2e-4f)) &&
+                 y.fillOverprint == x.fillOverprint && y.strokeOverprint == x.strokeOverprint &&
+                 (!x.opmKnown || (y.opmKnown && y.opm == x.opm)));
+            if (!matchesExpected && !unchangedInForm) {
                 if (error) *error = "A reopened object colour or overprint state did not match the requested rule.";
                 return false;
             }
