@@ -53,16 +53,16 @@ approximate locations on its ZIP snapshot; "Now" is the verified location at
 | H9 | High | `Preflight.cpp:856` `extractPage(600)` → now `Preflight.cpp:856` (unchanged); cache replace at `PdfSeparationEngine.cpp:552-568`; `sampleInk:804` matches page index only | **Confirmed** | All-pages preflight replaces `baseRaster_`; hover then samples a 600 px raster with display-resolution coordinates. `sampleInk` also has no width/dimension check, so it silently returns wrong values instead of unavailable. | QR-1 |
 | H10 | High | engine mutex on GUI thread | **Confirmed (design-level)** | Multiple GUI-thread calls block behind the engine mutex. Not a crash; architectural. | QR-7/QR-8 |
 | H11 | High | `PageGeometry.cpp:71,149,161` `collectFonts` → now `134-165` | **Confirmed** | Depth 3, 64 forms, 96 fonts caps, silent; no patterns/annotations/Type3 resources. False-clean risk on an Error rule. | QR-6 |
-| H12 | High | `TiffExportBackend.cpp:536` → now `writeBlankPage` at `529-536` | **Confirmed** | 1-bit blank path: `storedBitForInk(false, photo)` ignores polarity; 8-bit (line 533) and 1-bit rendered (610) apply it. | QR-5 |
+| H12 | High | `TiffExportBackend.cpp:529-545` (`writeBlankPage`) | **Fixed and verified (QR-5)** | 1-bit blank path now applies `outputCoverageIsInk(outputCoverageFor(0, polarity), threshold)` and masks unused trailing padding bits on odd-width rows. | QR-5 (`e6adf28`) |
 
 ## Medium — reconciliation status
 
 | ID | Status at `b2bb143` | Phase |
 | --- | --- | --- |
-| M1 (Gray+1-bit accepted, backend writes 8-bit) | Confirmed by reading validation/planner/backend; not run. | QR-5 |
-| M2 (G4 FillOrder) | Requires investigation — Phase 8.3 qualified current behavior with independent fax decoding; review claim must be reconciled against that evidence, not applied. | QR-5 |
-| M3 (cancel latency, single-band FullPage) | Confirmed shape (token polled between bands). | QR-5 |
-| M4 (technical-ink folding scan only for Plates) | Confirmed by reading `ExportRasterizer` scan gating. | QR-5 |
+| M1 (Gray+1-bit accepted, backend writes 8-bit) | **Fixed and verified (QR-5)** (`exportComposite` implements 1-bit threshold+pack for Gray; UI exposes depth/G4 for Gray and resets Bits1 for RGB/CMYK). | QR-5 (`e6adf28`) |
+| M2 (G4 FillOrder) | **Fixed and verified (QR-5)** (`libtiff 4.7.2` `_PutBits` emits MSB-first natively; `TiffWriter` & `verifyFile` use `FILLORDER_MSB2LSB` (1), verified with libtiff, MuPDF `fz_open_faxd`, and Pillow 13.0.0). | QR-5 (`e6adf28`) |
+| M3 (cancel latency, single-band FullPage) | **Fixed and verified (QR-5)** (`CancelCheckDevice` sets `fz_cookie::abort = 1` on worker thread during `h_loadPage` & `h_renderBand`). | QR-5 (`e6adf28`) |
+| M4 (technical-ink folding scan only for Plates) | **Fixed and verified (QR-5)** (composite `inspectDocument` runs `h_scanPageInks` + `h_measurePage`; `acknowledgeTechnicalInkFold` enforced in planner, backend & UI). | QR-5 (`e6adf28`) |
 | M5, M6, M8 | **Fixed and verified (QR-3 / QR-3A)** (`op_G`/`op_RG`/pattern/shade transitions, `/DeviceCMYK cs sc` & `/op`-only `gsFillOn`, `checkSpotMappingConflicts` with malformed/DeviceN/1 MiB bounds) | QR-3 (`b4a682b`, `9ee188b`), QR-3A (`545afd8`) |
 | M7 (bleed corner squares) | Confirmed by reading `Bleed.cpp` extend-edges. | QR-3 |
 | M9 (`/All`,`/None` in legacy convert-all) | **Partially fixed/changed**: OE-3A/OE-3B admit only qualified ordinary Separations with DeviceCMYK alternates and explicitly reject `/All`/`None`; the *legacy* recursive path (`ColorReplace.cpp` `anySpot`) still matches them. | QR-3 |

@@ -1,0 +1,482 @@
+﻿=== 10x phase7_7_integration_test ===
+Run 1
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 179 ms
+   5ms timer delay (N=65): median=0.00 ms, p95=0.66 ms, p99=76.59 ms, worst=76.59 ms
+   open+scan=187 ms, select=29 ms, zoom=21 ms, crossPage=157 ms, cancel=0 ms, docReplace=186 ms, peakMem=196.9 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 2
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 186 ms
+   5ms timer delay (N=63): median=0.00 ms, p95=0.62 ms, p99=83.91 ms, worst=83.91 ms
+   open+scan=184 ms, select=29 ms, zoom=21 ms, crossPage=160 ms, cancel=0 ms, docReplace=195 ms, peakMem=196.9 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 3
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 192 ms
+   5ms timer delay (N=62): median=0.00 ms, p95=0.58 ms, p99=86.64 ms, worst=86.64 ms
+   open+scan=183 ms, select=29 ms, zoom=21 ms, crossPage=168 ms, cancel=0 ms, docReplace=183 ms, peakMem=196.9 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 4
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 187 ms
+   5ms timer delay (N=64): median=0.00 ms, p95=0.61 ms, p99=83.78 ms, worst=83.78 ms
+   open+scan=181 ms, select=29 ms, zoom=21 ms, crossPage=157 ms, cancel=0 ms, docReplace=179 ms, peakMem=197.0 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 5
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 186 ms
+   5ms timer delay (N=64): median=0.00 ms, p95=0.49 ms, p99=78.10 ms, worst=78.10 ms
+   open+scan=178 ms, select=29 ms, zoom=21 ms, crossPage=157 ms, cancel=0 ms, docReplace=178 ms, peakMem=197.1 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 6
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 186 ms
+   5ms timer delay (N=63): median=0.00 ms, p95=0.53 ms, p99=86.97 ms, worst=86.97 ms
+   open+scan=180 ms, select=31 ms, zoom=21 ms, crossPage=163 ms, cancel=0 ms, docReplace=189 ms, peakMem=197.0 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 7
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 197 ms
+   5ms timer delay (N=63): median=0.00 ms, p95=0.52 ms, p99=85.96 ms, worst=85.96 ms
+   open+scan=186 ms, select=30 ms, zoom=21 ms, crossPage=166 ms, cancel=0 ms, docReplace=197 ms, peakMem=197.1 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 8
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 212 ms
+   5ms timer delay (N=64): median=0.00 ms, p95=0.66 ms, p99=78.63 ms, worst=78.63 ms
+   open+scan=201 ms, select=30 ms, zoom=21 ms, crossPage=187 ms, cancel=0 ms, docReplace=181 ms, peakMem=196.6 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 9
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 184 ms
+   5ms timer delay (N=64): median=0.00 ms, p95=0.56 ms, p99=82.41 ms, worst=82.41 ms
+   open+scan=178 ms, select=29 ms, zoom=21 ms, crossPage=165 ms, cancel=0 ms, docReplace=180 ms, peakMem=196.9 MB
+phase7_7_integration_test: 61 checks, 0 failures
+Run 10
+phase7_7_integration_test.exe : syntax error: cannot find XObject resource 'Missing'
+At line:1 char:1046
++ ... _7_10x.log; & D:\ketan\github\pdffix_quality_deps\release\phase7_7_in ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (syntax error: c...ource 'Missing':String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+warning: padding truncated image
+warning: ... repeated 3 times...
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+syntax error: cannot find XObject resource 'Missing'
+syntax error: image width is zero (or less)
+syntax error: image height is zero (or less)
+syntax error: unknown colorspace: NoSuchSpace
+warning: padding truncated image
+syntax error: syntax error after inline image
+warning: encountered syntax errors; page may not be correct
+   Before->After switch + inventory routing: 179 ms
+   5ms timer delay (N=64): median=0.01 ms, p95=0.58 ms, p99=77.28 ms, worst=77.28 ms
+   open+scan=184 ms, select=29 ms, zoom=21 ms, crossPage=157 ms, cancel=0 ms, docReplace=190 ms, peakMem=197.1 MB
+phase7_7_integration_test: 61 checks, 0 failures
+All 10 runs PASSED
