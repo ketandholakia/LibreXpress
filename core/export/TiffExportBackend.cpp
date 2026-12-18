@@ -109,6 +109,22 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     const ExportSettings& st = settings_;
     if (file.planes.empty()) return BackendStatus::failed("backend.empty_file", "The planned file has no pages.");
     if (token.isCancellationRequested()) return BackendStatus::cancelled();
+    if (st.colorMode != TiffColorMode::Plates && st.compositeInks.technicalInks == SpotFoldPolicy::FoldIntoComposite &&
+        !st.compositeInks.acknowledgeTechnicalInkFold) {
+        std::string techNames;
+        for (const auto& name : plan.compositeFolded) {
+            if (name == "Cyan" || name == "Magenta" || name == "Yellow" || name == "Black") continue;
+            if (classifyInk(name) != InkCategory::Spot) {
+                if (!techNames.empty()) techNames += ", ";
+                techNames += name;
+            }
+        }
+        if (!techNames.empty()) {
+            return BackendStatus::failed("ink.technical_fold_unacknowledged",
+                "Composite output will convert the following technical inks into composite channels: " + techNames +
+                    ". Use separation TIFF if these inks must remain independent printing plates.");
+        }
+    }
 
     ExportFileStats fs;
     fs.fileName = file.fileName;
@@ -143,11 +159,12 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     if (!s.isOk()) return s;
     for (auto& w : rast.takeWarnings()) warnings_.push_back(std::move(w));
 
+    const bool oneBit = st.colorMode == TiffColorMode::Gray && st.bitDepth == TiffBitDepth::Bits1;
     // ---- ICC embedding decision: only a profile that describes the actual output pixels ---------------------------------------
     const RasterColorInfo& ci = rast.colorInfo();
     std::vector<std::uint8_t> embed;
     if (st.color.embedding == IccEmbeddingPolicy::EmbedIfValidated) {
-        if (ci.profileDescribesPixels && !ci.profile.empty() && !(st.colorMode == TiffColorMode::Gray && st.photometric == Photometric::MinIsWhite)) {
+        if (ci.profileDescribesPixels && !ci.profile.empty() && !(st.colorMode == TiffColorMode::Gray && (st.photometric == Photometric::MinIsWhite || oneBit))) {
             embed = ci.profile;
         } else {
             warnings_.push_back(warn("icc.embed_skipped_untagged",
@@ -160,7 +177,7 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     TiffFileSpec spec;
     spec.container = file.container;
     spec.compression = st.compression;
-    spec.bitsPerSample = 8;
+    spec.bitsPerSample = oneBit ? 1 : 8;
     spec.samplesPerPixel = samplesPerPixel(st.colorMode);
     spec.photometric = st.photometric;
     spec.colorMode = st.colorMode;
@@ -179,7 +196,7 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
     };
 
     const bool flipH = st.mirror.horizontal, flipV = st.mirror.vertical;
-    const bool invert = st.colorMode == TiffColorMode::Gray && st.photometric == Photometric::MinIsWhite;
+    const bool invert = !oneBit && st.colorMode == TiffColorMode::Gray && st.photometric == Photometric::MinIsWhite;
     const int comps = spec.samplesPerPixel;
     std::uint64_t unitsDone = 0;
     bool cancelSeen = false;
@@ -222,12 +239,13 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
             warnings_.push_back(warn("render.band_fidelity_unverified",
                                      "Diagnostic banding is active; unrestricted banded rendering has not met the Phase 8.2 fidelity limit for all content."));
         const size_t rowBytes = static_cast<size_t>(W) * static_cast<size_t>(comps);
+        const size_t packedRowBytes = oneBit ? (static_cast<size_t>(W) + 7) / 8 : rowBytes;
         std::vector<std::uint8_t> rowBuf;
-        if (flipH || invert) {
-            if (st.limits.maxMemoryBytes != 0 && rowBytes > st.limits.maxMemoryBytes)
+        if (oneBit || flipH || invert) {
+            if (st.limits.maxMemoryBytes != 0 && packedRowBytes > st.limits.maxMemoryBytes)
                 return failOut(BackendStatus::failed("render.out_of_memory", "Row transform buffer exceeds memory limit."));
             try {
-                rowBuf.resize(rowBytes);
+                rowBuf.resize(packedRowBytes);
             } catch (const std::bad_alloc&) {
                 return failOut(BackendStatus::failed("render.out_of_memory", "Out of memory allocating row transform buffer."));
             }
@@ -252,7 +270,26 @@ BackendStatus TiffExportBackend::exportFile(const ExportPlan& plan, size_t fileI
             BandSink sink = [&](const BandView& v) -> BackendStatus {
                 const auto tw = Clock::now();
                 BackendStatus r = BackendStatus::ok();
-                if (!flipH && !flipV && !invert) {
+                if (oneBit) {
+                    const Photometric photo = st.photometric;
+                    const Polarity polarity = st.polarity;
+                    const int threshold = st.thresholdPercent;
+                    for (int i = 0; i < v.rows && r.isOk(); ++i) {
+                        if (token.isCancellationRequested()) { r = BackendStatus::cancelled(); break; }
+                        const int src = flipV ? (v.rows - 1 - i) : i;
+                        const std::uint8_t* row = v.samples + static_cast<size_t>(src) * v.rowBytes;
+                        std::uint8_t* out = rowBuf.data();
+                        std::memset(out, 0, packedRowBytes);
+                        for (std::uint32_t x = 0; x < W; ++x) {
+                            const std::uint32_t sx = flipH ? (W - 1 - x) : x;
+                            // MuPDF Gray pixmap has 0 = black (100% ink), 255 = white (0% ink).
+                            const std::uint8_t cov = static_cast<std::uint8_t>(255u - row[sx]);
+                            if (storedBitForInk(outputCoverageIsInk(outputCoverageFor(cov, polarity), threshold), photo))
+                                out[x >> 3] |= static_cast<std::uint8_t>(0x80u >> (x & 7));
+                        }
+                        r = writer->writeRows(out, 1, packedRowBytes);
+                    }
+                } else if (!flipH && !flipV && !invert) {
                     r = writer->writeRows(v.samples, v.rows, v.rowBytes);
                 } else {
                     for (int i = 0; i < v.rows && r.isOk(); ++i) {
@@ -533,8 +570,15 @@ BackendStatus TiffExportBackend::exportPlates(const ExportPlan& plan, const std:
                     const std::uint8_t paper = storedSampleForCoverage(0, photo, polarity);
                     chunk.assign(static_cast<size_t>(rowsPerCall) * packedRowBytes, paper);
                 } else {
-                    const std::uint8_t byte = storedBitForInk(false, photo) ? 0xFF : 0x00;  // paper: BlackIsZero -> bit 1
+                    const bool ink = outputCoverageIsInk(outputCoverageFor(0, polarity), threshold);
+                    const std::uint8_t byte = storedBitForInk(ink, photo) ? 0xFF : 0x00;
                     chunk.assign(static_cast<size_t>(rowsPerCall) * packedRowBytes, byte);
+                    if (byte != 0 && (W & 7u) != 0) {
+                        const std::uint8_t tailMask = static_cast<std::uint8_t>(0xFFu << (8u - (W & 7u)));
+                        for (int r = 0; r < rowsPerCall; ++r) {
+                            chunk[static_cast<size_t>(r + 1) * packedRowBytes - 1] &= tailMask;
+                        }
+                    }
                 }
                 for (int done = 0; done < static_cast<int>(H); done += rowsPerCall) {
                     const int rows = std::min(rowsPerCall, static_cast<int>(H) - done);
@@ -729,8 +773,8 @@ BackendStatus TiffExportBackend::verifyFile(const ExportPlan& plan, size_t fileI
         if (p.compression != expectedComp) return bad(tag + "compression differs.");
         if ((p.predictor == 2) != expectPredictor) return bad(tag + "predictor differs.");
         if (p.planar != 1 || p.orientation != 1) return bad(tag + "planar configuration or orientation differs.");
-        if (wantBps == 1 && p.fillOrder != (st.compression == TiffCompression::CcittG4 ? 2 : 1))
-            return bad(tag + "FillOrder does not match the compression (G4 strips are LSB-first, all other codecs MSB-first).");
+        if (wantBps == 1 && p.fillOrder != 1)
+            return bad(tag + "FillOrder is not 1 (MSB2LSB).");
         if (p.extraSamples != 0) return bad(tag + "unexpected extra samples (alpha).");
         if (st.colorMode == TiffColorMode::CompositeCmyk && p.inkSet != 1) return bad(tag + "InkSet is not CMYK.");
         if (st.colorMode != TiffColorMode::CompositeCmyk && p.inkSet != 0) return bad(tag + "InkSet written for a non-CMYK image.");

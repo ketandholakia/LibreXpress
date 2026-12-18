@@ -182,13 +182,11 @@ public:
         TIFFSetField(tif_, TIFFTAG_COMPRESSION, compressionTag(spec_.compression));
         if (usesPredictor(spec_.compression) && spec_.bitsPerSample == 8) TIFFSetField(tif_, TIFFTAG_PREDICTOR, PREDICTOR_HORIZONTAL);
         if (spec_.bitsPerSample == 1) {
-            // FillOrder 1 (MSB first, bit 7 = leftmost pixel) for byte-oriented 1-bit codecs. CCITT G4 is the one
-            // exception: libtiff's fax ENCODER emits the T.6 bit stream LSB-first (the fax convention) and does not
-            // honour the tag on write, so the stream is only spec-consistent when the file declares FillOrder 2
-            // (measured against the independent T.6 decoder in tiff_separation_export_test; a FillOrder 1 tag made
-            // spec-conformant readers mirror each byte).
-            TIFFSetField(tif_, TIFFTAG_FILLORDER,
-                         spec_.compression == TiffCompression::CcittG4 ? FILLORDER_LSB2MSB : FILLORDER_MSB2LSB);
+            // FillOrder 1 (MSB first, bit 7 = leftmost pixel) for all 1-bit codecs including CCITT Group 4.
+            // libtiff's tif_fax3.c (_PutBits) encodes T.6 MSB-first natively; tif_write.c only reverses strip bytes
+            // when TIFFTAG_FILLORDER is set to FILLORDER_LSB2MSB (2). Using FILLORDER_MSB2LSB (1) emits standard
+            // TIFF 6.0 baseline MSB-first T.6 strips.
+            TIFFSetField(tif_, TIFFTAG_FILLORDER, FILLORDER_MSB2LSB);
         }
         if (!p.inkName.empty() || !p.description.empty()) {
             std::string desc;

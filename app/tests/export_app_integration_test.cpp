@@ -751,6 +751,7 @@ int main(int argc, char** argv) {
         {"Unsupported high-resolution request", "phase8/p8_cmyk_steps.pdf", TiffColorMode::CompositeCmyk, TiffLayout::SingleFile, TiffBitDepth::Bits8, TiffCompression::Lzw, PageBoxKind::Crop, 72, "Current page", {}, false, false, false, false, false, false, false, true},
         {"Cancellation", "cmyk_spot_test.pdf", TiffColorMode::CompositeCmyk, TiffLayout::SingleFile, TiffBitDepth::Bits8, TiffCompression::Lzw, PageBoxKind::Crop, 1200, "Current page", {}, false, false, false, false, false, false, false, false, false, true},
         {"Controlled failure and transaction cleanup", "cmyk_spot_test.pdf", TiffColorMode::CompositeCmyk, TiffLayout::SingleFile, TiffBitDepth::Bits8, TiffCompression::Lzw, PageBoxKind::Crop, 72, "Current page", {}, false, false, false, false, false, false, false, false, false, false, true},
+        {"Composite 1-bit grayscale with Group 4", "cmyk_spot_test.pdf", TiffColorMode::Gray, TiffLayout::SingleFile, TiffBitDepth::Bits1, TiffCompression::CcittG4, PageBoxKind::Crop, 72},
     };
 
     MainWindow window;

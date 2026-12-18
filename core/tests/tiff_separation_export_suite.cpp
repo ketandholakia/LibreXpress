@@ -153,9 +153,9 @@ Img decodePlate(const std::string& path, size_t page = 0) {
         else if (comp == 8 || comp == 32946) { ok = tt::zlibInflate(p, static_cast<size_t>(c), raw); }
         else if (comp == 32773) { ok = tt::packBitsDecode(p, static_cast<size_t>(c), expect, raw); }
         else if (comp == 4) {
-            // G4 through MuPDF's own fax decoder (independent of libtiff); strips are FillOrder 2 (see TiffWriter.cpp)
-            CHECK(fill == 2);
-            ok = tt::g4Decode(p, static_cast<size_t>(c), W, static_cast<std::uint32_t>(rows), raw);
+            // G4 through MuPDF's own fax decoder (independent of libtiff); strips are FillOrder 1 (see TiffWriter.cpp)
+            CHECK(fill == 1);
+            ok = tt::g4Decode(p, static_cast<size_t>(c), W, static_cast<std::uint32_t>(rows), raw, nullptr, false);
         }
         else ok = false;
         if (ok) std::memcpy(&packed[static_cast<size_t>(s * rps) * rowBytes], raw.data(), std::min(raw.size(), expect));
@@ -371,7 +371,7 @@ void writeAndVerify1Bit(const std::string& dir, const char* tag, TiffCompression
     CHECK(readTiffBack(path, &rb, CancellationToken()).isOk());
     CHECK(rb.pages.size() == 1);
     CHECK(rb.pages[0].bitsPerSample == 1 && rb.pages[0].samplesPerPixel == 1);
-    CHECK(rb.pages[0].fillOrder == (comp == TiffCompression::CcittG4 ? 2 : 1));  // G4 strips are LSB-first (fax convention)
+    CHECK(rb.pages[0].fillOrder == 1);
     CHECK(rb.pages[0].photometric == (photo == Photometric::MinIsWhite ? 0 : 1));
     const int wantComp = comp == TiffCompression::None ? 1 : comp == TiffCompression::Lzw ? 5 : comp == TiffCompression::PackBits ? 32773 : comp == TiffCompression::CcittG4 ? 4 : 8;
     CHECK(rb.pages[0].compression == wantComp);
@@ -452,26 +452,25 @@ void testWriter1BitMatrix() {
         CHECK(w8->endPage().isOk());
         CHECK(w8->finish().isOk());
 
-        // decode the strip through MuPDF's fax decoder (independent of libtiff; the file's FillOrder is 2)
+        // decode the strip through MuPDF's fax decoder (independent of libtiff; the file's FillOrder is 1)
         tt::Bytes fileBytes = tt::readFile(path);
         tt::Tiff t = tt::parseTiff(fileBytes);
         CHECK(t.ok);
-        CHECK(tt::tagU(t.ifds[0], 266, 1) == 2);  // FillOrder 2 for G4
+        CHECK(tt::tagU(t.ifds[0], 266, 1) == 1);  // FillOrder 1 (MSB2LSB) for G4
         auto offs = t.ifds[0].tags.find(273), cnts = t.ifds[0].tags.find(279);
         const std::uint8_t* sp = &fileBytes[static_cast<size_t>(offs->second.values[0])];
         tt::Bytes strip(sp, sp + static_cast<size_t>(cnts->second.values[0]));
         tt::Bytes ours;
         std::string g4err;
-        CHECK_MSG(tt::g4Decode(strip.data(), strip.size(), w, h, ours, &g4err), g4err);
+        CHECK_MSG(tt::g4Decode(strip.data(), strip.size(), w, h, ours, &g4err, false), g4err);
         CHECK(ours == packRows(bits, w, h, true));
-        // NEGATIVE CONTROL for the byte-reversal rule: the same FillOrder 2 strip handed to the MSB-first fax decoder
-        // WITHOUT the per-byte reversal must not reproduce the writer's packed rows. This is the evidence that the
-        // reversal is a real property of this FillOrder/codec combination, not a reflective no-op.
+        // NEGATIVE CONTROL for the bit-order rule: reversing a FillOrder 1 strip before handing it to the
+        // MSB-first fax decoder must not reproduce the writer's packed rows.
         {
-            tt::Bytes without;
-            std::string noRevErr;
-            const bool decoded = tt::g4Decode(strip.data(), strip.size(), w, h, without, &noRevErr, false);
-            CHECK_MSG(!decoded || without != ours, "FillOrder 2 strip decoded identically without the required byte reversal");
+            tt::Bytes reversed;
+            std::string revErr;
+            const bool decoded = tt::g4Decode(strip.data(), strip.size(), w, h, reversed, &revErr, true);
+            CHECK_MSG(!decoded || reversed != ours, "FillOrder 1 strip decoded identically after spurious byte reversal");
         }
         // corruption is detected: flipping a byte of the stream must fail the decode or change the output
         {
@@ -752,7 +751,7 @@ void testThreshold1Bit() {
             CHECK(readTiffBack(join(st.destination.folder, f), &rb, CancellationToken()).isOk());
             CHECK(rb.pages[0].description.find("1-bit Threshold - Not Screened") != std::string::npos);
             CHECK(rb.pages[0].description.find(">= " + std::to_string(tc)) != std::string::npos);
-            CHECK(rb.pages[0].fillOrder == (tcomp == TiffCompression::CcittG4 ? 2 : 1));
+            CHECK(rb.pages[0].fillOrder == 1);
         }
         }
     }

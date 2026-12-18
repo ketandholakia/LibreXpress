@@ -785,6 +785,71 @@ void h_dropPage(fz_context* ctx, PageState* s) {
     *s = PageState{};
 }
 
+// Cooperative MuPDF cancellation wrapper: polls CancellationToken on the worker thread during leaf
+// paint operations and sets fz_cookie::abort so fz_run_display_list / pdf_run_page_with_usage
+// stop cleanly at the next node/operator boundary without destroying MuPDF state or touching
+// fz_cookie from another thread. (A single in-flight image decode or giant path fill inside
+// draw-device completes before the next check.)
+struct CancelCheckDevice {
+    fz_device super;
+    fz_cookie* cookie = nullptr;
+    const CancellationToken* token = nullptr;
+};
+
+bool ccAborted(fz_device* dev) {
+    auto* cd = reinterpret_cast<CancelCheckDevice*>(dev);
+    if (cd->cookie && cd->cookie->abort) return true;
+    if (cd->token && cd->token->isCancellationRequested()) {
+        if (cd->cookie) cd->cookie->abort = 1;
+        return true;
+    }
+    return false;
+}
+
+void ccFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int even_odd, fz_matrix ctm, fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_fill_path(ctx, dev->passthrough, path, even_odd, ctm, cs, color, alpha, cp);
+}
+void ccStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path, const fz_stroke_state* stroke, fz_matrix ctm, fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_stroke_path(ctx, dev->passthrough, path, stroke, ctm, cs, color, alpha, cp);
+}
+void ccFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix ctm, fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_fill_text(ctx, dev->passthrough, text, ctm, cs, color, alpha, cp);
+}
+void ccStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text, const fz_stroke_state* stroke, fz_matrix ctm, fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_stroke_text(ctx, dev->passthrough, text, stroke, ctm, cs, color, alpha, cp);
+}
+void ccFillShade(fz_context* ctx, fz_device* dev, fz_shade* shade, fz_matrix ctm, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_fill_shade(ctx, dev->passthrough, shade, ctm, alpha, cp);
+}
+void ccFillImage(fz_context* ctx, fz_device* dev, fz_image* image, fz_matrix ctm, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_fill_image(ctx, dev->passthrough, image, ctm, alpha, cp);
+}
+void ccFillImageMask(fz_context* ctx, fz_device* dev, fz_image* image, fz_matrix ctm, fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
+    if (ccAborted(dev)) return;
+    fz_fill_image_mask(ctx, dev->passthrough, image, ctm, cs, color, alpha, cp);
+}
+
+fz_device* wrapWithCancelCheck(fz_context* ctx, fz_device* inner, fz_cookie* cookie, const CancellationToken* token) {
+    if (!token || !token->canBeCancelled()) return inner;
+    CancelCheckDevice* cd = fz_new_derived_passthrough_device(ctx, inner, CancelCheckDevice);
+    cd->cookie = cookie;
+    cd->token = token;
+    cd->super.fill_path = ccFillPath;
+    cd->super.stroke_path = ccStrokePath;
+    cd->super.fill_text = ccFillText;
+    cd->super.stroke_text = ccStrokeText;
+    cd->super.fill_shade = ccFillShade;
+    cd->super.fill_image = ccFillImage;
+    cd->super.fill_image_mask = ccFillImageMask;
+    return &cd->super;
+}
+
 fz_box_type boxType(PageBoxKind k) {
     switch (k) {
         case PageBoxKind::Media: return FZ_MEDIA_BOX;
@@ -796,13 +861,14 @@ fz_box_type boxType(PageBoxKind k) {
     return FZ_CROP_BOX;
 }
 
-int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double dpi, int enableOverprintSim, const char* usage, PageState* st, Err* e) {
+int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double dpi, int enableOverprintSim, const char* usage, const CancellationToken* token, PageState* st, int* outCancelled, Err* e) {
     fz_page* page = nullptr;
     fz_display_list* list = nullptr;
     fz_separations* seps = nullptr;
     fz_var(page);
     fz_var(list);
     fz_var(seps);
+    if (outCancelled) *outCancelled = 0;
     fz_try(ctx) {
         page = fz_load_page(ctx, doc, pageIndex);
         const fz_rect b = fz_bound_page_box(ctx, page, static_cast<fz_box_type>(box));
@@ -824,7 +890,7 @@ int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double
             fz_cookie cookie;
             std::memset(&cookie, 0, sizeof cookie);
             list = fz_new_display_list(ctx, fz_bound_page(ctx, page));
-            fz_device* ldev = fz_new_list_device(ctx, list);
+            fz_device* ldev = wrapWithCancelCheck(ctx, fz_new_list_device(ctx, list), &cookie, token);
             fz_try(ctx) {
                 runExportPageWithUsage(ctx, page, ldev, fz_identity, usage, &cookie);
                 fz_close_device(ctx, ldev);
@@ -832,6 +898,10 @@ int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double
             fz_always(ctx) { fz_drop_device(ctx, ldev); }
             fz_catch(ctx) { fz_rethrow(ctx); }
             st->interpretErrors = cookie.errors;
+            if (cookie.abort || (token && token->isCancellationRequested())) {
+                if (outCancelled) *outCancelled = 1;
+                fz_throw(ctx, FZ_ERROR_ABORT, "cancelled");
+            }
         }
         st->ctm = fz_concat(fz_translate(-b.x0, -b.y0), fz_scale(static_cast<float>(dpi / 72.0), static_cast<float>(dpi / 72.0)));
         st->boundW = b.x1 - b.x0;
@@ -918,7 +988,7 @@ int h_pixmapLayout(fz_context* ctx, fz_pixmap* p, int* spots, int* alpha) {
 
 /** Renders rows [y0, y1) of the page raster. The caller drops the returned pixmap with h_dropPixmap. */
 int h_renderBand(fz_context* ctx, PageState* st, fz_colorspace* cs, int whiteBackground, int width, int y0, int y1, int aaBits, fz_cookie* cookie,
-                 fz_pixmap** out, Err* e) {
+                 const CancellationToken* token, fz_pixmap** out, Err* e) {
     fz_pixmap* pix = nullptr;
     fz_device* dev = nullptr;
     fz_var(pix);
@@ -930,7 +1000,7 @@ int h_renderBand(fz_context* ctx, PageState* st, fz_colorspace* cs, int whiteBac
         pix = fz_new_pixmap_with_bbox(ctx, cs, bbox, st->seps, 0);
         if (whiteBackground) fz_clear_pixmap_with_value(ctx, pix, 255);  // RGB/Gray: 0 would be black paper
         else fz_clear_pixmap(ctx, pix);                                    // CMYK: 0 = no ink = white paper
-        dev = fz_new_draw_device(ctx, fz_identity, pix);
+        dev = wrapWithCancelCheck(ctx, fz_new_draw_device(ctx, fz_identity, pix), cookie, token);
         const fz_rect scissor = {0.0f, static_cast<float>(y0), static_cast<float>(width), static_cast<float>(y1)};
         fz_run_display_list(ctx, st->list, dev, st->ctm, scissor, cookie);
         fz_close_device(ctx, dev);
@@ -1198,15 +1268,70 @@ BackendStatus MupdfRasterizer::facts(DocumentFacts* out, const CancellationToken
         rep.identityAvailable = true;
         const bool plates = d.settings.colorMode == TiffColorMode::Plates;
         if (!plates) {
-            // Composite output: the declared inks are enough, because folding happens inside the render and is checked
-            // there by component count. Whether DeviceCMYK paint actually hits a plane is not needed.
-            const ProcessChannel chans[4] = {ProcessChannel::Cyan, ProcessChannel::Magenta, ProcessChannel::Yellow, ProcessChannel::Black};
-            for (ProcessChannel c : chans) rep.inks.push_back({makeProcessInk(c), -1.0});
-            const int n = std::min(raw->sepCount, kMaxSepNames);
-            for (int s = 0; s < n; ++s) {
-                std::string name = raw->sepNames[s];
-                if (name.empty() || name == "All" || name == "None") continue;
-                rep.inks.push_back({makeSpotInk(name), -1.0});
+            // Composite output: scan all page resources (including patterns, Type 3, soft masks and annotations)
+            // so technical spot inks are never missed, and measure Print-visible coverage when spots are present.
+            InkScan scan;
+            Err serr, merr;
+            const bool scanOk = h_scanPageInks(d.ctx, d.doc, i, &scan, &serr) != 0;
+            if (!scanOk) {
+                rep.identityAvailable = false;
+                d.warnings.push_back(warn("ink.scan_failed", "Page " + std::to_string(i + 1) + " could not be scanned for colourants: " + serr.msg));
+            } else {
+                if (!scan.complete) rep.identityAvailable = false;
+                if (raw->sepCount > 0 || scan.count > 0) {
+                    Measure m;
+                    fz_colorspace* measureCs = (d.settings.colorMode == TiffColorMode::CompositeCmyk && d.cs)
+                        ? d.cs : fz_device_cmyk(d.ctx);
+                    if (h_measurePage(d.ctx, d.doc, i, measureCs, renderUsageName(d.settings.renderUsage), &m, &merr) != 0) {
+                        for (int c = 0; c < 4; ++c) {
+                            PageInk pi;
+                            pi.ink = makeProcessInk(static_cast<ProcessChannel>(c + 1));
+                            pi.maxCoverage = m.maxv[c] / 2.55;
+                            pi.origin = ColorantOrigin::Process;
+                            pi.separationIndex = -1;
+                            rep.inks.push_back(pi);
+                        }
+                        for (int s = 0; s < m.spots; ++s) {
+                            std::string name = m.names[s];
+                            if (name.empty() || name == "All" || name == "None") continue;
+                            PageInk pi;
+                            pi.ink = makeSpotInk(name);
+                            pi.maxCoverage = m.maxv[4 + s] / 2.55;
+                            pi.origin = ColorantOrigin::Separation;
+                            pi.separationIndex = s;
+                            rep.inks.push_back(pi);
+                        }
+                        for (int k = 0; k < scan.count; ++k) {
+                            std::string name = scan.name[k];
+                            if (name.empty() || name == "All" || name == "None") continue;
+                            bool already = false;
+                            for (const auto& existing : rep.inks) {
+                                if (existing.ink.name == name) { already = true; break; }
+                            }
+                            if (!already) {
+                                PageInk pi;
+                                pi.ink = makeSpotInk(name);
+                                pi.maxCoverage = -1.0;  // declared in unseparable resource (pattern/Type 3/SMask/annot)
+                                pi.origin = ColorantOrigin::Separation;
+                                pi.separationIndex = -1;
+                                rep.inks.push_back(pi);
+                            }
+                        }
+                    } else {
+                        rep.identityAvailable = false;
+                        const ProcessChannel chans[4] = {ProcessChannel::Cyan, ProcessChannel::Magenta, ProcessChannel::Yellow, ProcessChannel::Black};
+                        for (ProcessChannel c : chans) rep.inks.push_back({makeProcessInk(c), -1.0});
+                        const int n = std::min(raw->sepCount, kMaxSepNames);
+                        for (int s = 0; s < n; ++s) {
+                            std::string name = raw->sepNames[s];
+                            if (name.empty() || name == "All" || name == "None") continue;
+                            rep.inks.push_back({makeSpotInk(name), -1.0});
+                        }
+                    }
+                } else {
+                    const ProcessChannel chans[4] = {ProcessChannel::Cyan, ProcessChannel::Magenta, ProcessChannel::Yellow, ProcessChannel::Black};
+                    for (ProcessChannel c : chans) rep.inks.push_back({makeProcessInk(c), -1.0});
+                }
             }
             if (raw->sepCount > kMaxSepNames) truncatedSeps = true;
         } else {
@@ -1299,8 +1424,11 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
         d.diag.allowOutputIntentCmsError = (d.color.outputIntentCount > 0 && d.color.profileSource == RasterColorInfo::ProfileSource::None);
         const int enableOverprintSim =
             (rq.colorMode == TiffColorMode::CompositeCmyk || rq.colorMode == TiffColorMode::Plates) ? 1 : 0;
-        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, enableOverprintSim, renderUsageName(d.settings.renderUsage), &d.page, &err);
+        int loadCancelled = 0;
+        const int loaded = h_loadPage(d.ctx, d.doc, rq.pageIndex, box, rq.dpi, enableOverprintSim, renderUsageName(d.settings.renderUsage), &token, &d.page, &loadCancelled, &err);
         d.diag.allowOutputIntentCmsError = false;
+        if (loadCancelled || token.isCancellationRequested())
+            return BackendStatus::cancelled();
         if (!loaded)
             return BackendStatus::failed("render.page", "Page " + std::to_string(rq.pageIndex + 1) + " could not be prepared: " + err.msg);
         ++d.stats.pagesPrepared;
@@ -1403,12 +1531,16 @@ BackendStatus MupdfRasterizer::renderBand(const BandRequest& rq, const BandSink&
     const int y1 = std::min(H, rq.firstRow + rq.rowCount + overlap);
 
     fz_cookie cookie;
-    std::memset(&cookie, 0, sizeof cookie);  // written only by MuPDF on this thread; cancellation is polled between bands
+    std::memset(&cookie, 0, sizeof cookie);
     const auto t0 = std::chrono::steady_clock::now();
     fz_pixmap* pix = nullptr;
     Err err;
-    if (!h_renderBand(d.ctx, &d.page, d.cs, d.white ? 1 : 0, W, y0, y1, rq.antialias == Antialias::On ? 8 : 0, &cookie, &pix, &err))
+    if (!h_renderBand(d.ctx, &d.page, d.cs, d.white ? 1 : 0, W, y0, y1, rq.antialias == Antialias::On ? 8 : 0, &cookie, &token, &pix, &err))
         return BackendStatus::failed("render.failed", "Rendering failed on page " + std::to_string(rq.pageIndex + 1) + ": " + err.msg);
+    if (cookie.abort || token.isCancellationRequested()) {
+        if (pix) h_dropPixmap(d.ctx, pix);
+        return BackendStatus::cancelled();
+    }
     unsigned renderCe = 0; std::string renderCeMsg;
     const bool hasRenderCe = d.takeContentErrors(&renderCe, &renderCeMsg);
     d.collectDiagnostics();

@@ -469,12 +469,12 @@ inline void g4SilentCallback(void*, const char*) {}
  * fz_try discipline: only POD locals are alive across the try; results leave through out-parameters.
  */
 inline bool g4Decode(const std::uint8_t* data, size_t n, std::uint32_t width, std::uint32_t height,
-                     Bytes& outRows, std::string* err = nullptr, bool reverseStrip = true) {
+                     Bytes& outRows, std::string* err = nullptr, bool reverseStrip = false) {
     if (width == 0 || height == 0) { if (err) *err = "empty image"; return false; }
     const size_t rowBytes = (static_cast<size_t>(width) + 7) / 8;
     const size_t expect = rowBytes * height;
-    // reverseStrip=false is the NEGATIVE control: a FillOrder 2 strip is bit-reversed by libtiff on write, so feeding it
-    // to a canonical (MSB-first) fax decoder without undoing that reversal must not reproduce the packed input.
+    // TiffWriter tags G4 with FillOrder 1 (MSB2LSB), so libtiff emits canonical MSB-first T.6 strips.
+    // reverseStrip=true is the NEGATIVE control: reversing a FillOrder 1 strip must not decode identically.
     const Bytes canonical = reverseStrip ? reverseBytes(Bytes(data, data + n)) : Bytes(data, data + n);
 
     struct FaxCtx {

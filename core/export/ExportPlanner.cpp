@@ -210,11 +210,58 @@ ExportPlan planExport(const ExportSettings& s, const SourceIdentity& source, con
         }
         for (const auto& e : outInv) plan.outputInks.push_back(e.ink);
     } else {
+        std::vector<std::string> visibleTechFold;
+        std::vector<std::string> visibleTechOmit;
+        bool anyUnknownIdentity = false;
+        for (const auto& pi : facts.pageInks) {
+            for (const auto& pp : plan.pages) {
+                if (pi.pageIndex == pp.pageIndex && !pi.identityAvailable) { anyUnknownIdentity = true; break; }
+            }
+        }
         for (const auto& e : plan.inventory.inks) {
             if (e.ink.isProcess()) { plan.compositeFolded.push_back(e.ink.name); continue; }
             const bool ordinary = e.ink.category == InkCategory::Spot;
             const SpotFoldPolicy pol = ordinary ? s.compositeInks.ordinarySpots : s.compositeInks.technicalInks;
             (pol == SpotFoldPolicy::FoldIntoComposite ? plan.compositeFolded : plan.compositeOmitted).push_back(e.ink.name);
+            if (!ordinary) {
+                bool anyVisibleOrUnknown = false;
+                for (InkPresence pr : e.presence) {
+                    if (pr != InkPresence::Absent) { anyVisibleOrUnknown = true; break; }
+                }
+                if (anyVisibleOrUnknown) {
+                    if (pol == SpotFoldPolicy::FoldIntoComposite) visibleTechFold.push_back(e.ink.name);
+                    else visibleTechOmit.push_back(e.ink.name);
+                }
+            }
+        }
+        auto joinNames = [](const std::vector<std::string>& names) {
+            std::string out;
+            for (size_t i = 0; i < names.size(); ++i) {
+                if (i > 0) out += ", ";
+                out += names[i];
+            }
+            return out;
+        };
+        if (s.compositeInks.technicalInks == SpotFoldPolicy::FoldIntoComposite) {
+            if (anyUnknownIdentity && !visibleTechFold.empty()) {
+                err(plan, "ink.technical_identity_unknown",
+                    "Technical ink identity could not be verified on all selected pages (" + joinNames(visibleTechFold) +
+                        "); composite folding is refused.");
+            } else if (!visibleTechFold.empty()) {
+                const std::string msg =
+                    "Composite output will convert the following technical inks into composite channels: " +
+                    joinNames(visibleTechFold) +
+                    ". Use separation TIFF if these inks must remain independent printing plates.";
+                if (!s.compositeInks.acknowledgeTechnicalInkFold)
+                    err(plan, "ink.technical_fold_unacknowledged", msg);
+                else
+                    warn(plan, "ink.technical_fold_acknowledged", msg);
+            }
+        } else if (!visibleTechOmit.empty()) {
+            warn(plan, "ink.technical_omitted",
+                 "The following Print-visible technical inks are omitted from composite output: " +
+                     joinNames(visibleTechOmit) +
+                     ". Use separation TIFF if these inks must remain independent printing plates.");
         }
     }
 

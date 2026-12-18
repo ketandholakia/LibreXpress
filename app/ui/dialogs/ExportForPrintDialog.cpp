@@ -301,10 +301,15 @@ ExportForPrintDialog::ExportForPrintDialog(const Sources& sources,
     addEnum(missingInkCombo_, tr("Skip absent plates/pages"), MissingInkPolicy::SkipAbsentPlates);
     missingInkCombo_->setAccessibleName(tr("Missing ink policy"));
     colorSection->contentLayout()->addWidget(labeledRow(tr("Missing inks"), missingInkCombo_));
-    auto* colorNote = new QLabel(tr("CMYK uses document/device CMYK preservation policy. RGB is a direct render, not RGB soft proof. ICC embedding and destination-profile conversion are unavailable. Technical inks are not folded into composite output."),
+    auto* colorNote = new QLabel(tr("CMYK uses document/device CMYK preservation policy. RGB is a direct render, not RGB soft proof. ICC embedding and destination-profile conversion are unavailable. Technical inks are omitted from composite output unless explicitly acknowledged."),
                                  colorSection);
     colorNote->setWordWrap(true);
     colorSection->contentLayout()->addWidget(colorNote);
+    ackTechFoldCheck_ = new QCheckBox(tr("Acknowledge converting technical spot inks into composite channels (no independent technical plates)"), colorSection);
+    ackTechFoldCheck_->setObjectName(QStringLiteral("exportAcknowledgeTechnicalFold"));
+    ackTechFoldCheck_->setVisible(false);
+    connect(ackTechFoldCheck_, &QCheckBox::toggled, this, &ExportForPrintDialog::updatePlan);
+    colorSection->contentLayout()->addWidget(ackTechFoldCheck_);
     contentLayout->addWidget(colorSection);
 
     auto* rasterSection = new CollapsibleSection(tr("Raster, polarity and orientation"), QString(), true, content);
@@ -805,6 +810,7 @@ ExportSettings ExportForPrintDialog::settingsFromControls() const {
     settings.mirror.vertical = mirrorVCheck_->isChecked();
     settings.compositeAntialias = aaCheck_->isChecked() ? Antialias::On : Antialias::Off;
     settings.separationAntialias = settings.compositeAntialias;
+    settings.compositeInks.acknowledgeTechnicalInkFold = ackTechFoldCheck_ && ackTechFoldCheck_->isChecked();
     settings.missingInk = enumValue<MissingInkPolicy>(missingInkCombo_);
     settings.destination.folder = QDir::cleanPath(folderEdit_->text()).toUtf8().toStdString();
     settings.destination.baseName = baseNameEdit_->text().toUtf8().toStdString();
@@ -833,6 +839,7 @@ ExportSettings ExportForPrintDialog::settingsFromControls() const {
 void ExportForPrintDialog::updateModeControls() {
     const auto mode = enumValue<TiffColorMode>(colorCombo_);
     const bool plates = mode == TiffColorMode::Plates;
+    const bool supportsOneBit = plates || mode == TiffColorMode::Gray;
     const TiffLayout previousLayout = static_cast<TiffLayout>(layoutCombo_->currentData().toInt());
     {
         const QSignalBlocker blocker(layoutCombo_);
@@ -849,10 +856,22 @@ void ExportForPrintDialog::updateModeControls() {
     }
     layoutCombo_->setEnabled(true);
     inkTable_->parentWidget()->setVisible(plates);
-    depthCombo_->setVisible(plates);
-    thresholdSpin_->setVisible(plates && enumValue<TiffBitDepth>(depthCombo_) == TiffBitDepth::Bits1);
+    if (!supportsOneBit) {
+        const QSignalBlocker blocker(depthCombo_);
+        const int idx8 = depthCombo_->findData(static_cast<int>(TiffBitDepth::Bits8));
+        if (idx8 >= 0) depthCombo_->setCurrentIndex(idx8);
+    }
+    if (!plates) {
+        const QSignalBlocker bPol(polarityCombo_), bNeg(negativeCheck_);
+        const int idxPos = polarityCombo_->findData(static_cast<int>(Polarity::Positive));
+        if (idxPos >= 0) polarityCombo_->setCurrentIndex(idxPos);
+        negativeCheck_->setChecked(false);
+    }
+    depthCombo_->setVisible(supportsOneBit);
+    const bool oneBit = supportsOneBit && enumValue<TiffBitDepth>(depthCombo_) == TiffBitDepth::Bits1;
+    thresholdSpin_->setVisible(oneBit);
     missingInkCombo_->setVisible(plates);
-    photoCombo_->setVisible(plates);
+    photoCombo_->setVisible(supportsOneBit);
     polarityCombo_->setVisible(plates);
     negativeCheck_->setVisible(plates);
 
@@ -860,7 +879,6 @@ void ExportForPrintDialog::updateModeControls() {
     auto addCompression = [this](const QString& label, TiffCompression c) {
         if (tiffCompressionAvailable(c)) compressionCombo_->addItem(label, static_cast<int>(c));
     };
-    const bool oneBit = plates && enumValue<TiffBitDepth>(depthCombo_) == TiffBitDepth::Bits1;
     if (oneBit) {
         addCompression(tr("CCITT Group 4"), TiffCompression::CcittG4);
         addCompression(tr("None"), TiffCompression::None);
@@ -894,11 +912,15 @@ void ExportForPrintDialog::updatePlan() {
                                                           QString::fromStdString(issue.message));
         (issue.severity == IssueSeverity::Error ? errors : warnings).append(text);
     }
+    bool showTechAck = ackTechFoldCheck_ && ackTechFoldCheck_->isChecked();
     for (const auto& issue : plan.issues) {
+        if (issue.code == "ink.technical_fold_unacknowledged" || issue.code == "ink.technical_fold_acknowledged")
+            showTechAck = true;
         const QString text = QStringLiteral("%1: %2").arg(QString::fromStdString(issue.code),
                                                           QString::fromStdString(issue.message));
         (issue.severity == IssueSeverity::Error ? errors : warnings).append(text);
     }
+    if (ackTechFoldCheck_) ackTechFoldCheck_->setVisible(showTechAck && settings.colorMode != TiffColorMode::Plates);
     if (!QDir(folderEdit_->text()).exists()) errors << tr("Output folder does not exist.");
     if (baseNameEdit_->text().trimmed().isEmpty()) errors << tr("Enter an output base filename.");
     for (const auto& file : plan.files) {

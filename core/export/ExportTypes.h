@@ -124,6 +124,7 @@ enum class SpotFoldPolicy { FoldIntoComposite, OmitFromComposite };
 struct CompositeInkPolicy {
     SpotFoldPolicy ordinarySpots = SpotFoldPolicy::FoldIntoComposite;
     SpotFoldPolicy technicalInks = SpotFoldPolicy::OmitFromComposite;  // White/Varnish/Foil/DieCut/Crease/Other
+    bool acknowledgeTechnicalInkFold = false;
 };
 
 // ---- colour management ------------------------------------------------------------------------------------------
