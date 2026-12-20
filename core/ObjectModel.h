@@ -110,6 +110,13 @@ struct PageObject {
     bool inPatternTile = false;
 };
 
+struct CmykReplacementAdmission {
+    /** Empty when DeviceCMYK colour replacement is admitted for this page. */
+    std::string colourRestriction = "Page colour-replacement admission was not evaluated.";
+    /** Empty when overprint-only editing is admitted for this page. */
+    std::string overprintRestriction = "Page overprint admission was not evaluated.";
+};
+
 struct PageObjects {
     int pageIndex = -1;
     float pageWidthPt = 0.f;
@@ -118,8 +125,9 @@ struct PageObjects {
     std::vector<PageObject> objects;
     /** True when the scan stopped early (object limit or an internal error). */
     bool truncated = false;
-    // Optional page resource guard for OE-3. A device callback alone
-    // cannot distinguish original DeviceCMYK from interpreter substitution.
+    /** Capability-specific admission derived from actual substitution hazards. */
+    CmykReplacementAdmission cmykAdmission;
+    /** Retained compatibility flag: true when both CMYK capabilities are admitted. */
     bool cmykReplacementSampleSafe = false;
 };
 

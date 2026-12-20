@@ -231,7 +231,19 @@ int main() {
         CHECK(!saveVerifiedReplacement(in, result, sourceStat, 1, {*rule}, {}, ops, &stats, &error));
         CHECK(error.find(reason) != std::string::npos && !fs::exists(fs::u8path(result)));
     };
-    unsupported("defaults.pdf", "/ColorSpace << /DefaultCMYK /DeviceCMYK >>", "", "Default");
+    {
+        // OE-5B: a self-referential DefaultCMYK no longer blocks replacement;
+        // the resource dictionary is preserved by the filter.
+        tt::MiniPdf defaults;
+        defaults.page(".5 0 0 0 k 0 0 30 30 re f\n", "/ColorSpace << /DefaultCMYK /DeviceCMYK >>");
+        const auto in = path("defaults.pdf");
+        write(in, defaults.build());
+        FileStat defaultStat;
+        CHECK(ops->stat(in, &defaultStat).ok);
+        CHECK(saveVerifiedReplacement(in, result, defaultStat, 1, {*rule}, {}, ops, &stats, &error));
+        CHECK(fs::exists(fs::u8path(result)));
+        fs::remove(fs::u8path(result));
+    }
     unsupported("stencil.pdf", "", "q 20 0 0 20 40 40 cm BI /W 1 /H 1 /IM true /BPC 1 ID \x80\nEI Q", "stencil");
     unsupported("broken-resource.pdf", "", "/Missing cs .5 scn 15 15 30 30 re f", "safely");
 

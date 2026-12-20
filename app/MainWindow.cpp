@@ -3553,15 +3553,16 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
         add(tr("Selected fill"), inspection.fill);
         add(tr("Selected stroke"), inspection.stroke);
     }
-    const auto sampleRestriction = !samples.empty() && !objects_.cmykReplacementSampleSafe
-        ? tr("This page uses colour-space or appearance resources that can make observed CMYK values ambiguous.")
-        : QString();
+    const auto sampleRestriction = !samples.empty()
+        ? QString::fromStdString(objects_.cmykAdmission.colourRestriction) : QString();
+    const auto overprintRestriction = !samples.empty()
+        ? QString::fromStdString(objects_.cmykAdmission.overprintRestriction) : QString();
     pdffix::SpotTintEligibility spot;
     if (std::any_of(samples.begin(), samples.end(), [](const Dialog::Sample& sample) {
             return sample.paint.space == pdffix::ObservedSpaceClass::Separation;
         })) spot = pdffix::inspectSpotTintEligibility(path);
     Dialog dialog(std::move(samples), inventory, cmykDisplay_, activeProfile_.limits.maxTacPercent,
-                  toleranceFraction(), this, sampleRestriction, std::move(spot));
+                  toleranceFraction(), this, sampleRestriction, std::move(spot), overprintRestriction);
     if (dialog.exec() != QDialog::Accepted || !dialog.rule()) return;
     if (!(opening == captureContext()) || selectedAtOpen != selected_ || !replacementSource_ ||
         !pdffix::replacementSourceMatches(*ops, path, *replacementSource_)) {

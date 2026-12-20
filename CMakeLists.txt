@@ -261,6 +261,9 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(oe5a_print_overprint_test PRIVATE pdffix_core)
         add_test(NAME oe5a_print_overprint_test COMMAND oe5a_print_overprint_test)
         set_tests_properties(oe5a_print_overprint_test PROPERTIES TIMEOUT 180)
+        add_executable(oe5b_eligibility_test core/tests/oe5b_eligibility_test.cpp)
+        target_link_libraries(oe5b_eligibility_test PRIVATE pdffix_core)
+        add_test(NAME oe5b_eligibility_test COMMAND oe5b_eligibility_test)
     endif()
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).

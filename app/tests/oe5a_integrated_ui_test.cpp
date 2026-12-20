@@ -156,6 +156,62 @@ int main(int argc, char** argv) {
         CHECK(!apply->isEnabled());
     }
 
+    // 1b. OE-5B: a colour-only restriction leaves overprint editing available.
+    {
+        pdffix::InkChannelInspection fill;
+        fill.channel = pdffix::ColorRole::Fill;
+        fill.space = pdffix::ObservedSpaceClass::DeviceCMYK;
+        fill.applicableCount = 1;
+        fill.hasDeviceCmykPreview = true;
+        fill.previewCmyk[3] = 1.f;
+        fill.overprint = {pdffix::PropertyState::Known, false};
+        fill.opm = {pdffix::PropertyState::Known, 0};
+        fill.description = "DeviceCMYK 0/0/0/100";
+        const QString restriction = QStringLiteral(
+            "The page DefaultCMYK resource substitutes DeviceCMYK; colour replacement is restricted.");
+        InkColourReplacementDialog dlg({{QStringLiteral("Selected fill"), fill}}, {}, nullptr, 300.0, 0.005f,
+                                       nullptr, restriction, {}, QString());
+        auto* fillOp = dlg.findChild<QComboBox*>(QStringLiteral("replacementFillOverprint"));
+        auto* strokeOp = dlg.findChild<QComboBox*>(QStringLiteral("replacementStrokeOverprint"));
+        auto* opm = dlg.findChild<QComboBox*>(QStringLiteral("replacementOpm"));
+        auto* scope = dlg.findChild<QComboBox*>(QStringLiteral("replacementChannelScope"));
+        auto* apply = dlg.findChild<QPushButton*>(QStringLiteral("replacementApply"));
+        auto* validation = dlg.findChild<QLabel*>(QStringLiteral("replacementValidation"));
+        CHECK(fillOp && strokeOp && opm && scope && apply && validation);
+        for (int i = 0; i < 4; ++i) {
+            auto* ink = dlg.findChild<QLineEdit*>(QStringLiteral("replacementInk%1").arg(i));
+            CHECK(ink && !ink->isEnabled());
+        }
+        CHECK(fillOp->isEnabled() && strokeOp->isEnabled() && opm->isEnabled() && scope->isEnabled());
+        CHECK(!apply->isEnabled());
+        CHECK(validation->text().contains(QStringLiteral("DefaultCMYK")));
+        fillOp->setCurrentIndex(1);
+        opm->setCurrentIndex(2);
+        CHECK(apply->isEnabled() && dlg.rule().has_value());
+        CHECK(!dlg.rule()->changeColor);
+        CHECK(dlg.rule()->fillOverprint == pdffix::ReplaceRule::OverprintChange::Enable);
+        CHECK(dlg.rule()->opm == pdffix::ReplaceRule::OpmChange::One);
+        CHECK(validation->text().contains(QStringLiteral("DefaultCMYK")));
+        const QString shotDir = qEnvironmentVariable("OE5A_SCREENSHOT_DIR");
+        dlg.resize(540, 660);
+        ThemeManager::instance().setThemeMode(ThemeMode::Light, false);
+        QApplication::processEvents();
+        if (!shotDir.isEmpty()) CHECK(dlg.grab().save(shotDir + QStringLiteral("/oe5b_capability_light.png")));
+        ThemeManager::instance().setThemeMode(ThemeMode::Dark, false);
+        QApplication::processEvents();
+        if (!shotDir.isEmpty()) CHECK(dlg.grab().save(shotDir + QStringLiteral("/oe5b_capability_dark.png")));
+        ThemeManager::instance().setThemeMode(ThemeMode::System, false);
+
+        InkColourReplacementDialog blocked({{QStringLiteral("Selected fill"), fill}}, {}, nullptr, 300.0, 0.005f,
+                                           nullptr, restriction, {},
+                                           QStringLiteral("The page does not permit overprint editing."));
+        CHECK(!blocked.findChild<QComboBox*>(QStringLiteral("replacementFillOverprint"))->isEnabled());
+        CHECK(!blocked.findChild<QPushButton*>(QStringLiteral("replacementApply"))->isEnabled());
+        CHECK(blocked.findChild<QLabel*>(QStringLiteral("replacementValidation"))
+                  ->text()
+                  .contains(QStringLiteral("DefaultCMYK")));
+    }
+
     // 2. End-to-end MainWindow: sample -> Apply overprint-only rule -> Live Preview -> Save As -> reopen
     QTemporaryDir tmp;
     CHECK(tmp.isValid());
@@ -171,7 +227,9 @@ int main(int argc, char** argv) {
         });
         QFile f(srcPath);
         CHECK(f.open(QIODevice::WriteOnly));
-        f.write(pdf.data(), static_cast<qint64>(pdf.size()));
+        CHECK(f.write(pdf.data(), static_cast<qint64>(pdf.size())) == static_cast<qint64>(pdf.size()));
+        CHECK(f.flush());
+        f.close();
     }
 
     MainWindow win;
@@ -230,6 +288,45 @@ int main(int argc, char** argv) {
     pdffix::PageObjects po;
     CHECK(eng.loadDocument(outPath.toUtf8().toStdString(), &err) && eng.scanObjects(0, &po, &err));
     CHECK(po.objects.size() == 2 && po.objects[1].fillOverprint && po.objects[1].opm == 1);
+
+    // 3. OE-5B MainWindow: ambiguous DefaultCMYK disables colour inputs but keeps overprint controls active.
+    {
+        const QString ambPath = tmp.filePath(QStringLiteral("oe5b_defaultcmyk.pdf"));
+        const std::string s = "0 1 0 0 k 0 0 100 100 re f\n0 0 0 1 k 25 25 50 50 re f\n";
+        const std::string pdf = buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace << /DefaultCMYK /DeviceRGB >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(s.size()) + " >>\nstream\n" + s + "\nendstream"
+        });
+        QFile f(ambPath);
+        CHECK(f.open(QIODevice::WriteOnly));
+        CHECK(f.write(pdf.data(), static_cast<qint64>(pdf.size())) == static_cast<qint64>(pdf.size()));
+        CHECK(f.flush());
+        f.close();
+        CHECK(QMetaObject::invokeMethod(&win, "clearRules", Qt::DirectConnection));
+        win.openPath(ambPath);
+        CHECK(waitFor([&] { return !win.engineBusyForTest() && win.objectsForTest().objects.size() == 2; }));
+        win.selectObjectIdsForTest({1});
+        QTimer::singleShot(0, &win, [&] {
+            auto* dlg = qobject_cast<InkColourReplacementDialog*>(QApplication::activeModalWidget());
+            CHECK(dlg != nullptr);
+            if (!dlg) return;
+            auto* ink = dlg->findChild<QLineEdit*>(QStringLiteral("replacementInk0"));
+            auto* fillOp = dlg->findChild<QComboBox*>(QStringLiteral("replacementFillOverprint"));
+            auto* opm = dlg->findChild<QComboBox*>(QStringLiteral("replacementOpm"));
+            auto* apply = dlg->findChild<QPushButton*>(QStringLiteral("replacementApply"));
+            CHECK(ink && !ink->isEnabled());
+            CHECK(fillOp && fillOp->isEnabled() && opm && opm->isEnabled());
+            CHECK(apply && !apply->isEnabled());
+            fillOp->setCurrentIndex(1);
+            opm->setCurrentIndex(2);
+            CHECK(apply->isEnabled());
+            apply->click();
+        });
+        win.actionRegistry()->action(QStringLiteral("edit.replaceColor"))->trigger();
+        CHECK(waitFor([&] { return rulesList && rulesList->count() == 1; }));
+    }
 
     std::printf("OE-5A integrated UI test: failures=%d\n", g_failures);
     return g_failures == 0 ? 0 : 1;

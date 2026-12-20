@@ -40,11 +40,13 @@ Paint inspectPaint(const PageObject& o, ColorRole role) {
                                            fill ? o.fillOverprint : o.strokeOverprint}
                           : color.present ? Property<bool>{}
                                           : Property<bool>{PropertyState::NotApplicable, false};
-    if (o.inPatternTile || (o.kind != ObjKind::Path && o.kind != ObjKind::Text)) {
+    if (o.inPatternTile || o.type3Font || (o.kind != ObjKind::Path && o.kind != ObjKind::Text)) {
         c.description = o.imageColorspace;
         c.explanation = o.inPatternTile
             ? "Unsupported uniform pattern tint: this is a child callback inside a pattern tile."
-            : "Unsupported uniform ink inspection: image, mask or shading; no pixel sampling.";
+            : o.type3Font
+                ? "Unsupported Type 3 glyph text: glyph programs cannot be isolated safely."
+                : "Unsupported uniform ink inspection: image, mask or shading; no pixel sampling.";
         c.space = ObservedSpaceClass::Unsupported;
         p.unknown = true;
         return p;

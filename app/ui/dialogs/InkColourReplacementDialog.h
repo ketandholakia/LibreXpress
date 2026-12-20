@@ -27,7 +27,8 @@ public:
                                const pdffix::InkInspectionInventory& inventory,
                                std::shared_ptr<const pdffix::CmykDisplayTransform> display,
                                double profileLimit, float tolerance, QWidget* parent,
-                               QString sourceRestriction = {}, pdffix::SpotTintEligibility spot = {});
+                               QString sourceRestriction = {}, pdffix::SpotTintEligibility spot = {},
+                               QString overprintRestriction = {});
     const std::optional<pdffix::ReplaceRule>& rule() const { return rule_; }
 
 private:
@@ -43,6 +44,7 @@ private:
     double profileLimit_;
     float tolerance_;
     QString sourceRestriction_;
+    QString overprintRestriction_;
     pdffix::SpotTintEligibility spot_;
     const pdffix::InkComponent* spotSample_ = nullptr;
     QWidget* processPanel_ = nullptr;

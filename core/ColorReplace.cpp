@@ -160,7 +160,9 @@ struct RewriteCtx {
 // The filter collects resources used by the new stream; retain any unused
 // definitions too, including the resources that declare blank spot plates.
 void retainSpotPageResources(fz_context* ctx, pdf_obj* before, pdf_obj* after) {
-    const auto categories = {PDF_NAME(ColorSpace), PDF_NAME(ExtGState), PDF_NAME(Font)};
+    const auto categories = {PDF_NAME(ColorSpace), PDF_NAME(ExtGState), PDF_NAME(Font),
+                             PDF_NAME(XObject), PDF_NAME(Pattern), PDF_NAME(Properties),
+                             PDF_NAME(Shading)};
     for (auto* category : categories) {
         auto* oldEntries = pdf_dict_get(ctx, before, category);
         auto* newEntries = pdf_dict_get(ctx, after, category);
@@ -308,17 +310,17 @@ void colorRewrite(fz_context* ctx, void* opaque, pdf_obj** csObj, int* n,
     fz_drop_colorspace(ctx, cs);
 }
 
-// The color processor rebuilds page resource dictionaries and does not copy PDF
-// default color-space entries or arbitrary inherited Form resource names.
-void checkReplacementResources(fz_context* ctx, pdf_obj* res) {
+// Page resources are preserved on save, but a DefaultCMYK that substitutes
+// another colour space reinterprets DeviceCMYK operands. Such a page must not
+// undergo colour replacement; overprint-only rules leave operands untouched.
+void checkReplacementResources(fz_context* ctx, pdf_obj* res, bool changesColour) {
+    if (!changesColour) return;
     pdf_obj* spaces = pdf_dict_get(ctx, res, PDF_NAME(ColorSpace));
-    if (pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK)) ||
-        pdf_dict_get(ctx, spaces, PDF_NAME(DefaultRGB)) ||
-        pdf_dict_get(ctx, spaces, PDF_NAME(DefaultGray)))
-        fz_throw(ctx, FZ_ERROR_ARGUMENT, "Replacement cannot preserve this page's Default color-space resources.");
-
+    pdf_obj* defaultCmyk = pdf_resolve_indirect(ctx, pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK)));
+    if (defaultCmyk && !pdf_name_eq(ctx, defaultCmyk, PDF_NAME(DeviceCMYK)))
+        fz_throw(ctx, FZ_ERROR_ARGUMENT, "The page DefaultCMYK resource substitutes DeviceCMYK; colour replacement is restricted.");
     for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
-        pdf_obj* space = pdf_dict_get_val(ctx, spaces, i);
+        pdf_obj* space = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, spaces, i));
         if (pdf_name_eq(ctx, pdf_array_get(ctx, space, 0), PDF_NAME(ICCBased))) {
             // OE-2 can observe a device fallback when a profile cannot be loaded.
             fz_colorspace* loaded = pdf_load_colorspace(ctx, space);
@@ -328,35 +330,6 @@ void checkReplacementResources(fz_context* ctx, pdf_obj* res) {
             if (fallbackCmyk)
                 fz_throw(ctx, FZ_ERROR_ARGUMENT, "An ICCBased CMYK resource falls back to device values; the sampled colour is ambiguous.");
         }
-    }
-
-    pdf_obj* objects = pdf_dict_get(ctx, res, PDF_NAME(XObject));
-    for (int i = 0; i < pdf_dict_len(ctx, objects); ++i) {
-        pdf_obj* object = pdf_dict_get_val(ctx, objects, i);
-        if (pdf_name_eq(ctx, pdf_dict_get(ctx, object, PDF_NAME(Subtype)), PDF_NAME(Form)) &&
-            !pdf_is_dict(ctx, pdf_dict_get(ctx, object, PDF_NAME(Resources))))
-            fz_throw(ctx, FZ_ERROR_ARGUMENT, "A Form inherits page resources; safe replacement is unavailable.");
-    }
-    pdf_obj* states = pdf_dict_get(ctx, res, PDF_NAME(ExtGState));
-    for (int i = 0; i < pdf_dict_len(ctx, states); ++i) {
-        pdf_obj* state = pdf_dict_get_val(ctx, states, i);
-        pdf_obj* group = pdf_dict_getp(ctx, state, "SMask/G");
-        if (group && !pdf_is_dict(ctx, pdf_dict_get(ctx, group, PDF_NAME(Resources))))
-            fz_throw(ctx, FZ_ERROR_ARGUMENT, "A soft mask inherits page resources; safe replacement is unavailable.");
-    }
-    pdf_obj* patterns = pdf_dict_get(ctx, res, PDF_NAME(Pattern));
-    for (int i = 0; i < pdf_dict_len(ctx, patterns); ++i) {
-        pdf_obj* pattern = pdf_dict_get_val(ctx, patterns, i);
-        if (pdf_dict_get_int(ctx, pattern, PDF_NAME(PatternType)) == 1 &&
-            !pdf_is_dict(ctx, pdf_dict_get(ctx, pattern, PDF_NAME(Resources))))
-            fz_throw(ctx, FZ_ERROR_ARGUMENT, "A tiling pattern inherits page resources; safe replacement is unavailable.");
-    }
-    pdf_obj* fonts = pdf_dict_get(ctx, res, PDF_NAME(Font));
-    for (int i = 0; i < pdf_dict_len(ctx, fonts); ++i) {
-        pdf_obj* font = pdf_dict_get_val(ctx, fonts, i);
-        if (pdf_name_eq(ctx, pdf_dict_get(ctx, font, PDF_NAME(Subtype)), PDF_NAME(Type3)) &&
-            !pdf_is_dict(ctx, pdf_dict_get(ctx, font, PDF_NAME(Resources))))
-            fz_throw(ctx, FZ_ERROR_ARGUMENT, "A Type 3 font inherits page resources; safe replacement is unavailable.");
     }
 }
 
@@ -940,13 +913,18 @@ bool runReplace(const char* inPath, const char* outPath, RewriteCtx* rc,
         for (int i = 0; i < count; ++i) {
             if (cancel->isCancellationRequested()) fz_throw(ctx, FZ_ERROR_ABORT, "Colour replacement cancelled.");
             page = pdf_load_page(ctx, doc, i);
-            if (rc->explicitOnly) checkReplacementResources(ctx, pdf_page_resources(ctx, page));
+            if (rc->explicitOnly) {
+                const bool changesColour = std::any_of(rc->rules->begin(), rc->rules->end(),
+                    [](const ReplaceRule& rule) { return rule.changeColor; });
+                checkReplacementResources(ctx, pdf_page_resources(ctx, page), changesColour);
+            }
             rc->beforePage = rc->replaced;
             rc->stencil = false;
             options.no_update = 0;
-            if (rc->spotTint) originalResources = pdf_keep_obj(ctx, pdf_page_resources(ctx, page));
+            if (rc->spotTint || rc->explicitOnly)
+                originalResources = pdf_keep_obj(ctx, pdf_page_resources(ctx, page));
             pdf_filter_page_contents(ctx, doc, page, &options);
-            if (rc->spotTint && !options.no_update)
+            if ((rc->spotTint || rc->explicitOnly) && !options.no_update)
                 retainSpotPageResources(ctx, originalResources, pdf_page_resources(ctx, page));
             pdf_drop_obj(ctx, originalResources);
             originalResources = nullptr;

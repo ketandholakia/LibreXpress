@@ -932,60 +932,83 @@ void stripIdentity(PageImageScan* p, const std::string& why) {
 // The MuPDF part of the scan. POD locals only (see file header).
 // ---------------------------------------------------------------------------
 
-bool sampleResourcesSafe(fz_context* ctx, pdf_obj* resources, int depth, int* budget) {
-    if (depth > 16 || --*budget < 0) return false;
+bool resolvesToDeviceCmyk(fz_context* ctx, pdf_obj* value) {
+    value = pdf_resolve_indirect(ctx, value);
+    return pdf_name_eq(ctx, value, PDF_NAME(DeviceCMYK));
+}
+
+bool iccBasedCmykFallback(fz_context* ctx, pdf_obj* space) {
+    space = pdf_resolve_indirect(ctx, space);
+    if (!pdf_is_array(ctx, space) ||
+        !pdf_name_eq(ctx, pdf_array_get(ctx, space, 0), PDF_NAME(ICCBased))) return false;
+    pdf_obj* profile = pdf_resolve_indirect(ctx, pdf_array_get(ctx, space, 1));
+    if (!pdf_is_dict(ctx, profile) || pdf_dict_get_int(ctx, profile, PDF_NAME(N)) != 4) return false;
+    bool fallback = false;
+    fz_try(ctx) {
+        fz_colorspace* loaded = pdf_load_colorspace(ctx, space);
+        fallback = fz_colorspace_is_device(ctx, loaded) &&
+                   fz_colorspace_type(ctx, loaded) == FZ_COLORSPACE_CMYK;
+        fz_drop_colorspace(ctx, loaded);
+    }
+    fz_catch(ctx) {
+        fz_report_error(ctx);
+        fallback = true;
+    }
+    return fallback;
+}
+
+// Only contexts that can substitute a different interpretation for an
+// observed DeviceCMYK callback restrict colour replacement. Unrelated
+// resources (extra colour spaces, Type 3 fonts, soft-mask states, forms,
+// annotation appearances) are left to object-level admission and apply-time
+// verification.
+const char* checkCmykResourceAmbiguity(fz_context* ctx, pdf_obj* resources, int depth, int* budget) {
+    if (!pdf_is_dict(ctx, resources)) return nullptr;
+    if (depth > 16 || --*budget < 0) {
+        return "The page resource graph is too deep to qualify colour replacement safely.";
+    }
     pdf_obj* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
-    if (pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK))) return false;
+    pdf_obj* defaultCmyk = pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK));
+    if (defaultCmyk && !resolvesToDeviceCmyk(ctx, defaultCmyk)) {
+        return "The page DefaultCMYK resource substitutes DeviceCMYK; colour replacement is restricted.";
+    }
     for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
-        pdf_obj* space = pdf_dict_get_val(ctx, spaces, i);
-        pdf_obj* kind = pdf_array_get(ctx, space, 0);
-        if (pdf_name_eq(ctx, kind, PDF_NAME(ICCBased)) ||
-            pdf_name_eq(ctx, kind, PDF_NAME(Indexed)) ||
-            pdf_name_eq(ctx, kind, PDF_NAME(Lab)) ||
-            pdf_name_eq(ctx, kind, PDF_NAME(CalRGB)) ||
-            pdf_name_eq(ctx, kind, PDF_NAME(CalGray))) return false;
+        if (iccBasedCmykFallback(ctx, pdf_dict_get_val(ctx, spaces, i))) {
+            return "An ICCBased CMYK resource falls back to device values; the sampled colour is ambiguous.";
+        }
     }
     pdf_obj* objects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
     for (int i = 0; i < pdf_dict_len(ctx, objects); ++i) {
-        pdf_obj* form = pdf_dict_get_val(ctx, objects, i);
-        if (pdf_name_eq(ctx, pdf_dict_get(ctx, form, PDF_NAME(Subtype)), PDF_NAME(Form)) &&
-            !sampleResourcesSafe(ctx, pdf_dict_get(ctx, form, PDF_NAME(Resources)), depth + 1, budget)) return false;
+        pdf_obj* form = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, objects, i));
+        if (!pdf_name_eq(ctx, pdf_dict_get(ctx, form, PDF_NAME(Subtype)), PDF_NAME(Form))) continue;
+        pdf_obj* formResources = pdf_dict_get(ctx, form, PDF_NAME(Resources));
+        if (const char* reason = checkCmykResourceAmbiguity(ctx, formResources, depth + 1, budget))
+            return reason;
     }
-    // These resource contexts can contribute callbacks without a qualified
-    // mapping back to the original colour-space declaration.
-    pdf_obj* fonts = pdf_dict_get(ctx, resources, PDF_NAME(Font));
-    for (int i = 0; i < pdf_dict_len(ctx, fonts); ++i) {
-        if (pdf_name_eq(ctx, pdf_dict_get(ctx, pdf_dict_get_val(ctx, fonts, i), PDF_NAME(Subtype)),
-                        PDF_NAME(Type3))) return false;
-    }
-    pdf_obj* states = pdf_dict_get(ctx, resources, PDF_NAME(ExtGState));
-    for (int i = 0; i < pdf_dict_len(ctx, states); ++i) {
-        if (pdf_dict_getp(ctx, pdf_dict_get_val(ctx, states, i), "SMask/G")) return false;
-    }
-    return true;  // Pattern tile callbacks are separately disqualified by OE-2.
+    return nullptr;
 }
 
-bool canSampleCmyk(fz_context* ctx, fz_page* page) {
-    bool qualified = false;
+CmykReplacementAdmission checkCmykAdmission(fz_context* ctx, fz_page* page) {
+    CmykReplacementAdmission admission;
+    admission.colourRestriction.clear();
+    admission.overprintRestriction.clear();
+    const char* colourReason = nullptr;
     fz_try(ctx) {
         auto* pdf = pdf_page_from_fz_page(ctx, page);
         int budget = 4096;
-        if (pdf && sampleResourcesSafe(ctx, pdf_page_resources(ctx, pdf), 0, &budget)) {
-            qualified = true;
-            pdf_obj* annots = pdf_dict_get(ctx, pdf->obj, PDF_NAME(Annots));
-            for (int i = 0; i < pdf_array_len(ctx, annots); ++i) {
-                if (pdf_dict_get(ctx, pdf_array_get(ctx, annots, i), PDF_NAME(AP))) {
-                    qualified = false;
-                    break;
-                }
-            }
+        if (pdf) {
+            colourReason = checkCmykResourceAmbiguity(
+                ctx, pdf_page_resources(ctx, pdf), 0, &budget);
         }
     }
     fz_catch(ctx) {
         fz_report_error(ctx);
-        qualified = false;
+        colourReason = "Page resources could not be qualified for colour replacement.";
     }
-    return qualified;
+    if (colourReason) admission.colourRestriction = colourReason;
+    // Overprint-only editing does not interpret colour values, so resource
+    // substitution limits colour sampling only.
+    return admission;
 }
 
 bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, float* widthPt,
@@ -999,7 +1022,12 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
 
     fz_try(ctx) {
         page = fz_load_page(ctx, doc, pageIndex);
-        if (qualifyReplacementSample) st->out->cmykReplacementSampleSafe = canSampleCmyk(ctx, page);
+        if (qualifyReplacementSample) {
+            st->out->cmykAdmission = checkCmykAdmission(ctx, page);
+            st->out->cmykReplacementSampleSafe =
+                st->out->cmykAdmission.colourRestriction.empty() &&
+                st->out->cmykAdmission.overprintRestriction.empty();
+        }
         const fz_rect bounds = fz_bound_page(ctx, page);
         *widthPt = bounds.x1 - bounds.x0;
         *heightPt = bounds.y1 - bounds.y0;

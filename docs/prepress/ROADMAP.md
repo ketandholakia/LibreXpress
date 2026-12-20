@@ -28,6 +28,12 @@ OE-3B refines that profile to admit verified ordinary fonts and direct text,
 without admitting Type 3 glyph programs or Forms. Owner visual acceptance
 is still pending; see `OE3B_SPOT_ELIGIBILITY_REPORT.md`.
 
+OE-5B refines CMYK colour and overprint admission to be capability-specific and
+object-aware (distinguishing actual `DefaultCMYK`/broken-ICC substitution hazards
+from unrelated page resources). All 55/55 native Release CTest gates pass;
+owner visual acceptance is pending; see `OE5B_COLOUR_ELIGIBILITY_REPORT.md` and
+`COLOUR_EDITING_ELIGIBILITY_MATRIX.md`.
+
 | Phase | Scope | Status |
 |---|---|---|
 | 7 | Image inspection (7.0-7.8), hover inspector, ICC plate rendering | Accepted for integration; on main |

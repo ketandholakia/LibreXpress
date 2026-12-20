@@ -292,13 +292,63 @@ void mainWindow() {
         dialog.reject();
     });
     open(fixtures + "icc.pdf");
+    CHECK(window.objectsForTest().cmykAdmission.colourRestriction.empty());
+    CHECK(window.objectsForTest().cmykAdmission.overprintRestriction.empty());
     window.selectObjectIdsForTest({0});
     edit([](auto& dialog) {
         CHECK(!widget<QLineEdit>(dialog, "replacementInk0")->isEnabled());
-        CHECK(widget<QLabel>(dialog, "replacementValidation")->text().contains("ambiguous"));
+        CHECK(!widget<QComboBox>(dialog, "replacementFillOverprint")->isEnabled());
+        CHECK(!widget<QPushButton>(dialog, "replacementApply")->isEnabled());
+        CHECK(widget<QLabel>(dialog, "replacementValidation")->text().contains("unavailable as a DeviceCMYK match sample"));
         saveCapture(dialog, "offscreen_icc_source_guard");
         dialog.reject();
     });
+
+    // Separate negative fixture: a broken ICCBased CMYK profile that falls back to device values
+    // must still block DeviceCMYK colour replacement as ambiguous.
+    {
+        const QString brokenIccPath = inputFolder.filePath("broken_icc_fallback.pdf");
+        const std::string s = "0 0 0 1 k 10 10 40 40 re f\n";
+        const std::vector<std::string> objs = {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+            "/Resources << /ColorSpace << /CS1 [/ICCBased 5 0 R] >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(s.size()) + " >>\nstream\n" + s + "\nendstream",
+            "<< /N 4 /Alternate /DeviceCMYK /Length 18 >>\nstream\nnot-an-icc-profile\nendstream"
+        };
+        std::string pdf = "%PDF-1.4\n";
+        std::vector<long> off(objs.size() + 1, 0);
+        for (size_t i = 0; i < objs.size(); ++i) {
+            off[i + 1] = static_cast<long>(pdf.size());
+            pdf += std::to_string(i + 1) + " 0 obj\n" + objs[i] + "\nendobj\n";
+        }
+        const long xref = static_cast<long>(pdf.size());
+        pdf += "xref\n0 " + std::to_string(objs.size() + 1) + "\n0000000000 65535 f \n";
+        for (size_t i = 1; i <= objs.size(); ++i) {
+            char buf[32];
+            std::snprintf(buf, sizeof(buf), "%010ld 00000 n \n", off[i]);
+            pdf += buf;
+        }
+        pdf += "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" +
+               std::to_string(xref) + "\n%%EOF\n";
+        QFile f(brokenIccPath);
+        CHECK(f.open(QIODevice::WriteOnly));
+        CHECK(f.write(pdf.data(), static_cast<qint64>(pdf.size())) == static_cast<qint64>(pdf.size()));
+        CHECK(f.flush());
+        f.close();
+        open(brokenIccPath);
+        CHECK(!window.objectsForTest().cmykAdmission.colourRestriction.empty());
+        CHECK(!window.objectsForTest().cmykReplacementSampleSafe);
+        window.selectObjectIdsForTest({0});
+        edit([](auto& dialog) {
+            CHECK(!widget<QLineEdit>(dialog, "replacementInk0")->isEnabled());
+            CHECK(widget<QComboBox>(dialog, "replacementFillOverprint")->isEnabled());
+            CHECK(!widget<QPushButton>(dialog, "replacementApply")->isEnabled());
+            CHECK(widget<QLabel>(dialog, "replacementValidation")->text().contains("ambiguous"));
+            dialog.reject();
+        });
+    }
 
     open(fixtures + "cmyk_fill.pdf");
     window.selectObjectIdsForTest({0});

@@ -40,10 +40,12 @@ QColor proofColor(const pdffix::CmykDisplayTransform& transform, const pdffix::C
 InkColourReplacementDialog::InkColourReplacementDialog(
     std::vector<Sample> samples, const pdffix::InkInspectionInventory& inventory,
     std::shared_ptr<const pdffix::CmykDisplayTransform> display, double profileLimit,
-    float tolerance, QWidget* parent, QString sourceRestriction, pdffix::SpotTintEligibility spot)
+    float tolerance, QWidget* parent, QString sourceRestriction, pdffix::SpotTintEligibility spot,
+    QString overprintRestriction)
     : QDialog(parent), samples_(std::move(samples)), inventory_(inventory),
       display_(std::move(display)), profileLimit_(profileLimit), tolerance_(tolerance),
-      sourceRestriction_(std::move(sourceRestriction)), spot_(std::move(spot)) {
+      sourceRestriction_(std::move(sourceRestriction)),
+      overprintRestriction_(std::move(overprintRestriction)), spot_(std::move(spot)) {
     setObjectName(QStringLiteral("inkColourReplacementDialog"));
     setWindowTitle(tr("Replace Matching Colour"));
     auto* outer = new QVBoxLayout(this);
@@ -308,7 +310,7 @@ void InkColourReplacementDialog::updateSample() {
              "per component, for both fill and stroke. Earlier pending rules take precedence.\n"
              "Overprint: Preserve   ·   OPM: Preserve. Dependent artwork can inherit a changed page colour.")
              .arg(locale().toString(pdffix::replacementPercent(tolerance_), 'g', 4)));
-    source_ = sourceRestriction_.isEmpty() ? observed : std::nullopt;
+    source_ = observed;
     sourceSpace_->setText(paint
         ? tr("Observed source: %1. %2").arg(QString::fromStdString(paint->description),
                                              QString::fromStdString(paint->explanation))
@@ -333,15 +335,19 @@ void InkColourReplacementDialog::updateSample() {
     observedOverprint_->setText(paint
         ? tr("Observed overprint: %1  ·  Shared OPM: %2").arg(fmtOp(paint->overprint), fmtOpm(paint->opm))
         : tr("Observed overprint: Unknown  ·  Shared OPM: Unknown"));
-    const bool canEdit = (spotMode && spotSample_ && spotRestriction_.isEmpty()) || source_.has_value();
+    const bool colourAllowed = sourceRestriction_.isEmpty();
+    const bool overprintAllowed = overprintRestriction_.isEmpty();
+    const bool spotEdit = spotMode && spotSample_ && spotRestriction_.isEmpty();
+    const bool cmykOverprintEdit = !spotMode && overprintAllowed && source_.has_value();
+    const bool canEdit = spotEdit || cmykOverprintEdit;
     fillOverprint_->setEnabled(canEdit);
     strokeOverprint_->setEnabled(canEdit);
     opmMode_->setEnabled(canEdit);
-    channelScope_->setEnabled(canEdit);
+    channelScope_->setEnabled(spotEdit || (source_.has_value() && (colourAllowed || overprintAllowed)));
     for (size_t i = 0; i < targetValues_.size(); ++i) {
         const QSignalBlocker blocker(targetValues_[i]);
         sourceValues_[i]->setText(observed ? formatPercent((*observed)[i]) : QStringLiteral("—"));
-        targetValues_[i]->setEnabled(source_.has_value());
+        targetValues_[i]->setEnabled(!spotMode && source_.has_value() && colourAllowed);
         targetValues_[i]->setText(source_ ? formatPercent((*source_)[i]) : QString());
     }
     rows_->clear();
@@ -404,7 +410,10 @@ void InkColourReplacementDialog::updateDraft() {
         !samples_[static_cast<size_t>(channel)].paint.mixedSpaces &&
         samples_[static_cast<size_t>(channel)].paint.space == pdffix::ObservedSpaceClass::Separation;
     const auto scope = static_cast<pdffix::ReplaceRule::ChannelScope>(channelScope_->currentData().toInt());
-    const bool canEdit = (spotMode && spotSample_ && spotRestriction_.isEmpty()) || source_.has_value();
+    const bool colourAllowed = sourceRestriction_.isEmpty();
+    const bool overprintAllowed = overprintRestriction_.isEmpty() || spotMode;
+    const bool canEdit = (spotMode && spotSample_ && spotRestriction_.isEmpty()) ||
+                         (!spotMode && overprintAllowed && source_.has_value());
     {
         const QSignalBlocker b1(fillOverprint_);
         const QSignalBlocker b2(strokeOverprint_);
@@ -413,9 +422,15 @@ void InkColourReplacementDialog::updateDraft() {
         fillOverprint_->setEnabled(canEdit && scope != pdffix::ReplaceRule::ChannelScope::StrokeOnly);
         strokeOverprint_->setEnabled(canEdit && scope != pdffix::ReplaceRule::ChannelScope::FillOnly);
     }
-    const auto fillOp = static_cast<pdffix::ReplaceRule::OverprintChange>(fillOverprint_->currentData().toInt());
-    const auto strokeOp = static_cast<pdffix::ReplaceRule::OverprintChange>(strokeOverprint_->currentData().toInt());
-    const auto opm = static_cast<pdffix::ReplaceRule::OpmChange>(opmMode_->currentData().toInt());
+    const auto fillOp = overprintAllowed
+        ? static_cast<pdffix::ReplaceRule::OverprintChange>(fillOverprint_->currentData().toInt())
+        : pdffix::ReplaceRule::OverprintChange::Preserve;
+    const auto strokeOp = overprintAllowed
+        ? static_cast<pdffix::ReplaceRule::OverprintChange>(strokeOverprint_->currentData().toInt())
+        : pdffix::ReplaceRule::OverprintChange::Preserve;
+    const auto opm = overprintAllowed
+        ? static_cast<pdffix::ReplaceRule::OpmChange>(opmMode_->currentData().toInt())
+        : pdffix::ReplaceRule::OpmChange::Preserve;
 
     if (spotMode) {
         message = spotRestriction_;
@@ -434,24 +449,29 @@ void InkColourReplacementDialog::updateDraft() {
             }
         }
     } else if (source_) {
-        pdffix::CmykComponents components{};
-        QLocale numbers = locale();
-        numbers.setNumberOptions(QLocale::RejectGroupSeparator);
-        for (size_t i = 0; i < components.size(); ++i) {
-            bool parsed = false;
-            const double percent = numbers.toDouble(targetValues_[i]->text().trimmed(), &parsed);
-            const auto native = parsed ? pdffix::replacementNativeValue(percent) : std::nullopt;
-            if (!native) {
-                if (message.isEmpty()) message = tr("%1: enter a number from 0 to 100.").arg(targetValues_[i]->accessibleName());
-            } else {
-                components[i] = *native;
+        pdffix::CmykComponents components = *source_;
+        if (colourAllowed) {
+            QLocale numbers = locale();
+            numbers.setNumberOptions(QLocale::RejectGroupSeparator);
+            for (size_t i = 0; i < components.size(); ++i) {
+                bool parsed = false;
+                const double percent = numbers.toDouble(targetValues_[i]->text().trimmed(), &parsed);
+                const auto native = parsed ? pdffix::replacementNativeValue(percent) : std::nullopt;
+                if (!native) {
+                    if (message.isEmpty()) message = tr("%1: enter a number from 0 to 100.").arg(targetValues_[i]->accessibleName());
+                } else {
+                    components[i] = *native;
+                }
             }
         }
         if (message.isEmpty()) {
             target = components;
             std::string reason;
             rule_ = pdffix::makeIntegratedCmykRule(*source_, components, tolerance_, fillOp, strokeOp, opm, scope, &reason);
-            if (!rule_) message = reason.empty() ? tr("Change a replacement component or overprint setting.") : QString::fromStdString(reason);
+            if (!rule_ && !colourAllowed) message = sourceRestriction_;
+            else if (!rule_ && !overprintAllowed) message = overprintRestriction_;
+            else if (!rule_) message = reason.empty() ? tr("Change a replacement component or overprint setting.") : QString::fromStdString(reason);
+            if (rule_ && !colourAllowed) message = sourceRestriction_;
         }
     } else {
         if (!sourceRestriction_.isEmpty()) {
