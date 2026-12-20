@@ -57,6 +57,7 @@
   - Full Release build (`cmake --build "E:/ketan/github/pdffix_quality_deps/release" --parallel 4`): clean (`ninja: no work to do` after test targets built).
   - `LibreXpress.exe` SHA-256: `C8DD22C34FA4175487FD24D90E0E9105681EC31105704AF7B999C2E84CC010BD`.
   - Full CTest (`-C Release -j 1`): **55/55 passed** in 245.45 s.
+  - Fresh detached-checkout Release build (`a363b7a`, `[294/294]`) and full CTest (`-C Release -j 1`): **55/55 passed** in 199.36 s.
   - Focused CTest (`oe3_replacement_test`, `oe5a_print_overprint_test`, `oe5b_eligibility_test`, `oe3_replacement_ui_test`, `oe5a_integrated_ui_test`): **5/5 passed** in 7.31 s.
   - Consecutive UI repeats (`--repeat until-fail:5`): `oe3_replacement_ui_test` **5/5 passed**; `oe5a_integrated_ui_test` **5/5 passed** (26.62 s total).
   - `render_golden_test`: **23/23 passed**; `testdata/golden/render_hashes.txt` SHA-256 unchanged (`8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`).

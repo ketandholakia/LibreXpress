@@ -10,6 +10,7 @@ Gates:
 - oe3_replacement_ui_test (--repeat until-fail:5): 5/5 passed (4.27s, 4.68s, 4.77s, 4.81s, 4.50s)
 - oe5a_integrated_ui_test (--repeat until-fail:5): 5/5 passed (0.75s, 0.69s, 0.72s, 0.69s, 0.73s)
 - Full CTest (-C Release -j 1): 55/55 passed in 245.45 s
+- Fresh detached-checkout Release build (a363b7a) & Full CTest (-C Release -j 1): 55/55 passed in 199.36 s
 - render_golden_test: 23/23 passed (1.64 s)
 - scanner_equivalence_test: 10634 checks, 0 failures (1.68 s)
 - phase7_7_integration_test (--repeat until-fail:10): 10/10 passed in 34.59 s
