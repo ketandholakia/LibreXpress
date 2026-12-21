@@ -1,0 +1,6 @@
+[baseline_control] rc=0 (expected=0) -> PASS | (no stderr)
+[M1_ignored_fill_overprint] rc=3221225477 (expected=nonzero) -> PASS | FAIL E:\ketan\github\pdffix_quality_deps\qa_temp\mut_oe5a_test.cpp:175: pdffix::replaceColorsInFile(in, out2Preview, {*r2}, -1, &st1, &err)
+[M2_incorrect_OP_op_precedence] rc=3221225477 (expected=nonzero) -> PASS | FAIL E:\ketan\github\pdffix_quality_deps\qa_temp\mut_oe5a_test.cpp:454: pdffix::saveVerifiedReplacement(in, out, stamp, 1, {*rOpm1}, {}, ops, &st, &err)
+[M3_unintended_shared_OPM_and_masking_check] rc=3221225477 (expected=nonzero) -> PASS | FAIL E:\ketan\github\pdffix_quality_deps\qa_temp\mut_oe5a_test.cpp:199: pdffix::saveVerifiedReplacement(in, out4, stamp, 1, {*r4}, {}, ops, &st1, &err)
+[M4_gs_leakage_to_unrelated_paints] rc=1 (expected=nonzero) -> PASS | FAIL E:\ketan\github\pdffix_quality_deps\qa_temp\mut_oe5a_test.cpp:231: pdffix::saveVerifiedReplacement(out8, out3, stOut8, 1, {*r3}, {}, ops, &st1, &err)
+[M5_incorrect_text_override_restoration] rc=3221225477 (expected=nonzero) -> PASS | FAIL E:\ketan\github\pdffix_quality_deps\qa_temp\mut_oe5a_test.cpp:454: pdffix::saveVerifiedReplacement(in, out, stamp, 1, {*rOpm1}, {}, ops, &st, &err)

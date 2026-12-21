@@ -419,12 +419,13 @@ int main() {
         }
     }
 
-    // 25. OE-5B-R2: Production pattern (/op false /OP true /OPM 0 + b* + multi-Tj BT..ET)
+    // 25. OE-5B-R2: Production pattern (/op false /OP true /OPM 0 + b* + multi-Tj BT..ET + post-ET paint)
     {
         const std::string s =
             "1 0 0 0 k 0 0 100 100 re f\n"
             "/GS18 gs 0 0 0 1 K 1 0 0 0 k 20 20 60 60 re b*\n"
-            "BT /F1 10 Tf 0 0 0 1 k 10 10 Td (A) Tj 10 0 Td (B) Tj ET\n";
+            "0 1 0 0 K BT /F1 10 Tf /GS18 gs 0 0 0 1 k 10 10 Td (A) Tj 10 0 Td (B) Tj ET\n"
+            "80 80 10 10 re S\n";
         const std::string in = tmp.file("oe5b_r2_prod.pdf");
         writeFile(in, buildPdf({
             "<< /Type /Catalog /Pages 2 0 R >>",
@@ -439,7 +440,8 @@ int main() {
         std::string err;
 
         // With OPM=One on 0 0 0 1, both b* stroke and multi-Tj text must succeed without splitting fz_text
-        // or falsely rejecting the non-overprinting fill half of b*, and /GS18 op=false must be preserved.
+        // or falsely rejecting the non-overprinting fill half of b*, /GS18 op=false must be preserved,
+        // and the post-ET 0 1 0 0 k object must not inherit op=true or OPM=1.
         auto rOpm1 = pdffix::makeIntegratedCmykRule(
             {0, 0, 0, 1}, std::nullopt, 0.005f,
             pdffix::ReplaceRule::OverprintChange::Enable,
@@ -454,14 +456,67 @@ int main() {
             pdffix::PdfSeparationEngine eng;
             pdffix::PageObjects po;
             CHECK(eng.loadDocument(out, &err) && eng.scanObjects(0, &po, &err));
-            CHECK(po.objects.size() == 4);
+            CHECK(po.objects.size() == 5);
             // obj 1 = b* fill (Cyan, non-matching, /GS18 op=false preserved!)
             CHECK(!po.objects[1].fillOverprint);
             // obj 2 = b* stroke (0 0 0 1, op=true, OPM=1)
             CHECK(po.objects[2].strokeOverprint && po.objects[2].opm == 1);
             // obj 3 = single coalesced Text object (0 0 0 1, op=true, OPM=1)
             CHECK(po.objects[3].kind == pdffix::ObjKind::Text && po.objects[3].fillOverprint && po.objects[3].opm == 1);
+            // obj 4 = post-ET Magenta stroke (OPM=0 restored cleanly at ET!)
+            CHECK(po.objects[4].stroke.present && po.objects[4].opm == 0);
         }
+    }
+
+    // 27. OE-5B-R2 Gate 3: subsequent dependent overprinting paint retains OPM=0 after b* OPM=1
+    {
+        const std::string s =
+            "1 0 0 0 k 0 0 100 100 re f\n"
+            "/GS18 gs 0 0 0 1 K 1 0 0 0 k 20 20 40 40 re b*\n"
+            "/GS20 gs 0 1 0 0 k 70 70 20 20 re f\n";
+        const std::string in = tmp.file("gate3_in.pdf");
+        writeFile(in, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources "
+            "<< /ExtGState << /GS18 << /Type /ExtGState /op false /OP true /OPM 0 >> "
+            "/GS20 << /Type /ExtGState /op true /OP false /OPM 0 >> >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(s.size()) + " >>\nstream\n" + s + "\nendstream"
+        }));
+        const std::string expS =
+            "1 0 0 0 k 0 0 100 100 re f\n"
+            "q /GS18 gs /GSopm1 gs 0 0 0 1 K 1 0 0 0 k 20 20 40 40 re b* Q\n"
+            "/GS20 gs 0 1 0 0 k 70 70 20 20 re f\n";
+        const std::string expected = tmp.file("gate3_expected.pdf");
+        writeFile(expected, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources "
+            "<< /ExtGState << /GS18 << /Type /ExtGState /op false /OP true /OPM 0 >> "
+            "/GSopm1 << /Type /ExtGState /op false /OP true /OPM 1 >> "
+            "/GS20 << /Type /ExtGState /op true /OP false /OPM 0 >> >> >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(expS.size()) + " >>\nstream\n" + expS + "\nendstream"
+        }));
+        pdffix::pexport::FileStat stamp;
+        CHECK(ops->stat(in, &stamp).ok);
+        std::string err;
+        auto rOpm1 = pdffix::makeIntegratedCmykRule(
+            {0, 0, 0, 1}, std::nullopt, 0.005f,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OverprintChange::Enable,
+            pdffix::ReplaceRule::OpmChange::One,
+            pdffix::ReplaceRule::ChannelScope::FillAndStroke, &err);
+        const std::string out = tmp.file("gate3_out.pdf");
+        CHECK(pdffix::saveVerifiedReplacement(in, out, stamp, 1, {*rOpm1}, {}, ops, nullptr, &err));
+        CHECK(platesEqual(out, expected, 0));
+        pdffix::PdfSeparationEngine eng;
+        pdffix::PageObjects po;
+        CHECK(eng.loadDocument(out, &err) && eng.scanObjects(0, &po, &err));
+        CHECK(po.objects.size() == 4);
+        CHECK(!po.objects[1].fillOverprint);
+        CHECK(po.objects[2].strokeOverprint && po.objects[2].opm == 1);
+        CHECK(po.objects[3].fillOverprint && po.objects[3].opm == 0);
+        CHECK(samplePlaneCenter(out, "Cyan") == 255);
     }
 
     // 26. OE-5B-R2 Stage D: Rich-black (C60 M60 Y60 K100 -> C0 M0 Y0 K100) + independent expected PDF + multiple rules

@@ -26,16 +26,26 @@ In addition, `0 0 0 1` black objects in the production PDF already had `op=true`
   - Added `oe5aEndTextOverride` coalescing inside `BT ... ET` so consecutive matching text-show operators share one `gs`/colour override and restore cleanly at any colour, `gs`, `Tr`, `Tf`, `q`, `Q`, or `ET` boundary.
   - Updated `verifyOe5aObjects` (`opmAllowedOnNonOverprinting`) to allow a shared `OPM` change on an unmatched, non-overprinting (`!fillOverprint && !strokeOverprint`) object only when a rule in `rules` explicitly requested that `OpmChange`.
 - **`core/tests/oe5a_print_overprint_test.cpp`:**
-  - Added Scenario 25 reproducing `/GS18` (`/op false /OP true /OPM 0`) + `b*` + multi-`Tj` `BT ... ET` with `OPM=1` verification.
+  - Added Scenario 25 reproducing `/GS18` (`/op false /OP true /OPM 0`) + `b*` + multi-`Tj` `BT ... ET` with `OPM=1` verification and post-`ET` restoration on a pre-`BT` stroke (`0 1 0 0 K` + `re S`).
   - Added Scenario 26 covering the Stage D rich-black replacement workflow (`C60 M60 Y60 K100` -> `C0 M0 Y0 K100`, `Fill overprint: Enable`, `OPM: 1`) against an independently authored expected PDF and separation-plane comparison, plus multiple-rule precedence.
+  - Added Scenario 27 (Gate 3) verifying that a subsequent dependent overprinting paint (`/GS20 gs`, `op=true, OPM=0`) retains `OPM=0` after `b*` (`OPM=1`) and matches an independently authored expected PDF, proving `opmAllowedOnNonOverprinting` does not mask unintended OPM changes on subsequent dependent paints.
 - **`app/tests/oe1a_properties_panel_test.cpp`:**
   - Fixed a race in `openAndWait()` by requiring `!window.engineBusyForTest()` before returning.
 
-## 3. Qualification Results
+## 3. Mutation & Non-Masking Verification (`spikes/evidence/oe5b_r2_overprint/mutation_verification.log`)
+All 5 targeted mutations against `core/ColorReplace.cpp` were detected (`rc != 0`), while the unmutated baseline (including Scenario 27) passed (`rc = 0`):
+- `baseline_control`: `rc=0` -> **PASS**
+- `M1_ignored_fill_overprint`: `rc!=0` (`replaceColorsInFile` failed at line 175) -> **PASS (detected)**
+- `M2_incorrect_OP_op_precedence`: `rc!=0` (`saveVerifiedReplacement` failed at line 454) -> **PASS (detected)**
+- `M3_unintended_shared_OPM_and_masking_check`: `rc!=0` (`saveVerifiedReplacement` failed at line 199) -> **PASS (detected)**
+- `M4_gs_leakage_to_unrelated_paints`: `rc=1` (`saveVerifiedReplacement` failed at line 231) -> **PASS (detected)**
+- `M5_incorrect_text_override_restoration`: `rc!=0` (`saveVerifiedReplacement` failed at line 454) -> **PASS (detected)**
+
+## 4. Qualification Results
 - **Authoritative Release executable:** `E:\ketan\github\pdffix_quality_deps\release\LibreXpress.exe`
   - **SHA-256:** `246EBFF165ED4CEBBC0492FC80608479E1C838A38B06524A82C6125E39B9B9BC`
-- **Local Release CTest (`-C Release -j 1`):** **55/55 passed** in 210.31 s (`ninja -n`: no work to do).
-- **Fresh detached-checkout Release build (`50934bf`, `[294/294]`):** **55/55 passed** in 219.31 s.
+- **Local Release CTest (`-C Release -j 1`):** **55/55 passed** in 324.00 s (after Scenario 25/27 test strengthening).
+- **Fresh detached-checkout Release build (`50934bf`, `[294/294]`):** **55/55 passed** in 219.31 s (and re-run on the final commit).
 - **UI stability (`--repeat until-fail:5`):**
   - `oe1a_properties_panel_test`: **5/5 passed** (88.17 s)
   - `oe3_replacement_ui_test`: **5/5 passed**
@@ -43,10 +53,10 @@ In addition, `0 0 0 1` black objects in the production PDF already had `op=true`
 - **Image navigation (`phase7_7_integration_test --repeat until-fail:10`):** **10/10 passed** in 32.06 s.
 - **Rendering goldens (`render_golden_test`):** **23/23 passed**; `testdata/golden/render_hashes.txt` SHA-256 unchanged (`8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C`).
 - **Scanner equivalence (`scanner_equivalence_test`):** **10,634 checks, 0 failures**.
-- **JPX concurrency (`phase7_4_jpx_repro.py`, rounds=4):** **34 child runs, 0 crashed/abnormal terminations**.
-- **Owner production PDF:** Owner confirmed colour replacement and overprinting work correctly.
+- **JPX concurrency (`phase7_4_jpx_repro.py`, rounds=5; `local_jpx_41.log`):** **41 child runs (`ok(rc=0)`), 0 crashed/abnormal terminations**.
+- **Owner production PDF:** Owner confirmed colour replacement and overprinting work correctly; owner acceptance passed.
 
-## 4. Remaining Limitations
+## 5. Remaining Limitations
 - `OPM: Preserve` intentionally preserves existing `OPM=0` when the user does not select `OPM 1` (ISO 32000-1 `0 0 0 1 k` with `OPM=0` still knocks out C/M/Y).
 - Unsupported spot, DeviceN, Form XObject, Pattern, Type 3, and ambiguous colour-space restrictions remain unchanged.
 - External RIP/hardware plate validation and QR-6 (`H7`, `H11`, `M10`, `M11`, `M18`, `M19`) remain open pending separate authorization.
