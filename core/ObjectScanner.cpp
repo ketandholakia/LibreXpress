@@ -334,7 +334,37 @@ bool boundShade(fz_context* ctx, fz_shade* shade, fz_matrix ctm, fz_rect* out) {
     return ok;
 }
 
-float matrixScale(fz_matrix m) { return fz_matrix_expansion(m); }
+void computeStrokeWidthBounds(const fz_stroke_state* stroke, fz_matrix ctm,
+                              float* minPt, float* maxPt, bool* known, bool* hairline) {
+    *minPt = 0.f;
+    *maxPt = 0.f;
+    *known = false;
+    *hairline = false;
+    if (!stroke) return;
+    if (!std::isfinite(stroke->linewidth) || stroke->linewidth < 0.f ||
+        !std::isfinite(ctm.a) || !std::isfinite(ctm.b) ||
+        !std::isfinite(ctm.c) || !std::isfinite(ctm.d)) {
+        return;
+    }
+    if (stroke->linewidth == 0.f) {
+        *known = true;
+        *hairline = true;
+        return;
+    }
+    const double a = ctm.a, b = ctm.b, c = ctm.c, d = ctm.d;
+    const double col0 = a * a + c * c;
+    const double col1 = b * b + d * d;
+    const double dot = a * b + c * d;
+    const double trace = col0 + col1;
+    const double diff = col0 - col1;
+    const double disc = std::sqrt(std::max(0.0, diff * diff + 4.0 * dot * dot));
+    const double sMin = std::sqrt(std::max(0.0, 0.5 * (trace - disc)));
+    const double sMax = std::sqrt(std::max(0.0, 0.5 * (trace + disc)));
+    if (!std::isfinite(sMin) || !std::isfinite(sMax)) return;
+    *minPt = static_cast<float>(static_cast<double>(stroke->linewidth) * sMin);
+    *maxPt = static_cast<float>(static_cast<double>(stroke->linewidth) * sMax);
+    *known = std::isfinite(*minPt) && std::isfinite(*maxPt);
+}
 
 // ---------------------------------------------------------------------------
 // Path flattening
@@ -538,7 +568,8 @@ void cbStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path,
         o.kind = ObjKind::Path;
         o.inPatternTile = deviceInTile(dev);
         o.stroke = toObjColor(raw, st, ctx, cs);
-        o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
+        computeStrokeWidthBounds(stroke, ctm, &o.strokeWidthPt, &o.strokeWidthMaxPt,
+                                 &o.strokeWidthKnown, &o.isHairlineOperator);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
         o.strokeOverprintKnown = true;
@@ -624,7 +655,8 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
         o.kind = ObjKind::Text;
         o.inPatternTile = deviceInTile(dev);
         o.stroke = toObjColor(raw, st, ctx, cs);
-        o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
+        computeStrokeWidthBounds(stroke, ctm, &o.strokeWidthPt, &o.strokeWidthMaxPt,
+                                 &o.strokeWidthKnown, &o.isHairlineOperator);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
         o.strokeOverprintKnown = true;

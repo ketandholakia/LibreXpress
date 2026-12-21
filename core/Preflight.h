@@ -46,8 +46,22 @@ struct PreflightFinding {
 };
 
 /** Total ink of a process-like colour in percent, or a negative value when not applicable
- *  (no colour, spot / DeviceN, or no CMYK equivalent). */
+ *  (no colour, spot / DeviceN, or no CMYK equivalent). This is a nominal single-object
+ *  component sum, not rendered page TAC. */
 float colorTacPercent(const ObjColor& color);
+
+/** Bounded rendered process TAC measurement from C, M, Y, K separation planes only. */
+struct TacMeasurement {
+    bool available = false;
+    bool rasterSampled = false;
+    float maxRenderedProcessTacPercent = 0.f;
+    int widthPx = 0;
+    int heightPx = 0;
+    bool budgetExceeded = false;
+    std::string limitation;
+};
+
+TacMeasurement measureRenderedProcessTac(const PageSeparation& raster);
 
 /**
  * Runs every object-level check on one page. Errors first, then warnings, then info.

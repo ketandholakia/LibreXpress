@@ -446,11 +446,18 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         }
 
         width = std::clamp(targetWidthPx, 64, kMaxRasterWidth);
-        const float zoom = static_cast<float>(width) / pageWidthPt;
+        const double zoom = static_cast<double>(width) / static_cast<double>(pageWidthPt);
         const double scaledHeight = static_cast<double>(pageHeightPt) * zoom;
-        if (!std::isfinite(scaledHeight) || scaledHeight > std::numeric_limits<int>::max() - 1.0)
-            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster height is not representable.");
+        constexpr std::uint64_t kMaxExtractPixels = 64000000ULL;
+        constexpr std::uint64_t kMaxExtractBytes = 256ULL * 1024 * 1024;
+        if (!std::isfinite(scaledHeight) || scaledHeight <= 0.0 ||
+            scaledHeight > static_cast<double>(kMaxExtractPixels))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster height exceeds the safety budget.");
         height = std::max(1, static_cast<int>(std::lround(scaledHeight)));
+        const std::uint64_t pixels = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);
+        const std::uint64_t planes = static_cast<std::uint64_t>(4 + std::max(0, spots));
+        if (pixels > kMaxExtractPixels || planes == 0 || pixels > kMaxExtractBytes / planes)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster exceeds the memory safety budget.");
 
         pix = fz_new_pixmap(ctx, plateColorspace(ctx, doc), width, height, seps, 0);
         // Subtractive pixmaps clear to 0, i.e. no ink on paper.
@@ -458,7 +465,8 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
 
         dev = fz_new_draw_device(ctx, fz_identity, pix);
         const fz_matrix ctm =
-            fz_concat(fz_scale(zoom, zoom), fz_translate(-bounds.x0, -bounds.y0));
+            fz_concat(fz_scale(static_cast<float>(zoom), static_cast<float>(zoom)),
+                      fz_translate(-bounds.x0, -bounds.y0));
         runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, nullptr);
         fz_close_device(ctx, dev);
 
@@ -694,6 +702,10 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
             fz_throw(ctx, FZ_ERROR_GENERIC, "Page has degenerate dimensions.");
         }
 
+        if (!std::isfinite(x0Pt) || !std::isfinite(y0Pt) || !std::isfinite(x1Pt) ||
+            !std::isfinite(y1Pt) || !std::isfinite(scale) || scale <= 0.f)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region coordinates and scale must be finite and positive.");
+
         const float rx0 = std::clamp(x0Pt, 0.f, pageWidthPt);
         const float ry0 = std::clamp(y0Pt, 0.f, pageHeightPt);
         // Validate before std::clamp: at the far page edge its lower
@@ -712,6 +724,12 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
             static_cast<double>(regionWPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
         height = static_cast<int>(std::lround(std::clamp(
             static_cast<double>(regionHPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
+        constexpr std::uint64_t kMaxExtractPixels = 64000000ULL;
+        constexpr std::uint64_t kMaxExtractBytes = 256ULL * 1024 * 1024;
+        const std::uint64_t pixels = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);
+        const std::uint64_t planes = static_cast<std::uint64_t>(4 + std::max(0, spots));
+        if (pixels > kMaxExtractPixels || planes == 0 || pixels > kMaxExtractBytes / planes)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region raster exceeds the memory safety budget.");
         const float sx = static_cast<float>(width) / regionWPt;
         const float sy = static_cast<float>(height) / regionHPt;
 

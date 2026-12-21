@@ -7,9 +7,11 @@
 #include <cctype>
 #include <cstring>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <map>
 #include <set>
+#include <unordered_set>
 
 namespace pdffix {
 namespace {
@@ -157,10 +159,57 @@ const char* severityName(Severity severity) {
 float colorTacPercent(const ObjColor& c) {
     if (!c.present || isSpot(c)) return -1.f;
     if (c.kind == ColorSpaceKind::Cmyk && c.comps.size() >= 4) {
+        for (int i = 0; i < 4; ++i)
+            if (!std::isfinite(c.comps[static_cast<size_t>(i)])) return -1.f;
         return (c.comps[0] + c.comps[1] + c.comps[2] + c.comps[3]) * 100.f;
     }
-    if (c.hasCmyk) return (c.cmyk[0] + c.cmyk[1] + c.cmyk[2] + c.cmyk[3]) * 100.f;
+    if (c.hasCmyk) {
+        for (int i = 0; i < 4; ++i)
+            if (!std::isfinite(c.cmyk[i])) return -1.f;
+        return (c.cmyk[0] + c.cmyk[1] + c.cmyk[2] + c.cmyk[3]) * 100.f;
+    }
     return -1.f;
+}
+
+TacMeasurement measureRenderedProcessTac(const PageSeparation& raster) {
+    TacMeasurement m;
+    if (raster.widthPx <= 0 || raster.heightPx <= 0 || raster.planes.empty()) {
+        m.limitation = "Page separation raster is unavailable.";
+        return m;
+    }
+    constexpr std::uint64_t kMaxTacPixels = 64000000ULL;
+    const std::uint64_t pixels = static_cast<std::uint64_t>(raster.widthPx) *
+                                 static_cast<std::uint64_t>(raster.heightPx);
+    if (pixels == 0 || pixels > kMaxTacPixels) {
+        m.budgetExceeded = true;
+        m.limitation = "Page raster exceeds the TAC analysis pixel budget.";
+        return m;
+    }
+    m.widthPx = raster.widthPx;
+    m.heightPx = raster.heightPx;
+    std::vector<const InkPlane*> processPlanes;
+    for (const InkPlane& plane : raster.planes) {
+        if (plane.kind == kInkCyan || plane.kind == kInkMagenta ||
+            plane.kind == kInkYellow || plane.kind == kInkBlack) {
+            if (plane.pixels.size() >= pixels) processPlanes.push_back(&plane);
+        }
+    }
+    m.available = true;
+    m.rasterSampled = true;
+    if (processPlanes.empty()) {
+        m.limitation = "No process ink planes; spot inks are not converted to process TAC.";
+        return m;
+    }
+    int maxSum = 0;
+    for (std::uint64_t i = 0; i < pixels; ++i) {
+        int sum = 0;
+        for (const InkPlane* p : processPlanes) sum += p->pixels[i];
+        if (sum > maxSum) maxSum = sum;
+    }
+    m.maxRenderedProcessTacPercent = static_cast<float>(maxSum) * (100.f / 255.f);
+    m.limitation = "Sampled from rendered process plates at " +
+                   std::to_string(raster.widthPx) + "x" + std::to_string(raster.heightPx) + " px.";
+    return m;
 }
 
 namespace {
@@ -213,6 +262,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     std::map<std::string, std::map<std::string, std::vector<int>>> normalizedSpots;
     std::map<std::string, std::vector<std::string>> duplicateNames;
     std::vector<int> dielineIds;
+    std::unordered_set<int> dielineIdSet, registrationIdSet;
     bool dielineFill = false;
     std::set<std::string> paintedSpotKeys;  // normalized colorant names painted by any object
     bool imageSpotSpace = false;            // a Separation/DeviceN image: its colorant is not attributable
@@ -252,11 +302,10 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         if (dielineNames && spotMatches(c, *dielineNames)) {
             if (!o.overprint) {
                 if (isFill) dielineFill = true;
-                if (std::find(dielineIds.begin(), dielineIds.end(), o.id) == dielineIds.end())
-                    dielineIds.push_back(o.id);
+                if (dielineIdSet.insert(o.id).second) dielineIds.push_back(o.id);
             }
         }
-        if (registrationName(c) && std::find(registrationIds.begin(), registrationIds.end(), o.id) == registrationIds.end())
+        if (registrationName(c) && registrationIdSet.insert(o.id).second)
             registrationIds.push_back(o.id);
     };
 
@@ -279,8 +328,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             }
             if (c->kind == ColorSpaceKind::Cmyk && c->comps.size() >= 4 &&
                 c->comps[0] >= 0.99f && c->comps[1] >= 0.99f && c->comps[2] >= 0.99f &&
-                c->comps[3] >= 0.99f &&
-                std::find(registrationIds.begin(), registrationIds.end(), o.id) == registrationIds.end())
+                c->comps[3] >= 0.99f && registrationIdSet.insert(o.id).second)
                 registrationIds.push_back(o.id);
         }
         if (tacHit) tacIds.push_back(o.id);
@@ -305,7 +353,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
 
         // --- hairlines ---
-        if (hairlineEnabled && o.stroke.present && o.strokeWidthPt < limits.minLineWidthPt) {
+        if (hairlineEnabled && o.stroke.present && o.strokeWidthKnown &&
+            o.strokeWidthPt < limits.minLineWidthPt) {
             hairlineIds.push_back(o.id);
             thinnest = std::min(thinnest, o.strokeWidthPt);
         }
@@ -480,11 +529,27 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 " set to overprint and will not print",
             whiteOverprintIds);
     }
-    if (!tacIds.empty()) {
-        add(Severity::Warning, "tac",
-            plural(tacIds.size(), "object exceeds", "objects exceed") +
-                fmt(" %.0f%% total ink", limits.maxTacPercent) + fmt(" (highest %.0f%%)", maxTac),
-            tacIds);
+    const TacMeasurement renderedTac = raster ? measureRenderedProcessTac(*raster) : TacMeasurement{};
+    const bool renderedTacExceeded =
+        renderedTac.available && renderedTac.maxRenderedProcessTacPercent > limits.maxTacPercent + 0.05f;
+    if (!tacIds.empty() || renderedTacExceeded) {
+        std::string msg;
+        if (renderedTacExceeded) {
+            msg = fmt("Rendered process TAC reaches %.0f%%", renderedTac.maxRenderedProcessTacPercent) +
+                  fmt(" (limit %.0f%%, ", limits.maxTacPercent) +
+                  std::to_string(renderedTac.widthPx) + "x" + std::to_string(renderedTac.heightPx) + " px)";
+            if (!tacIds.empty()) {
+                msg += "; " + plural(tacIds.size(), "object nominal sum exceeds",
+                                     "objects nominal sums exceed") +
+                       fmt(" %.0f%%", maxTac);
+            }
+        } else {
+            msg = plural(tacIds.size(), "object nominal process sum exceeds",
+                         "objects nominal process sums exceed") +
+                  fmt(" %.0f%%", limits.maxTacPercent) + fmt(" (highest %.0f%%", maxTac) +
+                  (raster ? "; rendered process TAC within limit)" : "; vector-only, page raster unavailable)");
+        }
+        add(Severity::Warning, "tac", msg, tacIds);
     }
     if (!rgbIds.empty()) {
         add(Severity::Warning, "rgb-color",
@@ -625,13 +690,21 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "incomplete-scan",
             "The page has too many objects; the checks cover only part of it", {});
     }
+    if (geometry && (geometry->fontInspectionIncomplete || geometry->transparencyInspectionIncomplete)) {
+        add(Severity::Warning, "incomplete-scan",
+            "Resource traversal hit a cycle or safety budget; font or transparency inspection is incomplete", {});
+    }
+    if (renderedTac.budgetExceeded) {
+        add(Severity::Warning, "incomplete-scan",
+            "Rendered TAC analysis exceeded the pixel safety budget; coverage check is incomplete", {});
+    }
 
     if (geometry && geometry->available) {
         // Fonts
         std::string names;
         size_t missing = 0;
         for (const FontInfo& font : geometry->fonts) {
-            if (font.embedded || font.type3) continue;
+            if (font.embedded) continue;
             if (missing < 5) names += (missing ? ", " : "") + font.name;
             ++missing;
         }

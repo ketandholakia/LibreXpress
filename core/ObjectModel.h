@@ -75,6 +75,9 @@ struct PageObject {
     ObjColor fill;    // present for filled paths, text, image masks
     ObjColor stroke;  // present for stroked paths / text
     float strokeWidthPt = 0.f;
+    float strokeWidthMaxPt = 0.f;
+    bool strokeWidthKnown = true;
+    bool isHairlineOperator = false;
     float alpha = 1.f;
     bool overprint = false;
     // OE-1 observation metadata: the actual paint callback's effective channel

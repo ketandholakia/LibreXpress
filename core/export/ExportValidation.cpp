@@ -60,14 +60,15 @@ std::vector<ExportIssue> validateSettings(const ExportSettings& s) {
 
     // --- raster ---
     const auto& L = s.limits;
-    if (!(L.minDpi > 0) || !(L.maxDpi >= L.minDpi)) err(v, "limits.dpi", "Invalid DPI limits.");
+    if (!std::isfinite(L.minDpi) || !std::isfinite(L.maxDpi) || !(L.minDpi > 0) || !(L.maxDpi >= L.minDpi))
+        err(v, "limits.dpi", "Invalid DPI limits.");
     if (!std::isfinite(s.dpi) || s.dpi <= 0) {
         err(v, "dpi.invalid", "DPI must be a positive finite number.");
     } else if (s.dpi < L.minDpi || s.dpi > L.maxDpi) {
         err(v, "dpi.range", "DPI must be between " + std::to_string(L.minDpi) + " and " + std::to_string(L.maxDpi) + ".");
     }
     if (L.maxBandBytes == 0 || L.maxPixelsPerSide == 0 || L.maxPixelsPerPage == 0 || L.maxPages <= 0 || L.maxOutputFiles <= 0 ||
-        L.classicTiffLimitBytes == 0 || !(L.bandPeakFactor >= 1.0))
+        L.classicTiffLimitBytes == 0 || !std::isfinite(L.bandPeakFactor) || !(L.bandPeakFactor >= 1.0))
         err(v, "limits.invalid", "Export limits contain a zero or invalid value.");
     if (L.overlapMarginPx < 0 || L.overlapMarginPx > 1024) err(v, "limits.margin", "Overlap margin must be 0..1024 pixels.");
 

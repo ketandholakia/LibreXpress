@@ -70,8 +70,15 @@ bool rewrite(const char* input, const char* temp, const BoxChange* changes, size
             fz_rect mediaBox;
             fz_matrix transform;
             pdf_page_transform(ctx, page, &mediaBox, &transform);
+            if (!std::isfinite(mediaBox.x0) || !std::isfinite(mediaBox.y0) ||
+                !std::isfinite(mediaBox.x1) || !std::isfinite(mediaBox.y1) ||
+                mediaBox.x1 <= mediaBox.x0 || mediaBox.y1 <= mediaBox.y0)
+                fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page has invalid MediaBox.");
             const fz_matrix inverse = fz_invert_matrix(transform);
             const fz_rect crop = fz_bound_page_box(ctx, &page->super, FZ_CROP_BOX);
+            if (!std::isfinite(crop.x0) || !std::isfinite(crop.y0) ||
+                !std::isfinite(crop.x1) || !std::isfinite(crop.y1))
+                fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page has non-finite CropBox.");
             const float* values[3] = {change->trim, change->bleed, change->art};
             pdf_obj* keys[3] = {PDF_NAME(TrimBox), PDF_NAME(BleedBox), PDF_NAME(ArtBox)};
             const bool flags[3] = {change->setTrim, change->setBleed, change->setArt};
