@@ -269,7 +269,8 @@ bool openAndWait(MainWindow& window, const QString& path, int timeoutMs = 30000)
     window.openPath(path);
     return waitFor(
         [&] {
-            return window.pageViewForTest()->hasImage() &&
+            return !window.engineBusyForTest() &&
+                   window.pageViewForTest()->hasImage() &&
                    !window.objectsForTest().objects.empty() &&
                    window.windowTitle().contains(QFileInfo(path).fileName());
         },
