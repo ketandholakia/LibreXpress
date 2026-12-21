@@ -14,3 +14,4 @@ This matrix summarizes the page-level, object-level, and apply-time admission ru
 | `Type 3` glyph text | **Blocked** | **Blocked** | `InkComponentModel` classifies `o.type3Font` as `ObservedSpaceClass::Unsupported` |
 | Pattern tile child callbacks, Images, Masks, Shadings | **Blocked** | **Blocked** | `InkComponentModel` classifies `o.inPatternTile` and non-Path/Text as `ObservedSpaceClass::Unsupported` |
 | Unqualified scan (`qualifyCmykReplacementSample == false`) | **Restricted** | **Restricted** | `CmykReplacementAdmission` defaults both restrictions to non-empty |
+| `ExtGState` with `/op` and `/OP` + `b*` / multi-`Tj` `BT..ET` with `OPM=1` | Admitted | Admitted | `Oe5aProcessor` (`sawFillOpInGs`, `oe5aEndTextOverride`) & `verifyOe5aObjects` (`OE5B_R2_OVERPRINT_CORRECTION_REPORT.md`) |

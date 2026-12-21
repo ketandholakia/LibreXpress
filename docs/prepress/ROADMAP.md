@@ -30,9 +30,12 @@ is still pending; see `OE3B_SPOT_ELIGIBILITY_REPORT.md`.
 
 OE-5B refines CMYK colour and overprint admission to be capability-specific and
 object-aware (distinguishing actual `DefaultCMYK`/broken-ICC substitution hazards
-from unrelated page resources). All 55/55 native Release CTest gates pass;
-owner visual acceptance is pending; see `OE5B_COLOUR_ELIGIBILITY_REPORT.md` and
-`COLOUR_EDITING_ELIGIBILITY_MATRIX.md`.
+from unrelated page resources). OE-5B-R2 resolved integrated overprint `ExtGState`
+`/op`/`/OP` tracking, `BT ... ET` text-override coalescing, and `b*` shared-`OPM`
+verification (`50934bf`). All 55/55 local and fresh detached-checkout Release CTest
+gates pass and the owner confirmed colour replacement and overprinting on the
+production PDF; see `OE5B_COLOUR_ELIGIBILITY_REPORT.md`,
+`OE5B_R2_OVERPRINT_CORRECTION_REPORT.md`, and `COLOUR_EDITING_ELIGIBILITY_MATRIX.md`.
 
 | Phase | Scope | Status |
 |---|---|---|
