@@ -1,0 +1,13 @@
+[baseline_control] rc=0 (expected=0) -> PASS | warning: PDF stream Length incorrect
+[M5_skip_nested_form_fonts] rc=1 (expected=1) -> PASS | FAIL E:\ketan\github\pdffix_quality\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
+[M6_falsely_infer_font_embedding] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M7_scalar_stroke_width_approx] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M8_vector_only_tac] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M10_accept_invalid_version] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M11_double_userunit] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M12_double_rotation] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M1_bypass_depth_limit] rc=1 (expected=1) -> PASS | FAIL E:\ketan\github\pdffix_quality\core\tests\quality_qr6_core_test.cpp:145: geom.fontInspectionIncomplete
+[M2_bypass_cycle_detection] rc=0 (expected=1) -> FAIL | warning: PDF stream Length incorrect
+[M3_remove_checked_raster_budget] rc=0 (expected=1) -> FAIL | warning: PDF stream Length incorrect
+[M4_treat_incomplete_as_complete] rc=1 (expected=1) -> PASS | FAIL E:\ketan\github\pdffix_quality\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
+[M9_remove_finite_check] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect

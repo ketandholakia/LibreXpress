@@ -37,6 +37,12 @@ gates pass and the owner confirmed colour replacement and overprinting on the
 production PDF; see `OE5B_COLOUR_ELIGIBILITY_REPORT.md`,
 `OE5B_R2_OVERPRINT_CORRECTION_REPORT.md`, and `COLOUR_EDITING_ELIGIBILITY_MATRIX.md`.
 
+QR-6 (`118dfb9`) remediated core correctness and resource limits (`H7`, `H11`,
+`M10`, `M11`, `M18`, `M19`), passing **56/56** local and fresh detached-checkout
+Release CTest, **23/23** goldens, **10,634/10,634** scanner checks, **41/41**
+JPX runs, and **12/12** mutations; see `../quality/QR6_COMPLETION_REPORT.md`.
+QR-7 and QR-8 remain unauthorized pending owner acceptance.
+
 | Phase | Scope | Status |
 |---|---|---|
 | 7 | Image inspection (7.0-7.8), hover inspector, ICC plate rendering | Accepted for integration; on main |
