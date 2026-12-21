@@ -1,0 +1,25 @@
+QR-6 Stage A — Exact-Checkpoint Baseline Verification (2026-12-21)
+Repository: E:\ketan\github\pdffix_quality
+Branch: quality/core-print-remediation
+HEAD: dca0623bc65ffd76b9a46a282a69404905e88800 (pushed to github/quality/core-print-remediation)
+Stable main: 60862ce (unchanged)
+Authoritative Release EXE: E:\ketan\github\pdffix_quality_deps\release\LibreXpress.exe
+Authoritative EXE SHA-256: 246EBFF165ED4CEBBC0492FC80608479E1C838A38B06524A82C6125E39B9B9BC
+Golden Manifest (testdata/golden/render_hashes.txt) SHA-256: 8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C
+CMake Pools: compile_pool=4; link_pool=1; build parallelism=2; serial CTest (-j 1)
+
+Stage A1 — Clean Detached-Checkout Release Build at dca0623:
+- Configure & Build: [294/294] clean Release build passed
+- Full CTest (-C Release -j 1): 55/55 passed in 251.65 s
+- render_golden_test: 23/23 passed
+- scanner_equivalence_test: 10,634 checks, 0 failures
+
+Stage A2 — Previous OE-5B-R2 Mutation-Test Limitation Record:
+- In spikes/evidence/oe5b_r2_overprint/mutation_verification.log:
+  - baseline_control: rc=0 (PASS)
+  - M1_ignored_fill_overprint: rc=3221225477 (0xC0000005 after FAIL at mut_oe5a_test.cpp:175)
+  - M2_incorrect_OP_op_precedence: rc=3221225477 (0xC0000005 after FAIL at mut_oe5a_test.cpp:454)
+  - M3_unintended_shared_OPM_and_masking_check: rc=3221225477 (0xC0000005 after FAIL at mut_oe5a_test.cpp:199)
+  - M4_gs_leakage_to_unrelated_paints: rc=1 (clean assertion exit after FAIL at mut_oe5a_test.cpp:231)
+  - M5_incorrect_text_override_restoration: rc=3221225477 (0xC0000005 after FAIL at mut_oe5a_test.cpp:454)
+- Root cause of 0xC0000005 on M1/M2/M3/M5: CHECK() in oe5a_print_overprint_test.cpp records g_failures without aborting, so subsequent test steps dereference empty outputs/plans when replaceColorsInFile/saveVerifiedReplacement fails. Evidence preserved as-is without altering OE-5B.
