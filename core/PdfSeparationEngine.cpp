@@ -452,7 +452,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         constexpr std::uint64_t kMaxExtractBytes = 256ULL * 1024 * 1024;
         if (!std::isfinite(scaledHeight) || scaledHeight <= 0.0 ||
             scaledHeight > static_cast<double>(kMaxExtractPixels))
-            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster height exceeds the safety budget.");
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster height exceeds the representable safety budget.");
         height = std::max(1, static_cast<int>(std::lround(scaledHeight)));
         const std::uint64_t pixels = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);
         const std::uint64_t planes = static_cast<std::uint64_t>(4 + std::max(0, spots));
