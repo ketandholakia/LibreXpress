@@ -1,13 +1,13 @@
 [baseline_control] rc=0 (expected=0) -> PASS | warning: PDF stream Length incorrect
-[M5_skip_nested_form_fonts] rc=1 (expected=1) -> PASS | FAIL E:\ketan\github\pdffix_quality\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
-[M6_falsely_infer_font_embedding] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
-[M7_scalar_stroke_width_approx] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
-[M8_vector_only_tac] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
-[M10_accept_invalid_version] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
-[M11_double_userunit] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
-[M12_double_rotation] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
-[M1_bypass_depth_limit] rc=1 (expected=1) -> PASS | FAIL E:\ketan\github\pdffix_quality\core\tests\quality_qr6_core_test.cpp:145: geom.fontInspectionIncomplete
-[M2_bypass_cycle_detection] rc=0 (expected=1) -> FAIL | warning: PDF stream Length incorrect
-[M3_remove_checked_raster_budget] rc=0 (expected=1) -> FAIL | warning: PDF stream Length incorrect
-[M4_treat_incomplete_as_complete] rc=1 (expected=1) -> PASS | FAIL E:\ketan\github\pdffix_quality\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
-[M9_remove_finite_check] rc=1 (expected=1) -> PASS | warning: PDF stream Length incorrect
+[M1_bypass_depth_limit] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:147: geom.fontInspectionIncomplete
+[M2_bypass_cycle_detection] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
+[M3_remove_checked_raster_budget] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:202: err.find("memory safety budget") != std::string::npos
+[M4_treat_incomplete_as_complete] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
+[M5_skip_nested_form_fonts] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:113: geom.fontInspectionIncomplete
+[M6_falsely_infer_font_embedding] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:324: fFdOnly && !fFdOnly->embedded && fFdOnly->status == pdffix::FontStatus::NotEmbedded
+[M7_scalar_stroke_width_approx] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:384: po.objects[1].strokeWidthKnown && std::fabs(po.objects[1].strokeWidthPt - 0.01f) < 1e-3f && std::fabs(po.objects[1].strokeWidthMaxPt - 10.0f) < 1e-2f
+[M8_vector_only_tac] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:460: hasFinding(findingsWithRaster, "tac")
+[M9_remove_finite_check] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:549: !issues.empty()
+[M10_accept_invalid_version] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:523: !pdffix::loadPreflightProfile(fp, &loaded, &err)
+[M11_double_userunit] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:575: std::fabs(geom.cropWidthPt - 400.f) < 0.5f && std::fabs(geom.cropHeightPt - 200.f) < 0.5f
+[M12_double_rotation] rc=1 (expected=1) -> PASS | FAIL /_/librexpress\core\tests\quality_qr6_core_test.cpp:586: std::fabs(eff.widthPt - 400.0) < 0.1 && std::fabs(eff.heightPt - 200.0) < 0.1

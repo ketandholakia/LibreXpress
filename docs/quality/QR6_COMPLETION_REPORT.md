@@ -3,10 +3,11 @@
 **Branch:** `quality/core-print-remediation`  
 **Starting HEAD:** `dca0623` (OE-5B-R2 owner-accepted baseline)  
 **Baseline Verification Commit:** `ca83656` (Stage A + Stage B plan)  
-**QR-6 Implementation Commit:** `118dfb9` (`118dfb9245dc6339b7a9c8de0a994a1e1f7e31cc`; builds on `de94117`)  
+**Initial QR-6 Implementation:** `118dfb9` (builds on `de94117`)  
+**QR-6 Audit Fixup Implementation:** `af41f2f` (`af41f2f9c6897a179cf1d3191f06071a01bd6cc6`; builds on `3eca8bb`)  
 **Approved Golden SHA-256:** `8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C` (unchanged)  
-**Local Executable:** `E:\ketan\github\pdffix_quality_deps\release\LibreXpress.exe` (`SHA256: 179070CDAC6AF2792698C0ADB7A3364C6EA2F5ABB2104FF56C2D2A3944D975E5`)  
-**Fresh Detached Executable:** `E:\ketan\github\pdffix_quality_deps\qr6_detached_build\LibreXpress.exe` (`SHA256: 8565C3FABDF5274296FAF944E6A3C86ACB0D9F655D0896322056DEEEC1145531`, cleaned after verification)  
+**Local Executable:** `E:\ketan\github\pdffix_quality_deps\release\LibreXpress.exe` (`SHA256: D6D122C1CD29D8612B0E4A6BD2112BC00E5882AB5D05DBF9925BF1F3784DB866`)  
+**Fresh Detached Executable:** `E:\ketan\github\pdffix_quality_deps\qr6_fixup_detached_build\LibreXpress.exe` (`SHA256: 5A15D62C1B21854241E69CFB7797AC4B37868401D0303F9C65C457C16739349C`, cleaned after verification)  
 
 ---
 
@@ -14,54 +15,68 @@
 
 **Recommendation: GO** for QR-6 owner acceptance and proceeding to QR-7 (upon separate authorization).
 
-All six authorized QR-6 findings (**H7, H11, M10, M11, M18, M19**) were audited, fixed, mutation-tested (12/12 detected, 10 clean assertion exits + 2 defense-in-depth backstops), and verified across both local and clean detached-checkout Release builds (**56/56 CTest**, **23/23** rendering goldens with unchanged manifest SHA-256, **10,634/10,634** scanner equivalence checks, **41/41** JPX child runs, and all repeated UI stability gates).
+All six authorized QR-6 findings (**H7, H11, M10, M11, M18, M19**) and all five audit-fixup items were fixed, mutation-tested (**12/12 PASS, all `rc=1` clean assertion failures**), and verified across both local and clean detached-checkout Release builds at `af41f2f` (**56/56 CTest**, **23/23** rendering goldens with unchanged manifest SHA-256, and **10,634/10,634** scanner equivalence checks).
 
 ---
 
 ## 2. Stage A Baseline at `dca0623`
 
-- Verified `quality/core-print-remediation` at `dca0623bc65ffd76b9a46a282a69404905e88800` (pushed to `github`), `main` unchanged at `60862ce`, MSVC 14.44.35207 x64, Qt 6.8.3, MuPDF 1.28.7, libtiff 4.7.2, `compile_pool=4;link_pool=1`.
+- Verified `quality/core-print-remediation` at `dca0623bc65ffd76b9a46a282a69404905e88800`, `main` unchanged at `60862ce`, MSVC 14.44.35207 x64, Qt 6.8.3, MuPDF 1.28.7, libtiff 4.7.2, `compile_pool=4;link_pool=1`.
 - Fresh detached-checkout Release build at `dca0623` passed `[294/294]`, **55/55** serial CTest (`251.65 s`), **23/23** `render_golden_test`, **10,634/10,634** `scanner_equivalence_test` checks, and unchanged `render_hashes.txt` SHA-256 (`spikes/evidence/quality/qr6/baseline/stage_a_baseline.log`).
-- Preserved historical OE-5B-R2 mutation-test notes accurately (four earlier OE-5B-R2 mutations reported failed assertions followed by access-violation exit codes).
 
 ---
 
-## 3. Finding Dispositions
+## 3. Finding Dispositions & Audit Fixups
 
 | ID | Disposition | Summary of Fix |
 |---|---|---|
-| **H7** | **Fixed & verified** | `PageGeometry.cpp` introduces `TraversalGuard` (`kMaxTraversalDepth=16`, `kMaxVisitedResources=2048`, `kMaxFonts=256`, `kMaxSpots=256`) separating active recursion cycles (`activePath` stack) from shared DAG resources (`visited`), sets `fontInspectionIncomplete`/`transparencyInspectionIncomplete`, and records `resourceVisits`. `PdfSeparationEngine.cpp` enforces `kMaxExtractPixels=64,000,000` and `kMaxExtractBytes=256 MiB` in `extractPage` and `extractRegion`. `Preflight.cpp` replaces O(n²) linear rule scans with `std::unordered_set<int>` (`dielineIdSet`, `registrationIdSet`) and emits `incomplete-scan` when traversal or TAC budgets trigger. |
-| **H11** | **Fixed & verified** | `PageGeometry.h/.cpp` extends font traversal across Page `/Resources`, inherited `/Resources`, nested `/XObject /Form`, `/Pattern`, `/Type3` `/Resources`, and `/Annots /AP` streams (`collectAnnotApFonts`), validates `FontFile`/`FontFile2`/`FontFile3` via `pdf_is_stream` *before* `pdf_resolve_indirect`, and classifies each font into `FontStatus` (`Embedded`, `NotEmbedded`, `NotApplicable`, `Unknown`, `Malformed`, `InspectionIncomplete`). Type 3 fonts without external font programs report `NotApplicable` rather than false unembedded errors. |
-| **M10** | **Fixed & verified** | `ObjectModel.h` & `ObjectScanner.cpp` add `strokeWidthMaxPt`, `strokeWidthKnown`, and `isHairlineOperator`; `computeStrokeWidthBounds` computes exact 2×2 singular values ($\sigma_{\min}, \sigma_{\max}$) of the stroke matrix instead of `fz_matrix_expansion` geometric mean. Zero-width `0 w` PDF strokes are flagged `isHairlineOperator=true` / `strokeWidthKnown=false` and evaluated separately from finite thin strokes in `Preflight.cpp`. |
-| **M11** | **Fixed & verified** | `Preflight.h/.cpp` adds `TacMeasurement` and `measureRenderedProcessTac()`, rendering C+M+Y+K process plates via `PdfSeparationEngine` at bounded pixel/byte budget (`150 DPI` capped by `maxDim=2048 px` / `64M` pixels) and summing only C+M+Y+K process coverage (never spot plates). `Preflight.cpp` distinguishes rendered page process TAC from single-object nominal CMYK component sums and marks budget exhaustion via `incomplete-scan`. |
-| **M18** | **Fixed & verified** | `PreflightProfile.cpp` enforces a `1 MiB` JSON size cap, rejects `NaN`/`Inf` literals in `JsonParser`, and transactionally validates `schemaVersion`, numeric finiteness/ranges, and enums before updating state (preserving tolerant `bleedMode` string fallback for existing `core_test`). `ExportValidation.cpp` adds explicit `std::isfinite` checks on `L.minDpi`, `L.maxDpi`, and `L.bandPeakFactor`. |
-| **M19** | **Fixed & verified** | `PageGeometry.h/.cpp` records `hasCrop`, `rotate`, `userUnit`, `mediaValid`, and `boxesOutsideMedia` (comparing raw Crop/Bleed/Trim/Art boxes against raw MediaBox without double-applying `UserUnit` or `Rotate`). `PageBoxes.cpp` validates finiteness and non-degeneracy of `mediaBox` and `crop` before rewriting. |
+| **H7** | **Fixed & verified** | `PageGeometry.cpp` enforces `TraversalGuard` (`kMaxTraversalDepth=16`, `kMaxVisitedResources=2048`, `kMaxFonts=256`, `kMaxSpots=256`), calling `pdf_to_num` on indirect references **before** `pdf_resolve_indirect` so active-stack cycle detection (`fontCycleDetected`) and shared-DAG deduplication actually fire. Exceeding `kMaxSpots` sets `spotInspectionIncomplete`. `PdfSeparationEngine.cpp` enforces `kMaxExtractPixels=64,000,000` and `kMaxExtractBytes=256 MiB` in `extractPage` and `extractRegion`. `Preflight.cpp` emits `"incomplete-scan"` (`Severity::Warning`, warning-only; does not block TIFF export) for `page.truncated`, `fontInspectionIncomplete`, `transparencyInspectionIncomplete`, `spotInspectionIncomplete`, and `renderedTac.budgetExceeded`. |
+| **H11** | **Fixed & verified** | `PageGeometry.h/.cpp` traverses Page `/Resources`, inherited `/Resources`, nested `/XObject /Form`, `/Pattern`, `/Type3` `/Resources`, and `/Annots /AP` streams (`collectAnnotApFonts`). Type 0 (CID) fonts traverse `/DescendantFonts[0]` → `/FontDescriptor` → `/FontFile`/`/FontFile2`/`/FontFile3` (validating via `pdf_is_stream` before `pdf_resolve_indirect`). Valid Type 3 fonts (with valid `CharProcs`) map to `FontStatus::NotApplicable` (not flagged by `font-not-embedded`); missing/invalid `CharProcs` map to `FontStatus::Malformed`. |
+| **M10** | **Fixed & verified** | `ObjectModel.h` & `ObjectScanner.cpp` compute exact 2×2 singular values ($\sigma_{\min}, \sigma_{\max}$) in `computeStrokeWidthBounds`. Zero-width `0 w` PDF strokes set `strokeWidthKnown=true`, `isHairlineOperator=true`, `strokeWidthPt=0.f`; `Preflight.cpp` always flags `o.isHairlineOperator` when the `hairline` rule is enabled, even if `minLineWidthPt == 0.f`. MuPDF 1.28.7 scales page CTM by `/UserUnit` once (`0.2 w` with `/UserUnit 2` yields `0.4 pt`, verified in `quality_qr6_core_test`); no redundant multiplication is applied in preflight. |
+| **M11** | **Fixed & verified** | `Preflight.h/.cpp` adds `TacMeasurement` and `measureRenderedProcessTac()`, summing only C, M, Y, K process separation planes (`kMaxTacPixels=64,000,000`; spot inks excluded). `preflightDocument` renders the page separation raster at **`600 px` width** (clamped to `kMaxRasterWidth=12,000 px`, bounded by `kMaxExtractPixels=64,000,000` and `kMaxExtractBytes=256 MiB`) whenever `reverse-text-small` **or `tac`** is enabled. `DeviceN` mixing `/Cyan` + `/Magenta` + `/PANTONE 185 C` is verified to count `~200%` rendered process TAC while excluding the spot plate. `core_test::testLazyReverseRaster` isolates the lazy reverse-text raster contract by disabling `tac`. |
+| **M18** | **Fixed & verified** | `PreflightProfile.cpp` enforces `kMaxProfileJsonBytes = 1 MiB` (`1,048,576` bytes), `kMaxJsonDepth = 64`, `NaN`/`Inf` rejection, and transactional schema/range/enum validation. `ExportValidation.cpp` adds explicit `std::isfinite` checks on `L.minDpi`, `L.maxDpi`, `s.dpi`, and `L.bandPeakFactor`. |
+| **M19** | **Fixed & verified** | `PageGeometry.h/.cpp` records `hasCrop`, `rotate`, `userUnit`, `mediaValid`, and raw `boxesOutsideMedia` without double-applying `UserUnit` or `Rotate`. `PageBoxes.cpp` validates finiteness and non-degeneracy of `mediaBox` and `crop` before rewriting. |
 
 ---
 
 ## 4. Quantitative Resource Limits & Policy
 
-See [QR6_RESOURCE_LIMIT_POLICY.md](QR6_RESOURCE_LIMIT_POLICY.md) and [QR6_CORRECTNESS_TEST_MATRIX.md](QR6_CORRECTNESS_TEST_MATRIX.md) for full budgets, invariants, and test mapping:
+See [QR6_RESOURCE_LIMIT_POLICY.md](QR6_RESOURCE_LIMIT_POLICY.md) and [QR6_CORRECTNESS_TEST_MATRIX.md](QR6_CORRECTNESS_TEST_MATRIX.md):
 
-- Traversal depth cap: `16`; visited-resource budget: `2048`; font cap: `256`; spot cap: `256`.
-- Raster extraction budget (`PdfSeparationEngine`): `64,000,000` pixels and `256 MiB` total plate bytes.
-- Rendered TAC raster budget (`Preflight`): `150 DPI` capped at `2048 px` max dimension (`kMaxExtractPixels=64,000,000`).
-- JSON profile size cap: `1 MiB` (`1,048,576` bytes).
+- Traversal depth cap: `kMaxTraversalDepth = 16` (`enterObject` called for both Form XObject and its `/Resources` dict).
+- Visited-resource budget: `kMaxVisitedResources = 2048`.
+- Per-page caps: `kMaxFonts = 256`, `kMaxSpots = 256` (both set incomplete flags -> `"incomplete-scan"` Warning).
+- Object scanner budget: `kMaxObjects = 250,000`; path flattener budget: `20,000` points/path.
+- Raster extraction & TAC budgets: `kMaxRasterWidth = 12,000 px`, `kMaxExtractPixels = kMaxTacPixels = 64,000,000 px`, `kMaxExtractBytes = 256 MiB`.
+- Preflight rendered TAC sampling width: `600 px` (downsampling trade-off on oversized pages documented in `QR6_RESOURCE_LIMIT_POLICY.md`).
+- JSON profile caps: `kMaxProfileJsonBytes = 1 MiB`, `kMaxJsonDepth = 64`.
+- `"incomplete-scan"` policy: `Severity::Warning` in preflight only; does **not** block TIFF export.
 
 ---
 
-## 5. Mutation Verification (Stage K)
+## 5. Mutation Verification (Stage K — Re-run after Fixup)
 
-All 12 targeted QR-6 mutations (`M1`–`M12`) were executed in `qa_temp` (`spikes/evidence/quality/qr6/mutation_verification.log`) with `baseline_control` passing (`rc=0`):
+All 12 targeted mutations (`M1`–`M12`) were executed against `quality_qr6_core_test.exe` (`spikes/evidence/quality/qr6/mutation_verification.log`) with `baseline_control` passing (`rc=0`):
 
-- **Clean semantic assertion failures (`rc=1`, 10/12):** `M1` (bypass depth limit), `M4` (incomplete traversal treated as complete), `M5` (skip nested Form/Annot font inspection), `M6` (falsely infer font embedding), `M7` (reintroduce scalar geometric-mean stroke width), `M8` (treat vector-only component sum as full-page TAC), `M9` (remove finite-value check), `M10` (accept partially validated JSON config), `M11` (apply UserUnit twice), `M12` (apply rotation/origin twice).
-- **Defense-in-depth backstops (2/12):** `M2` (bypass cycle detection) caught by `depth >= 16` backstop (`rc=1`); `M3` (remove checked pixel/byte arithmetic) caught by MuPDF `fz_new_pixmap` allocator OOM guard (`rc=1`).
+- **12/12 PASS (`rc=1`, clean semantic assertion failures):**
+  - `M1_bypass_depth_limit` (`kMaxTraversalDepth=64`) → line 147 `geom.fontInspectionIncomplete`
+  - `M2_bypass_cycle_detection` → line 113 `geom.fontInspectionIncomplete`
+  - `M3_remove_checked_raster_budget` → line 202 `err.find("memory safety budget") != std::string::npos`
+  - `M4_treat_incomplete_as_complete` → line 113 `geom.fontInspectionIncomplete`
+  - `M5_skip_nested_form_fonts` → line 113 `geom.fontInspectionIncomplete`
+  - `M6_falsely_infer_font_embedding` → line 324 `fFdOnly->status == NotEmbedded`
+  - `M7_scalar_stroke_width_approx` → line 384 `strokeWidthPt - 0.01f`
+  - `M8_vector_only_tac` → line 460 `hasFinding(findingsWithRaster, "tac")`
+  - `M9_remove_finite_check` → line 549 `!issues.empty()`
+  - `M10_accept_invalid_version` → line 523 `!loadPreflightProfile(...)`
+  - `M11_double_userunit` → line 575 `geom.cropWidthPt - 400.f`
+  - `M12_double_rotation` → line 586 `eff.widthPt - 400.0`
 
 ---
 
 ## 6. Stage L Performance & Peak Working Set
 
-Measured on Windows 11 x64 (`spikes/evidence/quality/qr6/stage_l_perf.log`):
+Recorded at initial QR-6 build (`spikes/evidence/quality/qr6/stage_l_perf.log`):
 
 - `quality_qr6_core_test.exe`: `0.161 s` wall, `8.86 MiB` peak working set.
 - `scanner_equivalence_test.exe` (63 baseline PDFs + 2 extended PDFs, 261 pages, 16,440 objects, 10,634 checks): `1.512 s` wall, `13.51 MiB` peak working set.
@@ -69,36 +84,26 @@ Measured on Windows 11 x64 (`spikes/evidence/quality/qr6/stage_l_perf.log`):
 
 ---
 
-## 7. Stage M Qualification Results
+## 7. Stage M Qualification Results (`af41f2f`)
 
-| Check | Local (`release` at `118dfb9`) | Fresh Detached (`118dfb9`) | Evidence |
+| Check | Local (`release` at `af41f2f`) | Fresh Detached (`af41f2f`) | Evidence |
 |---|---|---|---|
-| **Release Build (Compile 4 / Link 1)** | **PASS** (`[46/46]` after final edit) | **PASS** (`[296/296]`) | `local_ctest.log`, `detached_ctest.log` |
-| **Serial CTest (`-j 1`)** | **56/56 PASS** (`245.92 s`) | **56/56 PASS** (`266.74 s`) | `local_ctest.log`, `detached_ctest.log` |
-| **Rendering Goldens (`23/23`)** | **23/23 PASS** (`1.47 s`) | **23/23 PASS** | `local_gates.log`, `detached_ctest.log` |
-| **Golden Manifest SHA-256** | `8FB4953F...A5F15D9C` | `8FB4953F...A5F15D9C` | `local_gates.log`, `detached_ctest.log` |
-| **Scanner Equivalence** | **10,634/10,634 PASS** | **10,634/10,634 PASS** | `local_gates.log`, `detached_ctest.log` |
-| **JPX Concurrency (`5` rounds)** | **41/41 PASS** (`0` crashes) | — | `local_gates.log` |
-| **10x `phase7_7_integration_test`** | **10/10 PASS** | — | `local_gates.log` |
-| **5x `oe1a_properties_panel_test`** | **5/5 PASS** | — | `local_gates.log` |
-| **5x `oe3_replacement_ui_test`** | **5/5 PASS** | — | `local_gates.log` |
-| **5x `oe5a_integrated_ui_test`** | **5/5 PASS** | — | `local_gates.log` |
-| **QR-6 Mutations (`M1`–`M12`)** | **12/12 DETECTED** | — | `mutation_verification.log` |
+| **Release Build (Compile 4 / Link 1)** | **PASS** (`[106/106]` + `core_test`) | **PASS** (`[296/296]`) | `local_ctest.log`, `detached_ctest.log` |
+| **Serial CTest (`-j 1`)** | **56/56 PASS** (`194.12 s`) | **56/56 PASS** (`229.97 s`) | `local_ctest.log`, `detached_ctest.log` |
+| **Rendering Goldens (`23/23`)** | **23/23 PASS** | **23/23 PASS** | `local_goldens_scanner.log`, `detached_goldens_scanner.log` |
+| **Golden Manifest SHA-256** | `8FB4953F...A5F15D9C` | `8FB4953F...A5F15D9C` | unchanged |
+| **Scanner Equivalence** | **10,634/10,634 PASS** | **10,634/10,634 PASS** | `local_goldens_scanner.log`, `detached_goldens_scanner.log` |
+| **QR-6 Mutations (`M1`–`M12`)** | **12/12 PASS (`rc=1`)** | — | `mutation_verification.log` |
 
-Stable `main` remains untouched at `60862ce`. No protected backups, historical worktrees, or shared dependencies were modified.
+*Prior local-only stability gates recorded at `118dfb9` (`spikes/evidence/quality/qr6/local_gates.log`): `phase7_4_jpx_repro.py` 41/41 (0 crashes), `phase7_7_integration_test` 10/10, `oe1a_properties_panel_test` 5/5, `oe3_replacement_ui_test` 5/5, `oe5a_integrated_ui_test` 5/5.*
+
+Stable `main` remains untouched at `60862ce`. No push, merge, tag, or package was performed.
 
 ---
 
 ## 8. Remaining Limitations & Out-of-Scope Items
 
-- GUI-thread engine mutex responsiveness and app-layer stale-result/failed-open/preview-close/ICC-order items (`H10`, `M12–M17`, `M20`) remain out of QR-6 scope for **QR-7** / **QR-8**.
-- Rendered TAC measurement is sampled at bounded resolution (`150 DPI`, `<= 2048 px`) and does not guarantee sub-pixel continuous-curve maxima.
+- GUI-thread engine mutex responsiveness and app-layer lifecycle items (`H10`, `M12–M17`, `M20`) remain out of scope for **QR-7** / **QR-8**.
+- Rendered TAC measurement in `preflightDocument` samples at **`600 px` width** (clamped/bounded by `12,000 px`, `64 MP`, `256 MiB`) and may miss sub-pixel features on oversized pages.
+- `"incomplete-scan"` is a preflight Warning only and does not block export.
 - External RIP/CTP hardware validation remains pending.
-
----
-
-## 9. Owner Visual Acceptance Steps
-
-1. Launch `E:\ketan\github\pdffix_quality_deps\release\LibreXpress.exe`.
-2. Open a multi-page or rich-black CMYK PDF and run Preflight to verify font inspection, thin-line / hairline reporting, and rendered TAC summary.
-3. Verify page-box geometry, Overprint/Colour Replacement, and Print TIFF export remain unchanged on production PDFs.
