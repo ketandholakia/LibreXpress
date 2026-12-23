@@ -47,8 +47,12 @@ struct PageGeometry {
     bool blendInspectionIncomplete = false;
     /** Resource traversal hit a cycle, depth cap, or budget during font inspection. */
     bool fontInspectionIncomplete = false;
+    /** Active recursion cycle detected during font resource traversal. */
+    bool fontCycleDetected = false;
     /** Resource traversal hit a cycle, depth cap, or budget during transparency inspection. */
     bool transparencyInspectionIncomplete = false;
+    /** Per-page spot resource cap (kMaxSpots) was reached during resource traversal. */
+    bool spotInspectionIncomplete = false;
     int resourceVisits = 0;
     float media[4] = {0.f, 0.f, 0.f, 0.f};
     float crop[4] = {0.f, 0.f, 0.f, 0.f};

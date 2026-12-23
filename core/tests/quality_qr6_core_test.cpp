@@ -111,6 +111,8 @@ void testH7BoundsAndCycles(const TempDir& tmp) {
         pdffix::PageGeometry geom;
         CHECK(eng.pageGeometry(0, &geom, &err));
         CHECK(geom.fontInspectionIncomplete);
+        CHECK(geom.fontCycleDetected);
+        CHECK(geom.resourceVisits <= 10);
         CHECK(geom.transparencyInspectionIncomplete);
         pdffix::PageObjects po;
         CHECK(eng.scanObjects(0, &po, &err));
@@ -143,6 +145,7 @@ void testH7BoundsAndCycles(const TempDir& tmp) {
         pdffix::PageGeometry geom;
         CHECK(eng.pageGeometry(0, &geom, &err));
         CHECK(geom.fontInspectionIncomplete);
+        CHECK(!geom.fontCycleDetected);
         CHECK(geom.transparencyInspectionIncomplete);
     }
 
@@ -184,6 +187,19 @@ void testH7BoundsAndCycles(const TempDir& tmp) {
         pdffix::PageSeparation sep;
         CHECK(!eng.extractPage(0, 4000, &sep, &err));
         CHECK(err.find("budget") != std::string::npos);
+
+        // Aspect ratio that passes scaledHeight check (80,000 <= 64,000,000) but exceeds
+        // the checked pixel/byte budget (4,000 * 80,000 = 320,000,000 px > 64,000,000 px).
+        const std::string areaPath = tmp.file("h7_area_budget.pdf");
+        writeBytes(areaPath, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 2000] /Resources << >> /Contents 4 0 R >>",
+            "<< /Length 22 >>\nstream\n0 0 0 1 k 0 0 10 10 re f\nendstream"
+        }));
+        CHECK(eng.loadDocument(areaPath, &err));
+        CHECK(!eng.extractPage(0, 4000, &sep, &err));
+        CHECK(err.find("memory safety budget") != std::string::npos);
         // NaN region coordinates / scale rejected cleanly
         const float nanV = std::numeric_limits<float>::quiet_NaN();
         CHECK(!eng.extractRegion(0, nanV, 0.f, 10.f, 10.f, 1.f, &sep, &err));
@@ -209,6 +225,37 @@ void testH7BoundsAndCycles(const TempDir& tmp) {
         bool ov = false;
         pdffix::pexport::planePayloadBytes(0xFFFFFFFFu, 0xFFFFFFFFu, 4, 8, &ov);
         CHECK(ov);
+    }
+
+    // 6. Spot resource cap (> 256 Separation entries) sets spotInspectionIncomplete & incomplete-scan
+    {
+        std::ostringstream cs;
+        cs << "<< ";
+        std::vector<std::string> objs = {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "",
+            "<< /Length 1 >>\nstream\n \nendstream",
+            "<< /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0 0 0] /N 1 >>"
+        };
+        for (int i = 0; i < 260; ++i) {
+            cs << "/S" << i << " [/Separation /Spot" << i << " /DeviceCMYK 5 0 R] ";
+        }
+        cs << ">>";
+        objs[2] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /ColorSpace " +
+                  cs.str() + " >> /Contents 4 0 R >>";
+        const std::string spPath = tmp.file("h7_spot_cap.pdf");
+        writeBytes(spPath, buildPdf(objs));
+        pdffix::PdfSeparationEngine eng;
+        std::string err;
+        CHECK(eng.loadDocument(spPath, &err));
+        pdffix::PageGeometry geom;
+        CHECK(eng.pageGeometry(0, &geom, &err));
+        CHECK(geom.spotInspectionIncomplete);
+        pdffix::PageObjects po;
+        CHECK(eng.scanObjects(0, &po, &err));
+        auto findings = pdffix::runPreflight(po, pdffix::labelFlexoProfile(), &geom);
+        CHECK(hasFinding(findings, "incomplete-scan"));
     }
 }
 
@@ -283,10 +330,21 @@ void testH11FontInspection(const TempDir& tmp) {
     CHECK(fT0 && fT0->embedded && fT0->status == pdffix::FontStatus::Embedded);
 
     const auto* fT3Ok = findFont(geom, "T3Ok");
-    CHECK(fT3Ok && fT3Ok->type3 && fT3Ok->embedded && fT3Ok->status == pdffix::FontStatus::Embedded);
+    CHECK(fT3Ok && fT3Ok->type3 && fT3Ok->embedded && fT3Ok->status == pdffix::FontStatus::NotApplicable);
 
     const auto* fT3Bad = findFont(geom, "T3Bad");
     CHECK(fT3Bad && fT3Bad->type3 && !fT3Bad->embedded && fT3Bad->status == pdffix::FontStatus::Malformed);
+
+    // Confirm valid Type 3 is not reported by font-not-embedded
+    pdffix::PageObjects po;
+    CHECK(eng.scanObjects(0, &po, &err));
+    auto findings = pdffix::runPreflight(po, pdffix::labelFlexoProfile(), &geom);
+    bool t3OkFlagged = false;
+    for (const auto& f : findings) {
+        if (f.code == "font-not-embedded" && f.message.find("T3Ok") != std::string::npos)
+            t3OkFlagged = true;
+    }
+    CHECK(!t3OkFlagged);
 
     const auto* fForm = findFont(geom, "NestedFormUnemb");
     CHECK(fForm && !fForm->embedded && fForm->fromNestedForm);
@@ -341,6 +399,37 @@ void testM10StrokeGeometry(const TempDir& tmp) {
         }
     }
     CHECK(foundHairline);
+
+    // Even when minLineWidthPt == 0, 0 w hairline operator must still be flagged
+    pdffix::PreflightLimits zeroMin;
+    zeroMin.minLineWidthPt = 0.f;
+    auto zeroFindings = pdffix::runPreflight(po, zeroMin);
+    bool zeroHairlineFound = false;
+    for (const auto& f : zeroFindings) {
+        if (f.code == "hairline") {
+            zeroHairlineFound = true;
+            CHECK(f.objectIds.size() == 1 && f.objectIds[0] == 3);
+        }
+    }
+    CHECK(zeroHairlineFound);
+
+    // /UserUnit 2: MuPDF scales page CTM by UserUnit once; 0.2 w -> 0.4 pt (neither 0.2 nor 0.8)
+    {
+        const std::string su = "0.2 w 0 0 0 1 K 10 10 m 50 10 l S\n";
+        const std::string up = tmp.file("m10_userunit.pdf");
+        writeBytes(up, buildPdf({
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /UserUnit 2 /Resources << >> /Contents 4 0 R >>",
+            "<< /Length " + std::to_string(su.size()) + " >>\nstream\n" + su + "\nendstream"
+        }));
+        pdffix::PdfSeparationEngine ueng;
+        CHECK(ueng.loadDocument(up, &err));
+        pdffix::PageObjects upo;
+        CHECK(ueng.scanObjects(0, &upo, &err));
+        CHECK(upo.objects.size() == 1);
+        CHECK(upo.objects[0].strokeWidthKnown && std::fabs(upo.objects[0].strokeWidthPt - 0.4f) < 1e-3f);
+    }
 }
 
 void testM11TacCorrectness(const TempDir& tmp) {
@@ -388,6 +477,30 @@ void testM11TacCorrectness(const TempDir& tmp) {
     CHECK(eng.extractPage(0, 200, &sep, &err, false, pdffix::RenderUsage::Print));
     const auto spotTac = pdffix::measureRenderedProcessTac(sep);
     CHECK(spotTac.available && spotTac.maxRenderedProcessTacPercent == 0.f);
+
+    // 3. DeviceN mixing process (/Cyan /Magenta) + spot (/PANTONE 185 C):
+    //    CMYK process components (C=100% + M=100% = 200%) counted; spot excluded.
+    const std::string sDevN = "/CS1 cs 1 1 1 scn 0 0 100 100 re f\n";
+    const std::string pDevN = tmp.file("m11_devicen.pdf");
+    writeBytes(pDevN, buildPdf({
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources "
+        "<< /ColorSpace << /CS1 [/DeviceN [/Cyan /Magenta /PANTONE#20185#20C] /DeviceCMYK 5 0 R] >> >> /Contents 4 0 R >>",
+        "<< /Length " + std::to_string(sDevN.size()) + " >>\nstream\n" + sDevN + "\nendstream",
+        "<< /FunctionType 4 /Domain [0 1 0 1 0 1] /Range [0 1 0 1 0 1 0 1] /Length 11 >>\nstream\n{ pop 0 0 }\nendstream"
+    }));
+    CHECK(eng.loadDocument(pDevN, &err));
+    CHECK(eng.extractPage(0, 200, &sep, &err, false, pdffix::RenderUsage::Print));
+    const auto devNTac = pdffix::measureRenderedProcessTac(sep);
+    CHECK(devNTac.available && std::fabs(devNTac.maxRenderedProcessTacPercent - 200.f) < 5.f);
+
+    // 4. preflightDocument runs rendered TAC even when reverse-text-small is disabled
+    CHECK(eng.loadDocument(pOpm1, &err));
+    pdffix::PreflightProfile tacOnlyProf = pdffix::labelFlexoProfile();
+    tacOnlyProf.rules["reverse-text-small"].enabled = false;
+    auto docReport = pdffix::preflightDocument(eng, tacOnlyProf, nullptr, nullptr);
+    CHECK(docReport.size() == 1 && hasFinding(docReport[0].findings, "tac"));
 }
 
 void testM18NumericAndJson(const TempDir& tmp) {

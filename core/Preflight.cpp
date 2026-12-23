@@ -353,10 +353,10 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
 
         // --- hairlines ---
-        if (hairlineEnabled && o.stroke.present && o.strokeWidthKnown &&
-            o.strokeWidthPt < limits.minLineWidthPt) {
+        if (hairlineEnabled && o.stroke.present &&
+            (o.isHairlineOperator || (o.strokeWidthKnown && o.strokeWidthPt < limits.minLineWidthPt))) {
             hairlineIds.push_back(o.id);
-            thinnest = std::min(thinnest, o.strokeWidthPt);
+            if (o.strokeWidthKnown) thinnest = std::min(thinnest, o.strokeWidthPt);
         }
 
         // --- images ---
@@ -694,6 +694,10 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "incomplete-scan",
             "Resource traversal hit a cycle or safety budget; font or transparency inspection is incomplete", {});
     }
+    if (geometry && geometry->spotInspectionIncomplete) {
+        add(Severity::Warning, "incomplete-scan",
+            "Spot resource cap reached; spot colorant inspection is incomplete", {});
+    }
     if (renderedTac.budgetExceeded) {
         add(Severity::Warning, "incomplete-scan",
             "Rendered TAC analysis exceeded the pixel safety budget; coverage check is incomplete", {});
@@ -704,7 +708,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         std::string names;
         size_t missing = 0;
         for (const FontInfo& font : geometry->fonts) {
-            if (font.embedded) continue;
+            if (font.embedded || font.status == FontStatus::NotApplicable) continue;
             if (missing < 5) names += (missing ? ", " : "") + font.name;
             ++missing;
         }
@@ -935,6 +939,10 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                         break;
                     }
                 }
+            }
+            const auto tacRule = profile.rules.find("tac");
+            if (!needsRaster && (tacRule == profile.rules.end() || tacRule->second.enabled)) {
+                needsRaster = true;
             }
             PageSeparation raster;
             const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored, false, usage);

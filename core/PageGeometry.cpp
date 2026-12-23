@@ -66,7 +66,9 @@ struct GeomRaw {
     int transparencyUsed;
     int blendInspectionIncomplete;
     int fontInspectionIncomplete;
+    int fontCycleDetected;
     int transparencyInspectionIncomplete;
+    int spotInspectionIncomplete;
     int resourceVisits;
     float cropW, cropH;
     int hasCrop, hasTrim, hasBleed, hasArt;
@@ -96,7 +98,7 @@ bool inList(const int* arr, int count, int val) {
 
 // Returns true if we should enter this object; sets *incomplete = 1 on cycle/budget hit,
 // and returns false without setting *incomplete if it is an already-inspected shared DAG node.
-bool enterObject(TraversalGuard* g, int num, int depth, int* incomplete, int* totalVisits) {
+bool enterObject(TraversalGuard* g, int num, int depth, int* incomplete, int* cycleDetected, int* totalVisits) {
     if (depth >= kMaxTraversalDepth) {
         *incomplete = 1;
         return false;
@@ -104,6 +106,7 @@ bool enterObject(TraversalGuard* g, int num, int depth, int* incomplete, int* to
     if (num > 0) {
         if (inList(g->active, g->activeCount, num)) {
             *incomplete = 1;
+            if (cycleDetected) *cycleDetected = 1;
             return false;
         }
         if (inList(g->visited, g->visitedCount, num)) {
@@ -174,7 +177,7 @@ void addFont(fz_context* ctx, pdf_obj* font, GeomRaw* g, bool inAnnotation, bool
             }
         }
         raw.embedded = hasValidProc ? 1 : 0;
-        raw.status = static_cast<int>(hasValidProc ? FontStatus::Embedded : FontStatus::Malformed);
+        raw.status = static_cast<int>(hasValidProc ? FontStatus::NotApplicable : FontStatus::Malformed);
     } else {
         bool malformed = false;
         if (subtype && pdf_name_eq(ctx, subtype, PDF_NAME(Type0))) {
@@ -251,7 +254,10 @@ void addFont(fz_context* ctx, pdf_obj* font, GeomRaw* g, bool inAnnotation, bool
 
 void addSpotName(const char* name, GeomRaw* g) {
     if (!name || !*name || std::strcmp(name, "All") == 0 || std::strcmp(name, "None") == 0) return;
-    if (g->spotCount >= kMaxSpots) return;
+    if (g->spotCount >= kMaxSpots) {
+        g->spotInspectionIncomplete = 1;
+        return;
+    }
     for (int i = 0; i < g->spotCount; ++i)
         if (std::strcmp(g->spots[i].name, name) == 0) return;
     std::snprintf(g->spots[g->spotCount].name, sizeof(g->spots[g->spotCount].name), "%s", name);
@@ -281,10 +287,10 @@ void addSpotSpace(fz_context* ctx, pdf_obj* space, GeomRaw* g) {
 
 void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth,
                   bool inAnnotation, bool fromNestedForm) {
+    const int resNum = resources ? pdf_to_num(ctx, resources) : 0;
     resources = pdf_resolve_indirect(ctx, resources);
     if (!resources || !pdf_is_dict(ctx, resources)) return;
-    const int resNum = pdf_to_num(ctx, resources);
-    if (!enterObject(&g->fontGuard, resNum, depth, &g->fontInspectionIncomplete, &g->resourceVisits))
+    if (!enterObject(&g->fontGuard, resNum, depth, &g->fontInspectionIncomplete, &g->fontCycleDetected, &g->resourceVisits))
         return;
 
     pdf_obj* fonts = pdf_resolve_indirect(ctx, pdf_dict_get(ctx, resources, PDF_NAME(Font)));
@@ -325,12 +331,13 @@ void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth,
     if (xobjects && pdf_is_dict(ctx, xobjects)) {
         const int n = pdf_dict_len(ctx, xobjects);
         for (int i = 0; i < n; ++i) {
-            pdf_obj* xo = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, xobjects, i));
+            pdf_obj* xoRef = pdf_dict_get_val(ctx, xobjects, i);
+            const int num = xoRef ? pdf_to_num(ctx, xoRef) : 0;
+            pdf_obj* xo = pdf_resolve_indirect(ctx, xoRef);
             if (!xo) continue;
             pdf_obj* sub = pdf_dict_get(ctx, xo, PDF_NAME(Subtype));
             if (!sub || !pdf_name_eq(ctx, sub, PDF_NAME(Form))) continue;
-            const int num = pdf_to_num(ctx, xo);
-            if (!enterObject(&g->fontGuard, num, depth + 1, &g->fontInspectionIncomplete, &g->resourceVisits))
+            if (!enterObject(&g->fontGuard, num, depth + 1, &g->fontInspectionIncomplete, &g->fontCycleDetected, &g->resourceVisits))
                 continue;
             collectFonts(ctx, pdf_dict_get(ctx, xo, PDF_NAME(Resources)), g, depth + 1, inAnnotation, true);
             leaveObject(&g->fontGuard);
@@ -344,7 +351,7 @@ void collectAnnotApFonts(fz_context* ctx, pdf_obj* apEntry, GeomRaw* g, int dept
     if (!apEntry) return;
     if (pdf_is_stream(ctx, apEntry)) {
         const int num = pdf_to_num(ctx, apEntry);
-        if (!enterObject(&g->fontGuard, num, depth, &g->fontInspectionIncomplete, &g->resourceVisits))
+        if (!enterObject(&g->fontGuard, num, depth, &g->fontInspectionIncomplete, &g->fontCycleDetected, &g->resourceVisits))
             return;
         collectFonts(ctx, pdf_dict_get(ctx, apEntry, PDF_NAME(Resources)), g, depth + 1, true, true);
         leaveObject(&g->fontGuard);
@@ -388,10 +395,10 @@ bool nonNormalBlend(fz_context* ctx, pdf_obj* value, int* incomplete) {
 }
 
 void scanTransparency(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
+    const int resNum = resources ? pdf_to_num(ctx, resources) : 0;
     resources = pdf_resolve_indirect(ctx, resources);
     if (!resources || !pdf_is_dict(ctx, resources) || g->transparencyUsed) return;
-    const int resNum = pdf_to_num(ctx, resources);
-    if (!enterObject(&g->transGuard, resNum, depth, &g->transparencyInspectionIncomplete, &g->resourceVisits))
+    if (!enterObject(&g->transGuard, resNum, depth, &g->transparencyInspectionIncomplete, nullptr, &g->resourceVisits))
         return;
 
     pdf_obj* states = pdf_resolve_indirect(ctx, pdf_dict_get(ctx, resources, PDF_NAME(ExtGState)));
@@ -416,11 +423,12 @@ void scanTransparency(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth
     if (xobjects && pdf_is_dict(ctx, xobjects)) {
         const int n = pdf_dict_len(ctx, xobjects);
         for (int i = 0; i < n && !g->transparencyUsed; ++i) {
-            pdf_obj* xo = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, xobjects, i));
+            pdf_obj* xoRef = pdf_dict_get_val(ctx, xobjects, i);
+            const int num = xoRef ? pdf_to_num(ctx, xoRef) : 0;
+            pdf_obj* xo = pdf_resolve_indirect(ctx, xoRef);
             pdf_obj* subtype = xo ? pdf_dict_get(ctx, xo, PDF_NAME(Subtype)) : nullptr;
             if (subtype && pdf_name_eq(ctx, subtype, PDF_NAME(Form))) {
-                const int num = pdf_to_num(ctx, xo);
-                if (!enterObject(&g->transGuard, num, depth + 1, &g->transparencyInspectionIncomplete, &g->resourceVisits))
+                if (!enterObject(&g->transGuard, num, depth + 1, &g->transparencyInspectionIncomplete, nullptr, &g->resourceVisits))
                     continue;
                 pdf_obj* group = pdf_dict_get(ctx, xo, PDF_NAME(Group));
                 pdf_obj* groupType = group ? pdf_dict_get(ctx, group, PDF_NAME(S)) : nullptr;
@@ -605,7 +613,9 @@ bool PdfSeparationEngine::pageGeometry(int pageIndex, PageGeometry* out, std::st
         out->transparencyUsed = raw->transparencyUsed != 0;
         out->blendInspectionIncomplete = raw->blendInspectionIncomplete != 0;
         out->fontInspectionIncomplete = raw->fontInspectionIncomplete != 0;
+        out->fontCycleDetected = raw->fontCycleDetected != 0;
         out->transparencyInspectionIncomplete = raw->transparencyInspectionIncomplete != 0;
+        out->spotInspectionIncomplete = raw->spotInspectionIncomplete != 0;
         out->resourceVisits = raw->resourceVisits;
         order(raw->media, out->media);
         order(raw->crop, out->crop);
