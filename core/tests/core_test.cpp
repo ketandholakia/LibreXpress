@@ -1161,6 +1161,7 @@ static void testLazyReverseRaster() {
     CHECK(engine.loadDocument(std::string(PDFFIX_TESTDATA_DIR) + "/preflight_big.pdf", &error));
     int rasterCount = 0;
     auto profile = labelFlexoProfile();
+    profile.rules["tac"].enabled = false;  // isolate lazy reverse-text raster from rendered TAC
     const auto reports = preflightDocument(engine, profile, nullptr, {},
         [&](int, const char* phase, double) {
             if (std::strcmp(phase, "raster") == 0) ++rasterCount;
