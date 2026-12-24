@@ -410,6 +410,10 @@ if(PDFFIX_BUILD_APP)
     # qt_standard_project_setup() enables AUTOMOC and AUTOUIC but not AUTORCC; the logo and license are .qrc resources.
     set(CMAKE_AUTORCC ON)
 
+    # Only this file is recompiled when the version changes.
+    set_source_files_properties(app/AboutDialog.cpp PROPERTIES
+        COMPILE_DEFINITIONS LIBREXPRESS_VERSION="${PROJECT_VERSION}")
+
     # All UI code lives in an object library so the executable and the UI tests share it.
     add_library(librexpress_app OBJECT
         app/ImagesInventoryModel.h
@@ -631,7 +635,7 @@ if(PDFFIX_BUILD_APP)
         # Phase 1 design system, accessibility contrast, persistence and rendering-independence tests.
         qt_add_executable(theme_test app/tests/theme_test.cpp)
         target_link_libraries(theme_test PRIVATE librexpress_app)
-        target_compile_definitions(theme_test PRIVATE
+        target_compile_definitions(theme_test PRIVATE LIBREXPRESS_VERSION="${PROJECT_VERSION}"
             PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata"
             PDFFIX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         add_test(NAME theme_test COMMAND theme_test)

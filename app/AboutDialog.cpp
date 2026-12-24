@@ -42,7 +42,7 @@ AboutDialog::AboutDialog(const QString& mupdfVersion, QWidget* parent) : QDialog
                                                          QStringLiteral(QT_VERSION_STR));
     if (!mupdfVersion.isEmpty()) runtime += tr("; MuPDF %1").arg(mupdfVersion.toHtmlEscaped());
     about->setHtml(
-        tr("<h3>LibreXpress</h3>"
+        tr("<h3>LibreXpress %4</h3>"
            "<p>Open-source prepress preflight and fix-up tool for label, flexo, offset and packaging "
            "PDFs: separations, ink values, preflight profiles and reports, page boxes, and fix-ups.</p>"
            "<p>%1</p>"
@@ -52,7 +52,8 @@ AboutDialog::AboutDialog(const QString& mupdfVersion, QWidget* parent) : QDialog
            "License tab for the full text.</p>"
            "<p>Source code: <a href=\"%2\">%2</a></p>"
            "<p>%3</p>")
-            .arg(copyrightLine().toHtmlEscaped(), projectUrl().toHtmlEscaped(), runtime.toHtmlEscaped()));
+            .arg(copyrightLine().toHtmlEscaped(), projectUrl().toHtmlEscaped(), runtime.toHtmlEscaped(),
+                 QStringLiteral(LIBREXPRESS_VERSION)));
     tabs->addTab(about, tr("About"));
 
     // --- Third-party credits ------------------------------------------------------------------

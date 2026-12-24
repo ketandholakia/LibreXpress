@@ -24,9 +24,11 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QDockWidget>
+#include <QTextBrowser>
 #include <QTimer>
 #include <QTreeWidget>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -616,6 +618,15 @@ int main(int argc, char** argv) {
                                         dir.filePath(QStringLiteral("dialog_profile_editor.png")));
             }
             showPanel(0);
+        }
+
+        // The About dialog names the version set in CMakeLists.txt.
+        {
+            librexpress::AboutDialog about(QString(), &window);
+            const auto browsers = about.findChildren<QTextBrowser*>();
+            CHECK(std::any_of(browsers.begin(), browsers.end(), [](const QTextBrowser* b) {
+                return b->toPlainText().startsWith(QStringLiteral("LibreXpress " LIBREXPRESS_VERSION "\n"));
+            }));
         }
 
         // Verify overlay semantic colors stay independent of theme.
