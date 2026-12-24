@@ -230,6 +230,12 @@ void MainWindow::rebuildWindowMenu() {
 
 void MainWindow::quitApplication() {
     const auto windows = openWindows();
+    for (MainWindow* window : windows) {
+        if (!window->inPlaceSaving_) continue;
+        window->bringToFront();
+        window->showStatusMessage(tr("Wait until this PDF is saved, then quit."), 6000);
+        return;
+    }
     QStringList unsaved;
     for (const MainWindow* window : windows)
         if (window != this && !window->rules_.empty()) unsaved << QFileInfo(window->currentPath_).fileName();
@@ -246,6 +252,10 @@ void MainWindow::quitApplication() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    if (inPlaceSaving_) {  // closing now would quietly drop the save
+        event->ignore();
+        return;
+    }
     QMainWindow::closeEvent(event);
     if (!event->isAccepted() || !managed_ || closing_) return;
     closing_ = true;

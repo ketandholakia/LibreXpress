@@ -13,6 +13,12 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
   changed on disk.
 - A new window starts with the current preflight profile, including unsaved edits. The CMYK display
   profile is always the same in every window.
+- **File > Save** (Ctrl+S) writes the pending colour replacements and the ticked fix-ups into the open PDF,
+  so it matches the After view. The first save asks, and keeps the original in the same folder as
+  `<name>_original.pdf`; later saves leave that backup alone.
+- **Convert text to outlines** and **Edit page boxes** can update the open PDF as well as save a copy.
+- The new PDF is written and checked before it takes the original's place. If the file is read-only, open in
+  another program, or was changed since you opened it, the save stops and the file stays as it was.
 - **Help > About LibreXpress** shows the version number.
 
 ## 0.1.1 (pre-release) - 2026-12-24

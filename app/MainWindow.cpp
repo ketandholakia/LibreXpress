@@ -66,6 +66,7 @@
 #include <QPointer>
 #include <QProgressDialog>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QPlainTextEdit>
 #include <QPdfWriter>
 #include <QPainter>
@@ -105,6 +106,42 @@ QColor severityColor(pdffix::Severity severity) {
         default:
             return tokens.info;
     }
+}
+
+/** "Save a copy" or "Update this PDF" for the dialogs that write a file; returns the second. */
+QRadioButton* addSaveTargetChoice(QDialog* dialog, QVBoxLayout* layout) {
+    auto* copy = new QRadioButton(QObject::tr("Save a copy"), dialog);
+    auto* update = new QRadioButton(QObject::tr("Update this PDF (the original is kept as a backup)"), dialog);
+    copy->setObjectName(QStringLiteral("saveCopy"));
+    update->setObjectName(QStringLiteral("updateThisFile"));
+    copy->setChecked(true);
+    layout->addWidget(copy);
+    layout->addWidget(update);
+    return update;
+}
+
+/** One line for each page that needs a look. */
+QString outlineDetails(const pdffix::TextOutlineStats& stats) {
+    QString details;
+    for (const pdffix::OutlinePageResult& page : stats.pages) {
+        using S = pdffix::OutlinePageStatus;
+        const QString label = QObject::tr("Page %1: ").arg(page.pageIndex + 1);
+        if (page.status == S::Skipped || page.status == S::Failed) {
+            details += label + QObject::tr("left unchanged - %1\n").arg(QString::fromStdString(page.reason));
+        } else if (page.status == S::Converted) {
+            if (page.verified && !page.verifyPassed) {
+                details += label + QObject::tr("DIFFERS from the original (%1 % of '%2' pixels) - check it\n")
+                                       .arg(page.worstDiffPercent, 0, 'f', 2)
+                                       .arg(QString::fromStdString(page.worstPlane));
+            } else if (!page.reason.empty()) {
+                details += label + QString::fromStdString(page.reason) + QStringLiteral("\n");
+            } else if (page.fontsRemaining > 0) {
+                details += label + QObject::tr("converted, but %1 font(s) are still referenced\n")
+                                       .arg(page.fontsRemaining);
+            }
+        }
+    }
+    return details;
 }
 
 }  // namespace
@@ -191,6 +228,8 @@ MainWindow::MainWindow() {
             &MainWindow::onReplaceFinished);
     connect(&outlineWatcher_, &QFutureWatcher<OutlineResult>::finished, this,
             &MainWindow::onOutlineFinished);
+    connect(&inPlaceWatcher_, &QFutureWatcher<InPlaceResult>::finished, this,
+            &MainWindow::onInPlaceWritten);
     connect(&fixupWatcher_, &QFutureWatcher<FixupTaskResult>::finished, this,
             &MainWindow::onFixupTaskFinished);
 }
@@ -223,6 +262,7 @@ MainWindow::~MainWindow() {
     replaceCancel_.requestCancel();
     replaceWatcher_.waitForFinished();
     outlineWatcher_.waitForFinished();
+    inPlaceWatcher_.waitForFinished();
     fixupWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
     if (!closing_) saveWindowSettings();
@@ -283,6 +323,13 @@ void MainWindow::buildUi() {
         tr("Choose a PDF file to inspect and prepare for press"),
     });
     connect(openAction, &QAction::triggered, this, &MainWindow::chooseFile);
+
+    QAction* saveInPlaceAction = reg({
+        acts::kFileSave, tr("&Save"), tr("Save"), QStringLiteral("save"), QKeySequence(Qt::CTRL | Qt::Key_S),
+        tr("Save colour replacements and ticked fix-ups in this PDF"), tr("Save"),
+        tr("Write the pending changes into the open PDF and keep the original as a backup"),
+    });
+    connect(saveInPlaceAction, &QAction::triggered, this, &MainWindow::saveInPlace);
 
     QAction* exportForPrintAction = reg({
         acts::kFileExportForPrint, tr("Export for &Print…"), tr("Export for Print"),
@@ -544,6 +591,7 @@ void MainWindow::buildUi() {
     // --- menus (reusing registry QActions) -----------------------------
     QMenu* fileMenu = menuBar()->addMenu(tr("&File"));
     fileMenu->addAction(openAction);
+    fileMenu->addAction(saveInPlaceAction);
     QMenu* exportMenu = fileMenu->addMenu(tr("&Export"));
     exportMenu->addAction(exportForPrintAction);
     fileMenu->addSeparator();
@@ -994,6 +1042,7 @@ void MainWindow::buildUi() {
                 docReports_.clear();
                 pdffix::applyLimitEdit(&activeProfile_.limits, field,
                                        preflightPanel_->limits().profileValue(field));
+                fixupsSaved_ = false;  // the limits steer the fix-ups
                 syncImagesThresholds();
                 runPreflightChecks();
                 updateObjectProperties();
@@ -1016,6 +1065,7 @@ void MainWindow::buildUi() {
     // --- Fix-ups panel (extracted component) -----------------------------
     fixupsPanel_ = new librexpress::ui::FixupsPanel(this);
     auto invalidateFixupPreview = [this]() {
+        fixupsSaved_ = false;  // a changed choice can be saved again
         if (!syncingProfileControls_) fixupsPanel_->clearReport();
         if (fixupsPanel_->fixupChecks().bleed || fixupsPanel_->spotMappingText().isEmpty()) {
             fixupsPanel_->setPendingPreviewIndicator(false);
@@ -1347,7 +1397,7 @@ bool MainWindow::canOpen(const QString& path, std::string* error) {
     return tempEngine.loadDocument(path.toUtf8().toStdString(), error);
 }
 
-void MainWindow::loadPath(const QString& path) {
+void MainWindow::loadPath(const QString& path, int keepPage) {
     const QFileInfo openedInfo(path);
     const qint64 openedSize = openedInfo.size();
     const QDateTime openedModified = openedInfo.lastModified();
@@ -1383,6 +1433,7 @@ void MainWindow::loadPath(const QString& path) {
     if (auto* empty = view_->emptyState()) {
         empty->setRecentFiles(librexpress::ui::EmptyState::loadRecentFiles());
     }
+    fixupsSaved_ = false;
     resetPreviewState();
     docReports_.clear();
     detailTimer_.stop();
@@ -1396,7 +1447,7 @@ void MainWindow::loadPath(const QString& path) {
     refreshRuleList();
     pageCount_ = engine_.pageCount();
     if (imageInventoryController_) imageInventoryController_->setPageCount(pageCount_);
-    pageIndex_ = 0;
+    pageIndex_ = std::clamp(keepPage, 0, std::max(0, pageCount_ - 1));
     havePage_ = false;
     planeSignature_.clear();
     states_.clear();
@@ -1416,7 +1467,7 @@ void MainWindow::loadPath(const QString& path) {
 
     pageSpin_->blockSignals(true);
     pageSpin_->setRange(1, std::max(1, pageCount_));
-    pageSpin_->setValue(1);
+    pageSpin_->setValue(pageIndex_ + 1);
     pageSpin_->setEnabled(pageCount_ > 1);
     pageSpin_->blockSignals(false);
     pageCountLabel_->setText(tr("/ %1").arg(pageCount_));
@@ -1426,7 +1477,7 @@ void MainWindow::loadPath(const QString& path) {
         syncImagesThresholds();
     }
     updateViewTitle();
-    pendingResetView_ = true;
+    pendingResetView_ = keepPage < 0;
     renderCurrentPage();
     startImageScan();
 }
@@ -2588,7 +2639,7 @@ void MainWindow::editPageBoxes() {
     auto* layout = new QVBoxLayout(&dialog);
     auto* instructions = new QLabel(
         tr("Millimetres from the rotated CropBox's top-left (X right, Y down). "
-           "Only checked boxes are written. The original PDF is not changed."), &dialog);
+           "Only checked boxes are written."), &dialog);
     instructions->setWordWrap(true);
     layout->addWidget(instructions);
     struct Editor {
@@ -2638,6 +2689,7 @@ void MainWindow::editPageBoxes() {
             editors[1].values[c]->setValue(editors[0].values[c]->value() +
                                            ((c < 2) ? -distance->value() : distance->value()));
     });
+    QRadioButton* updateThisFile = addSaveTargetChoice(&dialog, layout);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
     layout->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -2660,6 +2712,19 @@ void MainWindow::editPageBoxes() {
         (change.setBleed && !pdffix::validPageBox(change.bleed)) ||
         (change.setArt && !pdffix::validPageBox(change.art))) {
         QMessageBox::warning(this, tr("Invalid box"), tr("Right must exceed Left and Bottom must exceed Top."));
+        return;
+    }
+    if (updateThisFile->isChecked()) {
+        InPlaceJob job;
+        job.changes << tr("Page boxes of page %1").arg(pageIndex_ + 1);
+        job.write = [change](const std::string& input, const QString& folder, const pdffix::CancellationToken& cancel) {
+            InPlaceResult result;
+            result.staged = QDir(folder).filePath(QStringLiteral("boxes.pdf"));
+            result.ok = pdffix::writePageBoxes(input, result.staged.toUtf8().toStdString(), {change}, cancel,
+                                               nullptr, nullptr, nullptr, &result.error);
+            return result;
+        };
+        startInPlaceSave(std::move(job));
         return;
     }
     const QString output = QFileDialog::getSaveFileName(
@@ -3695,7 +3760,8 @@ void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
     rules_.push_back(rule);
     refreshRuleList();
     showStatusMessage(
-        tr("Rule added (%1 pending). Edit > Save with replacements as... writes a new PDF.")
+        tr("Rule added (%1 pending). File > Save changes this PDF; Edit > Save with replacements as... "
+           "writes a copy.")
             .arg(rules_.size()),
         6000);
 }
@@ -3909,7 +3975,7 @@ void MainWindow::convertTextToOutlines() {
     auto* layout = new QVBoxLayout(&dialog);
     layout->addWidget(new QLabel(
         tr("Text becomes filled shapes: it looks the same but can no longer be searched, copied or edited, "
-           "and no fonts are needed. A NEW file is written; the original is never changed."),
+           "and no fonts are needed."),
         &dialog));
     static_cast<QLabel*>(layout->itemAt(0)->widget())->setWordWrap(true);
     auto* allPages = new QCheckBox(tr("All pages (otherwise only the current page)"), &dialog);
@@ -3924,11 +3990,40 @@ void MainWindow::convertTextToOutlines() {
     layout->addWidget(new QLabel(
         tr("Pages with invisible text, stroked or clipping text, or vertical writing are left unchanged."),
         &dialog));
+    QRadioButton* updateThisFile = addSaveTargetChoice(&dialog, layout);
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     layout->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     if (dialog.exec() != QDialog::Accepted) return;
+
+    pdffix::TextOutlineOptions options;
+    options.pageIndex = allPages->isChecked() ? -1 : pageIndex_;
+    options.includeNonEmbedded = nonEmbedded->isChecked();
+    options.verify = verify->isChecked();
+
+    if (updateThisFile->isChecked()) {
+        InPlaceJob job;
+        job.changes << (allPages->isChecked() ? tr("Text to outlines on all pages")
+                                              : tr("Text to outlines on page %1").arg(pageIndex_ + 1));
+        job.write = [options](const std::string& input, const QString& folder, const pdffix::CancellationToken& cancel) {
+            InPlaceResult result;
+            result.staged = QDir(folder).filePath(QStringLiteral("outlined.pdf"));
+            pdffix::TextOutlineStats stats;
+            result.ok = pdffix::outlineTextInFile(input, result.staged.toUtf8().toStdString(), options, cancel, nullptr,
+                                                  nullptr, &stats, nullptr, &result.error);
+            const QString details = outlineDetails(stats);
+            result.nothingChanged = stats.pagesConverted == 0;
+            result.notes = QString::fromStdString(pdffix::describeOutlineResult(stats));
+            if (!details.isEmpty()) result.notes += QStringLiteral("\n\n") + details.left(1500);
+            if (stats.verifyFailures > 0)
+                result.question = tr("Some pages look different after the conversion:\n\n%1\nSave them in this PDF anyway?")
+                                      .arg(details.left(1500));
+            return result;
+        };
+        startInPlaceSave(std::move(job));
+        return;
+    }
 
     const QFileInfo source(currentPath_);
     const QString suggested = source.absolutePath() + QStringLiteral("/") + source.completeBaseName() +
@@ -3950,11 +4045,6 @@ void MainWindow::convertTextToOutlines() {
 
     const std::string in = currentPath_.toUtf8().toStdString();
     const std::string out = outPath.toUtf8().toStdString();
-    pdffix::TextOutlineOptions options;
-    options.pageIndex = allPages->isChecked() ? -1 : pageIndex_;
-    options.includeNonEmbedded = nonEmbedded->isChecked();
-    options.verify = verify->isChecked();
-
     outlineWatcher_.setFuture(QtConcurrent::run([in, out, options, outPath]() {
         OutlineResult result;
         result.outPath = outPath;
@@ -3974,25 +4064,7 @@ void MainWindow::onOutlineFinished() {
         return;
     }
 
-    QString details;
-    for (const pdffix::OutlinePageResult& page : result.stats.pages) {
-        using S = pdffix::OutlinePageStatus;
-        const QString label = tr("Page %1: ").arg(page.pageIndex + 1);
-        if (page.status == S::Skipped || page.status == S::Failed) {
-            details += label + tr("left unchanged - %1\n").arg(QString::fromStdString(page.reason));
-        } else if (page.status == S::Converted) {
-            if (page.verified && !page.verifyPassed) {
-                details += label + tr("DIFFERS from the original (%1 % of '%2' pixels) - check it\n")
-                                       .arg(page.worstDiffPercent, 0, 'f', 2)
-                                       .arg(QString::fromStdString(page.worstPlane));
-            } else if (!page.reason.empty()) {
-                details += label + QString::fromStdString(page.reason) + QStringLiteral("\n");
-            } else if (page.fontsRemaining > 0) {
-                details += label + tr("converted, but %1 font(s) are still referenced\n").arg(page.fontsRemaining);
-            }
-        }
-    }
-
+    const QString details = outlineDetails(result.stats);
     QString summary = tr("Saved %1\n\n%2").arg(QDir::toNativeSeparators(result.outPath),
                                                QString::fromStdString(pdffix::describeOutlineResult(result.stats)));
     if (!details.isEmpty()) summary += QStringLiteral("\n\n") + details.left(1500);
@@ -4046,7 +4118,7 @@ void MainWindow::onReplaceFinished() {
 // ---------------------------------------------------------------------------
 
 bool MainWindow::hasPendingChanges() const {
-    if (!fixupsPanel_) return !rules_.empty();
+    if (!fixupsPanel_ || fixupsSaved_) return !rules_.empty();
     const auto checks = fixupsPanel_->fixupChecks();
     return !rules_.empty() || checks.hairlines || checks.blackText || checks.dielines ||
            checks.spotMapping || checks.bleed;
@@ -4181,7 +4253,7 @@ void MainWindow::schedulePreview() {
 }
 
 void MainWindow::startPreview(bool switchToAfter) {
-    if (currentPath_.isEmpty()) return;
+    if (currentPath_.isEmpty() || inPlaceSaving_) return;
     previewTimer_.stop();
     if (switchToAfter) previewWantSwitch_ = true;
     if (previewRunning_) {
@@ -4204,7 +4276,7 @@ void MainWindow::startPreview(bool switchToAfter) {
     }
     const auto sourceStamp = *replacementSource_;
     bool validSpots = true;
-    const pdffix::FixupSelection selection = currentFixupSelection(&validSpots);
+    const pdffix::FixupSelection selection = pendingFixupSelection(&validSpots);
     const bool anyFixup = selection.hairlines || selection.blackText || selection.dielines ||
                           selection.spotMapping || selection.bleed;
     if (anyFixup && !validSpots) {

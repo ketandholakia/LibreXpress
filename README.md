@@ -32,6 +32,10 @@ app/                          Qt Widgets application
   Ctrl+W closes one window. A new window starts with the current preflight profile and settings.
 - Separations panel: every process ink and every spot/Pantone plate, each with a
   visible checkbox, a Solo checkbox, and mean coverage.
+- Save into the open PDF with File > Save (Ctrl+S): pending colour replacements and ticked fix-ups are written
+  together, as the After view shows them. The first save keeps the original next to the file as
+  `<name>_original.pdf`. The new PDF is checked before it takes the original's place, and the save stops
+  without touching the file if it is read-only, open in another program, or changed since you opened it.
 - Hover read-out in the status bar: position in mm, C/M/Y/K %, TAC, and any spot ink
   present under the cursor.
 - TAC highlight: paints pixels whose C+M+Y+K total reaches the limit (default 300 %).
@@ -64,7 +68,7 @@ Color replace and spot to CMYK (version 0.3):
   *Convert this spot to CMYK* (uses the spot's own alternate, every tint), or
   *Convert all spot colors to CMYK*. Edit > Replace color (Ctrl+R) does the same for the clicked object.
 - Rules collect in the **Replacements** tab (first matching rule wins). *Save as...* (or
-  Edit > Save with replacements as..., Ctrl+Shift+A) writes a NEW PDF; the original is never changed.
+  Edit > Save with replacements as..., Ctrl+Shift+A) writes a NEW PDF and leaves the original unchanged.
   You are offered to open the result.
 - Replacement is by color value across the page(s), covering fills and strokes: it is not per object.
   Not processed: annotations, tiling patterns, shadings, images. Form XObjects are rewritten in place.
@@ -109,7 +113,8 @@ and object hit tests use the sharp raster and sub-pixel positions. Separations, 
 the detail too. The detail raster is capped at about 3600 px per side, so at extreme zoom the resolution is limited
 by that; it is dropped when you change page or raster width and is re-rendered automatically.
 
-Text to outlines (version 0.8): Edit > Convert text to outlines... writes a NEW PDF in which text is filled
+Text to outlines (version 0.8): Edit > Convert text to outlines... writes a NEW PDF, or updates the open one,
+in which text is filled
 shapes (MuPDF's vectoriser), so no fonts are needed. Per page, text MuPDF cannot reproduce faithfully is left as it
 was and reported: invisible text (Tr 3), stroked or clipping text modes (Tr 1, 2, 4-7), vertical writing, and fonts
 that are not embedded (unless you tick the option). After conversion every ink plate of each converted page (first
@@ -129,7 +134,7 @@ toggle each of the five page-box outlines, the profile's safe margin inside Trim
 technical-spot bounds, or a wireframe preview of paths/text/shadings (no image or fill pixels).
 **Edit page boxes...** edits TrimBox, BleedBox, and ArtBox in millimetres from the rotated
 CropBox's top-left; the BleedBox helper expands TrimBox on every side. Checked boxes are written
-to a **new PDF only**. Existing files cannot be overwritten; the saved PDF is re-opened and its
+to a new PDF or, with **Update this PDF**, to the open one; the saved PDF is re-opened and its
 boxes verified before it becomes available. Content streams are not edited.
 
 Not in this version: replacing with a spot color, per-object replace, the high-resolution region
@@ -147,7 +152,7 @@ Document-wide fix-ups (Phase 3): the **Fix-ups** tab offers opt-in hairline thic
 (`source = destination`, one per line). **Preview all pages** counts candidate and skipped
 objects without writing a file. **Save fixed PDF as...** accepts only a new filename,
 reopens each intermediate PDF and checks every page before publishing the result; the
-original is never modified. The result report is copyable, and fix-up choices and spot
+original is not modified. The result report is copyable, and fix-up choices and spot
 mappings are saved in preflight profile JSON. Hairline thickening intentionally changes
 appearance; overprint and spot-name mappings preserve the target ink plates.
 

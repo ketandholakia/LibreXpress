@@ -14,7 +14,9 @@
 #include <QTemporaryDir>
 
 #include <atomic>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -173,10 +175,12 @@ private:
     friend struct QualityQr1TestAccess;
     friend struct QualityQr7TestAccess;
     friend struct MultiWindowTestAccess;
+    friend struct InPlaceSaveTestAccess;
 
     // --- one window per PDF (MainWindowDocuments.cpp) -----------------------------
     static bool canOpen(const QString& path, std::string* error);
-    void loadPath(const QString& path);
+    /** `keepPage` >= 0 stays on that page and keeps the zoom: the same document after a save. */
+    void loadPath(const QString& path, int keepPage = -1);
     void registerWindow();
     void unregisterWindow();
     void inheritFrom(const MainWindow& from);
@@ -194,6 +198,38 @@ private:
     bool closing_ = false;
     qint64 openedSize_ = -1;
     QDateTime openedModified_;
+
+    // --- saving into the open file (MainWindowSave.cpp) ----------------------------
+    struct InPlaceResult {
+        bool ok = false;
+        bool nothingChanged = false;
+        std::string error;
+        QString staged;    // the finished PDF, inside the temporary folder
+        QString notes;     // shown after the save
+        QString question;  // asked before the original is replaced
+        std::optional<pdffix::FixupReport> fixups;
+    };
+    struct InPlaceJob {
+        QStringList changes;  // what the confirmation lists
+        bool savesRules = false;
+        bool savesFixups = false;
+        /** Worker thread: writes the new PDF into the folder without touching the original. */
+        std::function<InPlaceResult(const std::string& input, const QString& folder,
+                                    const pdffix::CancellationToken& cancel)> write;
+    };
+    /** The ticked fix-ups that the open file does not have yet. */
+    pdffix::FixupSelection pendingFixupSelection(bool* valid = nullptr);
+    void saveInPlace();
+    void startInPlaceSave(InPlaceJob job);
+    void onInPlaceWritten();
+    void finishInPlaceSave();
+    void endInPlaceSave();
+    InPlaceJob inPlaceJob_;
+    InPlaceResult inPlaceResult_;
+    QFutureWatcher<InPlaceResult> inPlaceWatcher_;
+    std::unique_ptr<QTemporaryDir> inPlaceFolder_;
+    bool inPlaceSaving_ = false;
+    bool fixupsSaved_ = false;  // the ticked fix-ups are already in the open file
 
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
