@@ -231,12 +231,17 @@ std::string normalized(const std::string& text) {
         result.pop_back();
     return result;
 }
+}  // namespace
+bool isDielineSpot(const std::string& ink, const PreflightProfile& profile) {
+    return std::any_of(profile.dielineSpotNames.begin(), profile.dielineSpotNames.end(),
+                       [&](const std::string& name) { return normalized(ink) == normalized(name); });
+}
+namespace {
 bool dieName(const ObjColor& color, const PreflightProfile& profile) {
     if (!color.present || (color.kind != ColorSpaceKind::Separation &&
                            color.kind != ColorSpaceKind::DeviceN)) return false;
     for (const auto& ink : color.colorants)
-        for (const auto& name : profile.dielineSpotNames)
-            if (normalized(ink) == normalized(name)) return true;
+        if (isDielineSpot(ink, profile)) return true;
     return false;
 }
 bool black(const ObjColor& color) {

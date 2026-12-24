@@ -320,6 +320,8 @@ private:
     void editPageBoxes();
     void editPageBoxesRequested();
     void refreshRuleList();
+    /** Which replaced spots are still in the result, and where; empty when none are. */
+    static QString spotsLeftNote(const pdffix::ReplaceStats& stats);
     void addRule(const pdffix::ReplaceRule& rule);
     void showReplacementEditor(const pdffix::ColorUsage* paletteSample = nullptr);
     void addConvertRuleFor(const pdffix::ObjColor& source);

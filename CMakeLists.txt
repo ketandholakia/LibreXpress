@@ -123,6 +123,7 @@ add_library(pdffix_core STATIC
     core/InkComponentModel.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
+    core/SpotInkUse.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -229,6 +230,9 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(oe3_replacement_test PRIVATE pdffix_core)
     add_test(NAME oe3_replacement_test COMMAND oe3_replacement_test)
     if(PDFFIX_HAVE_MUPDF)
+        add_executable(spot_to_cmyk_test core/tests/spot_to_cmyk_test.cpp)
+        target_link_libraries(spot_to_cmyk_test PRIVATE pdffix_core)
+        add_test(NAME spot_to_cmyk_test COMMAND spot_to_cmyk_test)
         add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
         target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
         add_test(NAME oe3a_restricted_test COMMAND oe3a_restricted_test)
@@ -596,6 +600,11 @@ if(PDFFIX_BUILD_APP)
             add_test(NAME multi_window_several_test COMMAND multi_window_test several)
             set_tests_properties(multi_window_several_test PROPERTIES TIMEOUT 60)
             set_tests_properties(multi_window_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(spot_to_cmyk_ui_test app/tests/spot_to_cmyk_ui_test.cpp)
+            target_include_directories(spot_to_cmyk_ui_test PRIVATE core/tests)
+            target_link_libraries(spot_to_cmyk_ui_test PRIVATE librexpress_app)
+            add_test(NAME spot_to_cmyk_ui_test COMMAND spot_to_cmyk_ui_test)
+            set_tests_properties(spot_to_cmyk_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(oe3a_restricted_ui_test app/tests/oe3a_restricted_ui_test.cpp)
             target_include_directories(oe3a_restricted_ui_test PRIVATE core/tests)
             target_link_libraries(oe3a_restricted_ui_test PRIVATE librexpress_app)

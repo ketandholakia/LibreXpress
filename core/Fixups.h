@@ -58,5 +58,7 @@ bool applyFixups(const std::string& input, const std::string& output,
                  FixupReport* report,
                  PdfPublishResult* publishResult,
                  std::string* error);
+/** True when the profile lists this ink as a technical die-line spot. */
+bool isDielineSpot(const std::string& ink, const PreflightProfile& profile);
 std::string formatFixupReport(const FixupReport& report);
 }

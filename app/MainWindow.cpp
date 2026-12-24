@@ -450,6 +450,20 @@ void MainWindow::buildUi() {
     });
     connect(convertSpotsAction, &QAction::triggered, this, &MainWindow::convertAllSpotsToCmyk);
 
+    QAction* allowSpotToCmykAction = reg({
+        acts::kEditAllowSpotToCmyk, tr("Allow replacing &spot colours with CMYK"), tr("Spot to CMYK values"),
+        QString(), QKeySequence(),
+        tr("Lets Replace Matching Colour give a spot ink your own CMYK values, in every tint and on all pages"),
+        tr("Allow replacing spot colours with CMYK"),
+        tr("When on, the Replace Matching Colour window can replace a spot ink with CMYK values"),
+        QString(), true, QSettings().value("edit/allowSpotToCmyk", false).toBool(),
+    });
+    connect(allowSpotToCmykAction, &QAction::toggled, this, [](bool on) {
+        QSettings().setValue("edit/allowSpotToCmyk", on);
+        for (MainWindow* window : openWindows())  // one setting for every window
+            if (QAction* action = window->actionRegistry_->action(acts::kEditAllowSpotToCmyk)) action->setChecked(on);
+    });
+
     QAction* outlineAction = reg({
         acts::kEditTextToOutlines, tr("Convert &text to outlines..."), tr("Outline text"),
         QStringLiteral("type"), QKeySequence(),
@@ -614,6 +628,7 @@ void MainWindow::buildUi() {
     QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
     editMenu->addAction(replaceAction);
     editMenu->addAction(convertSpotsAction);
+    editMenu->addAction(allowSpotToCmykAction);
     editMenu->addAction(outlineAction);
     editMenu->addSeparator();
     editMenu->addAction(saveAction);
@@ -3718,6 +3733,12 @@ void MainWindow::onFixupTaskFinished() {
     }
 }
 
+QString MainWindow::spotsLeftNote(const pdffix::ReplaceStats& stats) {
+    QStringList inks;
+    for (const auto& ink : stats.spotsLeft) inks << QString::fromStdString(ink);
+    return inks.isEmpty() ? QString() : tr("Still a spot in the result: %1.").arg(inks.join(QStringLiteral("; ")));
+}
+
 void MainWindow::refreshRuleList() {
     ++replacementRuleRevision_;
     QStringList lines;
@@ -3746,6 +3767,10 @@ void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
                    earlier.tolerance >= rule.tolerance && pdffix::sameColor(earlier.source, rule.source, 0.f);
         })) {
         showStatusMessage(tr("An earlier pending rule already covers this source and tolerance."), 6000);
+        return;
+    }
+    if (pdffix::isSpotToCmykRule(rule) && pdffix::firstMatchingRule(rules_, rule.source)) {
+        showStatusMessage(tr("A pending rule already replaces this spot. Remove that rule first."), 6000);
         return;
     }
     if (spot(rule)) {
@@ -3835,18 +3860,36 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
     const auto overprintRestriction = !samples.empty()
         ? QString::fromStdString(objects_.cmykAdmission.overprintRestriction) : QString();
     pdffix::SpotTintEligibility spot;
+    std::optional<pdffix::SpotInkReport> spotInks;
     if (std::any_of(samples.begin(), samples.end(), [](const Dialog::Sample& sample) {
             return sample.paint.space == pdffix::ObservedSpaceClass::Separation;
-        })) spot = pdffix::inspectSpotTintEligibility(path);
+        })) {
+        spot = pdffix::inspectSpotTintEligibility(path);
+        if (actionRegistry_->action(librexpress::ui::actions::kEditAllowSpotToCmyk)->isChecked()) {
+            pdffix::SpotInkReport report;
+            std::string error;
+            if (pdffix::inspectSpotInks(path, &report, &error)) spotInks = std::move(report);
+            else showStatusMessage(QString::fromStdString(error), 7000);
+        }
+    }
     Dialog dialog(std::move(samples), inventory, cmykDisplay_, activeProfile_.limits.maxTacPercent,
-                  toleranceFraction(), this, sampleRestriction, std::move(spot), overprintRestriction);
+                  toleranceFraction(), this, sampleRestriction, std::move(spot), overprintRestriction, std::move(spotInks));
     if (dialog.exec() != QDialog::Accepted || !dialog.rule()) return;
     if (!(opening == captureContext()) || selectedAtOpen != selected_ || !replacementSource_ ||
         !pdffix::replacementSourceMatches(*ops, path, *replacementSource_)) {
         showStatusMessage(tr("The sample context changed. Reopen Replace Matching Colour."), 6000);
         return;
     }
-    addRule(*dialog.rule());
+    const auto& rule = *dialog.rule();
+    if (pdffix::isSpotToCmykRule(rule) && pdffix::isDielineSpot(rule.source.colorants[0], activeProfile_)) {
+        const auto name = QString::fromStdString(rule.source.colorants[0]);
+        if (QMessageBox::warning(this, tr("Replace a technical ink?"),
+                                 tr("%1 is a die-line in the current preflight profile. With CMYK values it prints as "
+                                    "part of the artwork, and the cutter can no longer find it.\n\nReplace it anyway?")
+                                     .arg(name),
+                                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+    }
+    addRule(rule);
 }
 
 void MainWindow::addConvertRuleFor(const pdffix::ObjColor& source) {
@@ -4112,6 +4155,7 @@ void MainWindow::onReplaceFinished() {
         summary += tr("\n%1 color(s) could not be read and were left as they were.")
                        .arg(result.stats.unreadableColors);
     }
+    if (const QString left = spotsLeftNote(result.stats); !left.isEmpty()) summary += QStringLiteral("\n") + left;
     if (!result.error.empty()) summary += QStringLiteral("\n") + QString::fromStdString(result.error);
     summary += tr("\n\nOpen the new file now?");
 
@@ -4340,6 +4384,7 @@ void MainWindow::startPreview(bool switchToAfter) {
                 if (stats.unreadableColors || stats.conversionFailures)
                     parts << QObject::tr("%1 colour setting(s) unreadable or unconvertible")
                         .arg(stats.unreadableColors + stats.conversionFailures);
+                if (const QString left = spotsLeftNote(stats); !left.isEmpty()) parts << left;
             }
             if (cancel.isCancellationRequested()) return result;
             if (anyFixup) {

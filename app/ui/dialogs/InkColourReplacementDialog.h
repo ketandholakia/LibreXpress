@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColourReplacementEditorModel.h"
+#include "SpotInkUse.h"
 
 #include <QDialog>
 #include <memory>
@@ -28,12 +29,16 @@ public:
                                std::shared_ptr<const pdffix::CmykDisplayTransform> display,
                                double profileLimit, float tolerance, QWidget* parent,
                                QString sourceRestriction = {}, pdffix::SpotTintEligibility spot = {},
-                               QString overprintRestriction = {});
+                               QString overprintRestriction = {},
+                               std::optional<pdffix::SpotInkReport> spotInks = {});
     const std::optional<pdffix::ReplaceRule>& rule() const { return rule_; }
 
 private:
     void reset();
     void updateSample();
+    /** Shows the fields for the chosen spot edit: its tint, or CMYK values instead of the ink. */
+    void updateSpotAction();
+    bool replacesSpotWithCmyk() const;
     void updateDraft();
     void updateSwatches(const std::optional<pdffix::CmykComponents>& target);
     QString formatPercent(float value) const;
@@ -54,6 +59,13 @@ private:
     QLabel* criteria_ = nullptr;
     QLineEdit* spotTarget_ = nullptr;
     QLabel* spotReason_ = nullptr;
+    QLabel* spotTintLabel_ = nullptr;
+    QLabel* spotActionLabel_ = nullptr;
+    QComboBox* spotAction_ = nullptr;
+    /** Set only while Edit > Allow replacing spot colours with CMYK is on. */
+    std::optional<pdffix::SpotInkReport> spotInks_;
+    std::string spotName_;
+    std::optional<pdffix::CmykComponents> spotSolid_;
     QString spotRestriction_;
     std::optional<pdffix::CmykComponents> source_;
     std::optional<pdffix::ReplaceRule> rule_;

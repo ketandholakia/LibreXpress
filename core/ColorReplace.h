@@ -55,6 +55,16 @@ inline bool hasOverprintChange(const ReplaceRule& rule) {
            rule.opm != ReplaceRule::OpmChange::Preserve;
 }
 
+/**
+ * A spot ink given CMYK values. `cmyk` is the full tint; lighter tints get proportionally lighter
+ * values. Reaches nested artwork like ConvertToCmyk, but not gradients, images, DeviceN colours or
+ * annotations (see SpotInkUse.h).
+ */
+inline bool isSpotToCmykRule(const ReplaceRule& rule) {
+    return rule.mode == ReplaceRule::Mode::SetCmyk && rule.anyTint && !rule.anySpot && !rule.deviceCmykOnly &&
+           rule.source.kind == ColorSpaceKind::Separation;
+}
+
 inline bool isNoOpRule(const ReplaceRule& rule) {
     return !rule.changeColor && !hasOverprintChange(rule);
 }
@@ -82,6 +92,8 @@ struct ReplaceStats {
     int conversionFailures = 0;
     /** Colours that could not be read and were left unchanged. */
     int unreadableColors = 0;
+    /** Spot -> CMYK values rules: inks still in the result, with where, e.g. "Gold (gradients)". */
+    std::vector<std::string> spotsLeft;
 };
 
 /** First rule that matches `color`, or nullptr. Order matters: put specific rules first. */

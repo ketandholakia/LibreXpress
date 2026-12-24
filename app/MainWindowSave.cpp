@@ -124,6 +124,7 @@ void MainWindow::saveInPlace() {
                 notes << tr("%1 match(es) could not be converted and were left as they were.").arg(stats.conversionFailures);
             if (stats.unreadableColors > 0)
                 notes << tr("%1 color(s) could not be read and were left as they were.").arg(stats.unreadableColors);
+            if (const QString left = spotsLeftNote(stats); !left.isEmpty()) notes << left;
         }
         if (anyFixup) {
             const std::string output = utf8(QDir(folder).filePath(QStringLiteral("fixed.pdf")));

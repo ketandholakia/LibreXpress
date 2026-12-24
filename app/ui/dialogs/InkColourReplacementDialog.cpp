@@ -41,11 +41,12 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     std::vector<Sample> samples, const pdffix::InkInspectionInventory& inventory,
     std::shared_ptr<const pdffix::CmykDisplayTransform> display, double profileLimit,
     float tolerance, QWidget* parent, QString sourceRestriction, pdffix::SpotTintEligibility spot,
-    QString overprintRestriction)
+    QString overprintRestriction, std::optional<pdffix::SpotInkReport> spotInks)
     : QDialog(parent), samples_(std::move(samples)), inventory_(inventory),
       display_(std::move(display)), profileLimit_(profileLimit), tolerance_(tolerance),
       sourceRestriction_(std::move(sourceRestriction)),
-      overprintRestriction_(std::move(overprintRestriction)), spot_(std::move(spot)) {
+      overprintRestriction_(std::move(overprintRestriction)), spot_(std::move(spot)),
+      spotInks_(std::move(spotInks)) {
     setObjectName(QStringLiteral("inkColourReplacementDialog"));
     setWindowTitle(tr("Replace Matching Colour"));
     auto* outer = new QVBoxLayout(this);
@@ -123,8 +124,6 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     processLayout->addWidget(information(display_
         ? tr("Process CMYK mode. ICC proof swatches: %1.").arg(QString::fromStdString(display_->name()))
         : tr("Process CMYK mode. Proof swatches unavailable without an active CMYK display profile."), processPanel_));
-    body->addWidget(processPanel_);
-
     spotPanel_ = new QWidget(content);
     auto* spotLayout = new QGridLayout(spotPanel_);
     spotLayout->setContentsMargins(0, 0, 0, 0);
@@ -136,16 +135,30 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     spotTarget_->setObjectName(QStringLiteral("replacementSpotTint"));
     spotTarget_->setAccessibleName(tr("Replacement spot tint percentage"));
     spotTarget_->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
-    auto* spotLabel = new QLabel(tr("Replacement &tint (%)"), spotPanel_);
-    spotLabel->setBuddy(spotTarget_);
+    spotTintLabel_ = new QLabel(tr("Replacement &tint (%)"), spotPanel_);
+    spotTintLabel_->setBuddy(spotTarget_);
+    spotAction_ = new QComboBox(spotPanel_);
+    spotAction_->setObjectName(QStringLiteral("replacementSpotAction"));
+    spotAction_->setAccessibleName(tr("What to change about this spot"));
+    spotAction_->addItems({tr("Tint of this spot"), tr("CMYK values instead of the spot")});
+    spotActionLabel_ = new QLabel(tr("Chan&ge to:"), spotPanel_);
+    spotActionLabel_->setBuddy(spotAction_);
     spotLayout->addWidget(spotIdentity_, 0, 0, 1, 2);
-    spotLayout->addWidget(spotBefore_, 1, 0, 1, 2);
-    spotLayout->addWidget(spotLabel, 2, 0);
-    spotLayout->addWidget(spotTarget_, 2, 1);
+    spotLayout->addWidget(spotActionLabel_, 1, 0);
+    spotLayout->addWidget(spotAction_, 1, 1);
+    spotLayout->addWidget(spotBefore_, 2, 0, 1, 2);
+    spotLayout->addWidget(spotTintLabel_, 4, 0);
+    spotLayout->addWidget(spotTarget_, 4, 1);
     spotReason_ = information({}, spotPanel_);
     spotReason_->setObjectName(QStringLiteral("replacementSpotReason"));
-    spotLayout->addWidget(spotReason_, 3, 0, 1, 2);
+    spotLayout->addWidget(spotReason_, 5, 0, 1, 2);
+    spotLayout->setColumnStretch(1, 1);
     body->addWidget(spotPanel_);
+    body->addWidget(processPanel_);
+    connect(spotAction_, &QComboBox::currentIndexChanged, this, [this] {
+        updateSpotAction();
+        updateDraft();
+    });
     connect(spotTarget_, &QLineEdit::textChanged, this, &InkColourReplacementDialog::updateDraft);
 
     auto* opPanel = new QWidget(content);
@@ -228,7 +241,7 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this, [this] { updateDraft(); });
     const auto available = screen()->availableGeometry().size();
     reset();
-    resize(qMin(580, available.width()), qMin(spotPanel_->isHidden() ? 660 : 520, available.height() - 55));
+    resize(qMin(580, available.width()), qMin(processPanel_->isHidden() ? 520 : 660, available.height() - 55));
 }
 
 QString InkColourReplacementDialog::formatPercent(float value) const {
@@ -292,20 +305,37 @@ void InkColourReplacementDialog::updateSample() {
         spotTarget_->setText(spotSample_ ? formatPercent(static_cast<float>(spotSample_->value)) : QString());
         spotTarget_->setEnabled(spotMode && spotRestriction_.isEmpty());
     }
-    spotIdentity_->setText(spotSample_ ? tr("Spot tint mode · %1").arg(inkDisplayName(spotSample_->name))
-                                       : tr("Spot tint mode"));
+    // CMYK values replace every tint, so a selection with different tints of one ink will do.
+    spotName_.clear();
+    if (spotMode) {
+        int named = 0;
+        for (const auto& ink : paint->components)
+            if (ink.index == 0 && ink.kind == pdffix::InkComponentKind::Named) {
+                ++named;
+                spotName_ = ink.name;
+            }
+        if (named != 1) spotName_.clear();
+    }
+    const bool cmykOffered = spotInks_ && !spotInks_->substitutesDeviceCmyk && spotInks_->inks.count(spotName_) > 0;
+    QString hint;
+    if (spotMode && !cmykOffered && !spotRestriction_.isEmpty() && !spotName_.empty()) {
+        hint = QStringLiteral("\n") + (spotInks_
+            ? tr("CMYK values are not available either: this PDF gives them another meaning (DefaultCMYK).")
+            : tr("To give this spot your own CMYK values, turn on Edit > Allow replacing spot colours with CMYK "
+                 "and open this window again."));
+    }
+    {
+        const QSignalBlocker blocker(spotAction_);
+        spotAction_->setCurrentIndex(cmykOffered && !spotRestriction_.isEmpty() ? 1 : 0);
+    }
+    spotAction_->setVisible(cmykOffered);
+    spotActionLabel_->setVisible(cmykOffered);
     spotBefore_->setText(spotSample_ ? tr("Source tint: %1%").arg(formatPercent(static_cast<float>(spotSample_->value)))
                                     : tr("Source tint: unavailable"));
-    spotReason_->setText(spotRestriction_);
-    spotReason_->setVisible(!spotRestriction_.isEmpty());
-    processPanel_->setVisible(!spotMode);
+    spotReason_->setText(spotRestriction_ + hint);
     spotPanel_->setVisible(spotMode);
-    sum_->setVisible(!spotMode);
-    criteria_->setText(spotMode
-        ? tr("Scope: Entire qualified Form-free vector PDF. Explicit tints of this same Separation match within "
-             "±0.5 percentage points for fill and stroke. Ink identity, alternate, tint transform, overprint and "
-             "OPM are preserved. Earlier pending rules take precedence. Cached swatches identify inks.")
-        : tr("Scope: Entire document — page content streams. Current page is unavailable because recursive "
+    if (!spotMode) criteria_->setText(
+        tr("Scope: Entire document — page content streams. Current page is unavailable because recursive "
              "resources can be shared. Explicit DeviceCMYK colour settings match within ±%1 percentage points "
              "per component, for both fill and stroke. Earlier pending rules take precedence.\n"
              "Overprint: Preserve   ·   OPM: Preserve. Dependent artwork can inherit a changed page colour.")
@@ -398,7 +428,55 @@ void InkColourReplacementDialog::updateSample() {
                        ink.hasDisplayRgb, ink.displayRgb);
     }
     rows_->setVisible(rows_->topLevelItemCount() > 0);
+    updateSpotAction();
     updateDraft();
+}
+
+bool InkColourReplacementDialog::replacesSpotWithCmyk() const {
+    return !spotName_.empty() && spotAction_->currentIndex() == 1;
+}
+
+void InkColourReplacementDialog::updateSpotAction() {
+    const int channel = sourceChannel_->currentIndex() - 1;
+    const bool spotMode = channel >= 0 && !samples_[static_cast<size_t>(channel)].paint.mixedSpaces &&
+        samples_[static_cast<size_t>(channel)].paint.space == pdffix::ObservedSpaceClass::Separation;
+    const bool toCmyk = spotMode && replacesSpotWithCmyk();
+    for (QWidget* field : {static_cast<QWidget*>(spotBefore_), static_cast<QWidget*>(spotTintLabel_),
+                           static_cast<QWidget*>(spotTarget_)})
+        field->setVisible(!toCmyk);
+    spotReason_->setVisible(!toCmyk && !spotRestriction_.isEmpty());
+    processPanel_->setVisible(!spotMode || toCmyk);
+    sum_->setVisible(!spotMode || toCmyk);
+    spotSolid_.reset();
+    if (!spotMode) return;
+    const QString mode = toCmyk ? tr("Spot to CMYK mode") : tr("Spot tint mode");
+    spotIdentity_->setText(spotName_.empty() ? mode
+                                             : tr("%1 · %2").arg(mode, inkDisplayName(spotName_)));
+    const bool tintEdit = !toCmyk && spotSample_ && spotRestriction_.isEmpty();
+    for (QComboBox* box : {fillOverprint_, strokeOverprint_, opmMode_, channelScope_}) {
+        const QSignalBlocker blocker(box);
+        if (toCmyk) box->setCurrentIndex(0);
+        box->setEnabled(tintEdit);
+    }
+    if (!toCmyk) {
+        criteria_->setText(tr(
+            "Scope: Entire qualified Form-free vector PDF. Explicit tints of this same Separation match within "
+            "±0.5 percentage points for fill and stroke. Ink identity, alternate, tint transform, overprint and "
+            "OPM are preserved. Earlier pending rules take precedence. Cached swatches identify inks."));
+        return;
+    }
+    const auto& ink = spotInks_->inks.at(spotName_);
+    if (ink.hasSolidCmyk) spotSolid_ = ink.solidCmyk;
+    for (size_t i = 0; i < targetValues_.size(); ++i) {
+        const QSignalBlocker blocker(targetValues_[i]);
+        sourceValues_[i]->setText(spotSolid_ ? formatPercent((*spotSolid_)[i]) : QStringLiteral("—"));
+        targetValues_[i]->setText(spotSolid_ ? formatPercent((*spotSolid_)[i]) : QString());
+        targetValues_[i]->setEnabled(true);
+    }
+    criteria_->setText(tr(
+        "Scope: Entire document, including grouped artwork. The values are for 100% of the spot; lighter tints get "
+        "proportionally lighter values. Source % is the CMYK equivalent stored in the PDF. Overprint settings stay "
+        "as they are."));
 }
 
 void InkColourReplacementDialog::updateDraft() {
@@ -412,7 +490,7 @@ void InkColourReplacementDialog::updateDraft() {
     const auto scope = static_cast<pdffix::ReplaceRule::ChannelScope>(channelScope_->currentData().toInt());
     const bool colourAllowed = sourceRestriction_.isEmpty();
     const bool overprintAllowed = overprintRestriction_.isEmpty() || spotMode;
-    const bool canEdit = (spotMode && spotSample_ && spotRestriction_.isEmpty()) ||
+    const bool canEdit = (spotMode && !replacesSpotWithCmyk() && spotSample_ && spotRestriction_.isEmpty()) ||
                          (!spotMode && overprintAllowed && source_.has_value());
     {
         const QSignalBlocker b1(fillOverprint_);
@@ -432,7 +510,36 @@ void InkColourReplacementDialog::updateDraft() {
         ? static_cast<pdffix::ReplaceRule::OpmChange>(opmMode_->currentData().toInt())
         : pdffix::ReplaceRule::OpmChange::Preserve;
 
-    if (spotMode) {
+    if (spotMode && replacesSpotWithCmyk()) {
+        pdffix::CmykComponents components{};
+        QLocale numbers = locale();
+        numbers.setNumberOptions(QLocale::RejectGroupSeparator);
+        for (size_t i = 0; i < components.size(); ++i) {
+            bool parsed = false;
+            const double percent = numbers.toDouble(targetValues_[i]->text().trimmed(), &parsed);
+            const auto native = parsed ? pdffix::replacementNativeValue(percent) : std::nullopt;
+            if (native) components[i] = *native;
+            else if (message.isEmpty())
+                message = tr("%1: enter a number from 0 to 100.").arg(targetValues_[i]->accessibleName());
+        }
+        if (message.isEmpty()) {
+            target = components;
+            pdffix::ReplaceRule rule;
+            rule.mode = pdffix::ReplaceRule::Mode::SetCmyk;
+            rule.anyTint = true;
+            rule.source.present = true;
+            rule.source.kind = pdffix::ColorSpaceKind::Separation;
+            rule.source.colorants = {spotName_};
+            rule.source.comps = {1.f};
+            std::copy(components.begin(), components.end(), rule.cmyk);
+            rule_ = std::move(rule);
+            const auto& ink = spotInks_->inks.at(spotName_);
+            if (ink.outsideReplacement())
+                message = tr("%1 is also used in: %2. Those keep the spot, so its plate stays.")
+                              .arg(inkDisplayName(spotName_),
+                                   QString::fromStdString(pdffix::describeUsesOutsideReplacement(ink)));
+        }
+    } else if (spotMode) {
         message = spotRestriction_;
         if (spotSample_ && message.isEmpty()) {
             QLocale numbers = locale();
@@ -490,7 +597,7 @@ void InkColourReplacementDialog::updateDraft() {
     }
     apply_->setEnabled(rule_.has_value());
     validation_->setText(message);
-    if (spotMode) return;
+    if (spotMode && !replacesSpotWithCmyk()) return;
     QString sum = tr("Nominal process component sum: %1").arg(target
         ? locale().toString(pdffix::replacementProcessSum(*target), 'g', 7) + QStringLiteral("%")
         : QStringLiteral("—"));
@@ -513,7 +620,7 @@ void InkColourReplacementDialog::updateSwatches(const std::optional<pdffix::Cmyk
         label->setPixmap(inkSwatch(label, proof, color, size));
         label->setAccessibleDescription(proof ? tr("ICC proof: %1").arg(color.name()) : tr("Proof unavailable"));
     };
-    set(sourceSwatch_, source_, QSize(72, 20));
+    set(sourceSwatch_, replacesSpotWithCmyk() ? spotSolid_ : source_, QSize(72, 20));
     set(targetSwatch_, target, QSize(72, 20));
     for (size_t i = 0; i < inkSwatches_.size(); ++i) {
         pdffix::CmykComponents solid{};
