@@ -1,7 +1,7 @@
 # Compare two PDFs plate by plate: specification
 
 Date: 2026-12-24
-Status: **draft for the owner. Nothing is approved or implemented.** See section 12 for the decisions.
+Status: **stage 1 is approved and implemented. Stages 2 and 3 are not approved.** Section 12 lists the decisions.
 
 **Compare shows what would print differently between the open PDF and a reference PDF, ink by ink.** Examples: check a
 customer's revision against the approved file, or check a saved ink merge against the original.
@@ -78,13 +78,16 @@ Out of scope:
 5. At most 400 million pixels per page, as in `kTacMaxPagePixels`. Above that, lower the resolution and say so in the
    result.
 6. Pass `cacheForSampling = false`, so that the ink values under the cursor keep working.
+7. Raise the resolution of a page that would be smaller than 64 pixels.
+8. When the sizes differ by less than the 0.1 pt in 5.1, use the smaller page for both. Keep the scale off values that put
+   a page edge on half a pixel: the two files could then be rounded to different sizes.
 
 ### 5.3 Inks
 
 1. Match process inks by kind and spot inks by exact, case-sensitive name. Never match by position.
 2. An ink that one file does not have counts as an empty plate.
 3. Report an ink as **removed** or **added** when it has ink in one file and none in the other.
-4. An ink that is defined but prints nothing is a note, not a difference.
+4. An ink that is defined in only one of the files and prints nothing is a note, not a difference.
 5. An ink with the same plate but another preview colour is a note, not a difference.
 6. Ink names are cut to 95 bytes by the engine. If two inks on a page then have the same name, do not compare the page.
 
@@ -123,7 +126,8 @@ Every page has one of three results:
 - **Never call two files "identical".** The comparison cannot prove that; see 6.
 - One page that was not compared makes the whole result incomplete. Never show it as "No differences found".
 - Call `detectUnsupportedVisibility` for both files. If print visibility cannot be determined, the page is not compared.
-- Any MuPDF error during a render makes the page "Not compared". Do not compare a partly drawn page.
+- Any MuPDF error during a render makes the page "Not compared". Do not compare a partly drawn page. MuPDF repairs some
+  damaged data with only a warning; that is not noticed.
 
 ## 6. What it can and cannot find
 
@@ -173,15 +177,19 @@ Prototype measurements for one page, both files rendered at the same time:
 | 4096 x 4096 pixels of a large sheet | – | 0.34 s | 0.24 s |
 
 - Target: the current page of an A4 job in under 1 second, and 100 dense A4 pages in under 1 minute, on the owner's PC.
-- A large sheet needs many tiles, and MuPDF reads the whole page again for each one. Measure this in stage 1 before
-  promising a time. If it is slow, use one display list per page, as the export rasteriser does.
+- Measured with stage 1: 100 dense A4 pages in 43 s, and one sheet of 2900 x 2100 pt (about 1 x 0.7 m) at 300 ppi in 6 s.
+  MuPDF reads the whole page again for each tile, but a display list per page was not needed.
 - Hold one tile of each file in memory. With 12 inks, two tiles of 2048 x 2048 are about 100 MB.
 - All work runs in the background with progress and **Cancel**. The window stays usable.
 
 ## 8. Program structure
 
 - New files `core/PdfCompare.h` and `core/PdfCompare.cpp`, Qt-free.
-- The pixel rule is a separate function that takes two `PageSeparation` values, so it can be tested without a PDF.
+- The pixel rule is a class of its own, `PlateComparer`, that takes `PageSeparation` values, so it can be tested without a
+  PDF.
+- The window side is in `app/MainWindowCompare.cpp`, the panel in `app/ui/panels/ComparePanel.*`, and the canvas that shows
+  the reference in `app/CompareReferenceView.*`. That canvas lies over the window's own and follows its position and zoom,
+  so the open PDF, its selection and its pending changes are not touched.
 - Open both files in engines of their own. Do not use the window's engine, so that viewing never waits for a comparison.
 - Take a `FileStat` of both files before the work and check it afterwards with `replacementSourceMatches`. If either
   file changed, discard the result and say so.
@@ -206,12 +214,22 @@ struct PageCompareResult {
     int pageIndex = 0;
     double ppi = 0;                      // the resolution really used
     std::string reason;                  // NotCompared only
-    std::vector<std::string> addedInks, removedInks, changedInks, notes;
+    bool onlyInCurrent = false, onlyInReference = false;   // the other file has no such page
+    std::vector<std::string> addedInks, removedInks, notes;
+    std::vector<PlateChange> changedInks;
     std::vector<CompareArea> areas;
     bool moreAreas = false;
 };
+struct PdfCompareReport {
+    std::vector<PageCompareResult> pages;
+    std::vector<std::string> notes;      // about the files
+    int currentPageCount = 0, referencePageCount = 0, allowedLevels = 0;
+    bool cancelled = false;
+    pexport::FileStat currentStat, referenceStat;
+};
 bool comparePdfs(const std::string& current, const std::string& reference, const PdfCompareOptions&,
-                 std::vector<PageCompareResult>*, std::string* error, const CancellationToken& = {});
+                 PdfCompareReport*, std::string* error, const CancellationToken& = {},
+                 const std::function<void(double)>& progress = {});
 ```
 
 ## 9. User interface
@@ -220,7 +238,8 @@ bool comparePdfs(const std::string& current, const std::string& reference, const
   first. Also offer the PDFs that are open in other windows.
 - A **Compare** panel, docked like the others, shows:
   - the reference's name and folder;
-  - a summary, for example *"2 of 8 pages differ. Brand Red was removed."*;
+  - a summary, for example *"2 of 8 pages differ. Brand Red was removed from page 1."* It names the pages because the
+    others may still use the ink;
   - the pages, and for each page its added, removed and changed inks and its areas, with the position in mm from the left
     and top;
   - notes, and pages that were not compared, with the reason.
@@ -228,11 +247,11 @@ bool comparePdfs(const std::string& current, const std::string& reference, const
 - Areas are drawn as outlines in one fixed colour that is not used by another overlay. The panel also says it in text, so
   nothing depends on colour alone.
 - **Show reference** switches the canvas to the reference at the same position and zoom. A label on the canvas says
-  which file is shown. Choose a shortcut that `ActionRegistry` does not use yet.
+  which file is shown. The shortcut is Ctrl+Shift+B.
 - While the reference is shown, selecting, replacing colours, merging and saving are off.
-- If there are pending changes, say: *"Unsaved changes are not included."*
+- The result always says: *"Unsaved changes are not included."*
 - Close the comparison when another PDF is opened in the window. After a save, mark the result as out of date and offer
-  **Compare again**.
+  **Compare again**. Before a file is replaced by a save, every window lets go of it.
 - All controls work from the keyboard and have accessible names.
 
 ## 10. Errors
@@ -248,7 +267,8 @@ bool comparePdfs(const std::string& current, const std::string& reference, const
 
 ## 11. Acceptance tests
 
-Create the files with `testdata/generate_pdf_compare.py`. Each differs from a base page by one known change.
+`core/tests/pdf_compare_test.cpp` builds the files itself. Each differs from a base page by one known change.
+`app/tests/pdf_compare_ui_test.cpp` tests the window.
 
 | ID | Stage | Case | Expected |
 |---|---|---|---|
@@ -277,21 +297,23 @@ Create the files with `testdata/generate_pdf_compare.py`. Each differs from a ba
 | PC-23 | 2 | Page moved by 3 mm, one digit changed | Shift reported; only the digit differs |
 | PC-24 | 3 | Report of an incomplete result | Says that it is incomplete |
 
-Also add mutation tests. Each of these must make at least one test fail:
+There are also mutation tests. Each of these mistakes makes at least one test fail:
 
 - check only one direction in 5.4 (PC-06);
-- match plates by position (PC-02 and PC-04);
+- match plates by position (PC-04);
 - skip the extra pixel around a tile (PC-16);
 - report a page that failed to render as "No differences found" (PC-17).
 
 Before release, compare at least one real job with a revision whose changes are known.
 
-## 12. Decisions for the owner
+## 12. Decisions of the owner
 
-1. **Approve stage 1 only, or stages 1 and 2 together?** Recommended: stage 1 only. It covers saved merges and revisions
+On 2026-12-24 the owner asked for stage 1 as recommended here.
+
+1. **Approve stage 1 only, or stages 1 and 2 together?** Stage 1 only. It covers saved merges and revisions
    with the same page size. Use it on real jobs before building alignment.
-2. **How small a tint change should be reported by default?** Recommended: `L` = 2, which always finds 1.5% and often
+2. **How small a tint change should be reported by default?** `L` = 2, which always finds 1.5% and often
    1%. A choice in the panel (*Fine* 2, *Normal* 5, *Coarse* 13 levels) lets the user hide small changes.
-3. **What should happen when the page sizes differ?** Recommended: do not compare in stage 1, and align by TrimBox in
+3. **What should happen when the page sizes differ?** Do not compare in stage 1, and align by TrimBox in
    stage 2.
-4. **Should a comparison report be saved, for a customer or a job file?** Recommended: later, as stage 3.
+4. **Should a comparison report be saved, for a customer or a job file?** Later, as stage 3.

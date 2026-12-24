@@ -65,6 +65,8 @@ public:
     /** Reveal/zoom helpers in base image-pixel coordinates (preserving 1%-6400% zoom range). */
     void ensureImageRectVisible(const QRectF& imageRect, double marginPx = 24.0);
     void zoomToImageRect(const QRectF& imageRect, double paddingFraction = 0.12);
+    /** Takes over zoom and position. Does not emit viewChanged(), so two views can follow each other. */
+    void adoptView(const PageView& other);
 
     /**
      * Sharper pixels for part of the page. `rect` is where the detail image sits, in the same

@@ -33,6 +33,11 @@ inline constexpr const char* kViewCmykProfile = "view.cmykProfile";
 inline constexpr const char* kViewSimpleCmyk = "view.simpleCmyk";
 inline constexpr const char* kViewHoverInspector = "view.hoverInspector";
 
+inline constexpr const char* kViewCompare = "view.compare";
+inline constexpr const char* kViewShowReference = "view.showReference";
+inline constexpr const char* kViewPreviousDifference = "view.previousDifference";
+inline constexpr const char* kViewNextDifference = "view.nextDifference";
+
 inline constexpr const char* kViewThemeLight = "view.themeLight";
 inline constexpr const char* kViewThemeDark = "view.themeDark";
 inline constexpr const char* kViewThemeSystem = "view.themeSystem";
@@ -63,6 +68,7 @@ inline constexpr const char* kPanelsPreflight = "panels.preflight";
 inline constexpr const char* kPanelsFixups = "panels.fixups";
 inline constexpr const char* kPanelsImages = "panels.images";
 inline constexpr const char* kPanelsProperties = "panels.properties";
+inline constexpr const char* kPanelsCompare = "panels.compare";
 inline constexpr const char* kViewCanvasFocus = "view.canvasFocus";
 
 inline constexpr const char* kHelpShortcuts = "help.shortcuts";

@@ -87,6 +87,7 @@ int main(int argc, char** argv) {
             {"dockFixups", actions::kPanelsFixups},
             {"dockImages", actions::kPanelsImages},
             {"dockProperties", actions::kPanelsProperties},
+            {"dockCompare", actions::kPanelsCompare},
         };
         for (const PanelRow& row : panels) {
             QDockWidget* dock = win.findChild<QDockWidget*>(QLatin1String(row.dockName));

@@ -20,6 +20,9 @@ inline const QColor kArtBox(QStringLiteral("#9b58bf"));
 inline const QColor kSafeMargin(QStringLiteral("#e0608e"));
 inline const QColor kTechnicalSpot(QStringLiteral("#ec2990"));
 
+// Differences between the open PDF and a reference
+inline const QColor kCompareArea(QStringLiteral("#e4002b"));
+
 // Wireframe object kind outlines
 inline const QColor kWireframePath(QStringLiteral("#188b54"));
 inline const QColor kWireframeText(QStringLiteral("#2c70cf"));

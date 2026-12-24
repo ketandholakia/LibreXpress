@@ -2,6 +2,7 @@
 
 #include "MainWindow.h"
 
+#include "CompareReferenceView.h"
 #include "ImageInventoryController.h"
 #include "ui/widgets/StatusInfoBar.h"
 
@@ -276,6 +277,10 @@ void MainWindow::stopBackgroundWork() {
     disconnect(&replaceWatcher_, nullptr, this, nullptr);
     disconnect(&outlineWatcher_, nullptr, this, nullptr);
     disconnect(&fixupWatcher_, nullptr, this, nullptr);
+    disconnect(&compareWatcher_, nullptr, this, nullptr);
+    compareProgressTimer_.stop();
+    compareCancel_.requestCancel();
+    if (referenceView_) referenceView_->hide();
     docCancel_.store(true);
     previewCancel_.requestCancel();
     replaceCancel_.requestCancel();
@@ -286,6 +291,7 @@ void MainWindow::stopBackgroundWork() {
 bool MainWindow::backgroundWorkRunning() const {
     return !watcher_.isFinished() || !docWatcher_.isFinished() || !inkWatcher_.isFinished() ||
            !previewWatcher_.isFinished() || !detailWatcher_.isFinished() || !replaceWatcher_.isFinished() ||
-           !outlineWatcher_.isFinished() || !fixupWatcher_.isFinished() ||
+           !outlineWatcher_.isFinished() || !fixupWatcher_.isFinished() || !compareWatcher_.isFinished() ||
+           (referenceView_ && !referenceView_->isIdle()) ||
            (imageInventoryController_ && imageInventoryController_->isRunning());
 }

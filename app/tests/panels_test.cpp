@@ -544,9 +544,9 @@ int main(int argc, char** argv) {
         auto* convertSpots = window.findChild<QAction*>(QStringLiteral("actionConvertSpots"));
         auto* beforeAct = window.findChild<QAction*>(QStringLiteral("actionBefore"));
         auto* afterAct = window.findChild<QAction*>(QStringLiteral("actionAfter"));
-        CHECK(dock && wm && wm->docks().size() == 6 && view && seps && objs && preflight &&
+        CHECK(dock && wm && wm->docks().size() == 7 && view && seps && objs && preflight &&
               fixups && inks && convertSpots && beforeAct && afterAct);
-        if (!dock || !wm || wm->docks().size() != 6 || !view || !seps || !objs || !preflight ||
+        if (!dock || !wm || wm->docks().size() != 7 || !view || !seps || !objs || !preflight ||
             !fixups || !inks || !convertSpots || !beforeAct || !afterAct) {
             return 1;
         }

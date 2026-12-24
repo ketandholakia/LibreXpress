@@ -5,6 +5,7 @@
 #include "ui/dialogs/InkColourReplacementDialog.h"
 #include "ui/dialogs/KeyboardShortcutsDialog.h"
 #include "ui/icons/IconProvider.h"
+#include "ui/panels/ComparePanel.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/ObjectPropertiesPanel.h"
 #include "ui/panels/OverlaysSection.h"
@@ -26,6 +27,8 @@
 #include "ImageInventoryController.h"
 #include "ui/dialogs/ExportForPrintDialog.h"
 #include "export/ExportInk.h"
+#include "CompareReferenceView.h"
+#include "DetailNeed.h"
 #include "ImagesPanel.h"
 #include "PageView.h"
 #include "PreflightReport.h"
@@ -272,6 +275,9 @@ MainWindow::~MainWindow() {
     inPlaceWatcher_.waitForFinished();
     fixupWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
+    compareCancel_.requestCancel();
+    disconnect(&compareWatcher_, nullptr, this, nullptr);
+    compareWatcher_.waitForFinished();
     if (!closing_) saveWindowSettings();
 }
 
@@ -529,10 +535,12 @@ void MainWindow::buildUi() {
     });
     addAction(toggleViewAction);
     connect(beforeAction_, &QAction::triggered, this, [this]() {
+        showReference(false);
         previewWantSwitch_ = false;
         setPreviewView(false);
     });
     connect(afterAction_, &QAction::triggered, this, [this]() {
+        showReference(false);
         const auto ops = pdffix::pexport::makeWinFileOps();
         if (previewLoaded_ && !previewStale_ && replacementSource_ &&
             pdffix::replacementSourceMatches(*ops, currentPath_.toUtf8().toStdString(), *replacementSource_))
@@ -644,6 +652,8 @@ void MainWindow::buildUi() {
     viewMenu->addAction(afterAction_);
     viewMenu->addAction(liveAction_);
     viewMenu->addAction(toggleViewAction);
+    viewMenu->addSeparator();
+    createCompareActions(viewMenu);
     viewMenu->addSeparator();
     viewMenu->addAction(cmykProfileAction);
     viewMenu->addAction(simpleCmykAction_);
@@ -1283,6 +1293,14 @@ void MainWindow::buildUi() {
     }
     connect(propertiesPanel_, &librexpress::ui::ObjectPropertiesPanel::clearSelectionRequested,
             this, &MainWindow::clearSelection);
+
+    // --- Compare dock: hidden until a comparison starts or the user opens it -----
+    comparePanel_ = new librexpress::ui::ComparePanel(this);
+    makeToolDock(QStringLiteral("dockCompare"), tr("Compare"), comparePanel_, acts::kPanelsCompare,
+                 tr("Show or hide the panel that compares this PDF with a reference"),
+                 QKeySequence::UnknownKey, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_7), &panelCompareAction_);
+    workspaceManager_->dock(QStringLiteral("dockCompare"))->hide();
+    connectComparePanel();
     if (panelsMenu_) {
         for (QAction* action : panelToggleActions_) {
             if (action) panelsMenu_->addAction(action);
@@ -1450,7 +1468,10 @@ void MainWindow::loadPath(const QString& path, int keepPage) {
     if (view_) view_->clearImageHighlights();
     pageImages_ = pdffix::PageImageScan{};
     observationDetail_ = pdffix::ImageDetail::None;
+    const bool sameDocument = !currentPath_.isEmpty() && QFileInfo(path) == QFileInfo(currentPath_);
     currentPath_ = QFileInfo(path).absoluteFilePath();
+    if (sameDocument) markComparisonStale();
+    else closeComparison();
     openedSize_ = openedSize;
     openedModified_ = openedModified;
     librexpress::ui::EmptyState::recordRecentFile(path);
@@ -1683,6 +1704,7 @@ void MainWindow::onRenderFinished() {
             pendingImageZoom_ = false;
         }
     }
+    syncComparison();
 }
 
 void MainWindow::rebuildChannelTree() {
@@ -1753,15 +1775,21 @@ void MainWindow::onPanelHideAll() {
     recomposite();
 }
 
+pdffix::CompositeOptions MainWindow::compositeOptions() const {
+    pdffix::CompositeOptions options;
+    options.tacThresholdPercent = static_cast<float>(preflightPanel_->tacThresholdPercent());
+    options.highlightStrength = preflightPanel_->isTacHighlightEnabled() ? 0.85f : 0.f;
+    options.cmykTransform = cmykDisplay_.get();
+    return options;
+}
+
 void MainWindow::recomposite(bool resetView) {
     if (!havePage_ || busy_) return;
 
     const std::vector<pdffix::PlateStyle> styles = pdffix::makePlateStyles(page_, states_);
 
-    pdffix::CompositeOptions options;
-    options.tacThresholdPercent = static_cast<float>(preflightPanel_->tacThresholdPercent());
-    options.highlightStrength = preflightPanel_->isTacHighlightEnabled() ? 0.85f : 0.f;
-    options.cmykTransform = cmykDisplay_.get();
+    const pdffix::CompositeOptions options = compositeOptions();
+    if (referenceView_) referenceView_->recomposite();
 
     QImage image(page_.widthPx, page_.heightPx, QImage::Format_RGBA8888);
     if (image.isNull()) {
@@ -1827,36 +1855,15 @@ void MainWindow::startDetailRender() {
         return;
     }
 
-    const QRectF visible = view_->visibleImageRect();
-    if (visible.isEmpty()) return;
-    const double k = basePxPerPt();
-    const double need = view_->zoom() * k * view_->devicePixelRatioF();  // screen pixels per point
-    if (need < k * 1.25) {  // the base raster is already about as sharp as the screen
-        if (detailActive_) {
-            clearDetail();
-            recomposite();
-        }
-        return;
+    const bool shown = detailActive_ && detailPageIndex_ == pageIndex_;
+    const DetailNeed detail = detailNeed(*view_, page_, shown ? detailRegionPt_ : QRectF(), detailPage_.widthPx);
+    if (detail.kind == DetailNeed::Kind::BaseIsEnough && detailActive_) {
+        clearDetail();
+        recomposite();
     }
-
-    // Visible region in points, padded so small pans stay inside the detail.
-    QRectF region(visible.x() / k, visible.y() / k, visible.width() / k, visible.height() / k);
-    const double padX = region.width() * 0.25, padY = region.height() * 0.25;
-    region.adjust(-padX, -padY, padX, padY);
-    region = region.intersected(QRectF(0, 0, page_.pageWidthPt, page_.pageHeightPt));
-    if (region.width() < 0.5 || region.height() < 0.5) return;
-
-    // Keep the raster within a sane size (about 3600 px per side).
-    constexpr double kMaxSide = 3600.0;
-    const double scale = std::min({need, kMaxSide / region.width(), kMaxSide / region.height()});
-    if (scale < k * 1.25) return;
-
-    // Already have a detail raster that covers the view at a similar resolution?
-    if (detailActive_ && detailPageIndex_ == pageIndex_) {
-        const QRectF needed(visible.x() / k, visible.y() / k, visible.width() / k, visible.height() / k);
-        const double haveScale = detailPage_.widthPx / detailRegionPt_.width();
-        if (detailRegionPt_.contains(needed) && haveScale >= scale * 0.8) return;
-    }
+    if (detail.kind != DetailNeed::Kind::Render) return;
+    const QRectF region = detail.regionPt;
+    const double scale = detail.scale;
 
     busy_ = true;
     detailBusy_ = true;
@@ -1967,14 +1974,31 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         return;
     }
 
-    const double xmm = xPt * 25.4 / 72.0;
-    const double ymm = yPt * 25.4 / 72.0;
+    // The status-bar read-out is "<position>    <inks>"; the hover card shows the same two strings.
+    const QString positionText = positionReadout(QPointF(xPt, yPt));
+    const QString inkText = inkReadout(page_, sample);
+    setReadout(positionText + QStringLiteral("    ") + inkText);
 
+    if (hit < 0) {
+        view_->clearHoverCard();
+        return;
+    }
+    librexpress::ui::HoverCardContent card = hoverCardFor(objects_.objects[static_cast<size_t>(hit)]);
+    card.position = positionText;
+    card.inks = inkText;
+    view_->setHoverCardContent(card);
+}
+
+QString MainWindow::positionReadout(const QPointF& positionPt) {
+    return QStringLiteral("x %1 mm  y %2 mm").arg(positionPt.x() * 25.4 / 72.0, 0, 'f', 1).arg(positionPt.y() * 25.4 / 72.0, 0, 'f', 1);
+}
+
+QString MainWindow::inkReadout(const pdffix::PageSeparation& page, const pdffix::InkSample& sample) {
     QStringList process;
     QStringList spots;
-    const int count = std::min<int>(sample.channelCount, static_cast<int>(page_.planes.size()));
+    const int count = std::min<int>(sample.channelCount, static_cast<int>(page.planes.size()));
     for (int i = 0; i < count; ++i) {
-        const pdffix::InkPlane& plane = page_.planes[static_cast<size_t>(i)];
+        const pdffix::InkPlane& plane = page.planes[static_cast<size_t>(i)];
         const QString value = QString::number(sample.values[i], 'f', 0);
         if (plane.kind == pdffix::kInkSpot) {
             if (sample.values[i] >= 0.5f) {
@@ -1986,25 +2010,13 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
         }
     }
 
-    // The status-bar read-out is "<position>    <inks>"; the hover card shows the same two strings.
-    const QString positionText =
-        QStringLiteral("x %1 mm  y %2 mm").arg(xmm, 0, 'f', 1).arg(ymm, 0, 'f', 1);
     QString inkText = QStringLiteral("%1    TAC %2%")
                           .arg(process.join(QStringLiteral("  ")))
                           .arg(sample.tac, 0, 'f', 0);
     if (!spots.isEmpty()) {
         inkText += QStringLiteral("    |    ") + spots.join(QStringLiteral("   "));
     }
-    setReadout(positionText + QStringLiteral("    ") + inkText);
-
-    if (hit < 0) {
-        view_->clearHoverCard();
-        return;
-    }
-    librexpress::ui::HoverCardContent card = hoverCardFor(objects_.objects[static_cast<size_t>(hit)]);
-    card.position = positionText;
-    card.inks = inkText;
-    view_->setHoverCardContent(card);
+    return inkText;
 }
 
 // ---------------------------------------------------------------------------
@@ -2623,6 +2635,7 @@ void MainWindow::refreshOverlays() {
             }
         }
     }
+    overlays += compareOverlays();
     view_->setOverlays(overlays);
     QList<PageView::Outline> outlines;
     if (wireframeCheck_ && wireframeCheck_->isChecked()) {
@@ -2655,6 +2668,7 @@ void MainWindow::refreshOverlays() {
 void MainWindow::editPageBoxesRequested() { editPageBoxes(); }
 
 void MainWindow::editPageBoxes() {
+    if (referenceInTheWay()) return;
     if (busy_ || replaceBusy_ || docBusy_ || fixupBusy_ || !havePage_ || !haveGeometry_ || !geometry_.available) {
         showStatusMessage(tr("Wait for the PDF page and its boxes to load."), 4000);
         return;
@@ -4754,6 +4768,8 @@ void MainWindow::syncPanelActions() {
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockImages")) : nullptr);
     sync(panelPropertiesAction_,
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockProperties")) : nullptr);
+    sync(panelCompareAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockCompare")) : nullptr);
 }
 
 void MainWindow::chooseCustomCanvasColor() {

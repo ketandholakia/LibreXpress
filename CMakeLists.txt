@@ -125,6 +125,7 @@ add_library(pdffix_core STATIC
     core/ColorReplace.cpp
     core/SpotInkUse.cpp
     core/InkMerge.cpp
+    core/PdfCompare.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -258,6 +259,43 @@ if(PDFFIX_BUILD_TESTS)
             target_compile_definitions(ink_merge_mutation_${mutant}_test PRIVATE INK_MERGE_MUTANT
                 PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
             add_test(NAME ink_merge_mutation_${mutant}_test COMMAND ink_merge_mutation_${mutant}_test)
+        endforeach()
+        add_executable(pdf_compare_test core/tests/pdf_compare_test.cpp)
+        target_link_libraries(pdf_compare_test PRIVATE pdffix_core)
+        target_compile_definitions(pdf_compare_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME pdf_compare_test COMMAND pdf_compare_test)
+        # The same code with one deliberate mistake each. These builds pass only when the named test fails.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/PdfCompare.cpp)
+        file(READ core/PdfCompare.cpp PDFFIX_COMPARE_SOURCE)
+        foreach(mutant IN ITEMS one_direction by_position no_margin draw_failure)
+            if(mutant STREQUAL "one_direction")
+                set(noticed_by "PC-06")
+                set(right " && nearRange(c, w, h, x, y, rowR[x], allowed_)")
+                set(wrong "")
+            elseif(mutant STREQUAL "by_position")
+                set(noticed_by "PC-04")
+                set(right "ink.kind == p.kind && (p.kind != kInkSpot || ink.name == p.name)")
+                set(wrong "&ink - inks.data() == static_cast<std::ptrdiff_t>(i)")
+            elseif(mutant STREQUAL "no_margin")
+                set(noticed_by "PC-16")
+                set(right "kMarginPx = 1")
+                set(wrong "kMarginPx = 0")
+            else()
+                set(noticed_by "PC-17")
+                set(right "if (contentErrors > 0)")
+                set(wrong "if (contentErrors < 0)")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_COMPARE_SOURCE}")
+            if(mutated STREQUAL PDFFIX_COMPARE_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/PdfCompare.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pdf_compare_${mutant}/PdfCompare.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(pdf_compare_mutation_${mutant}_test core/tests/pdf_compare_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/pdf_compare_${mutant}/PdfCompare.cpp)
+            target_link_libraries(pdf_compare_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(pdf_compare_mutation_${mutant}_test PRIVATE PDF_COMPARE_MUTANT="${noticed_by}"
+                PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME pdf_compare_mutation_${mutant}_test COMMAND pdf_compare_mutation_${mutant}_test)
         endforeach()
         add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
         target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
@@ -465,6 +503,12 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowDocuments.cpp
         app/MainWindowSave.cpp
         app/MainWindowInkMerge.cpp
+        app/MainWindowCompare.cpp
+        app/CompareReferenceView.h
+        app/CompareReferenceView.cpp
+        app/DetailNeed.h
+        app/ui/panels/ComparePanel.h
+        app/ui/panels/ComparePanel.cpp
         app/SettingsMigration.h
         app/SettingsMigration.cpp
         app/SplashScreen.h
@@ -634,6 +678,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(spot_to_cmyk_ui_test PRIVATE librexpress_app)
             add_test(NAME spot_to_cmyk_ui_test COMMAND spot_to_cmyk_ui_test)
             set_tests_properties(spot_to_cmyk_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(pdf_compare_ui_test app/tests/pdf_compare_ui_test.cpp)
+            target_include_directories(pdf_compare_ui_test PRIVATE core/tests)
+            target_link_libraries(pdf_compare_ui_test PRIVATE librexpress_app)
+            add_test(NAME pdf_compare_ui_test COMMAND pdf_compare_ui_test)
+            set_tests_properties(pdf_compare_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
             target_include_directories(ink_merge_ui_test PRIVATE core/tests)
             target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)

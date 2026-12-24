@@ -33,6 +33,8 @@
 #include "TextOutline.h"
 #include "Fixups.h"
 #include "InkMerge.h"
+#include "PageView.h"
+#include "PdfCompare.h"
 #include "ui/panels/FixupsPanel.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
@@ -42,12 +44,12 @@
 #include "ui/widgets/ToolbarGroup.h"
 #include "ui/workspace/WorkspaceManager.h"
 
+class CompareReferenceView;
 class ImageInventoryController;
 namespace librexpress::ui {
 class ImagesPanel;
 class ExportForPrintDialog;
 }
-class PageView;
 class QAction;
 class QCheckBox;
 class QComboBox;
@@ -66,6 +68,7 @@ class QTabWidget;
 
 namespace librexpress::ui {
 class ActionRegistry;
+class ComparePanel;
 class OverlaysSection;
 class SegmentedControl;
 class SeparationsPanel;
@@ -140,6 +143,7 @@ private slots:
     void onHoverPoint(const QPointF& imagePos);
     void onRenderFinished();
     void recomposite(bool resetView = false);
+    pdffix::CompositeOptions compositeOptions() const;
     void onClickedPoint(const QPointF& imagePos, Qt::KeyboardModifiers modifiers);
 
     void scheduleDetail();
@@ -185,6 +189,7 @@ private:
     void loadPath(const QString& path, int keepPage = -1);
     void registerWindow();
     void unregisterWindow();
+    friend struct CompareTestAccess;
     void inheritFrom(const MainWindow& from);
     void adoptCmykDisplay(const MainWindow& from);
     void shareCmykDisplay();
@@ -233,6 +238,57 @@ private:
     bool inPlaceSaving_ = false;
     bool fixupsSaved_ = false;  // the ticked fix-ups are already in the open file
 
+    /** The backup that holds the open file as it was before it was first saved in place; "" without one. */
+    QString knownOriginal() const;
+
+    // --- comparing with a reference PDF (MainWindowCompare.cpp) ---------------------
+    struct CompareResult {
+        bool ok = false;
+        std::string error;
+        pdffix::PdfCompareReport report;
+    };
+    void createCompareActions(QMenu* viewMenu);
+    void connectComparePanel();
+    void showComparePanel();
+    /** Asks for the reference and compares. */
+    void chooseReference();
+    void startComparison(const QString& reference);
+    void onCompareFinished();
+    void closeComparison();
+    /** The open PDF was saved or read again: the result stays, marked as out of date. */
+    void markComparisonStale();
+    /** Lets go of `path` in every window, so that Windows can replace the file. */
+    static void releaseComparedFile(const QString& path);
+    void showReference(bool on);
+    /** True, with a message, while the canvas shows the reference: nothing may be edited then. */
+    bool referenceInTheWay();
+    /** Brings the reference canvas, outlines, labels and actions in line with the shown page. */
+    void syncComparison();
+    void stepDifference(int direction);
+    void goToDifference(int page, int area);
+    void showCurrentDifference();
+    QList<PageView::OverlayRect> compareOverlays() const;
+    librexpress::ui::ComparePanel* comparePanel_ = nullptr;
+    CompareReferenceView* referenceView_ = nullptr;
+    QLabel* compareLabel_ = nullptr;
+    QAction* compareAction_ = nullptr;
+    QAction* showReferenceAction_ = nullptr;
+    QAction* previousDifferenceAction_ = nullptr;
+    QAction* nextDifferenceAction_ = nullptr;
+    QAction* panelCompareAction_ = nullptr;
+    QFutureWatcher<CompareResult> compareWatcher_;
+    pdffix::CancellationSource compareCancel_;
+    std::shared_ptr<std::atomic<double>> compareProgress_;
+    QTimer compareProgressTimer_;
+    bool comparing_ = false;
+    bool compareDiscard_ = false;  // the running comparison is no longer wanted
+    bool compareStale_ = false;
+    QString referencePath_;
+    std::optional<pdffix::PdfCompareReport> compareReport_;
+    int comparePage_ = -1;  // position in the report
+    int compareArea_ = -1;
+    bool pendingDifferenceZoom_ = false;  // once the page has been rendered
+
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
         bool ok = false;
@@ -270,6 +326,8 @@ private:
     void onPanelShowAll();
     void onPanelHideAll();
     void setReadout(const QString& text);
+    static QString positionReadout(const QPointF& positionPt);
+    static QString inkReadout(const pdffix::PageSeparation& page, const pdffix::InkSample& sample);
     void showStatusMessage(const QString& text, int timeoutMs = 0);
     void clearStatusMessage();
     void rebuildColorTable();

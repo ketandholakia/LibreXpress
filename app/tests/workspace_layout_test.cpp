@@ -444,7 +444,7 @@ int main(int argc, char** argv) {
             wm->applyPreset(WorkspacePreset::Default);
             settle(80);
             // Sanity after stress: structure intact, document intact.
-            CHECK(wm->docks().size() == 6 && inks->topLevelItemCount() == 6 && view->hasImage());
+            CHECK(wm->docks().size() == 7 && inks->topLevelItemCount() == 6 && view->hasImage());
             CHECK(win.actionRegistry()->conflictingShortcuts().isEmpty());
         }
 
@@ -474,7 +474,7 @@ int main(int argc, char** argv) {
             win.show();
             settle(150);
             auto* wm = win.workspaceManager();
-            CHECK(wm && wm->docks().size() == 6);
+            CHECK(wm && wm->docks().size() == 7);
             // Not trapped: at least one tool dock is visible again after restart.
             bool anyVisible = false;
             for (QDockWidget* d : wm->docks()) anyVisible = anyVisible || (d && d->isVisible());
@@ -517,7 +517,7 @@ int main(int argc, char** argv) {
             win.show();
             settle(120);
             auto* wm = win.workspaceManager();
-            CHECK(wm && wm->docks().size() == 6);
+            CHECK(wm && wm->docks().size() == 7);
             bool anyVisible = false;
             for (QDockWidget* d : wm->docks()) anyVisible = anyVisible || (d && d->isVisible());
             CHECK(anyVisible);
