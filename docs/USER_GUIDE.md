@@ -33,6 +33,8 @@ visible labels in every mode.
   an eye toggle, a distinct `S` Solo button and the exact coverage value with a compact bar.
 - Click the eye or press `Space` on a row to toggle visibility; click `S` or press `S` to solo.
   `All` / `None` show or hide every ink.
+- Right-click a spot ink to move its artwork to another spot ink; see
+  [Merge one spot ink into another](#merge-one-spot-ink-into-another).
 - **Page overlays**: MediaBox, CropBox, BleedBox, TrimBox, ArtBox, Safe margin, die-line
   highlight and Wireframe, each with its fixed color key. `Edit page boxes...` writes checked
   boxes to a new PDF.
@@ -57,8 +59,9 @@ visible labels in every mode.
 
 Four collapsible sections: **Fix-ups** (hairlines, 100% K text, die-line overprint, spot name
 mappings), **Bleed** (mode + Preview all pages / Save fixed PDF as... / Preview bleed in
-viewer...), **Report** (with a pending-changes badge), and **Legacy colour-replacement rules**.
-Sections remember their expanded/collapsed state.
+viewer...), **Report** (with a pending-changes badge), and **Legacy colour-replacement rules**, which
+lists the pending color replacements and ink merges. `Remove` drops the selected one and `Clear` drops
+them all. Sections remember their expanded/collapsed state.
 
 ## Before/After and Live Preview
 
@@ -66,6 +69,65 @@ Sections remember their expanded/collapsed state.
 - **Live preview** (`Live`) rebuilds the preview automatically; the status bar shows
   `PREVIEW - changes not saved (Ctrl+B: original)` while the temporary preview is displayed.
 - `Ctrl+B` toggles between original and preview.
+
+## Changing spot inks
+
+Both changes below apply to the whole document and wait as pending changes. Check them in `After`, then
+save in one of two ways:
+
+- **File → Save** (`Ctrl+S`) updates the open PDF. The first save asks, and keeps your original in the
+  same folder as `<name>_original.pdf`.
+- **Edit → Save with replacements as...** (`Ctrl+Shift+A`) writes a copy.
+
+### Replace a spot ink with your own CMYK values
+
+1. Turn on **Edit → Allow replacing spot colours with CMYK**. It is off by default, and the app
+   remembers your choice.
+2. In `Before`, select an object that uses the spot and choose **Edit → Replace Matching Colour…**
+   (`Ctrl+R`), or right-click the spot in **Colors on page** and choose **Replace Matching Colour…**.
+3. If **Source sample** says *Choose a source paint*, pick the fill or stroke that uses the spot.
+4. Set **Change to** to *CMYK values instead of the spot*.
+5. Enter the C, M, Y and K values for 100% of the spot, then click **Apply rule**. The fields start with
+   the CMYK equivalent stored in the PDF, if it has one.
+
+- Lighter tints are scaled: with M 80% for the solid, a 50% tint gets M 40%.
+- Gradients, images, annotations and colors that mix the spot with other inks keep the spot, so its
+  plate stays. The window tells you when this applies.
+- Nothing is written if other artwork would change.
+- Replacing a die-line ink asks first, because the cutter can no longer find it afterwards.
+
+To use the CMYK equivalent stored in the PDF without entering values, right-click the spot in **Colors on
+page** and choose **Convert this spot to CMYK (its alternate)**.
+
+### Merge one spot ink into another
+
+Use this when a job has more spot plates than it should, for example the same ink under two names.
+
+1. In **Separations**, right-click the ink you want to remove and choose **Merge into another ink…**. From
+   the keyboard, select the ink and press the Menu key or `Shift+F10`.
+2. In **Merge into**, choose the ink that receives the artwork. The app then checks every page.
+3. Click **Merge**. It is available only if the check finds no problems.
+
+- Tints are kept: a 40% tint of the removed ink becomes 40% of the other ink. The app does not adjust for
+  one ink being darker than the other.
+- Where one color mixes both inks, the tints are combined as if one were printed over the other: 50% and
+  30% become 65%, not 80%.
+- To merge several inks into the same ink, repeat the steps for each one.
+- Cyan, Magenta, Yellow, Black and the special `All` and `None` inks cannot be merged.
+- Merging a die-line ink asks first, because artwork and die-line then share one plate.
+
+**When a merge is refused.** The window lists the reasons it found, usually with the page, and nothing
+is changed. There are no partial merges. The most common reasons:
+
+- The ink you want to remove is used in a gradient, image, tiling pattern, Type 3 font, soft mask or annotation.
+- Separate objects in the two inks overlap, and the overlap would print differently on one plate. The
+  message gives the position on the page.
+- The PDF defines the same ink name in two different ways.
+
+**Switched-off layers.** Their inks are merged too, but overlaps are checked only in layers that are on.
+The window warns you about this. Check those layers yourself before you print.
+
+After saving, check the plates in your RIP or another PDF viewer before the job goes to print.
 
 ## Export for Print (TIFF)
 
