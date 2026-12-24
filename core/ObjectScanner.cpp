@@ -485,10 +485,22 @@ bool runWalker(fz_context* ctx, const fz_path* path, Flattener* f) {
 // Adding objects
 // ---------------------------------------------------------------------------
 
-void commit(ScanState* st, PageObject&& object, fz_rect bounds, bool thin) {
+void commit(ScanState* st, PageObject&& object, fz_rect bounds, bool thin, bool inTile) {
     if (thin) bounds = fz_expand_rect(bounds, 0.1f);  // hairlines have a zero-area box
     const fz_rect b = fz_intersect_rect(bounds, st->currentClip());
-    if (fz_is_empty_rect(b)) return;  // completely clipped away
+    if (fz_is_empty_rect(b)) {
+        // Clipped away, unless this is pattern-space tile artwork (see PageObjects::patternArtwork).
+        if (inTile && !fz_is_empty_rect(bounds)) {
+            if (st->out->patternArtwork.size() >= kMaxObjects) {
+                st->out->truncated = true;
+                return;
+            }
+            object.id = -1;
+            object.polys.clear();
+            st->out->patternArtwork.push_back(std::move(object));
+        }
+        return;
+    }
 
     object.x0 = b.x0;
     object.y0 = b.y0;
@@ -546,7 +558,7 @@ void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOd
         if (!runWalker(ctx, path, &f) || f.failed) o.polys.clear();  // fall back to bounds
         else f.flush();
 
-        commit(st, std::move(o), bounds, false);
+        commit(st, std::move(o), bounds, false, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -583,7 +595,7 @@ void cbStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path,
         if (!runWalker(ctx, path, &f) || f.failed) o.polys.clear();
         else f.flush();
 
-        commit(st, std::move(o), bounds, true);
+        commit(st, std::move(o), bounds, true, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -633,7 +645,7 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
             if (span->font && fz_font_t3_procs(ctx, span->font)) o.type3Font = true;
         }
-        commit(st, std::move(o), bounds, false);
+        commit(st, std::move(o), bounds, false, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -668,7 +680,7 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
             if (span->font && fz_font_t3_procs(ctx, span->font)) o.type3Font = true;
         }
-        commit(st, std::move(o), bounds, true);
+        commit(st, std::move(o), bounds, true, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -699,12 +711,18 @@ void cbFillShade(fz_context* ctx, fz_device* dev, fz_shade* shade, fz_matrix ctm
 
     fz_rect bounds;
     if (!boundShade(ctx, shade, ctm, &bounds)) return;
+    RawColor space;
+    const float zero[FZ_MAX_COLORS] = {0.f};
+    fetchColor(ctx, shade->colorspace, zero, cp, &space);  // space and colorants only
     try {
         PageObject o;
         o.kind = ObjKind::Shading;
+        o.shadingSpaceKind = kindFromRaw(space);
+        if (space.type == FZ_COLORSPACE_SEPARATION)
+            for (int i = 0; i < space.n; ++i) o.shadingColorants.emplace_back(space.colorants[i]);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
-        commit(st, std::move(o), bounds, false);
+        commit(st, std::move(o), bounds, false, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -742,7 +760,7 @@ void cbFillImage(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm, 
             o.opmKnown = cp.opm <= 1;
             o.opm = cp.opm;
             fillImageInfo(ctx, img, ctm, &o);
-            commit(st, std::move(o), bounds, false);
+            commit(st, std::move(o), bounds, false, deviceInTile(dev));
         } catch (...) {
             st->failed = true;
         }
@@ -770,7 +788,7 @@ void cbFillImageMask(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix c
             o.opmKnown = cp.opm <= 1;
             o.opm = cp.opm;
             fillImageInfo(ctx, img, ctm, &o);
-            commit(st, std::move(o), bounds, false);
+            commit(st, std::move(o), bounds, false, deviceInTile(dev));
         } catch (...) {
             st->failed = true;
         }

@@ -93,6 +93,14 @@ void setLegacyPerAxisPpi(bool on);
 bool legacyPerAxisPpi();
 }  // namespace preflight_testing
 
+/**
+ * Adds an "incomplete-scan" finding (profile severity / enablement apply) for a check that could
+ * not run. A failed inspection must never look like a clean page.
+ */
+void addUnavailableFinding(std::vector<PreflightFinding>* findings, const PreflightProfile& profile,
+                           const std::string& message);
+std::string geometryUnavailableMessage(const std::string& error);
+
 /** Plain-text report, one finding per line. */
 std::string formatReport(const std::vector<PreflightFinding>& findings);
 

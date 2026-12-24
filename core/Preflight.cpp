@@ -55,6 +55,27 @@ bool isBlackOnly(const ObjColor& c) {
            c.comps[3] >= 0.999f;
 }
 
+/** Black text in a gray space. Overprint mode 1 only spares zero components of DeviceCMYK, so
+ *  this text knocks out the inks below it even when overprint is set. */
+bool isGrayBlack(const ObjColor& c) {
+    return c.present && c.kind == ColorSpaceKind::Gray && !c.comps.empty() && c.comps[0] <= 0.001f;
+}
+
+/** Process or no-ink colorants of a DeviceN space; everything else in it is a spot plate. */
+bool isProcessColorant(const std::string& name) {
+    return name == "Cyan" || name == "Magenta" || name == "Yellow" || name == "Black" || name == "None";
+}
+
+/** A gradient has no single colour: only its space and colorants are known. */
+ObjColor shadingColor(const PageObject& o) {
+    ObjColor c;
+    if (o.kind != ObjKind::Shading || o.shadingSpaceKind == ColorSpaceKind::None) return c;
+    c.present = true;
+    c.kind = o.shadingSpaceKind;
+    c.colorants = o.shadingColorants;
+    return c;
+}
+
 std::string normalizeSpot(const std::string& input) {
     std::string out;
     for (unsigned char c : input) {
@@ -249,7 +270,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 
     std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, lowResColorIds,
         lowResGrayIds, lowResBitmapIds, rgbImageIds, whiteOverprintIds, overprintIds, smallTextIds,
-        reverseTextIds, blackKnockoutIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds,
+        reverseTextIds, blackKnockoutIds, grayBlackTextIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds,
         nonUniformIds, image16BitIds, maskLowResIds;
     int maskUnchecked = 0;
     float worstAnisotropy = 0.f;
@@ -291,15 +312,20 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 
     auto addSpot = [&](const ObjColor& c, const PageObject& o, bool isFill) {
         if (!isSpot(c)) return;
-        std::string name = c.colorants.empty() ? c.csName : c.colorants[0];
-        if (c.kind == ColorSpaceKind::DeviceN) name = "DeviceN: " + name;
-        auto& ids = spotIds[name];
-        if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
-        const std::string normalized = normalizeSpot(name);
-        normalizedSpots[normalized][name].push_back(o.id);
+        // Every colorant is its own plate: a DeviceN colour can carry several spots.
+        std::vector<std::string> names;
+        if (c.colorants.empty()) names.push_back(c.csName);
+        for (const std::string& colorant : c.colorants)
+            if (c.kind != ColorSpaceKind::DeviceN || !isProcessColorant(colorant)) names.push_back(colorant);
+        for (const std::string& name : names) {
+            auto& ids = spotIds[name];
+            if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
+            normalizedSpots[normalizeSpot(name)][name].push_back(o.id);
+        }
         for (const std::string& colorant : c.colorants) paintedSpotKeys.insert(normalizeSpot(colorant));
         if (c.colorants.empty()) paintedSpotKeys.insert(normalizeSpot(c.csName));
-        if (dielineNames && spotMatches(c, *dielineNames)) {
+        // Gradients are left out: the die-line fix-up cannot rewrite them.
+        if (dielineNames && o.kind != ObjKind::Shading && spotMatches(c, *dielineNames)) {
             if (!o.overprint) {
                 if (isFill) dielineFill = true;
                 if (dielineIdSet.insert(o.id).second) dielineIds.push_back(o.id);
@@ -310,7 +336,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     };
 
     for (const PageObject& o : page.objects) {
-        const ObjColor* colors[2] = {&o.fill, &o.stroke};
+        const ObjColor shading = shadingColor(o);
+        const ObjColor* colors[3] = {&o.fill, &o.stroke, &shading};
 
         // --- colour checks (fills and strokes) ---
         bool tacHit = false, rgbHit = false, labHit = false;
@@ -324,7 +351,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             if (c->kind == ColorSpaceKind::Rgb) rgbHit = true;
             if (c->kind == ColorSpaceKind::Lab) labHit = true;
             if (isSpot(*c)) {
-                addSpot(*c, o, c == &o.fill);
+                addSpot(*c, o, c != &o.stroke);
             }
             if (c->kind == ColorSpaceKind::Cmyk && c->comps.size() >= 4 &&
                 c->comps[0] >= 0.99f && c->comps[1] >= 0.99f && c->comps[2] >= 0.99f &&
@@ -350,6 +377,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 reverseTextIds.push_back(o.id);
             if (isBlackOnly(o.fill) && !(o.overprint && o.opmKnown && o.opm == 1))
                 blackKnockoutIds.push_back(o.id);
+            if (isGrayBlack(o.fill)) grayBlackTextIds.push_back(o.id);
         }
 
         // --- hairlines ---
@@ -466,6 +494,45 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
     }
 
+    // Tiling-pattern artwork has no page position, so only its colours are checked. It cannot be
+    // selected; its findings carry no object ids.
+    size_t patternRgb = 0, patternRgbImages = 0, patternLab = 0, patternRegistration = 0, patternTac = 0;
+    float patternMaxTac = 0.f;
+    std::map<std::string, size_t> patternSpots;
+    for (const PageObject& o : page.patternArtwork) {
+        const ObjColor shading = shadingColor(o);
+        bool rgb = false, lab = false, registration = false, tacHit = false;
+        std::set<std::string> names;
+        for (const ObjColor* c : {&o.fill, &o.stroke, &shading}) {
+            if (!c->present) continue;
+            rgb = rgb || c->kind == ColorSpaceKind::Rgb;
+            lab = lab || c->kind == ColorSpaceKind::Lab;
+            registration = registration || registrationName(*c) ||
+                           (c->kind == ColorSpaceKind::Cmyk && c->comps.size() >= 4 && c->comps[0] >= 0.99f &&
+                            c->comps[1] >= 0.99f && c->comps[2] >= 0.99f && c->comps[3] >= 0.99f);
+            const float tac = colorTacPercent(*c);
+            if (tac > limits.maxTacPercent + 0.05f) {
+                tacHit = true;
+                patternMaxTac = std::max(patternMaxTac, tac);
+            }
+            if (!isSpot(*c)) continue;
+            if (c->colorants.empty()) names.insert(c->csName);
+            for (const std::string& colorant : c->colorants) {
+                paintedSpotKeys.insert(normalizeSpot(colorant));
+                if (c->kind != ColorSpaceKind::DeviceN || !isProcessColorant(colorant)) names.insert(colorant);
+            }
+        }
+        const bool image = o.kind == ObjKind::Image || o.kind == ObjKind::ImageMask;
+        if (image && o.imageColorspace.find("RGB") != std::string::npos) ++patternRgbImages;
+        if (o.imageColorSpaceKind == ColorSpaceKind::Separation || o.imageColorSpaceKind == ColorSpaceKind::DeviceN)
+            imageSpotSpace = true;
+        patternRgb += rgb;
+        patternLab += lab;
+        patternRegistration += registration;
+        patternTac += tacHit;
+        for (const std::string& name : names) ++patternSpots[name];
+    }
+
     for (const auto& normalized : normalizedSpots) {
         if (normalized.first.empty() || normalized.second.size() < 2) continue;
         std::vector<std::string> names;
@@ -559,6 +626,23 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "rgb-image",
             plural(rgbImageIds.size(), "RGB image", "RGB images"), rgbImageIds);
     }
+    if (patternTac > 0)
+        add(Severity::Warning, "tac",
+            plural(patternTac, "tiling-pattern object exceeds", "tiling-pattern objects exceed") +
+                fmt(" %.0f%%", limits.maxTacPercent) + fmt(" nominal process ink (highest %.0f%%)", patternMaxTac), {});
+    if (patternRgb > 0 && limits.flagRgb)
+        add(Severity::Warning, "rgb-color",
+            plural(patternRgb, "tiling-pattern object uses", "tiling-pattern objects use") + " RGB color", {});
+    if (patternRgbImages > 0 && limits.flagRgb)
+        add(Severity::Warning, "rgb-image",
+            plural(patternRgbImages, "RGB image", "RGB images") + " inside a tiling pattern", {});
+    if (patternLab > 0)
+        add(Severity::Warning, "lab-color",
+            plural(patternLab, "tiling-pattern object uses", "tiling-pattern objects use") + " Lab color", {});
+    if (patternRegistration > 0)
+        add(Severity::Error, "registration-color",
+            plural(patternRegistration, "tiling-pattern object uses", "tiling-pattern objects use") +
+                " registration color", {});
     if (!labIds.empty()) {
         add(Severity::Warning, "lab-color",
             plural(labIds.size(), "object uses", "objects use") + " Lab color", labIds);
@@ -629,6 +713,11 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "black-text-no-overprint",
             plural(blackKnockoutIds.size(), "black text object is", "black text objects are") +
                 " 100% K only and not set to overprint", blackKnockoutIds);
+    if (!grayBlackTextIds.empty())
+        add(Severity::Warning, "black-text-gray",
+            plural(grayBlackTextIds.size(), "black text object uses", "black text objects use") +
+                " a gray color space instead of CMYK 100% K; it knocks out the inks below even if set to overprint",
+            grayBlackTextIds);
     if (!registrationIds.empty())
         add(Severity::Error, "registration-color",
             plural(registrationIds.size(), "object uses", "objects use") + " registration color", registrationIds);
@@ -681,6 +770,10 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 plural(entry.second.size(), "object", "objects"),
             entry.second);
     }
+    for (const auto& entry : patternSpots)
+        add(Severity::Info, "spot-color",
+            "Spot color \"" + entry.first + "\" on " +
+                plural(entry.second, "tiling-pattern object", "tiling-pattern objects"), {});
     if (!overprintIds.empty()) {
         add(Severity::Info, "overprint",
             plural(overprintIds.size(), "object has", "objects have") + " overprint set",
@@ -724,6 +817,12 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
 
         // Boxes
+        if (!geometry->mediaValid)
+            add(Severity::Error, "media-box-invalid", "The page has no usable MediaBox", {});
+        if (geometry->boxesOutsideMedia)
+            add(Severity::Warning, "box-outside-media",
+                "A page box (Crop, Trim, Bleed or Art) extends outside the MediaBox; "
+                "it is clipped to the page, so trim and bleed sizes are not reliable", {});
         if (!geometry->hasTrim) {
             add(Severity::Warning, "no-trim-box", "The page has no TrimBox, so its trim size cannot be verified", {});
         } else if (!geometry->hasBleed) {
@@ -838,6 +937,22 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
     return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster, images);
 }
 
+void addUnavailableFinding(std::vector<PreflightFinding>* findings, const PreflightProfile& profile,
+                           const std::string& message) {
+    PreflightRuleConfig config;  // enabled, Warning
+    const auto found = profile.rules.find("incomplete-scan");
+    if (found != profile.rules.end()) config = found->second;
+    if (!config.enabled) return;
+    findings->push_back(PreflightFinding{config.severity, "incomplete-scan", message, {}});
+    std::stable_sort(findings->begin(), findings->end(), [](const PreflightFinding& a, const PreflightFinding& b) {
+        return static_cast<int>(a.severity) > static_cast<int>(b.severity);
+    });
+}
+
+std::string geometryUnavailableMessage(const std::string& error) {
+    return "Page boxes, fonts and transparency could not be checked" + (error.empty() ? "" : ": " + error);
+}
+
 std::string formatReport(const std::vector<PreflightFinding>& findings) {
     if (findings.empty()) return "No problems found on this page.\n";
     std::string text;
@@ -863,6 +978,8 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             std::string ignored;
             const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
             report.findings = runPreflight(objects, limits, haveGeometry ? &geometry : nullptr);
+            if (!haveGeometry)
+                addUnavailableFinding(&report.findings, PreflightProfile(), geometryUnavailableMessage(ignored));
         }
         reports.push_back(std::move(report));
         if (progress) progress(i + 1, total);
@@ -945,11 +1062,18 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                 needsRaster = true;
             }
             PageSeparation raster;
-            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored, false, usage);
+            std::string rasterError;
+            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &rasterError, false, usage);
             if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                                             haveRaster ? &raster : nullptr,
                                             needImageGeometry || needImageMetadata ? &images : nullptr);
+            if (!haveGeometry)
+                addUnavailableFinding(&report.findings, profile, geometryUnavailableMessage(ignored));
+            if (needsRaster && !haveRaster)
+                addUnavailableFinding(&report.findings, profile,
+                    "Rendered ink coverage and reverse text could not be checked" +
+                        (rasterError.empty() ? "" : ": " + rasterError));
             if (usage == RenderUsage::Print) {
                 std::vector<std::string> visWarnings;
                 std::string visErr;

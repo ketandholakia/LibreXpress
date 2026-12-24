@@ -111,6 +111,10 @@ struct PageObject {
     bool imageIndexed = false;
     /** OE-2: callback inside a runtime tile container, not a uniform pattern tint. */
     bool inPatternTile = false;
+
+    // Shadings only: the colour space the gradient is defined in (no single colour exists).
+    ColorSpaceKind shadingSpaceKind = ColorSpaceKind::None;
+    std::vector<std::string> shadingColorants;
 };
 
 struct CmykReplacementAdmission {
@@ -126,6 +130,12 @@ struct PageObjects {
     float pageHeightPt = 0.f;
     /** In paint order: later objects are on top. */
     std::vector<PageObject> objects;
+    /**
+     * Tiling-pattern artwork whose page position is unknown: MuPDF replays one tile in pattern
+     * space, where the page clip does not apply. Kept apart from `objects` (no ids, not
+     * selectable, bounds not meaningful) so preflight can still check the colours it uses.
+     */
+    std::vector<PageObject> patternArtwork;
     /** True when the scan stopped early (object limit or an internal error). */
     bool truncated = false;
     /** Capability-specific admission derived from actual substitution hazards. */

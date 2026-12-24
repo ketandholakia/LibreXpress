@@ -52,7 +52,8 @@ Object inspection (version 0.2):
 - Spot swatches now use the spot's device-RGB alternate (works with ICC disabled), so Pantone
   plates show their real tint instead of gray.
 
-Known limits of the object pass: objects painted through *tiling patterns* are not listed; soft-mask
+Known limits of the object pass: objects painted through *tiling patterns* may not be listed or selectable
+(preflight still checks the colors they use); soft-mask
 artwork is skipped; clipping is tracked by bounding box only; text is hit-tested by bounds.
 
 Color replace and spot to CMYK (version 0.3):
@@ -86,6 +87,11 @@ Boxes and fonts (version 0.6): the same report also checks
 - **Boxes**: a page without a TrimBox (Warning), a TrimBox without a BleedBox (Info), a BleedBox smaller than
   the minimum bleed (default 3 mm, "Min bleed" in the panel, 0 = off), and artwork that reaches a trim edge but
   does not extend the minimum bleed beyond it (selectable by double-click). White-only objects are ignored.
+- Page boxes that extend outside the MediaBox, and a page without a usable MediaBox, are reported.
+- Black text in a gray color space is reported separately from 100% K text: overprint mode does not protect
+  the inks below it, and the black-text fix-up does not convert it.
+- If boxes, fonts or rendered ink coverage cannot be read, the page gets an "incomplete-scan" finding instead of
+  looking clean.
 - Page-level findings (fonts, boxes) have no objects to select. Not checked: ArtBox, safety margins, font
   licensing/subsetting rules, fonts used only inside annotations.
 

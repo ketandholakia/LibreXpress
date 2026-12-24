@@ -2036,7 +2036,7 @@ void MainWindow::runPreflightChecks() {
         preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NoDocument);
         return;
     }
-    if (objects_.objects.empty()) {
+    if (objects_.objects.empty() && objects_.patternArtwork.empty()) {
         preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NoObjects);
         return;
     }
@@ -2052,6 +2052,8 @@ void MainWindow::runPreflightChecks() {
     findings_ = pdffix::runPreflight(objects_, activeProfile_, haveGeometry_ ? &geometry_ : nullptr,
                                      havePage_ ? &page_ : nullptr,
                                      observationDetail_ >= pdffix::ImageDetail::Geometry ? &pageImages_ : nullptr);
+    if (!haveGeometry_)
+        pdffix::addUnavailableFinding(&findings_, activeProfile_, pdffix::geometryUnavailableMessage({}));
     if (viewerUsage_ == pdffix::RenderUsage::Print) {
         for (const auto& w : visibilityWarnings_) {
             findings_.push_back(pdffix::PreflightFinding{
