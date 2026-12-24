@@ -82,8 +82,9 @@ Preflight report (version 0.4):
   gives a plain-text report. Limits come from the panel at the time you click; re-run after changing them.
   Total ink is sampled at 150 ppi or finer, so overlaps from 1 pt wide are found on pages up to about 3 x 2 m;
   larger pages get a note saying what can be missed. The finding gives the position of the highest value.
-  The current-page list uses the displayed raster instead, so on large pages it can miss an overlap that
-  *Check all pages* reports; a higher **Raster** setting helps.
+  The current-page list uses the same measurement, made in the background after the page appears; until then
+  it shows "Still measuring ink coverage...". It follows the View/Print switch, while *Check all pages*
+  always checks what prints, so the two can differ on files with non-printing layers.
 
 Boxes and fonts (version 0.6): the same report also checks
 - **Fonts**: fonts referenced by the page (including forms on it) that are not embedded (Error; Type 3 counts as embedded).

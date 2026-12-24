@@ -353,6 +353,12 @@ void PreflightPanel::clearFindings(State nextState) {
     updateStateDisplay();
 }
 
+void PreflightPanel::setInkCheckPending(bool pending) {
+    if (inkCheckPending_ == pending) return;
+    inkCheckPending_ = pending;
+    updateStateDisplay();
+}
+
 void PreflightPanel::setSeverityFilter(SeverityFilter filter) {
     filter_ = filter;
     filterAllButton_->setChecked(filter == SeverityFilter::All);
@@ -447,7 +453,9 @@ void PreflightPanel::updateStateDisplay() {
             if (total == 0) {
                 summaryLabel_->setText(
                     tr("Page %1: 0 error(s), 0 warning(s), 0 note(s).").arg(pageNumber_));
-                emptyStateLabel_->setText(tr("No findings reported on page %1.").arg(pageNumber_));
+                emptyStateLabel_->setText(
+                    inkCheckPending_ ? tr("No findings on page %1 so far.").arg(pageNumber_)
+                                     : tr("No findings reported on page %1.").arg(pageNumber_));
             } else {
                 summaryLabel_->setText(tr("Page %1: %2 error(s), %3 warning(s), %4 note(s).")
                                            .arg(pageNumber_)
@@ -455,6 +463,8 @@ void PreflightPanel::updateStateDisplay() {
                                            .arg(warningCount_)
                                            .arg(infoCount_));
             }
+            if (inkCheckPending_)
+                summaryLabel_->setText(summaryLabel_->text() + QLatin1Char(' ') + tr("Still measuring ink coverage..."));
             break;
     }
 

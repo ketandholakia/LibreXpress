@@ -5,6 +5,7 @@
 #include "ImageInventoryController.h"
 #include "MainWindow.h"
 #include "ui/panels/FixupsPanel.h"
+#include "ui/panels/PreflightPanel.h"
 #include "ui/widgets/StatusInfoBar.h"
 
 #include <QApplication>
@@ -117,6 +118,35 @@ struct QualityQr7TestAccess {
     }
     static QString fixupReportText(const MainWindow& w) { return w.fixupsPanel_->reportText(); }
     static bool fixupBusy(const MainWindow& w) { return w.fixupBusy_; }
+
+    static bool inkBusy(const MainWindow& w) { return w.inkBusy_; }
+    static bool inkPending(const MainWindow& w) {
+        CHECK(w.inkPending_ == w.preflightPanel_->isInkCheckPending());
+        return w.inkPending_;
+    }
+    static void waitInk(MainWindow& w) {
+        QElapsedTimer t;
+        t.start();
+        while ((w.busy_ || w.inkBusy_ || w.inkPending_) && t.elapsed() < 30000) QApplication::processEvents();
+        CHECK(!w.busy_ && !w.inkBusy_ && !w.inkPending_);
+    }
+    static const std::vector<pdffix::PreflightFinding>& findings(const MainWindow& w) { return w.findings_; }
+    /** What the all-pages check reports for the shown page. */
+    static std::vector<pdffix::PreflightFinding> allPagesFindings(MainWindow& w) {
+        const auto reports = pdffix::preflightDocument(w.engine_, w.activeProfile_, nullptr, {}, {}, w.viewerUsage_);
+        return reports.at(static_cast<size_t>(w.pageIndex_)).findings;
+    }
+    static void goToPage(MainWindow& w, int index) { w.pageIndex_ = index; w.renderCurrentPage(); }
+    static void render(MainWindow& w) { w.renderCurrentPage(); }
+    static void editTacLimit(MainWindow& w, float percent) {
+        w.activeProfile_.limits.maxTacPercent = percent;
+        w.runPreflightChecks();
+    }
+    static void enableTacRule(MainWindow& w, bool on) {
+        w.activeProfile_.rules["tac"].enabled = on;
+        w.runPreflightChecks();
+    }
+    static size_t reportFindingCount(const MainWindow& w) { return w.currentPageReportFindings().size(); }
 };
 
 namespace {
@@ -381,6 +411,85 @@ void testMainWindowLifecycle(const QString& twoPagePdf, const QString& missingPd
     CHECK(!QualityQr7TestAccess::fixupBusy(w));
 }
 
+const pdffix::PreflightFinding* findTac(const MainWindow& w) {
+    for (const auto& f : QualityQr7TestAccess::findings(w))
+        if (f.code == "tac") return &f;
+    return nullptr;
+}
+
+// The current-page list measures ink like the all-pages check, in the background.
+void testCurrentPageInkMatchesAllPages(const QString& overlapPdf, const QString& otherPdf) {
+    using T = QualityQr7TestAccess;
+    MainWindow w;
+    w.resize(1000, 700);
+    w.show();
+    w.openPath(overlapPdf);
+
+    // The page is usable at once; the preliminary list says that ink is still being measured.
+    while (!T::havePage(w)) QApplication::processEvents();
+    CHECK(T::inkPending(w) && !findTac(w));
+    CHECK(T::reportFindingCount(w) == T::findings(w).size() + 1);
+
+    T::waitInk(w);
+    CHECK(findTac(w) && findTac(w)->message.find("reaches 400%") != std::string::npos);
+    CHECK(T::reportFindingCount(w) == T::findings(w).size());
+    const auto expected = T::allPagesFindings(w);
+    CHECK(expected.size() == T::findings(w).size());
+    for (size_t i = 0; i < expected.size(); ++i) {
+        CHECK(expected[i].code == T::findings(w)[i].code && expected[i].message == T::findings(w)[i].message);
+        CHECK(expected[i].objectIds == T::findings(w)[i].objectIds);
+    }
+
+    // Changing a limit reuses the measurement; so does rendering the same page again.
+    T::editTacLimit(w, 400.f);
+    CHECK(!T::inkPending(w) && !T::inkBusy(w) && !findTac(w));
+    T::editTacLimit(w, 300.f);
+    CHECK(!T::inkPending(w) && !T::inkBusy(w) && findTac(w));
+    T::render(w);
+    T::waitIdle(w);
+    CHECK(!T::inkPending(w) && findTac(w));
+
+    // Another page never shows this page's result, also when the first one is left mid-measurement.
+    T::goToPage(w, 1);
+    T::waitInk(w);
+    CHECK(!findTac(w));
+    T::goToPage(w, 0);
+    T::waitIdle(w);
+    T::goToPage(w, 1);
+    T::waitInk(w);
+    CHECK(!findTac(w));
+    T::goToPage(w, 0);
+    T::waitInk(w);
+    CHECK(findTac(w));
+
+    // With the rule off nothing is measured or announced.
+    T::enableTacRule(w, false);
+    T::goToPage(w, 1);
+    T::waitIdle(w);
+    CHECK(!T::inkPending(w) && !T::inkBusy(w));
+    T::enableTacRule(w, true);
+    T::waitInk(w);
+
+    // Opening another document during a measurement discards it.
+    T::goToPage(w, 0);
+    T::waitIdle(w);
+    w.openPath(otherPdf);
+    T::waitInk(w);
+    CHECK(!findTac(w) && T::pageCount(w) == 1);
+
+    // Closing the preview file does not strand a measurement of the original.
+    w.openPath(overlapPdf);
+    while (!T::havePage(w)) QApplication::processEvents();
+    T::loadPreview(w, otherPdf);
+    T::closePreviewSafely(w);
+    T::waitInk(w);
+    CHECK(findTac(w));
+
+    // Closing the window mid-measurement is safe.
+    T::goToPage(w, 1);
+    T::waitIdle(w);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -415,6 +524,15 @@ int main(int argc, char** argv) {
 
     testH10SamplingDoesNotBlock(twoPagePdf);
     testH10HoverDuringInventoryScan(cyanPdf);
+    // A 1 pt wide 400 % overprint overlap on a 2400 pt wide page, then a page without heavy ink.
+    tt::MiniPdf overlap;
+    const std::string big = "/MediaBox [0 0 2400 1200]";
+    const std::string op = "/ExtGState << /OP << /Type /ExtGState /OP true /op true /OPM 1 >> >>";
+    overlap.page("/OP gs 1 1 0 0 k 1800.3 300 1 200 re f 0 0 1 1 k 1800.3 300 1 200 re f\n", op, big);
+    overlap.page("1 0 0 0 k 100 100 400 400 re f\n", "", big);
+    const QString overlapPdf = dir.filePath(QStringLiteral("overlap.pdf"));
+    writeFile(overlapPdf, overlap.build());
+    testCurrentPageInkMatchesAllPages(overlapPdf, cyanPdf);
     testMainWindowLifecycle(twoPagePdf, missingPdf);
     std::printf("QR-7 UI qualification: ALL PASSED\n");
     return 0;

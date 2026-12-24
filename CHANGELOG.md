@@ -7,6 +7,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 - **Check all pages** now finds heavy-ink overlaps from 1 pt wide on pages up to about 3 x 2 m. It used to
   sample every page at 600 px width, so small overlaps on large pages were missed.
+- The current-page findings now use the same ink measurement. It runs in the background after the page
+  appears; until it finishes, the panel says so and a copied or exported report is marked incomplete.
 - Total ink findings say where on the page the highest value is.
 - Larger pages are sampled less finely, and the report says how small a detail can be missed.
 - Checking large pages takes longer: about 1 second for a simple 2 x 1 m page, more for complex artwork.

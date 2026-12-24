@@ -47,4 +47,8 @@ Single runs on one PC; treat them as a guide. Cancelling takes effect after the 
 Pages with more than 28 spot colours cannot be rendered (MuPDF allows 32 inks in total). Before and after,
 they get an `incomplete-scan` finding instead of an ink coverage result.
 
-The current-page findings list still uses the raster shown in the window (2400 px wide by default).
+## Current-page list
+
+The first version of this change left the current-page list on the raster shown in the window (2400 px wide by
+default). It now runs the same measurement in the background once the page is shown. The displayed raster only
+supplies preliminary findings, labelled as such in the panel and in copied or exported reports.

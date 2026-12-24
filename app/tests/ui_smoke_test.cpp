@@ -71,6 +71,12 @@ void settle(int ms = 400) {
     waitFor([] { return false; }, ms);
 }
 
+/** Opens a file and waits for its page. Until then the previous file's inks and overlays are still shown. */
+void openAndRender(MainWindow& window, const QString& path) {
+    window.openPath(path);
+    CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
+}
+
 uint64_t imageHash(const QImage& image) {
     uint64_t h = 1469598103934665603ull;
     for (int y = 0; y < image.height(); ++y) {
@@ -208,7 +214,7 @@ int main(int argc, char** argv) {
         grab(&window, QStringLiteral("empty"));
 
         // === 1. Open a CMYK + 2-spot PDF: ink list, coverage, page spin ==========================
-        window.openPath(kData + QStringLiteral("/cmyk_spot_test.pdf"));
+        openAndRender(window, kData + QStringLiteral("/cmyk_spot_test.pdf"));
         CHECK(waitFor([&] { return inks->topLevelItemCount() == 6 && view->hasImage(); }, 30000));
         settle();
         const QStringList expectedNames = {"Cyan", "Magenta", "Yellow", "Black", "PANTONE 300 C", "PANTONE 485 C"};
@@ -318,7 +324,7 @@ int main(int argc, char** argv) {
         CHECK(box("Media") && box("Crop") && box("Bleed") && box("Trim") && box("Art") && safe && dieline && wire);
         if (box("Media") && box("Crop") && box("Bleed") && box("Trim") && box("Art") && safe && dieline && wire) {
             // phase2 fixture: Media 420x320, Crop 380x270, Bleed 372x264, Trim 340x237, Art 307x196, /Rotate 90.
-            window.openPath(kData + QStringLiteral("/page_boxes_phase2.pdf"));
+            openAndRender(window, kData + QStringLiteral("/page_boxes_phase2.pdf"));
             CHECK(waitFor([&] { return overlayNamed(view, "Trim") != nullptr; }, 30000));  // Trim is on by default
             CHECK(view->overlays().size() == 1);
             for (const char* name : {"Media", "Crop", "Bleed", "Art"}) box(name)->setChecked(true);
@@ -368,7 +374,7 @@ int main(int argc, char** argv) {
             grab(&window, QStringLiteral("overlays_boxes"));
 
             // A file without Trim/Bleed/Art boxes: those overlays simply do not exist.
-            window.openPath(kData + QStringLiteral("/page_boxes_missing.pdf"));
+            openAndRender(window, kData + QStringLiteral("/page_boxes_missing.pdf"));
             CHECK(waitFor([&] { return overlayNamed(view, "Crop") != nullptr || overlayNamed(view, "Media") != nullptr; }, 30000));
             for (const char* name : {"Media", "Crop", "Bleed", "Trim", "Art"}) box(name)->setChecked(true);
             safe->setChecked(true);
@@ -381,7 +387,7 @@ int main(int argc, char** argv) {
             box("Trim")->setChecked(true);  // restore the default state
 
             // Die-line: one object filled with the "DieCut" spot, rect (40,40)-(260,180) on a 300x240 page.
-            window.openPath(kData + QStringLiteral("/phase3_dieline.pdf"));
+            openAndRender(window, kData + QStringLiteral("/phase3_dieline.pdf"));
             CHECK(waitFor([&] { return inks->topLevelItemCount() > 0 && view->hasImage() && row(inks, "DieCut"); }, 30000));
             settle(300);
             CHECK(overlayNamed(view, "Technical spot") == nullptr);  // off by default
@@ -407,7 +413,7 @@ int main(int argc, char** argv) {
             settle(100);
             CHECK(overlayNamed(view, "Technical spot") == nullptr);
             // A page with no die-line spot highlights nothing even when the option is on.
-            window.openPath(kData + QStringLiteral("/cmyk_spot_test.pdf"));
+            openAndRender(window, kData + QStringLiteral("/cmyk_spot_test.pdf"));
             CHECK(waitFor([&] { return inks->topLevelItemCount() == 6; }, 30000));
             dieline->setChecked(true);
             settle(300);
@@ -415,7 +421,7 @@ int main(int argc, char** argv) {
             dieline->setChecked(false);
 
             // Wireframe: outlines for paths and text, coloured by kind; none when off.
-            window.openPath(kData + QStringLiteral("/phase3_black_overlap.pdf"));
+            openAndRender(window, kData + QStringLiteral("/phase3_black_overlap.pdf"));
             CHECK(waitFor([&] { return inks->topLevelItemCount() > 0 && view->hasImage() && row(inks, "Black"); }, 30000));
             settle(300);
             CHECK(!view->wireframe() && view->outlines().isEmpty());
@@ -437,7 +443,7 @@ int main(int argc, char** argv) {
         }
 
         // === 8. Every tool dock can be shown; every plain check box toggles without side effects =
-        window.openPath(kData + QStringLiteral("/cmyk_spot_test.pdf"));
+        openAndRender(window, kData + QStringLiteral("/cmyk_spot_test.pdf"));
         CHECK(waitFor([&] { return inks->topLevelItemCount() == 6; }, 30000));
         const char* dockNames[4] = {"dockSeparations", "dockObjects", "dockPreflight", "dockFixups"};
         for (int i = 0; i < 4; ++i) {
