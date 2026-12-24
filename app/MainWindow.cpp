@@ -354,6 +354,13 @@ void MainWindow::buildUi() {
     });
     connect(exportForPrintAction, &QAction::triggered, this, &MainWindow::exportForPrint);
 
+    QAction* stepRepeatAction = reg({
+        acts::kFileStepRepeat, tr("Step and &repeat..."), tr("Step and repeat"), QStringLiteral("copy"),
+        QKeySequence(), tr("Place one label many times in a new PDF"), tr("Step and repeat"),
+        tr("Place one label in rows and columns in a new PDF, for a sheet or a repeat of a roll"),
+    });
+    connect(stepRepeatAction, &QAction::triggered, this, &MainWindow::stepAndRepeat);
+
     QAction* quitAction = reg({
         acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
         QKeySequence::Quit, tr("Quit LibreXpress"), tr("Quit"),
@@ -623,6 +630,7 @@ void MainWindow::buildUi() {
     fileMenu->addAction(saveInPlaceAction);
     QMenu* exportMenu = fileMenu->addMenu(tr("&Export"));
     exportMenu->addAction(exportForPrintAction);
+    fileMenu->addAction(stepRepeatAction);
     fileMenu->addSeparator();
     fileMenu->addAction(closeAction);
     fileMenu->addAction(quitAction);

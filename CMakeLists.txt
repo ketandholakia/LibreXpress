@@ -126,6 +126,7 @@ add_library(pdffix_core STATIC
     core/SpotInkUse.cpp
     core/InkMerge.cpp
     core/PdfCompare.cpp
+    core/StepRepeat.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -259,6 +260,62 @@ if(PDFFIX_BUILD_TESTS)
             target_compile_definitions(ink_merge_mutation_${mutant}_test PRIVATE INK_MERGE_MUTANT
                 PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
             add_test(NAME ink_merge_mutation_${mutant}_test COMMAND ink_merge_mutation_${mutant}_test)
+        endforeach()
+        add_executable(step_repeat_test core/tests/step_repeat_test.cpp)
+        target_link_libraries(step_repeat_test PRIVATE pdffix_core)
+        target_compile_definitions(step_repeat_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME step_repeat_test COMMAND step_repeat_test)
+        # Mistakes put into StepRepeat.cpp on purpose. The named test must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/StepRepeat.cpp)
+        file(READ core/StepRepeat.cpp PDFFIX_STEP_REPEAT_SOURCE)
+        foreach(mutant IN ITEMS turned_wrong overlapping_bleed no_group patterns plates_ignored bleed_unchecked one_grid)
+            if(mutant STREQUAL "turned_wrong")
+                set(part artwork)
+                set(noticed_by "SR-03")
+                set(right "if (o.rotation == 270) turn = {0, -1, 1, 0, 0, 0}")
+                set(wrong "if (o.rotation == 270) turn = {0, 1, -1, 0, 0, 0}")
+            elseif(mutant STREQUAL "overlapping_bleed")
+                set(part arithmetic)
+                set(noticed_by "SR-06")
+                set(right "across = std::min(o.bleedPt, o.gapAcrossPt / 2)")
+                set(wrong "across = o.bleedPt")
+            elseif(mutant STREQUAL "no_group")
+                set(part artworkKinds)
+                set(noticed_by "SR-11")
+                set(right "pdf_dict_put_drop(ctx, page, PDF_NAME(Group), ")
+                set(wrong "pdf_dict_put_drop(ctx, page, PDF_NAME(Metadata), ")
+            elseif(mutant STREQUAL "patterns")
+                set(part artworkKinds)
+                set(noticed_by "SR-15")
+                set(right "if (pattern) throw")
+                set(wrong "if (pattern && !pattern) throw")
+            elseif(mutant STREQUAL "plates_ignored")
+                set(part damagedLayouts)
+                set(noticed_by "mutations")
+                set(right "if (!real) continue")
+                set(wrong "if (real || !real) continue")
+            elseif(mutant STREQUAL "bleed_unchecked")
+                set(part damagedLayouts)
+                set(noticed_by "mutations")
+                set(right "std::min(heightPt, copy.clipPt[3] - top)")
+                set(wrong "std::min(heightPt, copy.labelPt[3] - top)")
+            else()
+                set(part speed)
+                set(noticed_by "SR-18")
+                set(right "if (!real) continue")
+                set(wrong "if (a.areas.empty() && !real) continue")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_STEP_REPEAT_SOURCE}")
+            if(mutated STREQUAL PDFFIX_STEP_REPEAT_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/StepRepeat.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/step_repeat_${mutant}/StepRepeat.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(step_repeat_mutation_${mutant}_test core/tests/step_repeat_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/step_repeat_${mutant}/StepRepeat.cpp)
+            target_link_libraries(step_repeat_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(step_repeat_mutation_${mutant}_test PRIVATE STEP_REPEAT_MUTANT="${noticed_by}"
+                STEP_REPEAT_PART=${part} PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME step_repeat_mutation_${mutant}_test COMMAND step_repeat_mutation_${mutant}_test)
         endforeach()
         add_executable(pdf_compare_test core/tests/pdf_compare_test.cpp)
         target_link_libraries(pdf_compare_test PRIVATE pdffix_core)
@@ -503,6 +560,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowDocuments.cpp
         app/MainWindowSave.cpp
         app/MainWindowInkMerge.cpp
+        app/MainWindowStepRepeat.cpp
         app/MainWindowCompare.cpp
         app/CompareReferenceView.h
         app/CompareReferenceView.cpp
@@ -535,6 +593,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/InkColourReplacementDialog.cpp
         app/ui/dialogs/MergeInkDialog.h
         app/ui/dialogs/MergeInkDialog.cpp
+        app/ui/dialogs/StepRepeatDialog.h
+        app/ui/dialogs/StepRepeatDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -683,6 +743,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(pdf_compare_ui_test PRIVATE librexpress_app)
             add_test(NAME pdf_compare_ui_test COMMAND pdf_compare_ui_test)
             set_tests_properties(pdf_compare_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(step_repeat_ui_test app/tests/step_repeat_ui_test.cpp)
+            target_include_directories(step_repeat_ui_test PRIVATE core/tests)
+            target_link_libraries(step_repeat_ui_test PRIVATE librexpress_app)
+            add_test(NAME step_repeat_ui_test COMMAND step_repeat_ui_test)
+            set_tests_properties(step_repeat_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
             target_include_directories(ink_merge_ui_test PRIVATE core/tests)
             target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)

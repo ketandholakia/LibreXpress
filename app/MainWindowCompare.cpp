@@ -37,6 +37,7 @@ bool sameFile(const QString& a, const QString& b) { return !a.isEmpty() && !b.is
 /** What cannot be used while the canvas shows the reference: it would act on the PDF that is hidden. */
 constexpr const char* kOwnPdfActions[] = {
     acts::kFileSave,          acts::kFileExportForPrint, acts::kSelectSameFill,    acts::kSelectSameStroke,
+    acts::kFileStepRepeat,
     acts::kSelectClear,       acts::kEditReplaceColor,   acts::kEditConvertSpots,  acts::kEditAllowSpotToCmyk,
     acts::kEditTextToOutlines, acts::kEditSaveReplacements,
 };

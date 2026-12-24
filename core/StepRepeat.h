@@ -1,0 +1,67 @@
+#pragma once
+
+// Places one label many times in a new PDF. Specification: docs/prepress/STEP_REPEAT_SPEC.md.
+
+#include "Cancellation.h"
+#include "PdfPublication.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace pdffix {
+
+/** Lengths are PDF points. Rectangles are x0, y0, x1, y1 from the top-left corner, y down. */
+struct StepRepeatOptions {
+    int pageIndex = 0;
+    /** The label at its cut size, without bleed, on the visible page. */
+    double labelPt[4] = {0, 0, 0, 0};
+    int columns = 1;
+    int rows = 1;
+    double gapAcrossPt = 0;
+    double gapAroundPt = 0;
+    /** Above 0: the page height. The gap around then follows from it and gapAroundPt is not used. */
+    double repeatPt = 0;
+    double sideMarginPt = 0;
+    double bleedPt = 0;
+    /** 0, 90, 180 or 270 degrees clockwise. */
+    int rotation = 0;
+};
+
+struct StepRepeatPlan {
+    double pageWidthPt = 0;
+    double pageHeightPt = 0;
+    double gapAroundPt = 0;
+    struct Copy {
+        int row = 0, column = 0;
+        double labelPt[4] = {0, 0, 0, 0};
+        /** Nothing of this copy prints outside: the label and as much bleed as there is room for. */
+        double clipPt[4] = {0, 0, 0, 0};
+    };
+    /** Row by row from the top-left corner. */
+    std::vector<Copy> copies;
+    /** For example, less bleed than asked for. */
+    std::vector<std::string> notes;
+};
+
+constexpr double kMaxLayoutSidePt = 14400;
+constexpr int kMaxLayoutCopies = 2000;
+
+/** The arithmetic only, without a PDF. The preview and the file use the same plan. */
+bool planStepRepeat(const StepRepeatOptions& options, StepRepeatPlan* plan, std::string* error);
+
+/**
+ * Writes the layout as a new PDF and compares every copy with the original label before the file gets its name.
+ * `input` is never changed. `progress` (0 to 1) is called on this thread.
+ */
+bool writeStepRepeat(const std::string& input, const std::string& output, const StepRepeatOptions& options,
+                     const pexport::FileStat* expectedSource, const CancellationToken& cancel,
+                     const std::function<void(double)>& progress, PdfPublishResult* result, std::string* error,
+                     const std::shared_ptr<pexport::IFileOps>& fileOps = nullptr);
+
+/** The check on its own: `layout` holds exactly the copies that `options` ask for, and each prints like the label. */
+bool checkStepRepeat(const std::string& input, const std::string& layout, const StepRepeatOptions& options,
+                     const CancellationToken& cancel, const std::function<void(double)>& progress, std::string* error);
+
+}  // namespace pdffix

@@ -21,6 +21,7 @@ core/                         Qt-free library
   ColorReplace.*              replace rules + MuPDF color-filter rewrite, saves a new PDF
   InkMerge.*                  merges one spot ink into another, checks the result, saves a new PDF
   PdfCompare.*                compares two PDFs plate by plate (read-only)
+  StepRepeat.*                places one label many times in a new PDF and checks every copy
   tests/core_test.cpp         Tests that run without MuPDF or Qt
 app/                          Qt Widgets application
   MainWindow.*                menus, channel panel, TAC panel, hover read-out
@@ -111,6 +112,18 @@ Compare two PDFs:
   differences.
 - See the [user guide](docs/USER_GUIDE.md#comparing-two-pdfs) for the steps and
   `docs/prepress/PDF_COMPARE_SPEC.md` for the exact rules.
+
+Step and repeat:
+
+- **File > Step and repeat...** places one label in rows and columns in a new PDF, for a sheet or one repeat of a roll.
+  The label area comes from the selected cut line, the TrimBox, or typed sizes.
+- Set the gaps or a fixed repeat length, side margin, bleed, and a rotation of 0, 90, 180 or 270 degrees.
+- Every copy is compared with the original label, ink by ink, before the file gets its name. The open PDF is never
+  changed.
+- Refused, with the reason: labels with tiling patterns, or with annotations that print.
+- Artwork outside the label is hidden in the new PDF, not removed.
+- See the [user guide](docs/USER_GUIDE.md#step-and-repeat) for the steps and `docs/prepress/STEP_REPEAT_SPEC.md` for
+  the exact rules.
 
 Preflight report (version 0.4):
 

@@ -1,7 +1,7 @@
 # Step and repeat: specification
 
 Date: 2026-12-24
-Status: **draft for the owner. Nothing is approved or implemented.** See section 12 for the decisions.
+Status: **stage 1 is approved and implemented. Stages 2 and 3 are not approved.** Section 12 lists the decisions.
 
 **Step and repeat places one finished label many times on a sheet or on one repeat of a roll, and writes the layout as a
 new PDF.** The label is stored once and placed many times. Its artwork is not redrawn, flattened or converted.
@@ -89,14 +89,17 @@ including the job sheet around the label. Repeating it would repeat the job shee
 
 1. Each copy is cut off at the label area plus the bleed, but never beyond the middle of the gap. Copies never overlap.
 2. If the gap is smaller than twice the bleed, say how much bleed is left. This is a note, not an error.
-3. At the outer edges the bleed ends at the edge of the page.
-4. Step and repeat does not create bleed. If the label has none, that is a job for the bleed fix-up.
+3. At the left and right edge of the page the whole bleed prints, as far as the side margin has room for it.
+4. Step and repeat does not create bleed. If the label has none, that is a job for the bleed fix-up. Artwork outside the
+   MediaBox does not count as bleed: nobody has seen it.
+5. The bleed can be at most 50 mm.
 
 ### 5.4 The PDF
 
 1. Copy the page's content streams, joined with a line break, into **one** form XObject. Its `BBox` is the label area plus
    the bleed.
-2. The new page has one `q ... cm /Label Do Q` for each copy. Nothing else is drawn.
+2. The new page has one `q ... re W n ... cm /Label Do Q` for each copy. The rectangle is the label plus the bleed that is
+   left for this copy after 5.3. Nothing else is drawn.
 3. **Put the page's transparency group on the new page, not on the form.** The label then blends and overprints as it did
    on its own page.
 4. **Give a nested form without `Resources` the resources of the page.** Such forms borrow them from the page they are
@@ -123,18 +126,23 @@ Check the finished file before it gets its name. Nothing is written if a check f
 
 1. Read the new page back. It must contain exactly the expected number of copies at the expected positions, all of the
    same form.
-2. Compare the plates of **every** copy with the original label at 300 ppi, using `PlateComparer` with 2 levels. Leave out
-   the 2 pixels at the edge, where the copy is cut off.
+2. Compare the plates of **every** copy with the original label at 300 ppi, using `PlateComparer` with 2 levels. The bleed
+   of the copy is compared too. Leave out the 2 pixels at the edge, where the copy is cut off.
 3. **The reference is the original page with only its `CropBox` and `Rotate` changed**, so that MuPDF draws it turned the
    same way. Turning the pixels of an upright render is wrong: letters are smoothed differently, and every correct copy
    is reported as different (section 6).
-4. Every ink of the label must be in the layout, and no ink may print in the gaps beyond the bleed.
-5. A tiling pattern can be reported as different although it is correct, because MuPDF fits the pattern to its pixel
+4. **Check a copy that differs again on a second pixel grid**, moved by 0.4 pixels. It fails if a difference is in the same
+   place again, or if an ink is missing or added. MuPDF puts small letters on quarters of a pixel. Far from the page's
+   corner, a letter exactly between two of them can fall to the other side: with 100 dense labels this wrongly reported
+   one copy. Such a letter is not at the same boundary on the second grid, while a real difference is still there.
+5. Every ink of the label must be in the layout, and no ink may print in the gaps beyond the bleed.
+6. A tiling pattern can be reported as different although it is correct, because MuPDF fits the pattern to its pixel
    grid. That is why stage 1 refuses them. Do not weaken the check instead.
 
 ## 6. What was measured
 
-Measured on 2026-12-24 with a prototype that follows 5.4, at 300 ppi. "Different" is the result of the rule in 5.6.
+Measured on 2026-12-24 at 300 ppi, first with a prototype and then with the finished program. "Different" is the result of
+the rule in 5.6. The Ghostscript runs of the finished program were at 150 ppi.
 
 | Case | MuPDF | Ghostscript 8.64 |
 |---|---|---|
@@ -144,7 +152,8 @@ Measured on 2026-12-24 with a prototype that follows 5.4, at 300 ppi. "Different
 | Gradient, image, gradient as a pattern, Type 3 font | No difference | No difference |
 | Soft mask | No difference | Cannot draw the original either |
 | Layers: on, off, and not printing; page with a transparency group | No difference | No difference |
-| Page with `Rotate` 90 | No difference | No difference |
+| Page with `Rotate` 90, `UserUnit`, a CropBox not at 0,0, and all of them together | No difference | No difference |
+| Bleed cut off in the middle of the gap | No difference | Label compared, not the bleed |
 | Nested form without resources, before rule 4 in 5.4 | No difference | **Stops with an error** |
 | Nested form without resources, with that rule | No difference | No difference |
 | Tiling pattern | **5 of 6 copies reported as different** | No difference |
@@ -153,8 +162,7 @@ Measured on 2026-12-24 with a prototype that follows 5.4, at 300 ppi. "Different
 - The label job was 329 KB and the layout is 331 KB, with 6 copies and with 100.
 - Ghostscript is a separate renderer, but this is an old version. It ignores some layer settings, in the original and in
   the layout alike.
-- **Not tested yet:** `UserUnit`, bleed that is cut off in the middle of the gap, and opening the layout in Acrobat or a
-  RIP.
+- **Not tested yet:** opening the layout in Acrobat or a RIP.
 
 ## 7. Speed and memory
 
@@ -167,8 +175,10 @@ Measured on 2026-12-24 with a prototype that follows 5.4, at 300 ppi. "Different
 
 - **Use one display list for the whole check.** Reading the page again for each copy or tile draws every copy each time,
   so the time grows with the square of the number of copies.
-- `extractRegion` reads the page each time. Add a way to draw regions from a list instead of changing what it does now.
-- Target: a layout of 100 copies written and checked in under 20 seconds on the owner's PC.
+- `extractRegion` reads the page each time and stays as it is. `extractRegionKeepingPage` draws from the kept list.
+- From 8 copies on, up to four threads check copies at the same time. Each has its own copy of the list.
+- Target: a layout of 100 copies written and checked in under 20 seconds on the owner's PC. **Reached: 8 seconds** for 100
+  labels of 180 x 63 mm with 2,500 words each.
 - All work runs in the background with progress and **Cancel**. A cancelled run leaves no file.
 
 ## 8. Program structure
@@ -180,24 +190,27 @@ Measured on 2026-12-24 with a prototype that follows 5.4, at 300 ppi. "Different
 ```cpp
 struct StepRepeatOptions {
     int pageIndex = 0;
-    float labelPt[4] = {};               // page view: x0, y0, x1, y1
+    double labelPt[4] = {0, 0, 0, 0};    // page view: x0, y0, x1, y1
     int columns = 1, rows = 1;
-    float gapAcrossPt = 0, gapAroundPt = 0;
-    float sideMarginPt = 0;
-    float bleedPt = 0;
+    double gapAcrossPt = 0, gapAroundPt = 0;
+    double repeatPt = 0;                 // above 0: used instead of gapAroundPt
+    double sideMarginPt = 0, bleedPt = 0;
     int rotation = 0;                    // 0, 90, 180, 270 clockwise
 };
 struct StepRepeatPlan {
-    float pageWidthPt = 0, pageHeightPt = 0;   // height = the repeat
-    float bleedAcrossPt = 0, bleedAroundPt = 0;  // what is left after 5.3
-    struct Copy { float centreXPt = 0, centreYPt = 0; };
+    double pageWidthPt = 0, pageHeightPt = 0, gapAroundPt = 0;
+    struct Copy {
+        int row = 0, column = 0;
+        double labelPt[4], clipPt[4];    // clipPt = the label and the bleed that is left
+    };
     std::vector<Copy> copies;            // row by row, from the top left
     std::vector<std::string> notes;
 };
 bool planStepRepeat(const StepRepeatOptions&, StepRepeatPlan*, std::string* error);
 bool writeStepRepeat(const std::string& input, const std::string& output, const StepRepeatOptions&,
                      const pexport::FileStat* expectedSource, const CancellationToken&,
-                     const std::function<void(double)>& progress, PdfPublishResult*, std::string* error);
+                     const std::function<void(double)>& progress, PdfPublishResult*, std::string* error, ...);
+bool checkStepRepeat(const std::string& input, const std::string& layout, const StepRepeatOptions&, ...);
 ```
 
 ## 9. User interface
@@ -207,7 +220,7 @@ bool writeStepRepeat(const std::string& input, const std::string& output, const 
   available if exactly one object is selected.
 - **Layout:** columns, rows, gap across, gap around or repeat, side margin, bleed and rotation.
 - The preview shows the page, every label area, the bleed, and the first label's artwork, so that the direction can be
-  seen. An arrow shows the web direction.
+  seen. A double arrow shows how the web runs.
 - Below the preview: the number of copies, the page size, and the repeat in mm and inches.
 - Notes and errors are shown in text next to the setting they belong to. **Create PDF** is available only without errors.
 - Suggest the name `<name>_<columns>x<rows>.pdf` next to the open file. An existing file is never replaced.
@@ -253,7 +266,7 @@ bool writeStepRepeat(const std::string& input, const std::string& output, const 
 | SR-19 | 1 | Preview against the file | Same positions |
 | SR-20 | 1 | Unsaved changes in the window | Asks to save first |
 
-Also add mutation tests. Each of these mistakes must make the check in 5.6 fail:
+There are also mutation tests. The test damages a finished layout, and the check in 5.6 must refuse each one:
 
 - one copy moved by 0.5 pt;
 - one copy left out, or turned by another angle;
@@ -261,10 +274,17 @@ Also add mutation tests. Each of these mistakes must make the check in 5.6 fail:
 - one spot ink missing from the layout;
 - the cut-off left out, so that artwork outside the label prints.
 
-Render at least the files of SR-03 and SR-11 to SR-14 in Ghostscript too: MuPDF did not notice the missing resources.
+The program itself is also built with one mistake at a time, and the named test must fail: 270 degrees turned the wrong way
+(SR-03), bleed that ignores the gap (SR-06), no transparency group (SR-11), patterns not refused (SR-15), plate differences
+or the bleed not looked at (damaged layouts), and no second pixel grid (SR-18).
+
+The files of SR-03 and SR-10 to SR-14 were also compared in Ghostscript 8.64, because MuPDF did not notice the missing
+resources. `step_repeat_test <folder>` keeps them. Do this again after a change to the writer.
 Before release, open a layout of a real job in the RIP or viewer that the print shop uses.
 
 ## 12. Decisions for the owner
+
+On 2026-12-24 the owner approved stage 1 with the recommended choices.
 
 1. **Approve stage 1 only?** Recommended: yes. Moved rows and several labels need the same base, and the wishes for them
    are clearer after some real layouts.

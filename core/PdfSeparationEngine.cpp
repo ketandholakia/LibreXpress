@@ -248,7 +248,17 @@ void runFzPageWithUsage(fz_context* ctx, fz_page* page, fz_device* dev, fz_matri
     }
 }
 
+void PdfSeparationEngine::dropKeptPageLocked() {
+#if PDFFIX_HAVE_MUPDF
+    if (ctx_ && keptPage_) fz_drop_display_list(static_cast<fz_context*>(ctx_), static_cast<fz_display_list*>(keptPage_));
+#endif
+    keptPage_ = nullptr;
+    keptPageIndex_ = -1;
+    keptPageErrors_ = 0;
+}
+
 void PdfSeparationEngine::closeDocumentLocked() {
+    dropKeptPageLocked();
 #if PDFFIX_HAVE_MUPDF
     auto* ctx = static_cast<fz_context*>(ctx_);
     if (ctx && doc_) {
@@ -619,11 +629,71 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
                                          float y1Pt, float scale, PageSeparation* out,
                                          std::string* error, RenderUsage usage,
                                          bool cacheForSampling, int* contentErrors) {
+    return extractRegionImpl(pageIndex, x0Pt, y0Pt, x1Pt, y1Pt, scale, out, error, usage, cacheForSampling, false,
+                             contentErrors);
+}
+
+bool PdfSeparationEngine::extractRegionKeepingPage(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt,
+                                                   float scale, PageSeparation* out, std::string* error,
+                                                   RenderUsage usage, int* contentErrors) {
+    return extractRegionImpl(pageIndex, x0Pt, y0Pt, x1Pt, y1Pt, scale, out, error, usage, false, true, contentErrors);
+}
+
+bool PdfSeparationEngine::showOnlyArea(int pageIndex, const float areaPt[4], int rotation, std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+#if !PDFFIX_HAVE_MUPDF
+    (void)pageIndex;
+    (void)areaPt;
+    (void)rotation;
+    setError(error, "The LibreXpress native engine was built without libmupdf.");
+    return false;
+#else
+    if (!ctx_ || !doc_ || !areaPt || !(areaPt[2] > areaPt[0]) || !(areaPt[3] > areaPt[1]) || rotation % 90 != 0) {
+        setError(error, "Invalid page area.");
+        return false;
+    }
+    dropKeptPageLocked();
+    auto* ctx = static_cast<fz_context*>(ctx_);
+    pdf_page* page = nullptr;
+    bool ok = false;
+    fz_var(page);
+    fz_var(ok);
+    fz_try(ctx) {
+        pdf_document* pdf = pdf_specifics(ctx, static_cast<fz_document*>(doc_));
+        if (!pdf) fz_throw(ctx, FZ_ERROR_ARGUMENT, "The document is not a PDF.");
+        page = pdf_load_page(ctx, pdf, pageIndex);
+        fz_rect visible;
+        fz_matrix toView;
+        pdf_page_transform(ctx, page, &visible, &toView);
+        const fz_rect origin = fz_transform_rect(visible, toView);
+        const fz_rect area = fz_make_rect(origin.x0 + areaPt[0], origin.y0 + areaPt[1], origin.x0 + areaPt[2],
+                                          origin.y0 + areaPt[3]);
+        const int before = pdf_dict_get_inheritable_int(ctx, page->obj, PDF_NAME(Rotate));
+        pdf_dict_put_rect(ctx, page->obj, PDF_NAME(CropBox), fz_transform_rect(area, fz_invert_matrix(toView)));
+        pdf_dict_put_int(ctx, page->obj, PDF_NAME(Rotate), ((before + rotation) % 360 + 360) % 360);
+        ok = true;
+    }
+    fz_always(ctx) {
+        if (page) fz_drop_page(ctx, &page->super);
+    }
+    fz_catch(ctx) {
+        setError(error, fz_caught_message(ctx));
+    }
+    return ok;
+#endif
+}
+
+bool PdfSeparationEngine::extractRegionImpl(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt,
+                                            float scale, PageSeparation* out, std::string* error, RenderUsage usage,
+                                            bool cacheForSampling, bool keepPage, int* contentErrors) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (contentErrors) *contentErrors = 0;
 
 #if !PDFFIX_HAVE_MUPDF
     (void)cacheForSampling;
+    (void)keepPage;
+    (void)usage;
+    dropKeptPageLocked();
     (void)pageIndex;
     (void)x0Pt;
     (void)y0Pt;
@@ -659,6 +729,8 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     fz_separations* seps = nullptr;
     fz_pixmap* pix = nullptr;
     fz_device* dev = nullptr;
+    fz_display_list* list = nullptr;
+    fz_device* listDev = nullptr;
 
     char spotNames[FZ_MAX_SEPARATIONS][96];
     float spotLab[FZ_MAX_SEPARATIONS][3];
@@ -679,6 +751,8 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     fz_var(seps);
     fz_var(pix);
     fz_var(dev);
+    fz_var(list);
+    fz_var(listDev);
 
     std::memset(spotNames, 0, sizeof(spotNames));
     std::memset(spotLab, 0, sizeof(spotLab));
@@ -746,7 +820,26 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         const fz_matrix ctm =
             fz_concat(fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)), fz_scale(sx, sy));
         fz_cookie cookie = {};
-        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, contentErrors ? &cookie : nullptr);
+        if (keepPage) {
+            if (!keptPage_ || keptPageIndex_ != pageIndex || keptPageUsage_ != usage) {
+                dropKeptPageLocked();
+                fz_cookie reading = {};
+                list = fz_new_display_list(ctx, bounds);
+                listDev = fz_new_list_device(ctx, list);
+                runFzPageWithUsage(ctx, pageHandle, listDev, fz_identity, usage, &reading);
+                fz_close_device(ctx, listDev);
+                keptPage_ = list;
+                list = nullptr;
+                keptPageIndex_ = pageIndex;
+                keptPageUsage_ = usage;
+                keptPageErrors_ = reading.errors + reading.incomplete;
+            }
+            cookie.errors = keptPageErrors_;
+            fz_run_display_list(ctx, static_cast<fz_display_list*>(keptPage_), dev, ctm,
+                                fz_make_rect(0, 0, static_cast<float>(width), static_cast<float>(height)), &cookie);
+        } else {
+            runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, contentErrors ? &cookie : nullptr);
+        }
         if (contentErrors) *contentErrors = cookie.errors + cookie.incomplete;
         fz_close_device(ctx, dev);
 
@@ -770,6 +863,8 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         rendered = true;
     }
     fz_always(ctx) {
+        fz_drop_device(ctx, listDev);
+        fz_drop_display_list(ctx, list);
         fz_drop_device(ctx, dev);
         if (!rendered) {
             fz_drop_pixmap(ctx, pix);
