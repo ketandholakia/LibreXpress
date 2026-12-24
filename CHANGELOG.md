@@ -19,6 +19,18 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 - **Convert text to outlines** and **Edit page boxes** can update the open PDF as well as save a copy.
 - The new PDF is written and checked before it takes the original's place. If the file is read-only, open in
   another program, or was changed since you opened it, the save stops and the file stays as it was.
+- **Edit > Allow replacing spot colours with CMYK** (off by default) lets **Replace Matching Colour** give a spot
+  ink your own CMYK values, on all pages and inside grouped artwork. Lighter tints get proportionally lighter
+  values. Gradients, images, colours mixed with other inks and annotations keep the spot, and the window says so.
+  Replacing a die-line ink asks first.
+- **Convert this spot to CMYK** and **Convert all spot colors to CMYK** now compare every object with the original
+  and write nothing if other artwork would change. Before, grouped artwork that takes its colour from the page
+  around it could turn black without a warning.
+- **Merge into another ink**: right-click a spot ink in Separations to move everything it prints onto another spot
+  ink, on all pages, and remove the first ink. Tints are kept; where one colour uses both inks, the tints are
+  combined. The merge waits with the other pending changes, for After and Save. Nothing is written if a merge would
+  change the print (for example a tint overprinting the other ink) or if the ink is used in a gradient, image,
+  pattern, Type 3 font, soft mask or annotation; the window names the page and the reason.
 - **Help > About LibreXpress** shows the version number.
 
 ## 0.1.1 (pre-release) - 2026-12-24

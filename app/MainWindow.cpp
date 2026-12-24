@@ -450,6 +450,20 @@ void MainWindow::buildUi() {
     });
     connect(convertSpotsAction, &QAction::triggered, this, &MainWindow::convertAllSpotsToCmyk);
 
+    QAction* allowSpotToCmykAction = reg({
+        acts::kEditAllowSpotToCmyk, tr("Allow replacing &spot colours with CMYK"), tr("Spot to CMYK values"),
+        QString(), QKeySequence(),
+        tr("Lets Replace Matching Colour give a spot ink your own CMYK values, in every tint and on all pages"),
+        tr("Allow replacing spot colours with CMYK"),
+        tr("When on, the Replace Matching Colour window can replace a spot ink with CMYK values"),
+        QString(), true, QSettings().value("edit/allowSpotToCmyk", false).toBool(),
+    });
+    connect(allowSpotToCmykAction, &QAction::toggled, this, [](bool on) {
+        QSettings().setValue("edit/allowSpotToCmyk", on);
+        for (MainWindow* window : openWindows())  // one setting for every window
+            if (QAction* action = window->actionRegistry_->action(acts::kEditAllowSpotToCmyk)) action->setChecked(on);
+    });
+
     QAction* outlineAction = reg({
         acts::kEditTextToOutlines, tr("Convert &text to outlines..."), tr("Outline text"),
         QStringLiteral("type"), QKeySequence(),
@@ -614,6 +628,7 @@ void MainWindow::buildUi() {
     QMenu* editMenu = menuBar()->addMenu(tr("&Edit"));
     editMenu->addAction(replaceAction);
     editMenu->addAction(convertSpotsAction);
+    editMenu->addAction(allowSpotToCmykAction);
     editMenu->addAction(outlineAction);
     editMenu->addSeparator();
     editMenu->addAction(saveAction);
@@ -1022,6 +1037,8 @@ void MainWindow::buildUi() {
             &MainWindow::onPanelShowAll);
     connect(separationsPanel_, &librexpress::ui::SeparationsPanel::hideAllRequested, this,
             &MainWindow::onPanelHideAll);
+    connect(separationsPanel_, &librexpress::ui::SeparationsPanel::mergeInkRequested, this,
+            &MainWindow::mergeInk);
     connect(overlays_, &librexpress::ui::OverlaysSection::overlayToggled, this,
             &MainWindow::refreshOverlays);
     connect(overlays_, &librexpress::ui::OverlaysSection::editPageBoxesRequested, this,
@@ -1451,6 +1468,7 @@ void MainWindow::loadPath(const QString& path, int keepPage) {
     pendingSelectPage_ = -1;
     pendingSelect_.clear();
     rules_.clear();
+    inkMerges_ = {};
     refreshRuleList();
     pageCount_ = engine_.pageCount();
     if (imageInventoryController_) imageInventoryController_->setPageCount(pageCount_);
@@ -3718,12 +3736,20 @@ void MainWindow::onFixupTaskFinished() {
     }
 }
 
+QString MainWindow::spotsLeftNote(const pdffix::ReplaceStats& stats) {
+    QStringList inks;
+    for (const auto& ink : stats.spotsLeft) inks << QString::fromStdString(ink);
+    return inks.isEmpty() ? QString() : tr("Still a spot in the result: %1.").arg(inks.join(QStringLiteral("; ")));
+}
+
 void MainWindow::refreshRuleList() {
     ++replacementRuleRevision_;
     QStringList lines;
     for (const pdffix::ReplaceRule& rule : rules_) {
         lines << QString::fromStdString(pdffix::describeRule(rule));
     }
+    for (const auto& [source, target] : inkMerges_.sourceToTarget)
+        lines << QString::fromStdString(pdffix::describeInkMerge(source, target));
     fixupsPanel_->setRuleLines(lines);
     schedulePreview();
 }
@@ -3746,6 +3772,10 @@ void MainWindow::addRule(const pdffix::ReplaceRule& rule) {
                    earlier.tolerance >= rule.tolerance && pdffix::sameColor(earlier.source, rule.source, 0.f);
         })) {
         showStatusMessage(tr("An earlier pending rule already covers this source and tolerance."), 6000);
+        return;
+    }
+    if (pdffix::isSpotToCmykRule(rule) && pdffix::firstMatchingRule(rules_, rule.source)) {
+        showStatusMessage(tr("A pending rule already replaces this spot. Remove that rule first."), 6000);
         return;
     }
     if (spot(rule)) {
@@ -3835,18 +3865,36 @@ void MainWindow::showReplacementEditor(const pdffix::ColorUsage* paletteSample) 
     const auto overprintRestriction = !samples.empty()
         ? QString::fromStdString(objects_.cmykAdmission.overprintRestriction) : QString();
     pdffix::SpotTintEligibility spot;
+    std::optional<pdffix::SpotInkReport> spotInks;
     if (std::any_of(samples.begin(), samples.end(), [](const Dialog::Sample& sample) {
             return sample.paint.space == pdffix::ObservedSpaceClass::Separation;
-        })) spot = pdffix::inspectSpotTintEligibility(path);
+        })) {
+        spot = pdffix::inspectSpotTintEligibility(path);
+        if (actionRegistry_->action(librexpress::ui::actions::kEditAllowSpotToCmyk)->isChecked()) {
+            pdffix::SpotInkReport report;
+            std::string error;
+            if (pdffix::inspectSpotInks(path, &report, &error)) spotInks = std::move(report);
+            else showStatusMessage(QString::fromStdString(error), 7000);
+        }
+    }
     Dialog dialog(std::move(samples), inventory, cmykDisplay_, activeProfile_.limits.maxTacPercent,
-                  toleranceFraction(), this, sampleRestriction, std::move(spot), overprintRestriction);
+                  toleranceFraction(), this, sampleRestriction, std::move(spot), overprintRestriction, std::move(spotInks));
     if (dialog.exec() != QDialog::Accepted || !dialog.rule()) return;
     if (!(opening == captureContext()) || selectedAtOpen != selected_ || !replacementSource_ ||
         !pdffix::replacementSourceMatches(*ops, path, *replacementSource_)) {
         showStatusMessage(tr("The sample context changed. Reopen Replace Matching Colour."), 6000);
         return;
     }
-    addRule(*dialog.rule());
+    const auto& rule = *dialog.rule();
+    if (pdffix::isSpotToCmykRule(rule) && pdffix::isDielineSpot(rule.source.colorants[0], activeProfile_)) {
+        const auto name = QString::fromStdString(rule.source.colorants[0]);
+        if (QMessageBox::warning(this, tr("Replace a technical ink?"),
+                                 tr("%1 is a die-line in the current preflight profile. With CMYK values it prints as "
+                                    "part of the artwork, and the cutter can no longer find it.\n\nReplace it anyway?")
+                                     .arg(name),
+                                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+    }
+    addRule(rule);
 }
 
 void MainWindow::addConvertRuleFor(const pdffix::ObjColor& source) {
@@ -3901,13 +3949,16 @@ void MainWindow::showColorsContextMenuAt(int colorIndex, const QPoint& globalPos
 
 void MainWindow::removeSelectedRule() {
     const int row = fixupsPanel_->currentRuleRow();
-    if (row < 0 || row >= static_cast<int>(rules_.size())) return;
-    rules_.erase(rules_.begin() + row);
+    const int merge = row - static_cast<int>(rules_.size());  // the list shows the merges after the rules
+    if (row < 0 || merge >= static_cast<int>(inkMerges_.sourceToTarget.size())) return;
+    if (merge < 0) rules_.erase(rules_.begin() + row);
+    else inkMerges_.sourceToTarget.erase(std::next(inkMerges_.sourceToTarget.begin(), merge));
     refreshRuleList();
 }
 
 void MainWindow::clearRules() {
     rules_.clear();
+    inkMerges_ = {};
     refreshRuleList();
 }
 
@@ -3920,7 +3971,7 @@ void MainWindow::saveWithReplacements() {
         showStatusMessage(tr("Open a PDF first."), 3000);
         return;
     }
-    if (rules_.empty()) {
+    if (!hasPendingColourChanges()) {
         showStatusMessage(
             tr("No replacements yet. Use Edit > Replace Matching Colour."),
             6000);
@@ -3958,9 +4009,24 @@ void MainWindow::saveWithReplacements() {
     const std::string out = QFileInfo(outPath).absoluteFilePath().toUtf8().toStdString();
     const std::vector<pdffix::ReplaceRule> rules = rules_;
     const auto cancel = replaceCancel_.token();
-    replaceWatcher_.setFuture(QtConcurrent::run([in, out, rules, outPath, sourceStamp, pages, ops, cancel]() {
+    replaceWatcher_.setFuture(QtConcurrent::run([in, out, rules, outPath, sourceStamp, pages, ops, cancel,
+                                                 merges = inkMerges_]() {
         ReplaceResult result;
         result.outPath = outPath;
+        if (!merges.sourceToTarget.empty()) {
+            for (const auto& [ink, target] : merges.sourceToTarget)
+                result.merges << QString::fromStdString(pdffix::describeInkMerge(ink, target));
+            result.replaced = !rules.empty();
+            const QTemporaryDir between;  // the rules first, as in the After view
+            const auto recoloured = between.filePath(QStringLiteral("colours.pdf")).toUtf8().toStdString();
+            result.ok = (!result.replaced ||
+                         pdffix::saveVerifiedReplacement(in, recoloured, sourceStamp, pages, rules, cancel, ops,
+                                                         &result.stats, &result.error)) &&
+                        applyPendingMerges(merges, result.replaced ? recoloured : in, out,
+                                           result.replaced ? nullptr : &sourceStamp, cancel, &result.merges,
+                                           &result.error);
+            return result;
+        }
         result.ok = pdffix::saveVerifiedReplacement(in, out, sourceStamp, pages, rules, cancel,
                                                     ops, &result.stats, &result.error);
         return result;
@@ -4101,7 +4167,11 @@ void MainWindow::onReplaceFinished() {
                           .arg(QDir::toNativeSeparators(result.outPath))
                           .arg(result.stats.colorsReplaced)
                           .arg(result.stats.pagesProcessed);
-    if (result.stats.colorsReplaced == 0) {
+    if (!result.merges.isEmpty()) {
+        if (!result.replaced) summary = tr("Saved and verified %1").arg(QDir::toNativeSeparators(result.outPath));
+        summary += QStringLiteral("\n\n") + result.merges.join('\n');
+    }
+    if (result.replaced && result.stats.colorsReplaced == 0) {
         summary += tr("\n\nNo eligible colour setting matched. The PDF was reserialized.");
     }
     if (result.stats.conversionFailures > 0) {
@@ -4112,6 +4182,7 @@ void MainWindow::onReplaceFinished() {
         summary += tr("\n%1 color(s) could not be read and were left as they were.")
                        .arg(result.stats.unreadableColors);
     }
+    if (const QString left = spotsLeftNote(result.stats); !left.isEmpty()) summary += QStringLiteral("\n") + left;
     if (!result.error.empty()) summary += QStringLiteral("\n") + QString::fromStdString(result.error);
     summary += tr("\n\nOpen the new file now?");
 
@@ -4125,9 +4196,9 @@ void MainWindow::onReplaceFinished() {
 // ---------------------------------------------------------------------------
 
 bool MainWindow::hasPendingChanges() const {
-    if (!fixupsPanel_ || fixupsSaved_) return !rules_.empty();
+    if (!fixupsPanel_ || fixupsSaved_) return hasPendingColourChanges();
     const auto checks = fixupsPanel_->fixupChecks();
-    return !rules_.empty() || checks.hairlines || checks.blackText || checks.dielines ||
+    return hasPendingColourChanges() || checks.hairlines || checks.blackText || checks.dielines ||
            checks.spotMapping || checks.bleed;
 }
 
@@ -4314,7 +4385,8 @@ void MainWindow::startPreview(bool switchToAfter) {
     const pdffix::PreflightProfile profile = activeProfile_;
 
     previewWatcher_.setFuture(QtConcurrent::run(
-        [input, rules, profile, selection, anyFixup, dir, counter, generation, sourceStamp, ops, cancel]() {
+        [input, rules, merges = inkMerges_, profile, selection, anyFixup, dir, counter, generation, sourceStamp, ops,
+         cancel]() {
             PreviewResult result;
             result.generation = generation;
             std::string current = input;
@@ -4340,6 +4412,17 @@ void MainWindow::startPreview(bool switchToAfter) {
                 if (stats.unreadableColors || stats.conversionFailures)
                     parts << QObject::tr("%1 colour setting(s) unreadable or unconvertible")
                         .arg(stats.unreadableColors + stats.conversionFailures);
+                if (const QString left = spotsLeftNote(stats); !left.isEmpty()) parts << left;
+            }
+            if (!merges.sourceToTarget.empty() && !cancel.isCancellationRequested()) {
+                const QString out = nextPath();
+                if (!applyPendingMerges(merges, current, out.toUtf8().toStdString(),
+                                        current == input ? &sourceStamp : nullptr, cancel, &parts, &error)) {
+                    result.error = "Merge inks: " + error;
+                    return result;
+                }
+                current = out.toUtf8().toStdString();
+                parts << QObject::tr("%1 ink(s) merged").arg(merges.sourceToTarget.size());
             }
             if (cancel.isCancellationRequested()) return result;
             if (anyFixup) {

@@ -6,6 +6,7 @@
 
 #include "ui/widgets/InkRowDelegate.h"
 
+class QContextMenuEvent;
 class QTreeWidget;
 class QVBoxLayout;
 class QLabel;
@@ -58,6 +59,8 @@ signals:
     void soloToggled(int row, bool solo);
     void showAllRequested();
     void hideAllRequested();
+    /** From the context menu of a spot ink. */
+    void mergeInkRequested(const QString& ink);
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -65,6 +68,7 @@ protected:
 private:
     void emitRowToggled(QTreeWidget* tree, int column);
     bool handleTreeEvent(QEvent* event);
+    void showInkMenu(const QContextMenuEvent& event);
 
     QTreeWidget* inkTree_ = nullptr;
     InkRowDelegate* delegate_ = nullptr;

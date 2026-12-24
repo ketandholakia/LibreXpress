@@ -72,6 +72,9 @@ Color replace and spot to CMYK (version 0.3):
   You are offered to open the result.
 - Replacement is by color value across the page(s), covering fills and strokes: it is not per object.
   Not processed: annotations, tiling patterns, shadings, images. Form XObjects are rewritten in place.
+- **Edit > Allow replacing spot colours with CMYK** (off by default): Replace Matching Colour can then give a spot
+  your own CMYK values instead of the alternate's. The values are for 100%; lighter tints are scaled. Every page
+  object is compared with the original afterwards, and nothing is written if other artwork would change.
 - Spot to CMYK accuracy equals the quality of the spot's alternate in the PDF; there is no Pantone
   library built in (the swatch data is licensed).
 

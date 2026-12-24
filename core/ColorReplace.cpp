@@ -13,6 +13,7 @@
 
 #include "MupdfContext.h"
 #include "PdfSeparationEngine.h"
+#include "SpotInkUse.h"
 #include "SpotTintReplacement.h"
 #include "export/ExportOutputTransaction.h"
 
@@ -126,6 +127,7 @@ std::string describeRule(const ReplaceRule& rule) {
     } else {
         targetDesc = "CMYK " + pct(rule.cmyk[0]) + "/" + pct(rule.cmyk[1]) + "/" +
                      pct(rule.cmyk[2]) + "/" + pct(rule.cmyk[3]);
+        if (isSpotToCmykRule(rule)) targetDesc += " at 100% tint";
     }
     return from + "  ->  " + targetDesc + (opSuffix.empty() ? std::string{} : " (" + opSuffix + ")");
 }
@@ -152,6 +154,7 @@ struct RewriteCtx {
     bool needsOe5a = false;
     bool stencil = false;
     bool spotTint = false;
+    bool spotToCmyk = false;
     int beforePage = 0;
     pdf_filter_options* filterOptions = nullptr;
 };
@@ -267,6 +270,8 @@ void colorRewrite(fz_context* ctx, void* opaque, pdf_obj** csObj, int* n,
         return;
     }
     if (pdf_name_eq(ctx, *csObj, PDF_NAME(Pattern))) return;  // pattern fills are not touched
+    // Patterns and gradients arrive as dictionaries. They are reported by name in spotsLeft.
+    if (rc->spotToCmyk && pdf_is_dict(ctx, *csObj)) return;
     if (rc->explicitOnly && (!pdf_name_eq(ctx, *csObj, PDF_NAME(DeviceCMYK)) || *n != 4))
         return;
 
@@ -288,7 +293,8 @@ void colorRewrite(fz_context* ctx, void* opaque, pdf_obj** csObj, int* n,
             float cmyk[4] = {0.f, 0.f, 0.f, 0.f};
             bool ok = false;
             if (rule->mode == ReplaceRule::Mode::SetCmyk) {
-                for (int i = 0; i < 4; ++i) cmyk[i] = rule->cmyk[i];
+                const float tint = isSpotToCmykRule(*rule) ? std::clamp(current.comps[0], 0.f, 1.f) : 1.f;
+                for (int i = 0; i < 4; ++i) cmyk[i] = rule->cmyk[i] * tint;
                 ok = true;
             } else {
                 ok = convertToCmyk(ctx, cs, color, cmyk);
@@ -1130,6 +1136,60 @@ bool verifyOe5aObjects(const std::string& inPath, const std::string& outPath,
     return true;
 }
 
+/**
+ * Compares every painted object of the reopened result with the original. A matched colour must
+ * have become the requested one (or have stayed, where the filter cannot reach it), and nothing
+ * else may have changed: MuPDF's colour filter writes an explicit black into nested artwork that
+ * takes its colour from the page around it.
+ */
+bool verifySpotConversion(const std::string& inPath, const std::string& outPath,
+                             const std::vector<ReplaceRule>& rules, const CancellationToken& cancel,
+                             std::string* error) {
+    const auto fail = [error](const std::string& reason) {
+        if (error) *error = reason;
+        return false;
+    };
+    PdfSeparationEngine before, after;
+    if (!before.loadDocument(inPath, error) || !after.loadDocument(outPath, error)) return false;
+    if (before.pageCount() != after.pageCount()) return fail("The result has a different number of pages.");
+    const auto colourOk = [&rules](const ObjColor& was, const ObjColor& now) {
+        if (was.present != now.present) return false;
+        if (!was.present || sameColor(was, now, 2e-4f)) return true;
+        const ReplaceRule* rule = firstMatchingRule(rules, was);
+        if (!rule || now.kind != ColorSpaceKind::Cmyk || now.comps.size() != 4) return false;
+        if (!isSpotToCmykRule(*rule)) return true;  // ConvertToCmyk: MuPDF's own conversion
+        for (size_t i = 0; i < 4; ++i)
+            if (std::fabs(now.comps[i] - rule->cmyk[i] * std::clamp(was.comps[0], 0.f, 1.f)) > 5e-4f) return false;
+        return true;
+    };
+    const auto same = [&colourOk](const std::vector<PageObject>& a, const std::vector<PageObject>& b) {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i) {
+            const auto& x = a[i];
+            const auto& y = b[i];
+            const auto close = [](float p, float q) { return std::fabs(p - q) <= 0.1f; };
+            if (x.kind != y.kind || !colourOk(x.fill, y.fill) || !colourOk(x.stroke, y.stroke) ||
+                x.fillOverprint != y.fillOverprint || x.strokeOverprint != y.strokeOverprint || x.opm != y.opm ||
+                std::fabs(x.alpha - y.alpha) > 1e-3f || !close(x.x0, y.x0) || !close(x.y0, y.y0) ||
+                !close(x.x1, y.x1) || !close(x.y1, y.y1)) return false;
+        }
+        return true;
+    };
+    for (int i = 0; i < before.pageCount(); ++i) {
+        if (cancel.isCancellationRequested()) return fail("Colour replacement cancelled.");
+        PageObjects a, b;
+        if (!before.scanObjects(i, &a, error) || !after.scanObjects(i, &b, error)) return false;
+        const std::string page = std::to_string(i + 1);
+        if (a.truncated || b.truncated)
+            return fail("Page " + page + " has too many objects to check the result, so no spot was replaced.");
+        if (!same(a.objects, b.objects) || !same(a.patternArtwork, b.patternArtwork))
+            return fail("The spot cannot be replaced safely: on page " + page +
+                        ", other artwork would change too. This usually happens when grouped artwork takes its "
+                        "colour from the page around it.");
+    }
+    return true;
+}
+
 }  // namespace
 
 bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
@@ -1229,14 +1289,33 @@ bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
             if (!spotTintRuleEligible(spot, rule, error)) return false;
             continue;
         }
-        if (!rc.explicitOnly) continue;
         const auto invalid = [](float v) { return !std::isfinite(v) || v < 0.f || v > 1.f; };
+        if (isSpotToCmykRule(rule)) {
+            if (!rule.source.present || rule.source.colorants.size() != 1 || rule.source.colorants[0].empty() ||
+                rule.source.colorants[0] == "All" || rule.source.colorants[0] == "None" ||
+                std::any_of(rule.cmyk, rule.cmyk + 4, invalid)) {
+                if (error) *error = "Invalid spot to CMYK replacement rule.";
+                return false;
+            }
+            rc.spotToCmyk = true;
+        }
+        if (!rc.explicitOnly) continue;
         if (rule.mode != ReplaceRule::Mode::SetCmyk || rule.anyTint || rule.anySpot ||
             !rule.source.present || rule.source.kind != ColorSpaceKind::Cmyk ||
             !rule.source.colorants.empty() || rule.source.comps.size() != 4 ||
             std::any_of(rule.source.comps.begin(), rule.source.comps.end(), invalid) ||
             std::any_of(rule.cmyk, rule.cmyk + 4, invalid) || invalid(rule.tolerance)) {
             if (error) *error = "Invalid DeviceCMYK replacement rule.";
+            return false;
+        }
+    }
+
+    if (rc.spotToCmyk) {
+        SpotInkReport report;
+        if (!inspectSpotInks(inPath, &report, error, cancel)) return false;
+        if (report.substitutesDeviceCmyk) {
+            if (error) *error = "This PDF gives CMYK values another meaning (DefaultCMYK), so a spot cannot be "
+                                "replaced with CMYK values.";
             return false;
         }
     }
@@ -1269,7 +1348,27 @@ bool replaceColorsInFile(const std::string& inPath, const std::string& outPath,
         return false;
     }
 
+    std::vector<std::string> spotsLeft;
+    if (!rc.explicitOnly) {
+        SpotInkReport report;
+        if (!verifySpotConversion(inPath, outPath, rules, cancel, error) ||
+            (rc.spotToCmyk && !inspectSpotInks(outPath, &report, error, cancel))) {
+            std::error_code removeError;
+            std::filesystem::remove(std::filesystem::u8path(outPath), removeError);
+            if (removeError && error) *error += "\nCould not remove: " + outPath;
+            return false;
+        }
+        for (const auto& rule : rules) {
+            if (!isSpotToCmykRule(rule)) continue;
+            const auto ink = report.inks.find(rule.source.colorants[0]);
+            if (ink == report.inks.end()) continue;
+            const auto uses = describeUsesOutsideReplacement(ink->second);
+            spotsLeft.push_back(ink->first + " (" + (uses.empty() ? "pattern or special artwork" : uses) + ")");
+        }
+    }
+
     if (stats) {
+        stats->spotsLeft = std::move(spotsLeft);
         stats->pagesProcessed = pagesDone;
         stats->colorsReplaced = rc.replaced;
         stats->conversionFailures = rc.conversionFailures;

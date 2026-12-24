@@ -73,6 +73,7 @@ inline constexpr const char* kSelectClear = "select.clear";
 
 inline constexpr const char* kEditReplaceColor = "edit.replaceColor";
 inline constexpr const char* kEditConvertSpots = "edit.convertSpots";
+inline constexpr const char* kEditAllowSpotToCmyk = "edit.allowSpotToCmyk";
 inline constexpr const char* kEditTextToOutlines = "edit.textToOutlines";
 inline constexpr const char* kEditSaveReplacements = "edit.saveReplacements";
 
