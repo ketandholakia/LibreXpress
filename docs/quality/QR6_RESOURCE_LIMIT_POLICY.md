@@ -18,8 +18,9 @@ This policy defines the quantitative bounds enforced across untrusted PDF traver
 - **Maximum raster width (`kMaxRasterWidth`):** `12,000` px.
 - **Maximum pixel area (`kMaxExtractPixels`, `kMaxTacPixels`):** `64,000,000` px (`64 MP`), checked in `uint64_t` arithmetic before `fz_new_pixmap` or TAC plane iteration.
 - **Maximum pixmap byte budget (`kMaxExtractBytes`):** `256 MiB` (`256ULL * 1024 * 1024`), checked via `pixels > kMaxExtractBytes / (4 + spots)` before `fz_new_pixmap`.
-- **Preflight rendered TAC sampling width (`core/Preflight.cpp`):** `preflightDocument` renders the page separation raster at **`600 px` width** (proportional height, clamped to `kMaxRasterWidth` and bounded by `kMaxExtractPixels` / `kMaxExtractBytes`) whenever `reverse-text-small` or `tac` rules are enabled.
-  - **Downsampling trade-off:** On oversized pages (e.g., wide-format banners), sampling at `600 px` width keeps preflight memory and runtime bounded but may miss sub-pixel features smaller than `pageWidthPt / 600`.
+- **Preflight rendered TAC sampling (`measurePageProcessTac`, `core/Preflight.cpp`):** `preflightDocument` samples ink coverage at `150 ppi` or finer (at least `600 px` page width on small pages) in tiles of at most `1,900 px` per side (about 110 MiB per tile at MuPDF's limit of 32 inks, inside the 256 MiB budget) on one page-wide pixel grid. An overlap 1 pt wide therefore always covers a whole pixel. This replaced the fixed `600 px` width; see `TAC_SAMPLING_DIFFERENCE_REPORT.md`.
+  - **Very large pages:** above `400,000,000` sampled pixels per page the resolution is reduced, and an `"incomplete-scan"` finding states the width below which heavy ink can be missed. Cancelling is honoured between tiles.
+  - The `reverse-text-small` rule keeps its own `600 px` whole-page raster, rendered only when the page has small light text.
 - **Region coordinate validation (`extractRegion`):** Rejects non-finite or non-positive coordinates/scale before `std::clamp`.
 
 ## 3. Object Scanner Budgets (`core/ObjectScanner.cpp`)

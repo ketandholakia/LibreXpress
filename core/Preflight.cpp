@@ -222,14 +222,96 @@ TacMeasurement measureRenderedProcessTac(const PageSeparation& raster) {
         return m;
     }
     int maxSum = 0;
+    std::uint64_t peak = 0;
     for (std::uint64_t i = 0; i < pixels; ++i) {
         int sum = 0;
         for (const InkPlane* p : processPlanes) sum += p->pixels[i];
-        if (sum > maxSum) maxSum = sum;
+        if (sum > maxSum) {
+            maxSum = sum;
+            peak = i;
+        }
+    }
+    if (maxSum > 0) {
+        const auto width = static_cast<std::uint64_t>(raster.widthPx);
+        m.peakXPt = (static_cast<float>(peak % width) + 0.5f) * raster.pageWidthPt / raster.widthPx;
+        m.peakYPt = (static_cast<float>(peak / width) + 0.5f) * raster.pageHeightPt / raster.heightPx;
     }
     m.maxRenderedProcessTacPercent = static_cast<float>(maxSum) * (100.f / 255.f);
     m.limitation = "Sampled from rendered process plates at " +
                    std::to_string(raster.widthPx) + "x" + std::to_string(raster.heightPx) + " px.";
+    return m;
+}
+
+TacMeasurement measurePageProcessTac(PdfSeparationEngine& engine, int pageIndex, float pageWidthPt,
+                                     float pageHeightPt, RenderUsage usage, const std::atomic<bool>* cancel,
+                                     std::string* error, double maxPagePixels) {
+    constexpr double kMinWidthPx = 600.0;        // small labels keep at least this much detail
+    constexpr double kFineDetailPixels = 16e6;   // ... within this many pixels (very tall, narrow pages)
+    constexpr int kTilePx = 1900;                // about 110 MiB per tile at MuPDF's limit of 32 inks
+    TacMeasurement m;
+    if (error) error->clear();
+    if (!std::isfinite(pageWidthPt) || !std::isfinite(pageHeightPt) || pageWidthPt <= 0.f ||
+        pageHeightPt <= 0.f || !(maxPagePixels >= 1.0)) {
+        m.limitation = "Page size is unavailable.";
+        if (error) *error = m.limitation;
+        return m;
+    }
+    const double area = static_cast<double>(pageWidthPt) * pageHeightPt;
+    double scale = std::max<double>(kTacMinPpi / 72.0,
+                                    std::min(kMinWidthPx / pageWidthPt, std::sqrt(kFineDetailPixels / area)));
+    if (area * scale * scale > maxPagePixels) {
+        scale = std::sqrt(maxPagePixels / area);
+        if (scale < kTacMinPpi / 72.0) m.unreliableBelowPt = static_cast<float>(2.0 / scale);
+    }
+    const int width = std::max(1, static_cast<int>(std::lround(pageWidthPt * scale)));
+    const int height = std::max(1, static_cast<int>(std::lround(pageHeightPt * scale)));
+    const int columns = (width - 1) / kTilePx + 1;
+    const int rows = (height - 1) / kTilePx + 1;
+    // Tile edges sit on whole pixels of one page-wide grid.
+    const auto edge = [](int index, int count, int pixels, float lengthPt) {
+        const auto px = static_cast<long long>(pixels) * index / count;
+        return static_cast<float>(static_cast<double>(px) * lengthPt / pixels);
+    };
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            if (cancel && cancel->load()) {
+                m.limitation = "Cancelled.";
+                if (error) *error = m.limitation;
+                return m;
+            }
+            const float x0 = edge(column, columns, width, pageWidthPt);
+            const float y0 = edge(row, rows, height, pageHeightPt);
+            const float x1 = edge(column + 1, columns, width, pageWidthPt);
+            const float y1 = edge(row + 1, rows, height, pageHeightPt);
+            PageSeparation tile;
+            std::string tileError;
+            if (!engine.extractRegion(pageIndex, x0, y0, x1, y1, static_cast<float>(scale), &tile, &tileError,
+                                      usage, false)) {
+                m.limitation = tileError.empty() ? "Page could not be rendered." : tileError;
+                if (error) *error = m.limitation;
+                return m;
+            }
+            tile.pageWidthPt = x1 - x0;  // a region reports the whole page's size; the peak is per tile
+            tile.pageHeightPt = y1 - y0;
+            const TacMeasurement part = measureRenderedProcessTac(tile);
+            if (!part.available) {
+                m.limitation = part.limitation;
+                if (error) *error = m.limitation;
+                return m;
+            }
+            if (part.maxRenderedProcessTacPercent > m.maxRenderedProcessTacPercent) {
+                m.maxRenderedProcessTacPercent = part.maxRenderedProcessTacPercent;
+                m.peakXPt = x0 + part.peakXPt;
+                m.peakYPt = y0 + part.peakYPt;
+            }
+        }
+    }
+    m.available = true;
+    m.rasterSampled = true;
+    m.widthPx = width;
+    m.heightPx = height;
+    m.limitation = "Sampled from rendered process plates at " + std::to_string(width) + "x" +
+                   std::to_string(height) + " px.";
     return m;
 }
 
@@ -252,7 +334,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                                                const std::map<std::string, PreflightRuleConfig>* rules,
                                                const std::vector<std::string>* dielineNames,
                                                const PageSeparation* raster,
-                                               const PageImageScan* images) {
+                                               const PageImageScan* images,
+                                               const TacMeasurement* tac) {
     constexpr float kPtToMm = 25.4f / 72.f;
     std::vector<PreflightFinding> out;
     const auto enabled = [&](const char* code) {
@@ -596,7 +679,8 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 " set to overprint and will not print",
             whiteOverprintIds);
     }
-    const TacMeasurement renderedTac = raster ? measureRenderedProcessTac(*raster) : TacMeasurement{};
+    const TacMeasurement renderedTac =
+        tac ? *tac : raster ? measureRenderedProcessTac(*raster) : TacMeasurement{};
     const bool renderedTacExceeded =
         renderedTac.available && renderedTac.maxRenderedProcessTacPercent > limits.maxTacPercent + 0.05f;
     if (!tacIds.empty() || renderedTacExceeded) {
@@ -605,6 +689,9 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             msg = fmt("Rendered process TAC reaches %.0f%%", renderedTac.maxRenderedProcessTacPercent) +
                   fmt(" (limit %.0f%%, ", limits.maxTacPercent) +
                   std::to_string(renderedTac.widthPx) + "x" + std::to_string(renderedTac.heightPx) + " px)";
+            if (renderedTac.peakXPt >= 0.f && renderedTac.peakYPt >= 0.f)
+                msg += fmt(" at x %.1f mm", renderedTac.peakXPt * kPtToMm) +
+                       fmt(", y %.1f mm from the top left", renderedTac.peakYPt * kPtToMm);
             if (!tacIds.empty()) {
                 msg += "; " + plural(tacIds.size(), "object nominal sum exceeds",
                                      "objects nominal sums exceed") +
@@ -614,7 +701,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             msg = plural(tacIds.size(), "object nominal process sum exceeds",
                          "objects nominal process sums exceed") +
                   fmt(" %.0f%%", limits.maxTacPercent) + fmt(" (highest %.0f%%", maxTac) +
-                  (raster ? "; rendered process TAC within limit)" : "; vector-only, page raster unavailable)");
+                  (renderedTac.available ? "; rendered process TAC within limit)" : "; vector-only, page raster unavailable)");
         }
         add(Severity::Warning, "tac", msg, tacIds);
     }
@@ -796,6 +883,13 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             "Rendered TAC analysis exceeded the pixel safety budget; coverage check is incomplete", {});
     }
 
+    if (renderedTac.available && renderedTac.unreliableBelowPt > 0.f) {
+        add(Severity::Warning, "incomplete-scan",
+            "The page is too large to sample ink coverage at full resolution" +
+                fmt("; heavy ink narrower than %.1f mm can be missed", renderedTac.unreliableBelowPt * kPtToMm),
+            {});
+    }
+
     if (geometry && geometry->available) {
         // Fonts
         std::string names;
@@ -928,13 +1022,14 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
     static const std::vector<std::string> defaultDielineNames = {
         "DieCut", "Die Cut", "CutContour", "Cut Contour", "Thru-cut", "Thru Cut",
         "Crease", "Varnish", "White", "Foil", "Emboss"};
-    return runPreflightImpl(page, limits, geometry, nullptr, &defaultDielineNames, raster, images);
+    return runPreflightImpl(page, limits, geometry, nullptr, &defaultDielineNames, raster, images, nullptr);
 }
 
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
                                            const PageGeometry* geometry, const PageSeparation* raster,
-                                           const PageImageScan* images) {
-    return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster, images);
+                                           const PageImageScan* images, const TacMeasurement* tac) {
+    return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster, images,
+                            tac);
 }
 
 void addUnavailableFinding(std::vector<PreflightFinding>* findings, const PreflightProfile& profile,
@@ -1046,7 +1141,7 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
             std::string ignored;
             const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
             mark("geometry");
-            bool needsRaster = false;
+            bool needsRaster = false;  // whole-page raster behind small reversed text
             const auto reverseRule = profile.rules.find("reverse-text-small");
             if (reverseRule == profile.rules.end() || reverseRule->second.enabled) {
                 for (const PageObject& object : objects.objects) {
@@ -1058,22 +1153,30 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                 }
             }
             const auto tacRule = profile.rules.find("tac");
-            if (!needsRaster && (tacRule == profile.rules.end() || tacRule->second.enabled)) {
-                needsRaster = true;
+            const bool needsTac = tacRule == profile.rules.end() || tacRule->second.enabled;
+            TacMeasurement tac;
+            std::string tacError;
+            if (needsTac) {
+                tac = measurePageProcessTac(engine, i, objects.pageWidthPt, objects.pageHeightPt, usage, cancel,
+                                            &tacError);
+                if (!tac.available && cancel && cancel->load()) break;  // do not report a half-checked page
             }
             PageSeparation raster;
             std::string rasterError;
             const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &rasterError, false, usage);
-            if (needsRaster) mark("raster");
+            if (needsRaster || needsTac) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                                             haveRaster ? &raster : nullptr,
-                                            needImageGeometry || needImageMetadata ? &images : nullptr);
+                                            needImageGeometry || needImageMetadata ? &images : nullptr,
+                                            needsTac ? &tac : nullptr);
             if (!haveGeometry)
                 addUnavailableFinding(&report.findings, profile, geometryUnavailableMessage(ignored));
             if (needsRaster && !haveRaster)
                 addUnavailableFinding(&report.findings, profile,
-                    "Rendered ink coverage and reverse text could not be checked" +
-                        (rasterError.empty() ? "" : ": " + rasterError));
+                    "Small reversed text could not be checked" + (rasterError.empty() ? "" : ": " + rasterError));
+            if (needsTac && !tac.available)
+                addUnavailableFinding(&report.findings, profile,
+                    "Rendered ink coverage could not be checked" + (tacError.empty() ? "" : ": " + tacError));
             if (usage == RenderUsage::Print) {
                 std::vector<std::string> visWarnings;
                 std::string visErr;

@@ -617,10 +617,12 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
 
 bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt,
                                          float y1Pt, float scale, PageSeparation* out,
-                                         std::string* error, RenderUsage usage) {
+                                         std::string* error, RenderUsage usage,
+                                         bool cacheForSampling) {
     std::lock_guard<std::mutex> lock(mutex_);
 
 #if !PDFFIX_HAVE_MUPDF
+    (void)cacheForSampling;
     (void)pageIndex;
     (void)x0Pt;
     (void)y0Pt;
@@ -848,14 +850,16 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         nextRaster.components = components;
         nextRaster.spots = spots;
         const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
-        nextRaster.samples.assign(samples, samples + sampleBytes);
-        nextRaster.samplingId = nextSamplingId.fetch_add(1);
-        page.samplingId = nextRaster.samplingId;
+        if (cacheForSampling) {
+            nextRaster.samples.assign(samples, samples + sampleBytes);
+            nextRaster.samplingId = nextSamplingId.fetch_add(1);
+            page.samplingId = nextRaster.samplingId;
+        }
 
         fz_drop_pixmap(ctx, pix);
         pix = nullptr;
 
-        {
+        if (cacheForSampling) {
             std::lock_guard<std::mutex> rasterLock(rasterMutex_);
             regionRaster_ = std::move(nextRaster);
         }

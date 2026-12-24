@@ -6,6 +6,8 @@
 #include "PreflightProfile.h"
 #include "export_tiff_test_support.h"
 
+#include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -155,11 +157,111 @@ void testUnavailableInspection() {
     profile.rules["incomplete-scan"].enabled = false;
     addUnavailableFinding(&findings, profile, "off");
     CHECK(findings.size() == 2);
+}
 
-    // End to end: a page too large for the raster budget cannot have its ink coverage measured.
+const char* kOverprint = "/ExtGState << /OP << /Type /ExtGState /OP true /op true /OPM 1 >> >>";
+
+/** Two overprinting strips, each within the limit, that add up to `sum` % where they cross. */
+std::string strips(double x, double y, double w, double h, const char* first, const char* second) {
+    char rect[160];
+    std::snprintf(rect, sizeof(rect), "%.3f %.3f %.3f %.3f re f\n", x, y, w, h);
+    return std::string("/OP gs ") + first + " k " + rect + second + " k " + rect;
+}
+
+TacMeasurement measure(const char* name, tt::MiniPdf& pdf, double maxPixels = kTacMaxPagePixels,
+                       const std::atomic<bool>* cancel = nullptr) {
+    const std::string path = (g_dir / (std::string(name) + ".pdf")).string();
+    {
+        const std::string bytes = pdf.build();
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        CHECK(f.good());
+    }
+    PdfSeparationEngine engine;
+    std::string error;
+    CHECK(engine.loadDocument(path, &error));
+    PageObjects objects;
+    CHECK(engine.scanObjects(0, &objects, &error));
+    return measurePageProcessTac(engine, 0, objects.pageWidthPt, objects.pageHeightPt, RenderUsage::Print, cancel,
+                                 &error, maxPixels);
+}
+
+void testSmallInkOverlaps() {
+    const std::string big = "/MediaBox [0 0 2400 1200] /TrimBox [0 0 2400 1200] /BleedBox [0 0 2400 1200]";
+
+    // The reported case: a 1 pt wide 400 % overlap on a 2400 pt page, with its position.
+    tt::MiniPdf thin;
+    thin.page(strips(1800.3, 300, 1, 200, "1 1 0 0", "0 0 1 1"), kOverprint, big);
+    const auto f = check("thin_overlap", thin);
+    const auto* tac = find(f, "tac", "Rendered process TAC reaches 400%");
+    CHECK(tac && tac->objectIds.empty());
+    CHECK(tac && tac->message.find("at x 635.") != std::string::npos);  // 1800.8 pt = 635.3 mm
+
+    // Any sub-pixel position is found, including across tile edges (near x = 799.7 pt and y = 600 pt here).
+    for (int i = 0; i < 12; ++i) {
+        tt::MiniPdf at;
+        const double x = 799.0 + i * 0.137, y = 599.0 + i * 0.171;
+        at.page(strips(x, y, 1, 1, "1 1 0 0", "0 0 1 1"), kOverprint, big);
+        const TacMeasurement m = measure("overlap_at", at);
+        CHECK(m.available && m.maxRenderedProcessTacPercent > 399.f);
+        CHECK(std::fabs(m.peakXPt - (x + 0.5)) < 0.6 && std::fabs(m.peakYPt - (1200.0 - y - 0.5)) < 0.6);
+    }
+
+    // Finer sampling must not invent ink: a thin overlap within the limit, and shapes that only touch.
+    tt::MiniPdf within;
+    within.page(strips(1800.3, 300, 1, 200, "1 1 0 0", "0 0 0.9 0") +
+                    "1 1 1 0 k 100 100 50.3 50 re f 0 0 0 1 k 150.3 100 50 50 re f\n",
+                kOverprint, big);
+    CHECK(!find(check("within_limit", within), "tac"));
+
+    // Every spot adds a plane to each tile. MuPDF renders at most 32 inks (4 process + 28 spots): that many must
+    // fit the memory budget on a large page, and a page with more must be reported as not checked.
+    for (const int count : {28, 29}) {
+        tt::MiniPdf manySpots;
+        std::string spaces = "/ColorSpace <<", paint;
+        for (int i = 0; i < count; ++i) {
+            const std::string id = std::to_string(i);
+            spaces += " /S" + id + " " + tt::sepCs("Ink" + id, "0 0.1 0 0");
+            paint += "/S" + id + " cs 1 scn " + std::to_string(20 + 30 * i) + " 20 10 10 re f\n";
+        }
+        manySpots.page(paint + strips(1800.3, 300, 1, 200, "1 1 0 0", "0 0 1 1"), spaces + " >> " + kOverprint, big);
+        const auto spots = check("many_spots", manySpots);
+        CHECK((find(spots, "tac", "Rendered process TAC reaches 400%") != nullptr) == (count == 28));
+        CHECK((find(spots, "incomplete-scan", "ink coverage") != nullptr) == (count == 29));
+    }
+
+    // A narrow, very tall page used to exceed the raster budget and was not measured at all.
     tt::MiniPdf tall;
-    tall.page("0 0 0 1 k 1 1 1 1 re f", "", "/MediaBox [0 0 3 14400]");
-    CHECK(find(check("raster_refused", tall), "incomplete-scan", "ink coverage"));
+    tall.page(strips(1, 9000, 1, 1, "1 1 0 0", "0 0 1 1"), kOverprint, "/MediaBox [0 0 3 14400]");
+    const auto t = check("tall_page", tall);
+    CHECK(find(t, "tac", "Rendered process TAC reaches 400%"));
+    CHECK(!find(t, "incomplete-scan"));
+
+    // A page over the pixel budget is still sampled, and says what it can miss.
+    tt::MiniPdf huge;
+    huge.page(strips(1000, 300, 200, 200, "1 1 0 0", "0 0 1 1"), kOverprint, big);
+    const TacMeasurement reduced = measure("reduced", huge, 1e6);
+    CHECK(reduced.available && reduced.maxRenderedProcessTacPercent > 399.f);
+    CHECK(reduced.unreliableBelowPt > 3.f && reduced.unreliableBelowPt < 4.f);
+    PageObjects page;
+    CHECK(find(runPreflight(page, offsetProfile(), nullptr, nullptr, nullptr, &reduced), "incomplete-scan",
+               "narrower than"));
+
+    // Cancelling stops between tiles and never yields a measurement.
+    const std::atomic<bool> cancel{true};
+    CHECK(!measure("cancelled", huge, kTacMaxPagePixels, &cancel).available);
+
+    // The hover readout's detail raster survives a check of the same engine.
+    const std::string path = (g_dir / "thin_overlap.pdf").string();
+    PdfSeparationEngine engine;
+    std::string error;
+    CHECK(engine.loadDocument(path, &error));
+    PageSeparation shown;
+    CHECK(engine.extractRegion(0, 1790, 700, 1810, 720, 4.f, &shown, &error));
+    InkSample sample;
+    CHECK(engine.sampleInk(shown, 5, 5, true, &sample));
+    CHECK(preflightDocument(engine, offsetProfile(), nullptr, {}).size() == 1);
+    CHECK(engine.sampleInk(shown, 5, 5, true, &sample));
 }
 
 }  // namespace
@@ -175,6 +277,7 @@ int main() {
     testDeviceNSpots();
     testBoxesOutsideMedia();
     testUnavailableInspection();
+    testSmallInkOverlaps();
     fs::remove_all(g_dir, ec);
     std::printf("Preflight silent-miss regressions: failures=%d\n", g_failures);
     return g_failures == 0 ? 0 : 1;
