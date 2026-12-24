@@ -39,6 +39,8 @@ public:
     QMainWindow* window() const { return window_; }
 
     WorkspacePreset activePreset() const { return activePreset_; }
+    /** Names the preset of a layout that is restored from another window; moves no panel. */
+    void adoptPreset(WorkspacePreset preset) { activePreset_ = preset; }
     bool inFocusMode() const { return inFocusMode_; }
 
     /** Arranges docks for `preset`. Never writes settings (Focus never overwrites a saved layout). */

@@ -50,7 +50,7 @@ void MainWindow::registerWindow() { windowRegistry().append(this); }
 void MainWindow::unregisterWindow() { windowRegistry().removeOne(this); }
 
 MainWindow* MainWindow::createWindow(const MainWindow* from) {
-    auto* window = new MainWindow;
+    auto* window = new MainWindow(from);
     window->managed_ = true;
     if (from) window->inheritFrom(*from);
     return window;
@@ -86,16 +86,6 @@ void MainWindow::inheritFrom(const MainWindow& from) {
     for (QCheckBox* MainWindow::*check :
          {&MainWindow::safeCheck_, &MainWindow::dielineCheck_, &MainWindow::wireframeCheck_})
         if (this->*check && from.*check) (this->*check)->setChecked((from.*check)->isChecked());
-
-    // Panel layout. Focus mode hides every panel for one window only, so it is not copied.
-    if (workspaceManager_ && from.workspaceManager_ && !from.workspaceManager_->inFocusMode()) {
-        if (workspaceManager_->activePreset() != from.workspaceManager_->activePreset())
-            workspaceManager_->applyPreset(from.workspaceManager_->activePreset());
-        restoreState(from.saveState());
-        workspaceManager_->ensureDocksAccessible();
-        syncPanelActions();
-        syncWorkspaceMenuChecks();
-    }
 
     // Same size, one step down and to the right so the window below stays visible.
     restoreGeometry(from.saveGeometry());

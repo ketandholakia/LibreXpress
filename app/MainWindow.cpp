@@ -146,7 +146,7 @@ QString outlineDetails(const pdffix::TextOutlineStats& stats) {
 
 }  // namespace
 
-MainWindow::MainWindow() {
+MainWindow::MainWindow(const MainWindow* from) {
     registerWindow();
     setWindowTitle("LibreXpress");
     setAcceptDrops(true);
@@ -159,12 +159,19 @@ MainWindow::MainWindow() {
     bool workspaceRestored = false;
     {
         QSettings s;
-        const QByteArray v3 = s.value(QString::fromLatin1(
-                                          librexpress::ui::WorkspaceManager::kStateV3Key))
-                                  .toByteArray();
-        const int version = s.value(QString::fromLatin1(
-                                        librexpress::ui::WorkspaceManager::kSchemaVersionKey), 0)
-                                .toInt();
+        QByteArray v3 = s.value(QString::fromLatin1(
+                                    librexpress::ui::WorkspaceManager::kStateV3Key))
+                            .toByteArray();
+        int version = s.value(QString::fromLatin1(
+                                  librexpress::ui::WorkspaceManager::kSchemaVersionKey), 0)
+                          .toInt();
+        // Focus mode hides every panel for one window only, so it is not taken over. The layout is
+        // chosen here because Qt can crash on show() when a second restoreState() follows the first.
+        if (from && from->workspaceManager_ && !from->workspaceManager_->inFocusMode()) {
+            v3 = from->saveState();
+            version = librexpress::ui::WorkspaceManager::kSchemaVersion;
+            workspaceManager_->adoptPreset(from->workspaceManager_->activePreset());
+        }
         if (librexpress::ui::WorkspaceManager::validateStateV3(v3, version)) {
             workspaceRestored = restoreState(v3);
         }

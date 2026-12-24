@@ -124,6 +124,38 @@ static bool allShown() {
     return true;
 }
 
+/**
+ * Several PDFs at once from a maximized window with a saved panel layout, also before that window has
+ * settled, which is what `LibreXpress.exe a.pdf b.pdf c.pdf` does. Qt only crashed here on a real
+ * display, so CTest runs this part ("multi_window_test several") without the offscreen platform.
+ */
+static int testSeveralAtOnce(const QTemporaryDir& dir) {
+    QStringList paths;
+    for (int i = 0; i < 4; ++i) {
+        paths << dir.filePath(QStringLiteral("several%1.pdf").arg(i));
+        writeFile(paths.last(), solidCyan("0.5"));
+    }
+    QPointer<MainWindow> window = MainWindow::createWindow();
+    window->showMaximized();
+    CHECK(!waitFor([] { return false; }, 500));
+    window->close();  // saves the layout
+    CHECK(waitFor([&] { return window.isNull(); }));
+
+    for (const bool settled : {false, true}) {
+        window = MainWindow::createWindow();
+        window->show();
+        CHECK(window->isMaximized());
+        if (settled) CHECK(!waitFor([] { return false; }, 500));
+        window->openFiles(paths);
+        CHECK(MainWindow::openWindows().size() == paths.size());
+        CHECK(waitFor(allShown));
+        for (const MainWindow* w : MainWindow::openWindows()) CHECK(w->isVisible());
+        MainWindow::deleteAllWindows();
+    }
+    std::printf("multi_window_test several: all passed\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QTemporaryDir dir;
     CHECK(dir.isValid());
@@ -131,6 +163,7 @@ int main(int argc, char** argv) {
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
     QApplication app(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
+    if (app.arguments().contains(QStringLiteral("several"))) return testSeveralAtOnce(dir);
 
     CHECK(QDir(dir.path()).mkdir(QStringLiteral("other")));
     const QString a = dir.filePath(QStringLiteral("a.pdf"));

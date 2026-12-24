@@ -75,7 +75,8 @@ class ObjectPropertiesPanel;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    MainWindow();
+    /** `from`: take over that window's panel layout instead of the saved one; see createWindow(). */
+    explicit MainWindow(const MainWindow* from = nullptr);
     ~MainWindow() override;
 
     /**
