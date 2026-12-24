@@ -3,7 +3,7 @@
 Desktop port of the pdffix separation viewer. The C++ engine from the Android app
 (`PdfSeparationEngine`, `ColorManagement`) is reused unchanged in `core/`, without JNI.
 
-![LibreXpress](testdata/ui_baseline/phase6-light/loaded_document.png)
+![LibreXpress showing preflight findings for a test page](docs/images/preflight.png)
 
 The interface is fully themeable (Light / Dark / System), with independent tool panels, workspace
 presets and a full keyboard-shortcut reference — see the [user guide](docs/USER_GUIDE.md) and the
@@ -52,7 +52,8 @@ Object inspection (version 0.2):
 - Spot swatches now use the spot's device-RGB alternate (works with ICC disabled), so Pantone
   plates show their real tint instead of gray.
 
-Known limits of the object pass: objects painted through *tiling patterns* are not listed; soft-mask
+Known limits of the object pass: objects painted through *tiling patterns* may not be listed or selectable
+(preflight still checks the colors they use); soft-mask
 artwork is skipped; clipping is tracked by bounding box only; text is hit-tested by bounds.
 
 Color replace and spot to CMYK (version 0.3):
@@ -86,6 +87,11 @@ Boxes and fonts (version 0.6): the same report also checks
 - **Boxes**: a page without a TrimBox (Warning), a TrimBox without a BleedBox (Info), a BleedBox smaller than
   the minimum bleed (default 3 mm, "Min bleed" in the panel, 0 = off), and artwork that reaches a trim edge but
   does not extend the minimum bleed beyond it (selectable by double-click). White-only objects are ignored.
+- Page boxes that extend outside the MediaBox, and a page without a usable MediaBox, are reported.
+- Black text in a gray color space is reported separately from 100% K text: overprint mode does not protect
+  the inks below it, and the black-text fix-up does not convert it.
+- If boxes, fonts or rendered ink coverage cannot be read, the page gets an "incomplete-scan" finding instead of
+  looking clean.
 - Page-level findings (fonts, boxes) have no objects to select. Not checked: ArtBox, safety margins, font
   licensing/subsetting rules, fonts used only inside annotations.
 
@@ -144,6 +150,42 @@ are likewise skipped. Shared Form XObjects with incompatible scaling are rejecte
 without writing an output PDF when a single Form-local width cannot safely fix all
 uses. Images and shadings are not rewritten by these fix-ups. RGB-to-CMYK conversion
 is not part of Phase 3.
+
+## Install on Windows
+
+Requires 64-bit Windows 10 (1809 or later) or Windows 11.
+
+1. Open the [v0.1.0 release](https://github.com/ketandholakia/LibreXpress/releases/tag/v0.1.0) and
+   download `LibreXpress-0.1.0-Setup-x64.exe` and its `.sha256` file. This is a **pre-release**: the
+   release notes list the checks that are still open. See also the
+   [changelog](CHANGELOG.md).
+2. Optional: check the download in PowerShell. The hash must match the one in the `.sha256` file.
+
+   ```powershell
+   Get-FileHash .\LibreXpress-0.1.0-Setup-x64.exe -Algorithm SHA256
+   ```
+
+3. Run the installer. It is not code-signed, so Windows SmartScreen may warn about an unknown
+   publisher; choose **More info > Run anyway** only if the hash matches.
+4. Choose whether to install for yourself (no administrator rights needed) or for all users. If the
+   Microsoft Visual C++ runtime is missing or too old, the installer also runs Microsoft's own
+   runtime setup, which does ask for administrator rights.
+
+Start LibreXpress from the Start menu. The installer does not change your default PDF viewer; to open
+a file, use Ctrl+O or drag it onto the window.
+
+To upgrade, close LibreXpress and run the newer installer over the old version. To remove it, use
+**Settings > Apps > Installed apps** (**Apps & features** on Windows 10). Your settings are kept in
+both cases.
+
+### Portable version
+
+To run LibreXpress without installing it, download `LibreXpress-0.1.0-win64-portable.zip` from the same
+release, extract the whole folder and run `LibreXpress.exe` from it. The ZIP does not include the
+Microsoft Visual C++ runtime: if Windows reports a missing `VCRUNTIME140.dll` or `MSVCP140.dll`, or the
+app does not start, install the current
+[x64 runtime from Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe). Settings are stored in your
+Windows user profile, not in the folder.
 
 ## Build on Windows
 

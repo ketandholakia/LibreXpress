@@ -1,0 +1,6 @@
+page has 5 separations: [PANTONE 485 C] [PANTONE 300 C] [DieCut] [White] [Varnish]
+FOLD policy=all-fold                   comps=4 (0 spot planes)  ink sums: 5 5 3 2  (sum = mean coverage % * 100 per plane)
+FOLD policy=all-spot                   comps=9 (5 spot planes)  ink sums: 2 0 0 2 3 3 1 1 1  (sum = mean coverage % * 100 per plane)
+FOLD policy=all-disabled               comps=4 (0 spot planes)  ink sums: 1 0 0 2  (sum = mean coverage % * 100 per plane)
+FOLD policy=first-spot-rest-fold       comps=5 (1 spot planes)  ink sums: 5 2 1 2 3  (sum = mean coverage % * 100 per plane)
+FOLD policy=first-spot-rest-disabled   comps=5 (1 spot planes)  ink sums: 2 0 0 2 3  (sum = mean coverage % * 100 per plane)

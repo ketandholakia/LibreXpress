@@ -1,0 +1,27 @@
+self: exit 0xC00000FD
+mutual: exit 0xC00000FD
+nested: exit 0xC00000FD
+bigflat: exit 0x00000000
+bigflat: ok=1 transparency=1
+normalname: exit 0x00000000
+normalname: ok=1 transparency=0
+multiplyname: exit 0x00000000
+multiplyname: ok=1 transparency=1
+missing: exit 0x00000000
+missing: ok=1 transparency=0
+badtype: exit 0x00000000
+badtype: ok=1 transparency=1
+--- final log:
+
+0xC00000FD = STATUS_STACK_OVERFLOW: C1 confirmed - self-referencing, mutual and nested
+indirect /BM arrays crash in PageGeometry::nonNormalBlend (reached from pageGeometry,
+which every render/preflight/hover page uses). fz_try cannot catch a stack overflow.
+
+0x00000000 = clean exit with correct classification: /Normal -> no transparency,
+/Multiply -> transparency, missing /BM -> none, numeric /BM -> reported as transparency
+(today already fails closed via pdf_to_name on a non-name).
+bigflat (100,000-element flat name array) completes without hang: the walk is linear,
+so only the recursion depth, not flat size, is the crash vector.
+
+Harness: spikes/quality/qr0_c1_repro.cpp, one case per isolated child process with a
+30 s timeout (qr0-run.ps1). Exit codes are the OS-level code; stdout shown when clean.

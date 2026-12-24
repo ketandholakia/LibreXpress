@@ -1,0 +1,7 @@
+compile_pool depth=4, 166 actual edges
+link_pool depth=1, 58 actual edges
+pdffix_core assigned compile or link pool: 44 edges
+librexpress_app assigned compile or link pool: 56 edges
+LibreXpress assigned compile or link pool: 4 edges
+oe3_replacement_test assigned compile or link pool: 2 edges
+oe3_replacement_ui_test assigned compile or link pool: 3 edges

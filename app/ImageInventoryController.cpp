@@ -69,8 +69,11 @@ bool ImageInventoryController::tryServeFromCache(bool wholeDocument, int pageInd
             // Move to back (most recently used).
             cache_.erase(it);
             cache_.push_back(entry);
-            // Cancel any superseded background scan.
-            if (running_) cancel();
+            // Cancel and invalidate any superseded background scan without blocking the GUI thread.
+            if (running_) {
+                cancel();
+                session_->beginRequest({});
+            }
             acceptedVersion_ = version_;
             acceptedPreviewRevision_ = previewRevision_;
             emit scanFinished(true, entry.result);
@@ -105,9 +108,9 @@ void ImageInventoryController::startDocumentScan() {
     if (tryServeFromCache(true, -1)) return;
     std::vector<int> pages;
     {
-        // The engine mutex protects pageCount() like every other entry point; a short lock on the
-        // UI thread is what the render path already does with sampleInk.
-        pages.resize(static_cast<size_t>(engine_->pageCount()));
+        // Prefer cached page count (H10) to avoid blocking the GUI thread on the engine mutex.
+        const int count = cachedPageCount_ >= 0 ? cachedPageCount_ : engine_->pageCount();
+        pages.resize(static_cast<size_t>(std::max(0, count)));
         for (size_t i = 0; i < pages.size(); ++i) pages[i] = static_cast<int>(i);
     }
     if (pages.empty()) return;
@@ -116,7 +119,8 @@ void ImageInventoryController::startDocumentScan() {
 
 void ImageInventoryController::startPageScan(int pageIndex) {
     if (!engine_) return;
-    if (pageIndex < 0 || pageIndex >= engine_->pageCount()) return;
+    const int count = cachedPageCount_ >= 0 ? cachedPageCount_ : engine_->pageCount();
+    if (pageIndex < 0 || pageIndex >= count) return;
     if (tryServeFromCache(false, pageIndex)) return;
     startScanInternal({pageIndex}, false, pageIndex);
 }

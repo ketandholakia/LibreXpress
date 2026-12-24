@@ -27,3 +27,7 @@ build_dev/
 dist/
 testdata/phase7_perf_images.pdf
 spikes/evidence/phase7/ppi_reference.csv
+
+# Generated Python bytecode caches (written when the spike/validation scripts are run); never source
+__pycache__/
+*.pyc

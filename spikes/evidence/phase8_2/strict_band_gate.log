@@ -1,0 +1,12 @@
+Phase 8.2 band fidelity: 50 comparisons, 10 violations
+Edge classes (reported separately): hairline maxDiff=11, text maxDiff=0
+FAIL images             band=128  overlap=16 changedPx=6092    of 173889   maxDiff=185 rowsWithDiff=176  cols=[20,387] inkDelta=289    nearBoundaryShare=0.018 (uniform=0.031)
+FAIL images             band=64   overlap=16 changedPx=8341    of 173889   maxDiff=185 rowsWithDiff=220  cols=[20,387] inkDelta=3729   nearBoundaryShare=0.048 (uniform=0.062)
+FAIL images             band=37   overlap=16 changedPx=9229    of 173889   maxDiff=185 rowsWithDiff=223  cols=[20,392] inkDelta=4225   nearBoundaryShare=0.139 (uniform=0.108)
+FAIL images             band=16   overlap=16 changedPx=10197   of 173889   maxDiff=185 rowsWithDiff=227  cols=[20,392] inkDelta=4231   nearBoundaryShare=0.299 (uniform=0.250)
+FAIL images             band=5    overlap=16 changedPx=10852   of 173889   maxDiff=185 rowsWithDiff=233  cols=[20,392] inkDelta=3735   nearBoundaryShare=0.794 (uniform=0.800)
+FAIL image_rotated      band=128  overlap=16 changedPx=3369    of 173889   maxDiff=185 rowsWithDiff=132  cols=[174,387] inkDelta=2079   nearBoundaryShare=0.018 (uniform=0.031)
+FAIL image_rotated      band=64   overlap=16 changedPx=4123    of 173889   maxDiff=185 rowsWithDiff=184  cols=[174,387] inkDelta=7020   nearBoundaryShare=0.061 (uniform=0.062)
+FAIL image_rotated      band=37   overlap=16 changedPx=4874    of 173889   maxDiff=185 rowsWithDiff=178  cols=[174,392] inkDelta=7524   nearBoundaryShare=0.108 (uniform=0.108)
+FAIL image_rotated      band=16   overlap=16 changedPx=5384    of 173889   maxDiff=185 rowsWithDiff=185  cols=[174,392] inkDelta=7682   nearBoundaryShare=0.253 (uniform=0.250)
+FAIL image_rotated      band=5    overlap=16 changedPx=5651    of 173889   maxDiff=185 rowsWithDiff=188  cols=[174,392] inkDelta=7698   nearBoundaryShare=0.802 (uniform=0.800)

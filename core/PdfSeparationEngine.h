@@ -17,6 +17,16 @@ struct MetadataCache;  // see ImageMetadataReader.h
 }
 struct PageImageScan;
 
+/** PDF rendering usage intent (ISO 32000-1 §8.11.4.4, §12.5.3). */
+enum class RenderUsage {
+    View = 0,
+    Print = 1
+};
+
+inline const char* renderUsageName(RenderUsage usage) {
+    return usage == RenderUsage::Print ? "Print" : "View";
+}
+
 /** The five plate families LibreXpress understands. Mirrors `InkKind` on the Kotlin side. */
 enum InkKind : int32_t {
     kInkCyan = 0,
@@ -53,6 +63,10 @@ struct InkPlane {
 
 /** Everything the UI needs about a single page. */
 struct PageSeparation {
+    /** Opaque sampling identity, unique across engines, documents and render calls.
+     * Not serialized and not part of the rendered plate data. Zero = not cached. */
+    std::uint64_t samplingId = 0;
+    RenderUsage usage = RenderUsage::View;
     int pageIndex = 0;
     int widthPx = 0;
     int heightPx = 0;
@@ -88,7 +102,7 @@ struct InkSample {
  * Page separation engine.
  *
  * Owns the `fz_context` / `fz_document` pair and is safe to call from any thread;
- * MuPDF itself is single threaded per context so every entry point takes `mutex_`.
+ * MuPDF itself is single threaded per context so every entry point that uses it takes `mutex_`.
  *
  * Rendering strategy: a page is rasterised exactly once into a
  * device-CMYK pixmap that carries one extra plane per active spot separation.
@@ -129,21 +143,35 @@ public:
      *                      Clamped to [64, kMaxRasterWidth].
      * @param out           Filled on success.
      * @param error         Filled on failure.
+     * @param cacheForSampling False for background/inspection passes; preserves
+     *                      both displayed base and region sampling rasters.
      */
-    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error);
+    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error,
+                     bool cacheForSampling = true, RenderUsage usage = RenderUsage::View);
 
     /**
      * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
      * origin) at [scale] pixels per point.
      */
     bool extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
-                       PageSeparation* out, std::string* error);
+                       PageSeparation* out, std::string* error,
+                       RenderUsage usage = RenderUsage::View);
+
+    bool detectUnsupportedVisibility(int pageIndex, std::vector<std::string>* warningsOut,
+                                     std::string* error) const;
+
+    /** Shared MuPDF-level visibility-limitation check (ctx/doc are fz_context* / fz_document*). */
+    static bool detectPrintVisibilityLimitations(void* fzCtx, void* fzDoc, int pageIndex,
+                                                 std::vector<std::string>* warningsOut,
+                                                 std::string* error);
 
     /**
-     * Reads ink percentages at a pixel of the cached base or region raster.
-     * Returns false when no matching raster is cached or coordinates are out of bounds.
+     * Reads ink percentages only for the exact displayed render (including its
+     * engine/document generation, region origin and scale via samplingId).
+     * Returns false on any cache identity/dimension/channel mismatch or invalid coordinates.
+     * Takes only `rasterMutex_`, so it never waits for a scan or render running on another thread.
      */
-    bool sampleInk(int pageIndex, int x, int y, bool fromRegion, InkSample* out) const;
+    bool sampleInk(const PageSeparation& displayed, int x, int y, bool fromRegion, InkSample* out) const;
 
     /**
      * Object-model pass: records every painted object of a page (original colour space and
@@ -178,6 +206,8 @@ public:
 
 private:
     struct CachedRaster {
+        std::uint64_t samplingId = 0;
+        RenderUsage usage = RenderUsage::View;
         int pageIndex = -1;
         int width = 0;
         int height = 0;
@@ -192,6 +222,8 @@ private:
     mutable std::mutex mutex_;
     void* ctx_ = nullptr;  // fz_context*
     void* doc_ = nullptr;  // fz_document*
+    /** Guards only the two rasters below, for short copies. Lock order: `mutex_`, then `rasterMutex_`. */
+    mutable std::mutex rasterMutex_;
     CachedRaster baseRaster_;
     CachedRaster regionRaster_;
     /** Image resource metadata of the loaded document; cleared on load/close (Phase 7.3). Guarded by mutex_. */

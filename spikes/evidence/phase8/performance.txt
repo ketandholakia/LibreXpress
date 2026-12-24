@@ -1,0 +1,11 @@
+PERF dpi=300    2479x3508   mode=cmyk  comp=lzw      status=0 total=     317 ms render=      63 ms tiffwrite(compress+io)=     172 ms file=     0.6 MB band=34.8 MB peakWS=114 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=cmyk  comp=lzw      status=0 total=    1205 ms render=     209 ms tiffwrite(compress+io)=     680 ms file=     1.6 MB band=67.1 MB peakWS=211 MB (start 7) bigtiff=0
+PERF dpi=1200   9917x14033  mode=cmyk  comp=lzw      status=0 total=    4167 ms render=     695 ms tiffwrite(compress+io)=    2257 ms file=     4.1 MB band=67.1 MB peakWS=212 MB (start 7) bigtiff=0
+PERF dpi=2400  19833x28067  mode=cmyk  comp=lzw      status=0 total=   15027 ms render=    2418 ms tiffwrite(compress+io)=    8429 ms file=    10.4 MB band=67.0 MB peakWS=213 MB (start 7) bigtiff=0
+PERF dpi=2540  20990x29704  mode=cmyk  comp=lzw      status=0 total=   16971 ms render=    2680 ms tiffwrite(compress+io)=    9619 ms file=    11.2 MB band=67.1 MB peakWS=213 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=cmyk  comp=none     status=0 total=    1042 ms render=     175 ms tiffwrite(compress+io)=     592 ms file=   139.2 MB band=67.1 MB peakWS=143 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=cmyk  comp=deflate  status=0 total=    1230 ms render=     195 ms tiffwrite(compress+io)=     773 ms file=     0.9 MB band=67.1 MB peakWS=211 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=cmyk  comp=packbits status=0 total=     752 ms render=     173 ms tiffwrite(compress+io)=     322 ms file=    55.7 MB band=67.1 MB peakWS=173 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=plate:4 comp=lzw      status=0 total=     401 ms render=      79 ms tiffwrite(compress+io)=     133 ms file=     0.1 MB band=67.1 MB peakWS=142 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=cmyk  comp=lzw      status=0 total=    1033 ms render=     198 ms tiffwrite(compress+io)=     579 ms file=     2.7 MB band=67.1 MB peakWS=212 MB (start 7) bigtiff=0
+PERF dpi=600    4958x7017   mode=cmyk  comp=lzw      status=0 total=     788 ms render=      30 ms tiffwrite(compress+io)=     495 ms file=     0.3 MB band=67.1 MB peakWS=210 MB (start 7) bigtiff=0

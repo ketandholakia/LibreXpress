@@ -41,6 +41,9 @@ public:
     /** Updates the active engine and version/revision context (cancels and waits if engine changes). */
     void setSource(pdffix::PdfSeparationEngine* engine, pdffix::DocumentVersion version,
                    std::uint64_t previewRevision);
+    /** Caches the document's page count so GUI-thread scans avoid locking the engine mutex. */
+    void setPageCount(int count) { cachedPageCount_ = count; }
+    int cachedPageCount() const { return cachedPageCount_; }
     pdffix::DocumentVersion sourceVersion() const { return version_; }
     std::uint64_t sourcePreviewRevision() const { return previewRevision_; }
     pdffix::DocumentVersion acceptedVersion() const { return acceptedVersion_; }
@@ -101,6 +104,7 @@ private:
     std::uint64_t acceptedPreviewRevision_ = 0;
     std::unique_ptr<pdffix::ImageInventorySession> session_;
     QFutureWatcher<pdffix::InventoryJobResult> watcher_;
+    int cachedPageCount_ = -1;
     bool running_ = false;
     std::vector<CacheEntry> cache_;
 };

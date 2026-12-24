@@ -503,6 +503,14 @@ QLabel[lxInfoCard="true"] {
     padding: 6px 8px;
 }
 
+QLabel[lxPropertyLabel="true"] {
+    color: @textMuted@;
+}
+
+QLabel[lxPropertyValue="true"] {
+    color: @text@;
+}
+
 QWidget[lxCollapsibleHeader="true"] {
     background-color: @surfaceAlt@;
     border: 1px solid @border@;

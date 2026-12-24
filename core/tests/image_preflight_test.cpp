@@ -666,11 +666,18 @@ int main() {
                     }
                 }
             }
+            const auto tacRule = profile.rules.find("tac");
+            if (tacRule == profile.rules.end() || tacRule->second.enabled) needsRaster = true;
             PageSeparation raster;
-            const bool haveRaster = needsRaster && engine.extractPage(p, 600, &raster, &err);
-            const std::vector<PreflightFinding> currentPage =
+            std::string rasterError;
+            const bool haveRaster = needsRaster && engine.extractPage(p, 600, &raster, &rasterError);
+            std::vector<PreflightFinding> currentPage =
                 runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                              haveRaster ? &raster : nullptr, &images);
+            // A page that cannot be rendered (page 20) must say its ink checks did not run.
+            if (needsRaster && !haveRaster)
+                addUnavailableFinding(&currentPage, profile,
+                    "Rendered ink coverage and reverse text could not be checked: " + rasterError);
             if (describe(currentPage) != describe(whole[static_cast<size_t>(p)].findings)) allMatch = false;
         }
         check(allMatch, "current-page wiring equals the all-pages run on every page");

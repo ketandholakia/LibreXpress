@@ -1,0 +1,58 @@
+# libtiff symbol audit after the Phase 8.3 re-provisioning
+# tool: MSVC 14.44 dumpbin /nologo /symbols and /nologo /directives on the rebuilt static library
+# library: D:\ketan\github\pdffix_export_deps\libtiff_prod\install\lib\tiff.lib
+# bytes: 1136484   sha256: 0d974b169f000498039daf917fa79ce352c94c3f42fc7ec64fb08bb47eb3f316
+# PROVENANCE.txt:
+#   libtiff_version=4.7.2
+#   archive_sha256=672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a
+#   signature=VALIDSIG for pinned fingerprint B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D
+#   signer_fingerprint=B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D
+#   codecs=lzw,packbits,zlib(deflate),ccitt
+#   zlib=MuPDF bundled libthirdparty.lib
+#   runtime=/MD static
+
+## 1. zlib symbols DEFINED by tiff.lib (must be none: MuPDF's bundled zlib in libthirdparty.lib is the only zlib linked)
+count=0
+
+## 2. zlib symbols REFERENCED (UNDEF) by tiff.lib; all are resolved by MuPDF's libthirdparty.lib at link time
+- deflate
+- deflateEnd
+- deflateInit_
+- deflateParams
+- deflateReset
+- inflate
+- inflateEnd
+- inflateInit_
+- inflateReset
+
+## 3. CCITT codec entry points now defined (COMPRESSION_CCITTFAX3 = 3, COMPRESSION_CCITTFAX4 = 4)
+- TIFFInitCCITTFax3
+- TIFFInitCCITTFax4
+
+## 4. default libraries recorded in the objects (/MD => MSVCRT + OLDNAMES; no LIBCMT means no /MT mismatch)
+     43 /DEFAULTLIB:MSVCRT
+     43 /DEFAULTLIB:OLDNAMES
+     78 /DEFAULTLIB:uuid.lib
+LIBCMT occurrences: 0
+
+## 5. codec configuration reported by the libtiff 4.7.2 configure step (verbatim)
+    --  Support for internal codecs:
+    --   CCITT Group 3 & 4 algorithms:       ON
+    --   Macintosh PackBits algorithm:       ON
+    --   LZW algorithm:                      ON
+    --   ThunderScan 4-bit RLE algorithm:    OFF
+    --   NeXT 2-bit RLE algorithm:           OFF
+    --   LogLuv high dynamic range encoding: OFF
+    -- 
+    --  Support for external codecs:
+    --   ZLIB support:                       Requested:ON Availability:TRUE Support:TRUE
+    --   libdeflate support:                 Requested:OFF Availability:FALSE Support:FALSE
+    --   Pixar log-format algorithm:         Requested:OFF Availability:TRUE Support:FALSE
+    --   JPEG support:                       Requested:OFF Availability:FALSE Support:FALSE
+    --   Old JPEG support:                   Requested:OFF Availability:FALSE Support:FALSE (Depends on JPEG Support)
+    --   JPEG 8/12 bit dual mode:            Requested:OFF Availability:FALSE Support:FALSE
+    --   ISO JBIG support:                   Requested:OFF Availability:FALSE Support:FALSE
+    --   LERC support:                       Requested:OFF Availability:FALSE Support:FALSE
+    --   LZMA2 support:                      Requested:OFF Availability:FALSE Support:FALSE
+    --   ZSTD support:                       Requested:OFF Availability:FALSE Support:FALSE
+    --   WEBP support:                       Requested:OFF Availability:FALSE Support:FALSE

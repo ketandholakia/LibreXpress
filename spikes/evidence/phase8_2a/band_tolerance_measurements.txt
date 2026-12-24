@@ -1,0 +1,51 @@
+Strict Phase 8.2A fidelity verification (Automatic + VerifiedBanded safe envelope).
+'exact' classes must be identical; safe complex classes must stay <= 2/255.
+
+auto(verified_banded) flat               changedPx=0 maxDiff=0 nearBoundaryShare=0.000
+auto(verified_banded) spot               changedPx=0 maxDiff=0 nearBoundaryShare=0.000
+auto(verified_banded) overprint          changedPx=0 maxDiff=0 nearBoundaryShare=0.000
+auto(verified_banded) text               changedPx=0 maxDiff=0 nearBoundaryShare=0.000
+auto(verified_banded) gradient           changedPx=30368 maxDiff=2 nearBoundaryShare=0.031
+auto(verified_banded) transparency       changedPx=0 maxDiff=0 nearBoundaryShare=0.000
+auto(verified_banded) softmask_group     changedPx=35655 maxDiff=2 nearBoundaryShare=0.036
+auto(verified_banded) pattern            changedPx=0 maxDiff=0 nearBoundaryShare=0.000
+flat               band=128  overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.031)
+flat               band=64   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.062)
+flat               band=37   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.108)
+flat               band=16   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.250)
+flat               band=5    overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.800)
+spot               band=128  overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.031)
+spot               band=64   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.062)
+spot               band=37   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.108)
+spot               band=16   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.250)
+spot               band=5    overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.800)
+overprint          band=128  overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.031)
+overprint          band=64   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.062)
+overprint          band=37   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.108)
+overprint          band=16   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.250)
+overprint          band=5    overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.800)
+text               band=128  overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.031)
+text               band=64   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.062)
+text               band=37   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.108)
+text               band=16   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.250)
+text               band=5    overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.800)
+gradient           band=128  overlap=16 changedPx=3575    of 173889   maxDiff=2   rowsWithDiff=80   cols=[45,376] inkDelta=14     nearBoundaryShare=0.026 (uniform=0.031)
+gradient           band=64   overlap=16 changedPx=6654    of 173889   maxDiff=2   rowsWithDiff=143  cols=[45,376] inkDelta=124    nearBoundaryShare=0.058 (uniform=0.062)
+gradient           band=37   overlap=16 changedPx=7693    of 173889   maxDiff=2   rowsWithDiff=171  cols=[45,376] inkDelta=-3     nearBoundaryShare=0.085 (uniform=0.108)
+gradient           band=16   overlap=16 changedPx=7561    of 173889   maxDiff=2   rowsWithDiff=177  cols=[45,376] inkDelta=212    nearBoundaryShare=0.260 (uniform=0.250)
+gradient           band=5    overlap=16 changedPx=7799    of 173889   maxDiff=2   rowsWithDiff=188  cols=[45,376] inkDelta=167    nearBoundaryShare=0.800 (uniform=0.800)
+transparency       band=128  overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.031)
+transparency       band=64   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.062)
+transparency       band=37   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.108)
+transparency       band=16   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.250)
+transparency       band=5    overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.800)
+softmask_group     band=128  overlap=16 changedPx=6813    of 173889   maxDiff=2   rowsWithDiff=282  cols=[31,398] inkDelta=2708   nearBoundaryShare=0.034 (uniform=0.031)
+softmask_group     band=64   overlap=16 changedPx=8069    of 173889   maxDiff=2   rowsWithDiff=345  cols=[31,403] inkDelta=3028   nearBoundaryShare=0.042 (uniform=0.062)
+softmask_group     band=37   overlap=16 changedPx=8803    of 173889   maxDiff=2   rowsWithDiff=372  cols=[31,403] inkDelta=2990   nearBoundaryShare=0.095 (uniform=0.108)
+softmask_group     band=16   overlap=16 changedPx=8946    of 173889   maxDiff=2   rowsWithDiff=377  cols=[31,403] inkDelta=3406   nearBoundaryShare=0.264 (uniform=0.250)
+softmask_group     band=5    overlap=16 changedPx=8929    of 173889   maxDiff=2   rowsWithDiff=387  cols=[31,403] inkDelta=3170   nearBoundaryShare=0.820 (uniform=0.800)
+pattern            band=128  overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.031)
+pattern            band=64   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.062)
+pattern            band=37   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.108)
+pattern            band=16   overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.250)
+pattern            band=5    overlap=16 changedPx=0       of 173889   maxDiff=0   rowsWithDiff=0    cols=[1073741824,-1] inkDelta=0      nearBoundaryShare=0.000 (uniform=0.800)

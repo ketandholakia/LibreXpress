@@ -17,6 +17,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <map>
 
 #include "ImageGeometry.h"
 #include "ImageIdentityAdapter.h"
@@ -27,6 +28,7 @@
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/fitz.h>
+#include <mupdf/pdf.h>
 #endif
 
 namespace pdffix {
@@ -70,6 +72,13 @@ struct ScanState {
     int maskDepth = 0;               // >0 while a soft mask's own artwork is running
     bool failed = false;
     ImageScanState* img = nullptr;   // only for ImageDetail::Geometry / Identity
+    fz_context* colorContext = nullptr;
+    // Own retained references for the duration of this scan: prevents pointer
+    // reuse from aliasing different definitions. Export only immutable copies.
+    std::map<fz_colorspace*, std::shared_ptr<const ObservedColorSpace>> colorSpaces;
+    ~ScanState() {
+        for (const auto& item : colorSpaces) fz_drop_colorspace(colorContext, item.first);
+    }
 
     fz_rect currentClip() const { return clips.empty() ? fz_infinite_rect : clips.back(); }
 };
@@ -97,6 +106,9 @@ struct RawColor {
     float cmyk[4];
     bool hasRgb;
     float rgb[3];
+    bool device, icc;
+    const char* exactName;
+    const char* exactColorants[FZ_MAX_COLORS]; // borrowed only until immediate copy
 };
 
 struct RawImageInfo {
@@ -124,13 +136,20 @@ void fetchColor(fz_context* ctx, fz_colorspace* cs, const float* color, fz_color
     int n = 0;
     fz_try(ctx) {
         raw->type = static_cast<int>(fz_colorspace_type(ctx, cs));
+        raw->device = fz_colorspace_is_device(ctx, cs) != 0;
+        raw->icc = fz_colorspace_is_icc(ctx, cs) != 0;
         n = fz_colorspace_n(ctx, cs);
+        raw->exactName = fz_colorspace_name(ctx, cs);
         copyName(raw->name, sizeof(raw->name), fz_colorspace_name(ctx, cs));
         if (n > 0 && n <= FZ_MAX_COLORS) {
             raw->n = n;
-            for (int i = 0; i < n; ++i) raw->comps[i] = color[i];
+            for (int i = 0; i < n; ++i) {
+                raw->comps[i] = color[i];
+                raw->exactColorants[i] = fz_colorspace_colorant(ctx, cs, i);
+            }
             if (raw->type == FZ_COLORSPACE_SEPARATION) {
                 for (int i = 0; i < n; ++i) {
+                    raw->exactColorants[i] = fz_colorspace_colorant(ctx, cs, i);
                     copyName(raw->colorants[i], sizeof(raw->colorants[i]),
                              fz_colorspace_colorant(ctx, cs, i));
                 }
@@ -225,7 +244,8 @@ ColorSpaceKind kindFromRaw(const RawColor& raw) {
 }
 
 /** Pure C++ conversion; call only from code that is not inside fz_try. */
-ObjColor toObjColor(const RawColor& raw) {
+ObjColor toObjColor(const RawColor& raw, ScanState* st = nullptr,
+                    fz_context* ctx = nullptr, fz_colorspace* cs = nullptr) {
     ObjColor c;
     if (!raw.ok) return c;
     c.present = true;
@@ -239,6 +259,42 @@ ObjColor toObjColor(const RawColor& raw) {
     for (int i = 0; i < 4; ++i) c.cmyk[i] = raw.cmyk[i];
     c.hasRgb = raw.hasRgb;
     c.rgb = RgbF{raw.rgb[0], raw.rgb[1], raw.rgb[2]};
+    if (st && cs) {
+        auto found = st->colorSpaces.find(cs);
+        if (found == st->colorSpaces.end()) {
+            auto metadata = std::make_shared<ObservedColorSpace>();
+            metadata->identity = st->colorSpaces.size() + 1;
+            metadata->componentCount = raw.n;
+            metadata->description = raw.exactName ? raw.exactName : "";
+            metadata->complete = raw.ok;
+            if (raw.type == FZ_COLORSPACE_SEPARATION) {
+                metadata->classification =
+                    metadata->description.compare(0, 8, "DeviceN(") == 0 || raw.n > 1
+                        ? ObservedSpaceClass::DeviceN : ObservedSpaceClass::Separation;
+                for (int i = 0; i < raw.n; ++i)
+                    metadata->names.emplace_back(raw.exactColorants[i] ? raw.exactColorants[i] : "");
+            } else if (raw.device && raw.type == FZ_COLORSPACE_CMYK)
+                metadata->classification = ObservedSpaceClass::DeviceCMYK;
+            else if (raw.device && raw.type == FZ_COLORSPACE_RGB)
+                metadata->classification = ObservedSpaceClass::DeviceRGB;
+            else if (raw.device && raw.type == FZ_COLORSPACE_GRAY)
+                metadata->classification = ObservedSpaceClass::DeviceGray;
+            else if (raw.type == FZ_COLORSPACE_LAB)
+                metadata->classification = ObservedSpaceClass::Lab;
+            else if (raw.type == FZ_COLORSPACE_INDEXED)
+                metadata->classification = ObservedSpaceClass::Indexed;
+            else if (raw.icc)
+                metadata->classification = ObservedSpaceClass::ICCBased;
+            else metadata->classification = ObservedSpaceClass::Unsupported;
+            if (raw.type != FZ_COLORSPACE_SEPARATION)
+                for (int i = 0; i < raw.n; ++i)
+                    metadata->names.emplace_back(raw.exactColorants[i] ? raw.exactColorants[i] : "");
+            found = st->colorSpaces.emplace(cs, metadata).first;
+            // keep/drop are nonthrowing refcount operations in audited 1.28.7.
+            fz_keep_colorspace(ctx, cs);
+        }
+        c.observedSpace = found->second;
+    }
     return c;
 }
 
@@ -278,7 +334,37 @@ bool boundShade(fz_context* ctx, fz_shade* shade, fz_matrix ctm, fz_rect* out) {
     return ok;
 }
 
-float matrixScale(fz_matrix m) { return fz_matrix_expansion(m); }
+void computeStrokeWidthBounds(const fz_stroke_state* stroke, fz_matrix ctm,
+                              float* minPt, float* maxPt, bool* known, bool* hairline) {
+    *minPt = 0.f;
+    *maxPt = 0.f;
+    *known = false;
+    *hairline = false;
+    if (!stroke) return;
+    if (!std::isfinite(stroke->linewidth) || stroke->linewidth < 0.f ||
+        !std::isfinite(ctm.a) || !std::isfinite(ctm.b) ||
+        !std::isfinite(ctm.c) || !std::isfinite(ctm.d)) {
+        return;
+    }
+    if (stroke->linewidth == 0.f) {
+        *known = true;
+        *hairline = true;
+        return;
+    }
+    const double a = ctm.a, b = ctm.b, c = ctm.c, d = ctm.d;
+    const double col0 = a * a + c * c;
+    const double col1 = b * b + d * d;
+    const double dot = a * b + c * d;
+    const double trace = col0 + col1;
+    const double diff = col0 - col1;
+    const double disc = std::sqrt(std::max(0.0, diff * diff + 4.0 * dot * dot));
+    const double sMin = std::sqrt(std::max(0.0, 0.5 * (trace - disc)));
+    const double sMax = std::sqrt(std::max(0.0, 0.5 * (trace + disc)));
+    if (!std::isfinite(sMin) || !std::isfinite(sMax)) return;
+    *minPt = static_cast<float>(static_cast<double>(stroke->linewidth) * sMin);
+    *maxPt = static_cast<float>(static_cast<double>(stroke->linewidth) * sMax);
+    *known = std::isfinite(*minPt) && std::isfinite(*maxPt);
+}
 
 // ---------------------------------------------------------------------------
 // Path flattening
@@ -399,10 +485,22 @@ bool runWalker(fz_context* ctx, const fz_path* path, Flattener* f) {
 // Adding objects
 // ---------------------------------------------------------------------------
 
-void commit(ScanState* st, PageObject&& object, fz_rect bounds, bool thin) {
+void commit(ScanState* st, PageObject&& object, fz_rect bounds, bool thin, bool inTile) {
     if (thin) bounds = fz_expand_rect(bounds, 0.1f);  // hairlines have a zero-area box
     const fz_rect b = fz_intersect_rect(bounds, st->currentClip());
-    if (fz_is_empty_rect(b)) return;  // completely clipped away
+    if (fz_is_empty_rect(b)) {
+        // Clipped away, unless this is pattern-space tile artwork (see PageObjects::patternArtwork).
+        if (inTile && !fz_is_empty_rect(bounds)) {
+            if (st->out->patternArtwork.size() >= kMaxObjects) {
+                st->out->truncated = true;
+                return;
+            }
+            object.id = -1;
+            object.polys.clear();
+            st->out->patternArtwork.push_back(std::move(object));
+        }
+        return;
+    }
 
     object.x0 = b.x0;
     object.y0 = b.y0;
@@ -429,6 +527,7 @@ bool active(ScanState* st) { return st && !st->failed && st->maskDepth == 0; }
 // ---------------------------------------------------------------------------
 // Device callbacks
 // ---------------------------------------------------------------------------
+bool deviceInTile(const fz_device* dev);
 
 void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOdd, fz_matrix ctm,
                 fz_colorspace* cs, const float* color, float alpha, fz_color_params cp) {
@@ -443,9 +542,14 @@ void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOd
     try {
         PageObject o;
         o.kind = ObjKind::Path;
-        o.fill = toObjColor(raw);
+        o.inPatternTile = deviceInTile(dev);
+        o.fill = toObjColor(raw, st, ctx, cs);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.fillOverprintKnown = true;
+        o.fillOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
         o.evenOdd = evenOdd != 0;
 
         Flattener f;
@@ -454,7 +558,7 @@ void cbFillPath(fz_context* ctx, fz_device* dev, const fz_path* path, int evenOd
         if (!runWalker(ctx, path, &f) || f.failed) o.polys.clear();  // fall back to bounds
         else f.flush();
 
-        commit(st, std::move(o), bounds, false);
+        commit(st, std::move(o), bounds, false, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -474,10 +578,16 @@ void cbStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path,
     try {
         PageObject o;
         o.kind = ObjKind::Path;
-        o.stroke = toObjColor(raw);
-        o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
+        o.inPatternTile = deviceInTile(dev);
+        o.stroke = toObjColor(raw, st, ctx, cs);
+        computeStrokeWidthBounds(stroke, ctm, &o.strokeWidthPt, &o.strokeWidthMaxPt,
+                                 &o.strokeWidthKnown, &o.isHairlineOperator);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.strokeOverprintKnown = true;
+        o.strokeOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
 
         Flattener f;
         f.polys = &o.polys;
@@ -485,7 +595,7 @@ void cbStrokePath(fz_context* ctx, fz_device* dev, const fz_path* path,
         if (!runWalker(ctx, path, &f) || f.failed) o.polys.clear();
         else f.flush();
 
-        commit(st, std::move(o), bounds, true);
+        commit(st, std::move(o), bounds, true, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -522,15 +632,20 @@ void cbFillText(fz_context* ctx, fz_device* dev, const fz_text* text, fz_matrix 
     try {
         PageObject o;
         o.kind = ObjKind::Text;
-        o.fill = toObjColor(raw);
+        o.inPatternTile = deviceInTile(dev);
+        o.fill = toObjColor(raw, st, ctx, cs);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.fillOverprintKnown = true;
+        o.fillOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
         for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
             const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
             if (span->font && fz_font_t3_procs(ctx, span->font)) o.type3Font = true;
         }
-        commit(st, std::move(o), bounds, false);
+        commit(st, std::move(o), bounds, false, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -550,16 +665,22 @@ void cbStrokeText(fz_context* ctx, fz_device* dev, const fz_text* text,
     try {
         PageObject o;
         o.kind = ObjKind::Text;
-        o.stroke = toObjColor(raw);
-        o.strokeWidthPt = stroke ? stroke->linewidth * matrixScale(ctm) : 0.f;
+        o.inPatternTile = deviceInTile(dev);
+        o.stroke = toObjColor(raw, st, ctx, cs);
+        computeStrokeWidthBounds(stroke, ctm, &o.strokeWidthPt, &o.strokeWidthMaxPt,
+                                 &o.strokeWidthKnown, &o.isHairlineOperator);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
+        o.strokeOverprintKnown = true;
+        o.strokeOverprint = cp.op != 0;
+        o.opmKnown = cp.opm <= 1;
+        o.opm = cp.opm;
         for (const fz_text_span* span = text ? text->head : nullptr; span; span = span->next) {
             const float size = fz_matrix_expansion(ctm) * fz_matrix_expansion(span->trm);
             if (size > 0.f && (o.fontSizePt == 0.f || size < o.fontSizePt)) o.fontSizePt = size;
             if (span->font && fz_font_t3_procs(ctx, span->font)) o.type3Font = true;
         }
-        commit(st, std::move(o), bounds, true);
+        commit(st, std::move(o), bounds, true, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -590,12 +711,18 @@ void cbFillShade(fz_context* ctx, fz_device* dev, fz_shade* shade, fz_matrix ctm
 
     fz_rect bounds;
     if (!boundShade(ctx, shade, ctm, &bounds)) return;
+    RawColor space;
+    const float zero[FZ_MAX_COLORS] = {0.f};
+    fetchColor(ctx, shade->colorspace, zero, cp, &space);  // space and colorants only
     try {
         PageObject o;
         o.kind = ObjKind::Shading;
+        o.shadingSpaceKind = kindFromRaw(space);
+        if (space.type == FZ_COLORSPACE_SEPARATION)
+            for (int i = 0; i < space.n; ++i) o.shadingColorants.emplace_back(space.colorants[i]);
         o.alpha = alpha;
         o.overprint = cp.op != 0;
-        commit(st, std::move(o), bounds, false);
+        commit(st, std::move(o), bounds, false, deviceInTile(dev));
     } catch (...) {
         st->failed = true;
     }
@@ -630,8 +757,10 @@ void cbFillImage(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix ctm, 
             o.kind = ObjKind::Image;
             o.alpha = alpha;
             o.overprint = cp.op != 0;
+            o.opmKnown = cp.opm <= 1;
+            o.opm = cp.opm;
             fillImageInfo(ctx, img, ctm, &o);
-            commit(st, std::move(o), bounds, false);
+            commit(st, std::move(o), bounds, false, deviceInTile(dev));
         } catch (...) {
             st->failed = true;
         }
@@ -651,11 +780,15 @@ void cbFillImageMask(fz_context* ctx, fz_device* dev, fz_image* img, fz_matrix c
         try {
             PageObject o;
             o.kind = ObjKind::ImageMask;
-            o.fill = toObjColor(raw);
+            o.fill = toObjColor(raw, st, ctx, cs);
             o.alpha = alpha;
             o.overprint = cp.op != 0;
+            o.fillOverprintKnown = true;
+            o.fillOverprint = cp.op != 0;
+            o.opmKnown = cp.opm <= 1;
+            o.opm = cp.opm;
             fillImageInfo(ctx, img, ctm, &o);
-            commit(st, std::move(o), bounds, false);
+            commit(st, std::move(o), bounds, false, deviceInTile(dev));
         } catch (...) {
             st->failed = true;
         }
@@ -849,8 +982,88 @@ void stripIdentity(PageImageScan* p, const std::string& why) {
 // The MuPDF part of the scan. POD locals only (see file header).
 // ---------------------------------------------------------------------------
 
+bool resolvesToDeviceCmyk(fz_context* ctx, pdf_obj* value) {
+    value = pdf_resolve_indirect(ctx, value);
+    return pdf_name_eq(ctx, value, PDF_NAME(DeviceCMYK));
+}
+
+bool iccBasedCmykFallback(fz_context* ctx, pdf_obj* space) {
+    space = pdf_resolve_indirect(ctx, space);
+    if (!pdf_is_array(ctx, space) ||
+        !pdf_name_eq(ctx, pdf_array_get(ctx, space, 0), PDF_NAME(ICCBased))) return false;
+    pdf_obj* profile = pdf_resolve_indirect(ctx, pdf_array_get(ctx, space, 1));
+    if (!pdf_is_dict(ctx, profile) || pdf_dict_get_int(ctx, profile, PDF_NAME(N)) != 4) return false;
+    bool fallback = false;
+    fz_try(ctx) {
+        fz_colorspace* loaded = pdf_load_colorspace(ctx, space);
+        fallback = fz_colorspace_is_device(ctx, loaded) &&
+                   fz_colorspace_type(ctx, loaded) == FZ_COLORSPACE_CMYK;
+        fz_drop_colorspace(ctx, loaded);
+    }
+    fz_catch(ctx) {
+        fz_report_error(ctx);
+        fallback = true;
+    }
+    return fallback;
+}
+
+// Only contexts that can substitute a different interpretation for an
+// observed DeviceCMYK callback restrict colour replacement. Unrelated
+// resources (extra colour spaces, Type 3 fonts, soft-mask states, forms,
+// annotation appearances) are left to object-level admission and apply-time
+// verification.
+const char* checkCmykResourceAmbiguity(fz_context* ctx, pdf_obj* resources, int depth, int* budget) {
+    if (!pdf_is_dict(ctx, resources)) return nullptr;
+    if (depth > 16 || --*budget < 0) {
+        return "The page resource graph is too deep to qualify colour replacement safely.";
+    }
+    pdf_obj* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
+    pdf_obj* defaultCmyk = pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK));
+    if (defaultCmyk && !resolvesToDeviceCmyk(ctx, defaultCmyk)) {
+        return "The page DefaultCMYK resource substitutes DeviceCMYK; colour replacement is restricted.";
+    }
+    for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
+        if (iccBasedCmykFallback(ctx, pdf_dict_get_val(ctx, spaces, i))) {
+            return "An ICCBased CMYK resource falls back to device values; the sampled colour is ambiguous.";
+        }
+    }
+    pdf_obj* objects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
+    for (int i = 0; i < pdf_dict_len(ctx, objects); ++i) {
+        pdf_obj* form = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, objects, i));
+        if (!pdf_name_eq(ctx, pdf_dict_get(ctx, form, PDF_NAME(Subtype)), PDF_NAME(Form))) continue;
+        pdf_obj* formResources = pdf_dict_get(ctx, form, PDF_NAME(Resources));
+        if (const char* reason = checkCmykResourceAmbiguity(ctx, formResources, depth + 1, budget))
+            return reason;
+    }
+    return nullptr;
+}
+
+CmykReplacementAdmission checkCmykAdmission(fz_context* ctx, fz_page* page) {
+    CmykReplacementAdmission admission;
+    admission.colourRestriction.clear();
+    admission.overprintRestriction.clear();
+    const char* colourReason = nullptr;
+    fz_try(ctx) {
+        auto* pdf = pdf_page_from_fz_page(ctx, page);
+        int budget = 4096;
+        if (pdf) {
+            colourReason = checkCmykResourceAmbiguity(
+                ctx, pdf_page_resources(ctx, pdf), 0, &budget);
+        }
+    }
+    fz_catch(ctx) {
+        fz_report_error(ctx);
+        colourReason = "Page resources could not be qualified for colour replacement.";
+    }
+    if (colourReason) admission.colourRestriction = colourReason;
+    // Overprint-only editing does not interpret colour values, so resource
+    // substitution limits colour sampling only.
+    return admission;
+}
+
 bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, float* widthPt,
-             float* heightPt, char* err, size_t errCap, imgid::AdapterState* adapter, int* hooked) {
+             float* heightPt, char* err, size_t errCap, imgid::AdapterState* adapter, int* hooked,
+             bool qualifyReplacementSample, RenderUsage usage) {
     fz_page* page = nullptr;
     fz_device* dev = nullptr;
     bool ok = false;
@@ -859,6 +1072,12 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
 
     fz_try(ctx) {
         page = fz_load_page(ctx, doc, pageIndex);
+        if (qualifyReplacementSample) {
+            st->out->cmykAdmission = checkCmykAdmission(ctx, page);
+            st->out->cmykReplacementSampleSafe =
+                st->out->cmykAdmission.colourRestriction.empty() &&
+                st->out->cmykAdmission.overprintRestriction.empty();
+        }
         const fz_rect bounds = fz_bound_page(ctx, page);
         *widthPt = bounds.x1 - bounds.x0;
         *heightPt = bounds.y1 - bounds.y0;
@@ -890,14 +1109,21 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
         // 1 unit = 1 point (so results do not depend on the raster width).
         const fz_matrix base = fz_translate(-bounds.x0, -bounds.y0);
         int ran = 0;
+        const char* usageStr = renderUsageName(usage);
         if (adapter) {
-            // Identity: the same page run as fz_run_page, but on run processors with the identity hooks.
+            // Identity: the same page run as pdf_run_page_with_usage, with the identity hooks.
             const float t[6] = {base.a, base.b, base.c, base.d, base.e, base.f};
             if (st->img) st->img->hooked = true;
-            ran = imgid::runPageWithIdentity(ctx, page, dev, t, adapter);
+            ran = imgid::runPageWithIdentity(ctx, page, dev, t, adapter, usageStr);
             if (!ran && st->img) st->img->hooked = false;
         }
-        if (!ran) fz_run_page(ctx, page, dev, base, nullptr);
+        if (!ran) {
+            if (pdf_page* pdfPage = pdf_page_from_fz_page(ctx, page)) {
+                pdf_run_page_with_usage(ctx, pdfPage, dev, base, usageStr, nullptr);
+            } else {
+                fz_run_page(ctx, page, dev, base, nullptr);
+            }
+        }
         if (hooked) *hooked = ran;
         fz_close_device(ctx, dev);
         ok = true;
@@ -980,6 +1206,7 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
 
     PageObjects result;
     ScanState state;
+    state.colorContext = ctx;
     state.out = &result;
 
     // Image detail (Phase 7.2). ImageDetail::None leaves every pointer null: the scan is the existing one.
@@ -1019,7 +1246,8 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
     int hooked = 0;
 
     // No fz_try in this frame: runScan() contains it.
-    const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err), adapter.get(), &hooked);
+    const bool ok = runScan(ctx, doc, pageIndex, &state, &widthPt, &heightPt, err, sizeof(err),
+                            adapter.get(), &hooked, options.qualifyCmykReplacementSample, options.usage);
     if (!ok) {
         if (error) *error = err[0] ? err : "Failed to scan the page.";
         return false;

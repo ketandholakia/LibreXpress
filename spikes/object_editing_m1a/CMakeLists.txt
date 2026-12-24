@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.21)
+project(object_editing_m1a LANGUAGES CXX)
+# Standalone development-only build: never registered by the application CMake.
+set(PDFFIX_BUILD_APP OFF CACHE BOOL "" FORCE)
+set(PDFFIX_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../.." "${CMAKE_CURRENT_BINARY_DIR}/project-core")
+add_executable(object_editing_m1a_probe probe.cpp)
+target_compile_features(object_editing_m1a_probe PRIVATE cxx_std_17)
+target_link_libraries(object_editing_m1a_probe PRIVATE pdffix_core)
+if(WIN32)
+  target_link_libraries(object_editing_m1a_probe PRIVATE kernel32)
+endif()

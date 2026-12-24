@@ -1,6 +1,10 @@
 #pragma once
+#include "Cancellation.h"
 #include "Fixups.h"
+#include "PdfPublication.h"
 #include "PreflightProfile.h"
+#include "export/ExportFileOps.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -40,12 +44,20 @@ bool planBleed(const std::string& input, const PreflightProfile& profile,
 bool writeBleed(const std::string& input, const std::string& output, const BleedPlan& plan,
                 std::string* error);
 
-/** Full Save-As flow: plan, write to a temporary, verify, publish, and report.
- *  Documents with nothing to fix are copied unchanged (like the other fix-ups).
- *  Never overwrites; removes the temporary on any failure. */
+/** Full Save-As flow: plan, write to a private staging dir, verify, and publish without replace.
+ *  Documents with nothing to fix are copied and verified (like the other fix-ups).
+ *  Never overwrites; removes staging files on any failure. */
 bool applyBleed(const std::string& input, const std::string& output,
                 const PreflightProfile& profile, BleedMode mode,
                 FixupCount* report, std::string* error);
+bool applyBleed(const std::string& input, const std::string& output,
+                const PreflightProfile& profile, BleedMode mode,
+                const CancellationToken& cancel,
+                const std::shared_ptr<pexport::IFileOps>& ops,
+                const pexport::FileStat* expectedSource,
+                FixupCount* report,
+                PdfPublishResult* publishResult,
+                std::string* error);
 
 /** Re-opens `output` and verifies every page the plan fixed: raw boxes
  *  (TrimBox unchanged, BleedBox = TrimBox +/- amount, Crop/Media enclosing),

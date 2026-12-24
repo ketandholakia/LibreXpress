@@ -1,0 +1,9 @@
+writer matrix: 96 files written and decoded
+damaged image stream: terminal=Completed code=
+cancel latency (request to job return, small page, 20-row bands): 0.8 ms
+publication failure of the 2nd of 2 files: terminal=Failed code=tx.permission cleanup=1 leftovers=0 tifsLeft=0
+rollback failure: terminal=Failed code=tx.permission cleanup=0 leftovers=1 tifsLeft=1
+plan A4 @2400 dpi: ok=1 19843x28063 uncompressed=2.07 GiB container=classic bands=845 bandBytes=66.4 MiB
+plan A4 @4800 dpi: ok=1 39686x56126 uncompressed=8.30 GiB container=BigTIFF bands=422 bandBytes=68.7 MiB
+plan A4 @9600 dpi: ok=1 79371x112252 uncompressed=33.19 GiB container=BigTIFF bands=211 bandBytes=73.6 MiB
+tiff_composite_export_test: 6589 checks, 0 failed

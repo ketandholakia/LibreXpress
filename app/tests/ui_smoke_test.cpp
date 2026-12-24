@@ -10,6 +10,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDockWidget>
+#include <QDialog>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QImage>
@@ -27,6 +28,7 @@
 
 #include "MainWindow.h"
 #include "PageView.h"
+#include "ui/actions/ActionRegistry.h"
 #include "ui/panels/SeparationsPanel.h"
 #include "ui/widgets/InkRowDelegate.h"
 
@@ -185,15 +187,18 @@ int main(int argc, char** argv) {
         auto* hairlines = window.findChild<QCheckBox*>(QStringLiteral("fixHairlines"));
         auto* rules = window.findChild<QListWidget*>(QStringLiteral("rulesList"));
         auto* convertSpots = window.findChild<QAction*>(QStringLiteral("actionConvertSpots"));
+        auto* exportForPrint = window.findChild<QAction*>(QStringLiteral("actionExportForPrint"));
         auto* summary = window.findChild<QLabel*>(QStringLiteral("preflightSummary"));
         auto* findings = window.findChild<QTreeWidget*>(QStringLiteral("findingsTree"));
         auto* pageSpin = window.findChild<QSpinBox*>(QStringLiteral("pageSpin"));
         auto* raster = window.findChild<QComboBox*>(QStringLiteral("rasterWidth"));
-        CHECK(dockCount == 5 && view && inks && before && after && live && hairlines && rules &&
-              convertSpots && summary && findings && pageSpin && raster);
-        if (!(dockCount == 5 && view && inks && before && after && live && hairlines && rules &&
-              convertSpots && summary && findings && pageSpin && raster))
+        CHECK(dockCount == 6 && view && inks && before && after && live && hairlines && rules &&
+              convertSpots && exportForPrint && summary && findings && pageSpin && raster);
+        if (!(dockCount == 6 && view && inks && before && after && live && hairlines && rules &&
+              convertSpots && exportForPrint && summary && findings && pageSpin && raster))
             return 1;
+        CHECK(window.actionRegistry()->action(QStringLiteral("file.exportForPrint")) == exportForPrint);
+        CHECK(exportForPrint->isEnabled());
 
         // Empty window: nothing to show, controls that need a page are inert.
         CHECK(!view->hasImage());
@@ -461,6 +466,12 @@ int main(int argc, char** argv) {
         const int unlabelled = countUnlabelled(&window);
         std::printf("ui_smoke_test: %d unlabelled interactive widget(s)\n", unlabelled);
         if (kEnforceAccessibility) CHECK(unlabelled == 0);
+        exportForPrint->trigger();
+        QPointer<QDialog> printDialog = window.findChild<QDialog*>(QStringLiteral("exportForPrintDialog"));
+        CHECK(printDialog && !printDialog->isModal());
+        CHECK(window.isEnabled());
+        if (printDialog) printDialog->close();  // closing an inspection cancels and joins its worker
+        CHECK(waitFor([&] { return printDialog.isNull(); }, 30000));
         settle(500);  // drain background jobs before the window is destroyed
     }
 

@@ -1,0 +1,21 @@
+TIFFAppendToStrip: Write error at scanline 290.
+TIFFAppendToStrip: Write error at scanline 990.
+PASS first CREATE_NEW reservation succeeds
+PASS second reservation of same name fails (file exists)
+PASS reservation fails when a DIRECTORY has the name
+PASS MoveFileEx(no REPLACE_EXISTING) refuses existing destination
+PASS existing destination content untouched
+PASS CreateHardLink publish refuses existing destination
+PASS temp file still present after refused publish (nothing lost)
+PASS publish stops at colliding 3rd file
+PASS rollback leaves destination folder exactly as before (foreign file untouched, no partial set)
+PASS temp dir removed after rollback
+PASS cancel during publication rolls back and removes temp dir
+PASS published file complete immediately after move
+INFO %TEMP%=C:\Users\Ketan\AppData\Local\Temp\ destination=D:/ketan/github/pdffix_export_deps/spikes_out/pubtest -> temp dir for exports must be created INSIDE the destination folder (same volume)
+PASS libtiff reports failure from TIFFWriteEncodedStrip when the underlying write fails (ENOSPC injected at 300000 B)
+PASS errno available to caller after failure (ENOSPC or cleared)
+PASS no failure when there is room (control)
+PASS failure while writing the final strip/directory is detected, not silent
+PASS reservation works on a >260 char Unicode path (\\?\ prefix) and detects collision
+failures=0

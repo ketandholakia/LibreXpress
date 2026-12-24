@@ -1,0 +1,17 @@
+OE-5B-R1 Native Release Qualification (2026-12-20)
+Branch: quality/core-print-remediation
+Baseline: c8aff17eaf32a40f81f7f3a8a085e77a92abe4d5
+Executable: E:\ketan\github\pdffix_quality_deps\release\LibreXpress.exe
+Executable SHA-256: C8DD22C34FA4175487FD24D90E0E9105681EC31105704AF7B999C2E84CC010BD
+Golden Manifest (testdata/golden/render_hashes.txt) SHA-256: 8FB4953F837A141B173645C30B33C2F2345E8F1F9CA63CF331C0BE28A5F15D9C
+
+Gates:
+- Focused CTest (5 tests): 5/5 passed in 7.31 s
+- oe3_replacement_ui_test (--repeat until-fail:5): 5/5 passed (4.27s, 4.68s, 4.77s, 4.81s, 4.50s)
+- oe5a_integrated_ui_test (--repeat until-fail:5): 5/5 passed (0.75s, 0.69s, 0.72s, 0.69s, 0.73s)
+- Full CTest (-C Release -j 1): 55/55 passed in 245.45 s
+- Fresh detached-checkout Release build (a363b7a) & Full CTest (-C Release -j 1): 55/55 passed in 199.36 s
+- render_golden_test: 23/23 passed (1.64 s)
+- scanner_equivalence_test: 10634 checks, 0 failures (1.68 s)
+- phase7_7_integration_test (--repeat until-fail:10): 10/10 passed in 34.59 s
+- phase7_4_jpx_repro.py: 10 child runs, 0 crashed/abnormal terminations

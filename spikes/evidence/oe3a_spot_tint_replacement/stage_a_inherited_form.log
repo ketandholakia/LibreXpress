@@ -1,0 +1,7 @@
+ambiguous same-name definitions detected (2); rules are qualified by exact definition hash
+filtered 5 page-content tint settings in 1.80 ms
+source PDF unchanged (sha256 971249c0f6fd7e71)
+Separation and ExtGState definitions, decoded Form and annotation streams unchanged.
+Shared paint setting: direct plate 255 -> 165; excluded Form plate 255 -> 165
+OE-3A STAGE A FAIL: excluded Form paint changed.
+Exit code: 1

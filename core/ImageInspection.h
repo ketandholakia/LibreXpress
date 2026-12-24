@@ -24,6 +24,8 @@
 // stored, so no inventory can outlive the document it came from in a dangerous way.
 #pragma once
 
+#include "PdfSeparationEngine.h"
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -225,6 +227,8 @@ const char* imageDetailName(ImageDetail d);
 
 struct ScanOptions {
     ImageDetail imageDetail = ImageDetail::None;
+    bool qualifyCmykReplacementSample = false;
+    RenderUsage usage = RenderUsage::View;
 };
 
 /** Trust level of the resource identities in one page result. */
@@ -332,6 +336,7 @@ struct PlacementLocator {
     DocumentVersion version = DocumentVersion::Original;
     std::uint64_t previewRevision = 0;
     std::uint64_t requestId = 0;
+    RenderUsage usage = RenderUsage::View;
     int pageIndex = -1;
     int paintOrdinal = -1;
     std::optional<std::string> resourceKey;
@@ -339,13 +344,14 @@ struct PlacementLocator {
     ImageDetail scanDetail = ImageDetail::None;
 
     bool isValid() const { return generation != 0 && pageIndex >= 0 && paintOrdinal >= 0; }
-    bool matchesContext(std::uint64_t gen, DocumentVersion ver, std::uint64_t rev) const {
-        return isValid() && generation == gen && version == ver && previewRevision == rev;
+    bool matchesContext(std::uint64_t gen, DocumentVersion ver, std::uint64_t rev,
+                        RenderUsage u = RenderUsage::View) const {
+        return isValid() && generation == gen && version == ver && previewRevision == rev && usage == u;
     }
     bool operator==(const PlacementLocator& other) const {
         return generation == other.generation && version == other.version &&
-               previewRevision == other.previewRevision && pageIndex == other.pageIndex &&
-               paintOrdinal == other.paintOrdinal;
+               previewRevision == other.previewRevision && usage == other.usage &&
+               pageIndex == other.pageIndex && paintOrdinal == other.paintOrdinal;
     }
     bool operator!=(const PlacementLocator& other) const { return !(*this == other); }
 };

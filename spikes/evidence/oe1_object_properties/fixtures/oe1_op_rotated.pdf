@@ -1,0 +1,33 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [100 200 340 440] /CropBox [120 220 320 420] /Rotate 90 /UserUnit 2 /Resources << /ExtGState << /Split 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 90 >>
+stream
+q /Split gs 0 0 0 1 k 0 0 0 1 K 140 240 30 30 re f 200 240 30 30 re S 140 300 30 30 re B Q
+endstream
+endobj
+5 0 obj
+<< /Type /ExtGState /OP true /op false /OPM 1 >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000309 00000 n 
+0000000449 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+513
+%%EOF

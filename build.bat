@@ -8,6 +8,13 @@ if not defined PDFFIX_MUPDF_ROOT set "PDFFIX_MUPDF_ROOT=C:\src\mupdf"
 if not defined PDFFIX_MUPDF_LIB_DIR set "PDFFIX_MUPDF_LIB_DIR=%PDFFIX_MUPDF_ROOT%\platform\win32\x64\Release"
 if not defined PDFFIX_PY_SCRIPTS set "PDFFIX_PY_SCRIPTS=C:\Users\Ketan\AppData\Local\MacroVix\tools\python-3.13.16-x64\Scripts"
 
+rem Optional libtiff for print export (Phase 8.2). NEVER downloaded here: run scripts\provision_libtiff.bat once.
+if not defined PDFFIX_DEPS set "PDFFIX_DEPS=D:\ketan\github\pdffix_export_deps"
+if not defined PDFFIX_LIBTIFF_ROOT if exist "%PDFFIX_DEPS%\libtiff_prod\install\PROVENANCE.txt" set "PDFFIX_LIBTIFF_ROOT=%PDFFIX_DEPS%\libtiff_prod\install"
+set "LIBTIFF_ARG="
+if defined PDFFIX_LIBTIFF_ROOT set "LIBTIFF_ARG=-DPDFFIX_LIBTIFF_ROOT=%PDFFIX_LIBTIFF_ROOT%"
+if not defined PDFFIX_LIBTIFF_ROOT echo NOTE: libtiff not provisioned - TIFF export will be DISABLED in this build ^(see scripts\provision_libtiff.bat^).
+
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 
@@ -58,7 +65,8 @@ set "MUPDF_LIBS=libmupdf;libharfbuzz;libtesseract;libmubarcode;libextract;libpkc
   -DCMAKE_PREFIX_PATH="%PDFFIX_QT_PREFIX%" ^
   -DPDFFIX_MUPDF_ROOT="%PDFFIX_MUPDF_ROOT%" ^
   -DPDFFIX_MUPDF_LIB_DIR="%PDFFIX_MUPDF_LIB_DIR%" ^
-  "-DPDFFIX_MUPDF_LIB_NAMES=%MUPDF_LIBS%"
+  "-DPDFFIX_MUPDF_LIB_NAMES=%MUPDF_LIBS%" ^
+  %LIBTIFF_ARG%
 if errorlevel 1 exit /b 1
 
 "%CMAKE%" --build "%ROOT%\build"

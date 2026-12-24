@@ -1,0 +1,117 @@
+Test project E:/ketan/github/pdffix_quality_deps/qr6_fixup_detached_build
+      Start  1: core_test
+ 1/56 Test  #1: core_test ........................   Passed    4.63 sec
+      Start  2: oe1_properties_test
+ 2/56 Test  #2: oe1_properties_test ..............   Passed    0.20 sec
+      Start  3: ink_component_model_test
+ 3/56 Test  #3: ink_component_model_test .........   Passed    0.32 sec
+      Start  4: ink_component_scanner_test
+ 4/56 Test  #4: ink_component_scanner_test .......   Passed    0.69 sec
+      Start  5: oe3_replacement_test
+ 5/56 Test  #5: oe3_replacement_test .............   Passed    0.84 sec
+      Start  6: oe3a_restricted_test
+ 6/56 Test  #6: oe3a_restricted_test .............   Passed    0.89 sec
+      Start  7: quality_c1_blend_test
+ 7/56 Test  #7: quality_c1_blend_test ............   Passed    0.31 sec
+      Start  8: quality_qr1_core_test
+ 8/56 Test  #8: quality_qr1_core_test ............   Passed    0.56 sec
+      Start  9: quality_qr2_core_test
+ 9/56 Test  #9: quality_qr2_core_test ............   Passed    3.73 sec
+      Start 10: quality_qr3_core_test
+10/56 Test #10: quality_qr3_core_test ............   Passed    1.34 sec
+      Start 11: quality_qr4_core_test
+11/56 Test #11: quality_qr4_core_test ............   Passed    0.52 sec
+      Start 12: quality_qr5_core_test
+12/56 Test #12: quality_qr5_core_test ............   Passed    3.29 sec
+      Start 13: quality_qr6_core_test
+13/56 Test #13: quality_qr6_core_test ............   Passed    0.44 sec
+      Start 14: oe5a_stage_a_feasibility_test
+14/56 Test #14: oe5a_stage_a_feasibility_test ....   Passed    0.20 sec
+      Start 15: oe5a_print_overprint_test
+15/56 Test #15: oe5a_print_overprint_test ........   Passed    0.73 sec
+      Start 16: oe5b_eligibility_test
+16/56 Test #16: oe5b_eligibility_test ............   Passed    0.22 sec
+      Start 17: export_geometry_test
+17/56 Test #17: export_geometry_test .............   Passed    0.03 sec
+      Start 18: export_planner_test
+18/56 Test #18: export_planner_test ..............   Passed    0.04 sec
+      Start 19: export_job_test
+19/56 Test #19: export_job_test ..................   Passed   12.71 sec
+      Start 20: tiff_composite_export_test
+20/56 Test #20: tiff_composite_export_test .......   Passed   40.20 sec
+      Start 21: tiff_separation_export_test
+21/56 Test #21: tiff_separation_export_test ......   Passed   11.28 sec
+      Start 22: render_golden_test
+22/56 Test #22: render_golden_test ...............   Passed    1.75 sec
+      Start 23: image_inspection_test
+23/56 Test #23: image_inspection_test ............   Passed    0.48 sec
+      Start 24: scanner_equivalence_test
+24/56 Test #24: scanner_equivalence_test .........   Passed    2.01 sec
+      Start 25: image_identity_test
+25/56 Test #25: image_identity_test ..............   Passed    0.76 sec
+      Start 26: image_metadata_test
+26/56 Test #26: image_metadata_test ..............   Passed    1.08 sec
+      Start 27: image_inventory_test
+27/56 Test #27: image_inventory_test .............   Passed    1.11 sec
+      Start 28: image_preflight_test
+28/56 Test #28: image_preflight_test .............   Passed    1.82 sec
+      Start 29: oe3a_form_rejection_test
+29/56 Test #29: oe3a_form_rejection_test .........   Passed    0.34 sec
+      Start 30: oe3b_spot_eligibility_test
+30/56 Test #30: oe3b_spot_eligibility_test .......   Passed    2.77 sec
+      Start 31: settings_migration_test
+31/56 Test #31: settings_migration_test ..........   Passed    0.43 sec
+      Start 32: about_info_test
+32/56 Test #32: about_info_test ..................   Passed    0.07 sec
+      Start 33: splash_test
+33/56 Test #33: splash_test ......................   Passed    0.53 sec
+      Start 34: ui_smoke_test
+34/56 Test #34: ui_smoke_test ....................   Passed   18.86 sec
+      Start 35: oe1a_properties_panel_test
+35/56 Test #35: oe1a_properties_panel_test .......   Passed   17.33 sec
+      Start 36: ink_component_inspector_test
+36/56 Test #36: ink_component_inspector_test .....   Passed    5.27 sec
+      Start 37: oe3_replacement_ui_test
+37/56 Test #37: oe3_replacement_ui_test ..........   Passed    5.48 sec
+      Start 38: oe5a_integrated_ui_test
+38/56 Test #38: oe5a_integrated_ui_test ..........   Passed    0.94 sec
+      Start 39: quality_qr1_ui_test
+39/56 Test #39: quality_qr1_ui_test ..............   Passed    5.86 sec
+      Start 40: quality_qr4_ui_test
+40/56 Test #40: quality_qr4_ui_test ..............   Passed    1.16 sec
+      Start 41: oe3a_restricted_ui_test
+41/56 Test #41: oe3a_restricted_ui_test ..........   Passed    2.46 sec
+      Start 42: export_dialog_test
+42/56 Test #42: export_dialog_test ...............   Passed    0.45 sec
+      Start 43: export_app_integration_test
+43/56 Test #43: export_app_integration_test ......   Passed   32.75 sec
+      Start 44: theme_test
+44/56 Test #44: theme_test .......................   Passed    8.01 sec
+      Start 45: icons_test
+45/56 Test #45: icons_test .......................   Passed    0.10 sec
+      Start 46: segmented_control_test
+46/56 Test #46: segmented_control_test ...........   Passed    3.33 sec
+      Start 47: images_panel_test
+47/56 Test #47: images_panel_test ................   Passed    0.28 sec
+      Start 48: phase7_7_integration_test
+48/56 Test #48: phase7_7_integration_test ........   Passed    3.42 sec
+      Start 49: phase7_8_acceptance_test
+49/56 Test #49: phase7_8_acceptance_test .........   Passed    2.60 sec
+      Start 50: panels_test
+50/56 Test #50: panels_test ......................   Passed    2.47 sec
+      Start 51: workspace_test
+51/56 Test #51: workspace_test ...................   Passed    2.45 sec
+      Start 52: hover_card_test
+52/56 Test #52: hover_card_test ..................   Passed    2.78 sec
+      Start 53: combined_integration_test
+53/56 Test #53: combined_integration_test ........   Passed    2.06 sec
+      Start 54: workspace_layout_test
+54/56 Test #54: workspace_layout_test ............   Passed    8.05 sec
+      Start 55: screen_geometry_test
+55/56 Test #55: screen_geometry_test .............   Passed    0.07 sec
+      Start 56: accessibility_test
+56/56 Test #56: accessibility_test ...............   Passed    1.02 sec
+
+100% tests passed out of 56
+
+Total Test time (real) = 229.97 sec

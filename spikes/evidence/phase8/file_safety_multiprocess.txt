@@ -1,0 +1,5 @@
+RACE trials (winners, losers) of 8 simultaneous creators: {0: (1, 7), 1: (1, 7), 2: (1, 7), 3: (1, 7), 4: (1, 7)}
+RACE exactly one winner every trial: True
+STALE temp dir after kill: owner marker = pid=29124 ; owner pid alive = False ; leftover files = ['owner.txt', 'partial.tif']
+STALE sweeper rule (owner pid dead => safe to delete dir) works on this evidence; PID reuse risk requires also storing process start time
+swept: True

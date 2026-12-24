@@ -1,0 +1,24 @@
+OE-3B feasibility: unguarded fill-tint rule over ordinary-font documents
+unused font resource: 1 qualified tint emission(s)
+unused font resource: fonts identical, text layout identical, plates/composite match the authored result
+Type1 process text: 1 qualified tint emission(s)
+Type1 process text: fonts identical, text layout identical, plates/composite match the authored result
+embedded TrueType process text: 1 qualified tint emission(s)
+embedded TrueType process text: fonts identical, text layout identical, plates/composite match the authored result
+Type0/CID process text: 1 qualified tint emission(s)
+Type0/CID process text: fonts identical, text layout identical, plates/composite match the authored result
+spot-coloured text: 2 qualified tint emission(s)
+spot-coloured text: fonts identical, text layout identical, plates/composite match the authored result
+text rendering modes: 2 qualified tint emission(s)
+text rendering modes: fonts identical, text layout identical, plates/composite match the authored result
+text clipping modes: 5 qualified tint emission(s)
+text clipping modes: fonts identical, text layout identical, plates/composite match the authored result
+Type3 glyph with inherited tint: 2 qualified tint emission(s)
+Type3 glyph with inherited tint: font loaded=1 kind=type3
+Type3 glyph with inherited tint: glyph paint 255 -> 165 through an unchanged CharProc stream
+Type3 glyph with inherited tint: fonts identical, text layout identical, plates/composite match the authored result
+Type3 glyph with own colour: 2 qualified tint emission(s)
+Type3 glyph with own colour: font loaded=1 kind=type3
+Type3 glyph with own colour: fonts identical, text layout identical, plates/composite match the authored result
+OE-3B FEASIBILITY PASS: ordinary fonts preserve definitions, text and geometry; Type3 shows the inherited-paint hazard.
+Exit: 0

@@ -1,0 +1,50 @@
+{
+  "_changed_generation": {
+    "exit": 0,
+    "locator_changes": true
+  },
+  "_stale_sha": {
+    "exit": 1,
+    "stderr": "REJECT: stale locator / source fingerprint mismatch\n"
+  },
+  "path_fill_stroke.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent2:S fill=0 stroke=1 callbacks=1..2\ng1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent3:B fill=1 stroke=1 callbacks=2..4\npage=0 processor_path_callbacks=4 scanner_paths=4 stray=0 mapping=candidate probe_ms=0.1821 scanner_ms=0.0985 working_set_delta_bytes=397312\n  g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent2:S scanner_ids=1\n  g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent3:B scanner_ids=2,3\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent2:S fill=0 stroke=1 callbacks=1..2\ng1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent3:B fill=1 stroke=1 callbacks=2..4\npage=0 processor_path_callbacks=4 scanner_paths=4 stray=0 mapping=candidate probe_ms=0.1462 scanner_ms=0.1059 working_set_delta_bytes=163840\n  g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent2:S scanner_ids=1\n  g1/511d8b4dfda031d23a12a9323fee4c4ef01735850b625ac1d5892d647f8b0875/p0/stream4/paintEvent3:B scanner_ids=2,3\n"
+  },
+  "same_colour_overlap.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.16 scanner_ms=0.0854 working_set_delta_bytes=389120\n  g1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent2:f scanner_ids=1\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.0978 scanner_ms=0.0643 working_set_delta_bytes=163840\n  g1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/4f20161e00be562cf5eb35d934313a00c2191f654e10501891fcdf151cacb2a0/p0/stream4/paintEvent2:f scanner_ids=1\n"
+  },
+  "same_form_twice.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#1/stream5/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#2/stream5/paintEvent1:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.2086 scanner_ms=0.1388 working_set_delta_bytes=421888\n  g1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#1/stream5/paintEvent1:f scanner_ids=0\n  g1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#2/stream5/paintEvent1:f scanner_ids=1\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#1/stream5/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#2/stream5/paintEvent1:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.2107 scanner_ms=0.1338 working_set_delta_bytes=413696\n  g1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#1/stream5/paintEvent1:f scanner_ids=0\n  g1/9b84f9ce4519871a497d431f826dceed834dbedbb101238c6b7881ca4dd61137/p0/form5#2/stream5/paintEvent1:f scanner_ids=1\n"
+  },
+  "text_shows.pdf": {
+    "first_exit": 1,
+    "first_stderr": "",
+    "first_stdout": "g1/48befe16ecf60ce467afac09723dd0a24651b156e0f455756054b20b276dae9a/p0/stream4/paintEvent1:t fill=0 stroke=0 callbacks=0..0\ng1/48befe16ecf60ce467afac09723dd0a24651b156e0f455756054b20b276dae9a/p0/stream4/paintEvent2:T fill=0 stroke=0 callbacks=0..0\npage=0 processor_path_callbacks=0 scanner_paths=0 stray=1 mapping=REJECT probe_ms=0.9945 scanner_ms=0.6418 working_set_delta_bytes=1015808\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 1,
+    "second_stderr": "",
+    "second_stdout": "g1/48befe16ecf60ce467afac09723dd0a24651b156e0f455756054b20b276dae9a/p0/stream4/paintEvent1:t fill=0 stroke=0 callbacks=0..0\ng1/48befe16ecf60ce467afac09723dd0a24651b156e0f455756054b20b276dae9a/p0/stream4/paintEvent2:T fill=0 stroke=0 callbacks=0..0\npage=0 processor_path_callbacks=0 scanner_paths=0 stray=1 mapping=REJECT probe_ms=0.9128 scanner_ms=0.6726 working_set_delta_bytes=1028096\n"
+  }
+}

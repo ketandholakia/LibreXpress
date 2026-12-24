@@ -562,7 +562,8 @@ void detach(pdf_processor* proc, AdapterState::Impl* s) noexcept {
 // ---- Page run (mirror of fz_run_page for a PDF page, MuPDF 1.28.7 source) -----------------------
 
 /** pdf_run_annot_with_usage(), with the processor hooked. */
-void runAnnot(fz_context* ctx, pdf_page* page, pdf_annot* annot, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s) {
+void runAnnot(fz_context* ctx, pdf_page* page, pdf_annot* annot, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s,
+              const char* usage) {
     pdf_processor* proc = nullptr;
     fz_default_colorspaces* dcs = nullptr;
     int pushed = 0;
@@ -591,7 +592,7 @@ void runAnnot(fz_context* ctx, pdf_page* page, pdf_annot* annot, fz_device* dev,
         ctm = fz_concat(pageCtm, ctm);
         pdf_obj* sp = pdf_dict_getl(ctx, page->obj, PDF_NAME(StructParent), nullptr);
         const int spNum = pdf_to_int_default(ctx, sp, -1);
-        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, "View", nullptr, dcs, nullptr, nullptr, nullptr);
+        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, usage ? usage : "View", nullptr, dcs, nullptr, nullptr, nullptr);
         attached = attach(proc, s);
         announcePage(s);
         pdf_processor_push_resources(ctx, proc, pdf_page_resources(ctx, pdf_annot_page(ctx, annot)));
@@ -610,7 +611,8 @@ void runAnnot(fz_context* ctx, pdf_page* page, pdf_annot* annot, fz_device* dev,
 }
 
 /** pdf_run_page_contents_with_usage_imp(), with the processor hooked. */
-void runContents(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s) {
+void runContents(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s,
+                 const char* usage) {
     pdf_processor* proc = nullptr;
     fz_default_colorspaces* dcs = nullptr;
     fz_colorspace* colorspace = nullptr;
@@ -671,7 +673,7 @@ void runContents(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm,
             fz_rectto(ctx, path, cropbox.x0, cropbox.y0, cropbox.x1, cropbox.y1);
             fz_clip_path(ctx, dev, path, 1, ctm, fz_infinite_rect);
         }
-        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, "View", nullptr, dcs, nullptr, nullptr, nullptr);
+        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, usage ? usage : "View", nullptr, dcs, nullptr, nullptr, nullptr);
         attached = attach(proc, s);
         announcePage(s);
         pdf_process_contents(ctx, proc, doc, resources, contents, nullptr, nullptr);
@@ -690,15 +692,16 @@ void runContents(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm,
 }
 
 /** fz_run_page_contents / _annots / _widgets error policy: abort is swallowed, anything else rethrown. */
-void runPart(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s, int part) {
+void runPart(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s, int part,
+             const char* usage) {
     fz_try(ctx) {
         if (part == 0) {
-            runContents(ctx, page, dev, ctm, s);
+            runContents(ctx, page, dev, ctm, s, usage);
         } else {
             pdf_update_page(ctx, page);  // pdf_run_page_annots / _widgets do this first
             for (pdf_annot* a = part == 1 ? pdf_first_annot(ctx, page) : pdf_first_widget(ctx, page); a;
                  a = part == 1 ? pdf_next_annot(ctx, a) : pdf_next_widget(ctx, a))
-                runAnnot(ctx, page, a, dev, ctm, s);
+                runAnnot(ctx, page, a, dev, ctm, s, usage);
         }
     }
     fz_catch(ctx) {
@@ -710,20 +713,21 @@ void runPart(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm, Ada
 
 }  // namespace
 
-int runPageWithIdentity(fz_context* ctx, fz_page* page, fz_device* dev, const float t[6], AdapterState* st) {
+int runPageWithIdentity(fz_context* ctx, fz_page* page, fz_device* dev, const float t[6], AdapterState* st,
+                        const char* usage) {
     pdf_page* ppage = pdf_page_from_fz_page(ctx, page);
     if (!ppage || !st) return 0;
     const fz_matrix ctm = fz_make_matrix(t[0], t[1], t[2], t[3], t[4], t[5]);
     AdapterState::Impl* s = st->impl();
-    runPart(ctx, ppage, dev, ctm, s, 0);
-    runPart(ctx, ppage, dev, ctm, s, 1);
-    runPart(ctx, ppage, dev, ctm, s, 2);
+    runPart(ctx, ppage, dev, ctm, s, 0, usage);
+    runPart(ctx, ppage, dev, ctm, s, 1, usage);
+    runPart(ctx, ppage, dev, ctm, s, 2, usage);
     return 1;
 }
 
 #else  // !PDFFIX_IMGID_HOOKS
 
-int runPageWithIdentity(fz_context*, fz_page*, fz_device*, const float*, AdapterState*) { return 0; }
+int runPageWithIdentity(fz_context*, fz_page*, fz_device*, const float*, AdapterState*, const char*) { return 0; }
 
 #endif  // PDFFIX_IMGID_HOOKS
 

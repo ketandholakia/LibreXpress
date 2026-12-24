@@ -1,0 +1,84 @@
+Test project D:/ketan/github/pdffix_export_deps/phase8_4b_app_final
+      Start  1: core_test
+ 1/32 Test  #1: core_test ........................   Passed   33.06 sec
+      Start  2: export_geometry_test
+ 2/32 Test  #2: export_geometry_test .............   Passed    1.17 sec
+      Start  3: export_planner_test
+ 3/32 Test  #3: export_planner_test ..............   Passed    1.19 sec
+      Start  4: export_job_test
+ 4/32 Test  #4: export_job_test ..................   Passed   20.41 sec
+      Start  5: tiff_composite_export_test
+ 5/32 Test  #5: tiff_composite_export_test .......   Passed  153.49 sec
+      Start  6: tiff_separation_export_test
+ 6/32 Test  #6: tiff_separation_export_test ......   Passed   33.10 sec
+      Start  7: render_golden_test
+ 7/32 Test  #7: render_golden_test ...............   Passed   21.89 sec
+      Start  8: image_inspection_test
+ 8/32 Test  #8: image_inspection_test ............   Passed   11.25 sec
+      Start  9: scanner_equivalence_test
+ 9/32 Test  #9: scanner_equivalence_test .........   Passed   21.30 sec
+      Start 10: image_identity_test
+10/32 Test #10: image_identity_test ..............   Passed   10.36 sec
+      Start 11: image_metadata_test
+11/32 Test #11: image_metadata_test ..............   Passed   23.26 sec
+      Start 12: image_inventory_test
+12/32 Test #12: image_inventory_test .............   Passed   13.01 sec
+      Start 13: image_preflight_test
+13/32 Test #13: image_preflight_test .............   Passed    8.37 sec
+      Start 14: settings_migration_test
+14/32 Test #14: settings_migration_test ..........   Passed    1.99 sec
+      Start 15: about_info_test
+15/32 Test #15: about_info_test ..................   Passed    1.32 sec
+      Start 16: splash_test
+16/32 Test #16: splash_test ......................   Passed    2.56 sec
+      Start 17: ui_smoke_test
+17/32 Test #17: ui_smoke_test ....................***Failed   48.78 sec
+FAIL /_/librexpress\app\tests\ui_smoke_test.cpp:290: viewHash(view) == beforeHash
+  finding: Error: 1 object uses registration color
+  finding: Error: 2 fonts are not embedded: Helvetica, Helvetica-Bold
+  finding: Warning: 1 object exceeds 300% total ink (highest 400%)
+  finding: Warning: 28 black text objects are 100% K only and not set to overprint
+  finding: Warning: The page has no TrimBox, so its trim size cannot be verified
+  finding: Info: Spot color "PANTONE 300 C" on 1 object
+  finding: Info: Spot color "PANTONE 485 C" on 3 objects
+  safe: trim 2106.7x3022.4 margin 1955.5x2871.2
+ui_smoke_test: 0 unlabelled interactive widget(s)
+
+      Start 18: export_dialog_test
+18/32 Test #18: export_dialog_test ...............   Passed    9.45 sec
+      Start 19: export_app_integration_test
+19/32 Test #19: export_app_integration_test ......   Passed  199.43 sec
+      Start 20: theme_test
+20/32 Test #20: theme_test .......................   Passed   30.02 sec
+      Start 21: icons_test
+21/32 Test #21: icons_test .......................   Passed    8.53 sec
+      Start 22: segmented_control_test
+22/32 Test #22: segmented_control_test ...........   Passed   16.52 sec
+      Start 23: images_panel_test
+23/32 Test #23: images_panel_test ................   Passed    9.12 sec
+      Start 24: phase7_7_integration_test
+24/32 Test #24: phase7_7_integration_test ........   Passed   11.87 sec
+      Start 25: phase7_8_acceptance_test
+25/32 Test #25: phase7_8_acceptance_test .........   Passed   12.24 sec
+      Start 26: panels_test
+26/32 Test #26: panels_test ......................   Passed   12.81 sec
+      Start 27: workspace_test
+27/32 Test #27: workspace_test ...................   Passed   13.53 sec
+      Start 28: hover_card_test
+28/32 Test #28: hover_card_test ..................   Passed   13.54 sec
+      Start 29: combined_integration_test
+29/32 Test #29: combined_integration_test ........   Passed   12.60 sec
+      Start 30: workspace_layout_test
+30/32 Test #30: workspace_layout_test ............   Passed   39.54 sec
+      Start 31: screen_geometry_test
+31/32 Test #31: screen_geometry_test .............   Passed    8.39 sec
+      Start 32: accessibility_test
+32/32 Test #32: accessibility_test ...............   Passed   10.53 sec
+
+97% tests passed, 1 tests failed out of 32
+
+Total Test time (real) = 815.41 sec
+
+The following tests FAILED:
+	 17 - ui_smoke_test (Failed)
+Errors while running CTest

@@ -2,6 +2,7 @@
 #include "Bleed.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -140,9 +141,11 @@ private:
             pos_ += 5; out->type = Json::Type::Boolean; out->boolean = false; return true;
         }
         if (text_.compare(pos_, 4, "null") == 0) { pos_ += 4; return true; }
+        const char c0 = text_[pos_];
+        if (c0 != '-' && (c0 < '0' || c0 > '9')) return fail("Invalid value");
         char* end = nullptr;
         out->number = std::strtod(text_.c_str() + pos_, &end);
-        if (end == text_.c_str() + pos_) return fail("Invalid value");
+        if (end == text_.c_str() + pos_ || !std::isfinite(out->number)) return fail("Invalid or non-finite number");
         pos_ = static_cast<size_t>(end - text_.c_str());
         out->type = Json::Type::Number;
         return true;
@@ -158,13 +161,27 @@ const Json* get(const Json& object, const char* key) {
     return it == object.object.end() ? nullptr : &it->second;
 }
 
-void assignNumber(const Json& object, const char* key, float* target) {
+bool assignFiniteInRange(const Json& object, const char* key, float minV, float maxV,
+                         float* target, std::string* error) {
     const Json* v = get(object, key);
-    if (v && v->type == Json::Type::Number) *target = static_cast<float>(v->number);
+    if (!v) return true;
+    if (v->type != Json::Type::Number || !std::isfinite(v->number) ||
+        v->number < static_cast<double>(minV) || v->number > static_cast<double>(maxV)) {
+        if (error) *error = std::string("Invalid numeric value for '") + key + "'.";
+        return false;
+    }
+    *target = static_cast<float>(v->number);
+    return true;
 }
-void assignBool(const Json& object, const char* key, bool* target) {
+bool assignBoolStrict(const Json& object, const char* key, bool* target, std::string* error) {
     const Json* v = get(object, key);
-    if (v && v->type == Json::Type::Boolean) *target = v->boolean;
+    if (!v) return true;
+    if (v->type != Json::Type::Boolean) {
+        if (error) *error = std::string("Expected boolean for '") + key + "'.";
+        return false;
+    }
+    *target = v->boolean;
+    return true;
 }
 
 bool severityFromString(const std::string& text, Severity* out) {
@@ -278,6 +295,8 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
         {"spot-color", {true, Severity::Info}},
         {"overprint", {true, Severity::Info}},
         {"font-not-embedded", {true, Severity::Error}},
+        {"media-box-invalid", {true, Severity::Error}},
+        {"box-outside-media", {true, Severity::Warning}},
         {"no-trim-box", {true, Severity::Warning}},
         {"no-bleed-box", {true, Severity::Info}},
         {"bleed-box-small", {true, Severity::Warning}},
@@ -285,6 +304,7 @@ PreflightProfile makeProfile(const char* name, float line, float text, float rev
         {"text-too-small", {true, Severity::Warning}},
         {"reverse-text-small", {true, Severity::Warning}},
         {"black-text-no-overprint", {true, Severity::Warning}},
+        {"black-text-gray", {true, Severity::Warning}},
         {"registration-color", {true, Severity::Error}},
         {"spot-duplicates", {true, Severity::Warning}},
         {"dieline-not-overprint", {true, Severity::Warning}},
@@ -329,6 +349,14 @@ bool loadPreflightProfile(const std::string& path, PreflightProfile* out, std::s
         if (error) *error = "Could not open profile file.";
         return false;
     }
+    constexpr size_t kMaxProfileJsonBytes = 1024 * 1024;
+    file.seekg(0, std::ios::end);
+    const auto sz = file.tellg();
+    if (sz < 0 || static_cast<size_t>(sz) > kMaxProfileJsonBytes) {
+        if (error) *error = "Profile file exceeds 1 MiB size limit.";
+        return false;
+    }
+    file.seekg(0, std::ios::beg);
     const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     Json root;
     JsonParser parser(text);
@@ -337,76 +365,146 @@ bool loadPreflightProfile(const std::string& path, PreflightProfile* out, std::s
         return false;
     }
 
-    PreflightProfile p = labelFlexoProfile();
-    if (const Json* name = get(root, "name"); name && name->type == Json::Type::String) p.name = name->string;
-    if (const Json* params = get(root, "parameters"); params && params->type == Json::Type::Object) {
-        assignNumber(*params, "maxTacPercent", &p.limits.maxTacPercent);
-        assignNumber(*params, "minLineWidthPt", &p.limits.minLineWidthPt);
-        assignNumber(*params, "minImagePpi", &p.limits.minImagePpi);
-        assignNumber(*params, "minColorImagePpi", &p.limits.minColorImagePpi);
-        assignNumber(*params, "minGrayImagePpi", &p.limits.minGrayImagePpi);
-        assignNumber(*params, "minBitmapImagePpi", &p.limits.minBitmapImagePpi);
-        assignNumber(*params, "smallTextHeightPt", &p.limits.smallTextHeightPt);
-        assignNumber(*params, "minPositiveTextPt", &p.limits.minPositiveTextPt);
-        assignNumber(*params, "minReverseTextPt", &p.limits.minReverseTextPt);
-        assignNumber(*params, "minBleedPt", &p.limits.minBleedPt);
-        assignNumber(*params, "minSafeMarginPt", &p.limits.minSafeMarginPt);
-        assignBool(*params, "flagRgb", &p.limits.flagRgb);
-        if (const Json* names = get(*params, "dielineSpotNames"); names && names->type == Json::Type::Array) {
-            p.dielineSpotNames.clear();
-            for (const Json& item : names->array)
-                if (item.type == Json::Type::String) p.dielineSpotNames.push_back(item.string);
+    if (const Json* ver = get(root, "version")) {
+        if (ver->type != Json::Type::Number || !std::isfinite(ver->number) ||
+            ver->number != 1.0) {
+            if (error) *error = "Unsupported profile version.";
+            return false;
         }
     }
-    if (const Json* rules = get(root, "rules"); rules && rules->type == Json::Type::Object) {
+
+    PreflightProfile p = labelFlexoProfile();
+    if (const Json* name = get(root, "name")) {
+        if (name->type != Json::Type::String || name->string.empty()) {
+            if (error) *error = "Profile 'name' must be a non-empty string.";
+            return false;
+        }
+        p.name = name->string;
+    }
+    if (const Json* params = get(root, "parameters")) {
+        if (params->type != Json::Type::Object) {
+            if (error) *error = "Profile 'parameters' must be a JSON object.";
+            return false;
+        }
+        if (!assignFiniteInRange(*params, "maxTacPercent", 1.f, 400.f, &p.limits.maxTacPercent, error) ||
+            !assignFiniteInRange(*params, "minLineWidthPt", 0.f, 100.f, &p.limits.minLineWidthPt, error) ||
+            !assignFiniteInRange(*params, "minImagePpi", 1.f, 10000.f, &p.limits.minImagePpi, error) ||
+            !assignFiniteInRange(*params, "minColorImagePpi", 1.f, 10000.f, &p.limits.minColorImagePpi, error) ||
+            !assignFiniteInRange(*params, "minGrayImagePpi", 1.f, 10000.f, &p.limits.minGrayImagePpi, error) ||
+            !assignFiniteInRange(*params, "minBitmapImagePpi", 1.f, 10000.f, &p.limits.minBitmapImagePpi, error) ||
+            !assignFiniteInRange(*params, "smallTextHeightPt", 0.f, 1000.f, &p.limits.smallTextHeightPt, error) ||
+            !assignFiniteInRange(*params, "minPositiveTextPt", 0.f, 1000.f, &p.limits.minPositiveTextPt, error) ||
+            !assignFiniteInRange(*params, "minReverseTextPt", 0.f, 1000.f, &p.limits.minReverseTextPt, error) ||
+            !assignFiniteInRange(*params, "minBleedPt", 0.f, 1000.f, &p.limits.minBleedPt, error) ||
+            !assignFiniteInRange(*params, "minSafeMarginPt", 0.f, 1000.f, &p.limits.minSafeMarginPt, error) ||
+            !assignBoolStrict(*params, "flagRgb", &p.limits.flagRgb, error)) {
+            return false;
+        }
+        if (const Json* names = get(*params, "dielineSpotNames")) {
+            if (names->type != Json::Type::Array) {
+                if (error) *error = "Profile 'dielineSpotNames' must be an array.";
+                return false;
+            }
+            p.dielineSpotNames.clear();
+            for (const Json& item : names->array) {
+                if (item.type != Json::Type::String) {
+                    if (error) *error = "Profile 'dielineSpotNames' entries must be strings.";
+                    return false;
+                }
+                p.dielineSpotNames.push_back(item.string);
+            }
+        }
+    }
+    if (const Json* rules = get(root, "rules")) {
+        if (rules->type != Json::Type::Object) {
+            if (error) *error = "Profile 'rules' must be a JSON object.";
+            return false;
+        }
         for (const auto& entry : rules->object) {
-            if (entry.second.type != Json::Type::Object) continue;
+            if (entry.second.type != Json::Type::Object) {
+                if (error) *error = "Rule entry '" + entry.first + "' must be a JSON object.";
+                return false;
+            }
             auto it = p.rules.find(entry.first);
             if (it == p.rules.end()) continue;
-            if (const Json* enabled = get(entry.second, "enabled"); enabled && enabled->type == Json::Type::Boolean)
-                it->second.enabled = enabled->boolean;
-            if (const Json* severity = get(entry.second, "severity"); severity && severity->type == Json::Type::String)
-                severityFromString(severity->string, &it->second.severity);
-            if (const Json* params = get(entry.second, "parameters"); params && params->type == Json::Type::Object) {
-                auto numeric = [&](const char* key, float* target) {
-                    assignNumber(*params, key, target);
-                };
-                if (entry.first == "tac") numeric("maxPercent", &p.limits.maxTacPercent);
-                else if (entry.first == "hairline") numeric("minWidthPt", &p.limits.minLineWidthPt);
-                else if (entry.first == "text-too-small") numeric("minSizePt", &p.limits.minPositiveTextPt);
-                else if (entry.first == "reverse-text-small") numeric("minSizePt", &p.limits.minReverseTextPt);
-                else if (entry.first == "rich-black-text") numeric("maxSizePt", &p.limits.smallTextHeightPt);
-                else if (entry.first == "low-res-image") numeric("minPpi", &p.limits.minColorImagePpi);
-                else if (entry.first == "low-res-image-gray") numeric("minPpi", &p.limits.minGrayImagePpi);
-                else if (entry.first == "low-res-image-bitmap") numeric("minPpi", &p.limits.minBitmapImagePpi);
-                else if (entry.first == "bleed-box-small" || entry.first == "bleed-missing")
-                    numeric("minBleedPt", &p.limits.minBleedPt);
-                else if (entry.first == "safe-margin") numeric("minDistancePt", &p.limits.minSafeMarginPt);
+            if (!assignBoolStrict(entry.second, "enabled", &it->second.enabled, error)) return false;
+            if (const Json* severity = get(entry.second, "severity")) {
+                if (severity->type != Json::Type::String ||
+                    !severityFromString(severity->string, &it->second.severity)) {
+                    if (error) *error = "Invalid severity for rule '" + entry.first + "'.";
+                    return false;
+                }
+            }
+            if (const Json* params = get(entry.second, "parameters")) {
+                if (params->type != Json::Type::Object) {
+                    if (error) *error = "Rule parameters for '" + entry.first + "' must be an object.";
+                    return false;
+                }
+                if (entry.first == "tac" && !assignFiniteInRange(*params, "maxPercent", 1.f, 400.f, &p.limits.maxTacPercent, error)) return false;
+                else if (entry.first == "hairline" && !assignFiniteInRange(*params, "minWidthPt", 0.f, 100.f, &p.limits.minLineWidthPt, error)) return false;
+                else if (entry.first == "text-too-small" && !assignFiniteInRange(*params, "minSizePt", 0.f, 1000.f, &p.limits.minPositiveTextPt, error)) return false;
+                else if (entry.first == "reverse-text-small" && !assignFiniteInRange(*params, "minSizePt", 0.f, 1000.f, &p.limits.minReverseTextPt, error)) return false;
+                else if (entry.first == "rich-black-text" && !assignFiniteInRange(*params, "maxSizePt", 0.f, 1000.f, &p.limits.smallTextHeightPt, error)) return false;
+                else if (entry.first == "low-res-image" && !assignFiniteInRange(*params, "minPpi", 1.f, 10000.f, &p.limits.minColorImagePpi, error)) return false;
+                else if (entry.first == "low-res-image-gray" && !assignFiniteInRange(*params, "minPpi", 1.f, 10000.f, &p.limits.minGrayImagePpi, error)) return false;
+                else if (entry.first == "low-res-image-bitmap" && !assignFiniteInRange(*params, "minPpi", 1.f, 10000.f, &p.limits.minBitmapImagePpi, error)) return false;
+                else if ((entry.first == "bleed-box-small" || entry.first == "bleed-missing") &&
+                         !assignFiniteInRange(*params, "minBleedPt", 0.f, 1000.f, &p.limits.minBleedPt, error)) return false;
+                else if (entry.first == "safe-margin" && !assignFiniteInRange(*params, "minDistancePt", 0.f, 1000.f, &p.limits.minSafeMarginPt, error)) return false;
                 else if (entry.first == "dieline-not-overprint") {
                     const Json* names = get(*params, "spotNames");
-                    if (names && names->type == Json::Type::Array) {
+                    if (names) {
+                        if (names->type != Json::Type::Array) {
+                            if (error) *error = "Rule 'dieline-not-overprint' spotNames must be an array.";
+                            return false;
+                        }
                         p.dielineSpotNames.clear();
-                        for (const Json& name : names->array)
-                            if (name.type == Json::Type::String) p.dielineSpotNames.push_back(name.string);
+                        for (const Json& name : names->array) {
+                            if (name.type != Json::Type::String) {
+                                if (error) *error = "Rule 'dieline-not-overprint' spotNames entries must be strings.";
+                                return false;
+                            }
+                            p.dielineSpotNames.push_back(name.string);
+                        }
                     }
                 }
             }
         }
     }
-    if (const Json* fixes = get(root, "fixups"); fixes && fixes->type == Json::Type::Object)
-        for (const auto& entry : fixes->object)
-            if (entry.second.type == Json::Type::Boolean && p.fixups.count(entry.first))
-                p.fixups[entry.first] = entry.second.boolean;
-    if (const Json* mode = get(root, "bleedMode"); mode && mode->type == Json::Type::String) {
+    if (const Json* fixes = get(root, "fixups")) {
+        if (fixes->type != Json::Type::Object) {
+            if (error) *error = "Profile 'fixups' must be a JSON object.";
+            return false;
+        }
+        for (const auto& entry : fixes->object) {
+            if (entry.second.type != Json::Type::Boolean) {
+                if (error) *error = "Fixup '" + entry.first + "' must be a boolean.";
+                return false;
+            }
+            if (p.fixups.count(entry.first)) p.fixups[entry.first] = entry.second.boolean;
+        }
+    }
+    if (const Json* mode = get(root, "bleedMode")) {
+        if (mode->type != Json::Type::String) {
+            if (error) *error = "Profile 'bleedMode' must be a string.";
+            return false;
+        }
         BleedMode parsed;
         if (bleedModeFromName(mode->string, &parsed)) p.bleedMode = mode->string;
     }
-    if (const Json* mappings = get(root, "spotMappings");
-        mappings && mappings->type == Json::Type::Object)
-        for (const auto& entry : mappings->object)
-            if (entry.second.type == Json::Type::String && !entry.first.empty() &&
-                !entry.second.string.empty())
-                p.spotMappings[entry.first] = entry.second.string;
+    if (const Json* mappings = get(root, "spotMappings")) {
+        if (mappings->type != Json::Type::Object) {
+            if (error) *error = "Profile 'spotMappings' must be a JSON object.";
+            return false;
+        }
+        for (const auto& entry : mappings->object) {
+            if (entry.second.type != Json::Type::String || entry.first.empty() || entry.second.string.empty()) {
+                if (error) *error = "Invalid spotMapping entry.";
+                return false;
+            }
+            p.spotMappings[entry.first] = entry.second.string;
+        }
+    }
     *out = std::move(p);
     if (error) error->clear();
     return true;

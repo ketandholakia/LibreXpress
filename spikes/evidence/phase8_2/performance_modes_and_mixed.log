@@ -1,0 +1,93 @@
+### cmyk_none_classic
+RESULT terminal=Completed code= dpi=600 comp=none mode=cmyk files=1 pages=1 px=4961x7016 bands=3 bandRowsPlan=3381 peakBandMiB=64.6 peakWorkingSetMiB=176.4 renderMs=349 writeMs=536 verifyMs=578 totalMs=1884 wallMs=2474 fileBytes=139230086 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\cmyk_none_classic\probe.tif
+TIFFSIZE cmyk_none_classic probe.tif 139230086
+LEFTOVER_ENTRIES cmyk_none_classic 2
+### cmyk_lzw_big
+RESULT terminal=Completed code= dpi=600 comp=lzw mode=cmyk files=1 pages=1 px=4961x7016 bands=3 bandRowsPlan=3381 peakBandMiB=64.6 peakWorkingSetMiB=176.4 renderMs=375 writeMs=1083 verifyMs=593 totalMs=1600 wallMs=2203 fileBytes=13016008 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\cmyk_lzw_big\probe.tif
+TIFFSIZE cmyk_lzw_big probe.tif 13016008
+LEFTOVER_ENTRIES cmyk_lzw_big 2
+### cmyk_deflatep_big
+RESULT terminal=Completed code= dpi=600 comp=deflatep mode=cmyk files=1 pages=1 px=4961x7016 bands=3 bandRowsPlan=3381 peakBandMiB=64.6 peakWorkingSetMiB=176.4 renderMs=351 writeMs=1311 verifyMs=702 totalMs=1747 wallMs=2459 fileBytes=1206336 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\cmyk_deflatep_big\probe.tif
+TIFFSIZE cmyk_deflatep_big probe.tif 1206336
+LEFTOVER_ENTRIES cmyk_deflatep_big 2
+### cmyk_packbits
+RESULT terminal=Completed code= dpi=600 comp=packbits mode=cmyk files=1 pages=1 px=4961x7016 bands=3 bandRowsPlan=3381 peakBandMiB=64.6 peakWorkingSetMiB=176.4 renderMs=349 writeMs=673 verifyMs=611 totalMs=1532 wallMs=2155 fileBytes=56707738 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\cmyk_packbits\probe.tif
+TIFFSIZE cmyk_packbits probe.tif 56707738
+LEFTOVER_ENTRIES cmyk_packbits 2
+### cmyk_lzwp
+RESULT terminal=Completed code= dpi=600 comp=lzwp mode=cmyk files=1 pages=1 px=4961x7016 bands=3 bandRowsPlan=3381 peakBandMiB=64.6 peakWorkingSetMiB=176.4 renderMs=369 writeMs=1123 verifyMs=555 totalMs=1704 wallMs=2270 fileBytes=2241208 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\cmyk_lzwp\probe.tif
+TIFFSIZE cmyk_lzwp probe.tif 2241208
+LEFTOVER_ENTRIES cmyk_lzwp 2
+### rgb_lzw
+RESULT terminal=Completed code= dpi=600 comp=lzw mode=rgb files=1 pages=1 px=4961x7016 bands=2 bandRowsPlan=4509 peakBandMiB=64.2 peakWorkingSetMiB=267.3 renderMs=864 writeMs=810 verifyMs=455 totalMs=1919 wallMs=2386 fileBytes=10180470 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\rgb_lzw\probe.tif
+TIFFSIZE rgb_lzw probe.tif 10180470
+LEFTOVER_ENTRIES rgb_lzw 2
+### gray_lzw
+RESULT terminal=Completed code= dpi=600 comp=lzw mode=gray files=1 pages=1 px=4961x7016 bands=1 bandRowsPlan=7016 peakBandMiB=33.2 peakWorkingSetMiB=342.2 renderMs=531 writeMs=254 verifyMs=139 totalMs=862 wallMs=1012 fileBytes=993124 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\gray_lzw\probe.tif
+TIFFSIZE gray_lzw probe.tif 993124
+LEFTOVER_ENTRIES gray_lzw 2
+### cancel_1200_after3
+RESULT terminal=Cancelled code=cancelled dpi=1200 comp=lzw mode=cmyk files=0 pages=1 px=9922x14032 bands=3 bandRowsPlan=1690 peakBandMiB=0.0 peakWorkingSetMiB=221.7 renderMs=0 writeMs=1728 verifyMs=0 totalMs=0 wallMs=2334 fileBytes=0 cancelLatencyMs=3.7 cleanup=1
+ERROR Cancelled by the backend.
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+LEFTOVER_ENTRIES cancel_1200_after3 1
+### cancel_2400_after10
+RESULT terminal=Cancelled code=cancelled dpi=2400 comp=lzw mode=cmyk files=0 pages=1 px=19843x28064 bands=10 bandRowsPlan=845 peakBandMiB=0.0 peakWorkingSetMiB=225.7 renderMs=0 writeMs=5153 verifyMs=0 totalMs=0 wallMs=6834 fileBytes=0 cancelLatencyMs=4.9 cleanup=1
+ERROR Cancelled by the backend.
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+LEFTOVER_ENTRIES cancel_2400_after10 1
+### mixed_300_multipage
+RESULT terminal=Completed code= dpi=300 comp=lzw mode=cmyk files=1 pages=3 px=2481x3508 bands=15 bandRowsPlan=1194 peakBandMiB=65.7 peakWorkingSetMiB=223.6 renderMs=1664 writeMs=5041 verifyMs=2671 totalMs=7093 wallMs=9783 fileBytes=48641138 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 2: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 3: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\mixed_300_multipage\probe.tif
+TIFFSIZE mixed_300_multipage probe.tif 48641138
+LEFTOVER_ENTRIES mixed_300_multipage 2
+### mixed_300_perpage
+RESULT terminal=Completed code= dpi=300 comp=lzw mode=cmyk files=3 pages=1 px=2481x3508 bands=3 bandRowsPlan=1194 peakBandMiB=11.6 peakWorkingSetMiB=223.5 renderMs=125 writeMs=275 verifyMs=0 totalMs=535 wallMs=10198 fileBytes=48641082 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 2: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 3: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\mixed_300_perpage\probe_p001.tif
+FILE D:\ketan\github\pdffix_export_deps\perf_out\mixed_300_perpage\probe_p002.tif
+FILE D:\ketan\github\pdffix_export_deps\perf_out\mixed_300_perpage\probe_p003.tif
+TIFFSIZE mixed_300_perpage probe_p001.tif 3909312
+TIFFSIZE mixed_300_perpage probe_p002.tif 6609856
+TIFFSIZE mixed_300_perpage probe_p003.tif 38121914
+LEFTOVER_ENTRIES mixed_300_perpage 4
+### mixed_600_multipage
+RESULT terminal=Completed code= dpi=600 comp=lzw mode=cmyk files=1 pages=3 px=4961x7016 bands=58 bandRowsPlan=597 peakBandMiB=67.4 peakWorkingSetMiB=229.3 renderMs=6354 writeMs=19794 verifyMs=10548 totalMs=27181 wallMs=37742 fileBytes=153899410 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 2: The page has no CropBox; the MediaBox is used.
+ISSUE warn geometry.crop_absent: Page 3: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\mixed_600_multipage\probe.tif
+TIFFSIZE mixed_600_multipage probe.tif 153899410
+LEFTOVER_ENTRIES mixed_600_multipage 2
+DONE

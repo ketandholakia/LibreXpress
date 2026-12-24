@@ -1,0 +1,112 @@
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   IDENTICAL
+EQUIV p8_cmyk_steps.pdf      page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=9 mode=sep-all     aa=8 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=9 mode=sep-all     aa=8 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=9 mode=sep-all     aa=0 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=9 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   IDENTICAL
+EQUIV p8_spot.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=5 mode=sep-all     aa=8 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=5 mode=sep-all     aa=8 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=5 mode=sep-all     aa=0 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=5 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   IDENTICAL
+EQUIV p8_overprint.pdf       page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=191 y=740 comp=1 (38 vs 37)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=191 y=740 comp=1 (77 vs 76)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=191 y=740 comp=1 (38 vs 37)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=191 y=740 comp=1 (77 vs 76)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=191 y=740 comp=0 (252 vs 253)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=191 y=740 comp=1 (178 vs 179)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=191 y=740 comp=0 (235 vs 236)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  IDENTICAL
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=502 y=740 comp=0 (147 vs 148)
+EQUIV p8_transparency.pdf    page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=306 y=111 comp=0 (202 vs 203)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=205 y=111 comp=0 (226 vs 227)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=306 y=111 comp=0 (202 vs 203)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=205 y=111 comp=0 (226 vs 227)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (172 vs 173)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=306 y=111 comp=2 (193 vs 194)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (117 vs 116)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=205 y=111 comp=2 (212 vs 213)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  DIFFERENT: first diff at x=432 y=1010 comp=1 (117 vs 116)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=428 y=111 comp=0 (157 vs 156)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  DIFFERENT: first diff at x=436 y=1021 comp=0 (156 vs 155)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=428 y=111 comp=0 (157 vs 156)
+EQUIV p8_gradient_pattern.pdf page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  DIFFERENT: first diff at x=436 y=1021 comp=0 (156 vs 155)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=118 y=117 comp=3 (0 vs 1)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=118 y=117 comp=3 (0 vs 1)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=118 y=117 comp=3 (0 vs 1)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=118 y=117 comp=3 (0 vs 1)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  DIFFERENT: first diff at x=83 y=500 comp=1 (164 vs 165)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=105 y=117 comp=1 (241 vs 240)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  DIFFERENT: first diff at x=83 y=504 comp=2 (79 vs 78)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=105 y=117 comp=1 (241 vs 240)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  DIFFERENT: first diff at x=83 y=504 comp=2 (79 vs 78)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=109 y=117 comp=0 (242 vs 241)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  DIFFERENT: first diff at x=199 y=504 comp=0 (97 vs 96)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=109 y=117 comp=0 (242 vs 241)
+EQUIV p8_image.pdf           page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  DIFFERENT: first diff at x=199 y=504 comp=0 (97 vs 96)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=37   DIFFERENT: first diff at x=1110 y=441 comp=0 (1 vs 0)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=8 band=500  DIFFERENT: first diff at x=86 y=498 comp=0 (112 vs 110)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=37   DIFFERENT: first diff at x=107 y=481 comp=0 (0 vs 255)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=cmyk-fold   aa=0 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=37   DIFFERENT: first diff at x=1110 y=441 comp=0 (1 vs 0)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=8 band=500  DIFFERENT: first diff at x=86 y=498 comp=0 (112 vs 110)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=37   DIFFERENT: first diff at x=107 y=481 comp=0 (0 vs 255)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=4 mode=sep-all     aa=0 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=37   DIFFERENT: first diff at x=1110 y=441 comp=0 (253 vs 254)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=8 band=500  DIFFERENT: first diff at x=86 y=498 comp=0 (142 vs 144)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=37   DIFFERENT: first diff at x=107 y=481 comp=0 (255 vs 0)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=3 mode=rgb-direct  aa=0 band=500  IDENTICAL
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=37   DIFFERENT: first diff at x=1109 y=442 comp=0 (218 vs 220)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=8 band=500  DIFFERENT: first diff at x=86 y=498 comp=0 (208 vs 209)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=37   DIFFERENT: first diff at x=107 y=481 comp=0 (255 vs 150)
+EQUIV p8_text.pdf            page=0 1240x1754 comps=1 mode=gray-direct aa=0 band=500  IDENTICAL

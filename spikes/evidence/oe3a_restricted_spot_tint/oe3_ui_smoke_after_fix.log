@@ -1,0 +1,20 @@
+Offscreen open + source + 1001 cached inks: 171.77 ms
+200 numeric edits + ICC swatches (synchronous): 12.10 ms
+MainWindow to modal: 8.62 ms
+MainWindow to modal: 6.00 ms
+MainWindow to modal: 5.99 ms
+MainWindow to modal: 6.02 ms
+Queued preview to supersede.
+MainWindow to modal: 5.77 ms
+Replacement rule requeued.
+MainWindow to modal: 6.46 ms
+MainWindow to modal: 6.26 ms
+MainWindow to modal: 6.48 ms
+MainWindow to modal: 6.27 ms
+4 Before/After and reopen/cancel cycles: 1380 ms, working set delta 23032 KiB
+MainWindow to modal: 6.24 ms
+MainWindow to modal: 7.25 ms
+MainWindow to modal: 8.03 ms
+FAIL 290: widget<QLabel>(dialog, "replacementValidation")->text().contains("Mixed")
+MainWindow to modal: 8.25 ms
+Exit code: 1

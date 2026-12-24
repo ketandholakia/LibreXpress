@@ -1,0 +1,20 @@
+PASS bit1_pms485_aa0                            
+PASS bit1_pms485_g4_bw                          
+PASS bit1_pms485_g4_t25_mh_mv                   
+PASS bit1_pms485_g4_ww                          
+PASS bit1_pms485_packbits                       
+PASS comp_cmyk_deflate                          
+PASS comp_cmyk_lzw                              
+PASS comp_cmyk_none_mh_mv_neg                   
+PASS comp_gray_lzw                              
+PASS comp_rgb_lzw                               
+PASS geom_rot_cmyk_mh                           
+PASS geom_trim_cmyk                             
+FAIL image_cmyk                                 pixels
+PASS plate_C_inkdark                            
+PASS plate_C_raw                                
+PASS plate_diecut_mh                            
+PASS plate_pms485_inkdark                       
+PASS plate_pms485_mv_neg                        
+FAIL text_cmyk                                  pixels
+pass=17 fail=2

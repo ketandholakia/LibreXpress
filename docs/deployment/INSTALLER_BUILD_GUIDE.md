@@ -14,14 +14,16 @@
 - **Shortcuts**: Start Menu group entry (`LibreXpress`) and optional unchecked Desktop icon task.
 - **File associations**: `ChangesAssociations=no` — does **not** take over the user's default `.pdf` viewer.
 - **Settings preservation**: Upgrades install over `{app}` without deleting `HKCU\Software\LibreXpress\LibreXpress` user settings; uninstallation removes `{app}` and Start Menu shortcuts cleanly.
-- **VC++ Runtime Prerequisite**: `NeedsVcRedist` checks `HKLM64\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64\Installed`. If absent (`<> 1`), runs `vc_redist.x64.exe /install /passive /norestart` with `waituntilterminated` (handles offline installation and standard Inno Setup /msiexec reboot-exit-code `3010` semantics).
+- **VC++ Runtime Prerequisite**: `NeedsVcRedist` checks `Installed`, `Major` and `Minor` under `HKLM64\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`. If the runtime is absent or older than 14.44 (the build toolset), runs `vc_redist.x64.exe /install /passive /norestart` with `waituntilterminated` (handles offline installation and standard Inno Setup /msiexec reboot-exit-code `3010` semantics).
 
 ## 3. Build Host Status
 
-- **Inno Setup 6 (`ISCC.exe`)**: **Not installed** on the current build host (`C:\Program Files (x86)\Inno Setup 6\ISCC.exe` and `C:\Program Files\Inno Setup 6\ISCC.exe` are absent).
+- **Inno Setup 6 (`ISCC.exe`)**: Installed per user on the current build host at `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe`.
 - Per project policy, system-wide tools are not installed without explicit owner authorization.
-- Once Inno Setup 6 is installed/authorized, build the installer with:
-  ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_zip.ps1
-  & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" scripts\LibreXpress.iss
-  ```
+- Inno Setup build is not part of Phase 8.4B. For a unique, audited stage, pass its path on the
+  command line: `ISCC.exe /DStageDir=<stage> /DBuildDir=<build> /DOutputDir=<out> scripts\LibreXpress.iss`.
+- The stage and the installer include `licenses/` (Qt LGPLv3/GPLv3, MuPDF and its bundled libraries);
+  the package audit fails if any of those texts is missing or altered.
+- The packaging script fails closed and refuses to replace an existing stage, ZIP, or checksum.
+  Use new paths for every candidate. The portable stage intentionally contains
+  `TIFF_EXPORT_USER_GUIDE.md`, not the developer README.

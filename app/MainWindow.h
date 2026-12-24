@@ -2,6 +2,7 @@
 
 #include <QFutureWatcher>
 #include <QMainWindow>
+#include <QPointer>
 #include <QPoint>
 #include <QRectF>
 #include <QPointF>
@@ -20,6 +21,7 @@
 #include "ColorReplace.h"
 #include "ImageInspection.h"
 #include "ObjectModel.h"
+#include "ObjectProperties.h"
 #include "PdfSeparationEngine.h"
 #include "PlateCompositor.h"
 #include "Preflight.h"
@@ -39,6 +41,7 @@
 class ImageInventoryController;
 namespace librexpress::ui {
 class ImagesPanel;
+class ExportForPrintDialog;
 }
 class PageView;
 class QAction;
@@ -63,6 +66,7 @@ class OverlaysSection;
 class SegmentedControl;
 class SeparationsPanel;
 class StatusInfoBar;
+class ObjectPropertiesPanel;
 }  // namespace librexpress::ui
 
 class MainWindow : public QMainWindow {
@@ -84,11 +88,23 @@ public:
     int selectedCountForTest() const { return static_cast<int>(selected_.size()); }
     int findingsCountForTest() const { return static_cast<int>(findings_.size()); }
     PageView* pageViewForTest() const { return view_; }
+    librexpress::ui::ObjectPropertiesPanel* objectPropertiesPanelForTest() const { return propertiesPanel_; }
+    /** Test-only deterministic selection mutation through the production selection path. */
+    void selectObjectIdsForTest(const std::vector<int>& ids) {
+        selected_ = ids;
+        primary_ = ids.empty() ? -1 : ids.back();
+        updateSelectionUi();
+    }
+    const pdffix::PageObjects& objectsForTest() const { return objects_; }
     librexpress::ui::ImagesPanel* imagesPanelForTest() const { return imagesPanel_; }
     ImageInventoryController* imageInventoryControllerForTest() const { return imageInventoryController_; }
     int currentPageIndexForTest() const { return pageIndex_; }
+    bool engineBusyForTest() const { return busy_; }
     const pdffix::PlacementLocator& activeImageLocatorForTest() const { return activeImageLocator_; }
     void setPreviewViewForTest(bool after) { setPreviewView(after); }
+    void setRenderUsageForTest(pdffix::RenderUsage usage) { setRenderUsage(usage); }
+    pdffix::RenderUsage renderUsageForTest() const { return viewerUsage_; }
+    librexpress::ui::SegmentedControl* usageSegmentForTest() const { return usageSegment_; }
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -98,6 +114,7 @@ protected:
 
 private slots:
     void chooseFile();
+    void exportForPrint();
     void onHoverPoint(const QPointF& imagePos);
     void onRenderFinished();
     void recomposite(bool resetView = false);
@@ -130,15 +147,19 @@ private slots:
     void onPreviewFinished();
     void finishPreviewSwap();
     void setPreviewView(bool after);
+    void setRenderUsage(pdffix::RenderUsage usage);
     void convertTextToOutlines();
     void onOutlineFinished();
 
 private:
+    friend struct QualityQr1TestAccess;
+    friend struct QualityQr7TestAccess;
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
         bool ok = false;
         std::string error;
         int pageIndex = -1;
+        pdffix::RenderUsage usage = pdffix::RenderUsage::View;
         QRectF regionPt;  // region rendered, page points from the crop box's top-left
         pdffix::PageSeparation page;
     };
@@ -147,6 +168,7 @@ private:
         bool ok = false;
         std::string error;
         int pageIndex = 0;
+        pdffix::PropertyContext propertyContext;
         pdffix::PageSeparation page;
         bool objectsOk = false;
         std::string objectsError;
@@ -157,6 +179,7 @@ private:
         // (decision D2 production wiring; see requiredImageDetail).
         pdffix::PageImageScan images;
         pdffix::ImageDetail detail = pdffix::ImageDetail::None;
+        std::vector<std::string> visibilityWarnings;
     };
 
     void buildUi();
@@ -204,10 +227,11 @@ private:
     void editPageBoxesRequested();
     void refreshRuleList();
     void addRule(const pdffix::ReplaceRule& rule);
-    void addReplaceRuleFor(const pdffix::ObjColor& source);
+    void showReplacementEditor(const pdffix::ColorUsage* paletteSample = nullptr);
     void addConvertRuleFor(const pdffix::ObjColor& source);
-    bool askCmykTarget(const pdffix::ObjColor& source, float cmykOut[4]);
     void updateSelectionUi();
+    void updateObjectProperties();
+    pdffix::PropertyContext currentPropertyContext() const;
     /** Updates the hover outline and "Under cursor" panel; returns the hit object index or -1. */
     int updateHoverObject(const QPointF& imagePos);
     static librexpress::ui::HoverCardContent hoverCardFor(const pdffix::PageObject& object);
@@ -230,9 +254,13 @@ private:
     QString cmykProfilePath_;
     librexpress::ui::ActionRegistry* actionRegistry_ = nullptr;
     QToolBar* mainToolBar_ = nullptr;
+    QMenu* panelsMenu_ = nullptr;
     QMenu* toolbarModeMenu_ = nullptr;
     QList<librexpress::ui::ToolbarGroup*> toolbarGroups_;
     librexpress::ui::SegmentedControl* compareSegment_ = nullptr;
+    librexpress::ui::SegmentedControl* usageSegment_ = nullptr;
+    pdffix::RenderUsage viewerUsage_ = pdffix::RenderUsage::View;
+    std::vector<std::string> visibilityWarnings_;
     librexpress::ui::ToolbarDisplayMode toolbarMode_ = librexpress::ui::ToolbarDisplayMode::IconsAndText;
     QAction* simpleCmykAction_ = nullptr;
     QAction* hoverInspectorAction_ = nullptr;
@@ -262,10 +290,12 @@ private:
     QAction* panelPreflightAction_ = nullptr;
     QAction* panelFixupsAction_ = nullptr;
     QAction* panelImagesAction_ = nullptr;
+    QAction* panelPropertiesAction_ = nullptr;
     librexpress::ui::ImagesPanel* imagesPanel_ = nullptr;
     bool imagesWholeDocumentScope_ = false;
     QAction* canvasFocusAction_ = nullptr;
     QAction* shortcutsHelpAction_ = nullptr;
+    QPointer<librexpress::ui::ExportForPrintDialog> exportDialog_;
     QList<QAction*> panelToggleActions_;
 
     // --- live preview of pending edits ------------------------------------------
@@ -275,10 +305,12 @@ private:
         bool ok = false;
         std::string error;
         QString path;          // final temporary PDF ("" when nothing was pending)
-        int generation = 0;
+        uint64_t generation = 0;
         QStringList stageFiles;  // every temporary file this job created
         QString summary;
     };
+    void closePreviewEngineSafely();
+    void onFixupTaskFinished();
     bool hasPendingChanges() const;
     pdffix::PdfSeparationEngine* activeEngine();
     void resetPreviewState();
@@ -287,17 +319,20 @@ private:
     std::unique_ptr<QTemporaryDir> previewDir_;  // declared before previewEngine_: outlives it
     pdffix::PdfSeparationEngine previewEngine_;
     QFutureWatcher<PreviewResult> previewWatcher_;
+    pdffix::CancellationSource previewCancel_;
     QTimer previewTimer_;
     QTimer previewSwapTimer_;
     PreviewResult pendingSwap_;
     bool haveSwap_ = false;
+    bool pendingPreviewClose_ = false;
     bool previewRunning_ = false;
     bool previewDirty_ = false;
     bool previewWantSwitch_ = false;
     bool previewStale_ = false;
     bool previewLoaded_ = false;
     bool showingPreview_ = false;
-    int previewGeneration_ = 0;
+    uint64_t previewGeneration_ = 0;
+    uint64_t runningPreviewGeneration_ = 0;
     int previewCounter_ = 0;
     std::uint64_t previewRevision_ = 0;
     QString previewPath_;
@@ -332,6 +367,9 @@ private:
     QString activeProfilePath_;
     bool syncingProfileControls_ = false;
     std::vector<int> selected_;
+    librexpress::ui::ObjectPropertiesPanel* propertiesPanel_ = nullptr;
+    pdffix::PropertyContext propertyContext_;
+    std::uint64_t scannerRevision_ = 0;
     int primary_ = -1;  // object whose colours "select same ..." uses
     int pageIndex_ = 0;
     int pageCount_ = 0;
@@ -339,6 +377,9 @@ private:
     QString currentPath_;
 
     bool busy_ = false;
+    // True only for a full-page object-scan render. Detail renders and document
+    // checks also set busy_, but do not invalidate the current scan summary.
+    bool objectScanBusy_ = false;
     bool pendingRender_ = false;
     bool pendingResetView_ = false;
     bool updatingTree_ = false;
@@ -370,6 +411,9 @@ private:
     QFutureWatcher<std::vector<pdffix::PageReport>> docWatcher_;
     std::atomic<bool> docCancel_{false};
     bool docBusy_ = false;
+    bool docCancelled_ = false;
+    int docReportPageCount_ = 0;
+    pdffix::DocumentGeneration docReportGeneration_ = 0;
     std::vector<pdffix::PageReport> docReports_;
     QDialog* docDialog_ = nullptr;
     QTreeWidget* docTree_ = nullptr;
@@ -382,8 +426,22 @@ private:
     bool pendingImageZoom_ = false;
     int pendingCanvasSyncObjectId_ = -1;
     bool syncingImagePanel_ = false;
+    struct FixupTaskResult {
+        enum class Kind { PreviewFixups, SaveFixups, WriteBoxes };
+        Kind kind = Kind::PreviewFixups;
+        bool ok = false;
+        std::string error;
+        pdffix::FixupReport report;
+        QString outPath;
+    };
+    QFutureWatcher<FixupTaskResult> fixupWatcher_;
+    bool fixupBusy_ = false;
     bool replaceBusy_ = false;
     std::vector<pdffix::ReplaceRule> rules_;
+    uint64_t replacementRuleRevision_ = 0;
+    std::optional<pdffix::pexport::FileStat> replacementSource_;
+    pdffix::CancellationSource replaceCancel_;
+    QPointer<QDialog> replaceProgress_;
 
     PageView* view_ = nullptr;
     librexpress::ui::SeparationsPanel* separationsPanel_ = nullptr;

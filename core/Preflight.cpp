@@ -7,9 +7,11 @@
 #include <cctype>
 #include <cstring>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <map>
 #include <set>
+#include <unordered_set>
 
 namespace pdffix {
 namespace {
@@ -53,6 +55,27 @@ bool isBlackOnly(const ObjColor& c) {
            c.comps[3] >= 0.999f;
 }
 
+/** Black text in a gray space. Overprint mode 1 only spares zero components of DeviceCMYK, so
+ *  this text knocks out the inks below it even when overprint is set. */
+bool isGrayBlack(const ObjColor& c) {
+    return c.present && c.kind == ColorSpaceKind::Gray && !c.comps.empty() && c.comps[0] <= 0.001f;
+}
+
+/** Process or no-ink colorants of a DeviceN space; everything else in it is a spot plate. */
+bool isProcessColorant(const std::string& name) {
+    return name == "Cyan" || name == "Magenta" || name == "Yellow" || name == "Black" || name == "None";
+}
+
+/** A gradient has no single colour: only its space and colorants are known. */
+ObjColor shadingColor(const PageObject& o) {
+    ObjColor c;
+    if (o.kind != ObjKind::Shading || o.shadingSpaceKind == ColorSpaceKind::None) return c;
+    c.present = true;
+    c.kind = o.shadingSpaceKind;
+    c.colorants = o.shadingColorants;
+    return c;
+}
+
 std::string normalizeSpot(const std::string& input) {
     std::string out;
     for (unsigned char c : input) {
@@ -88,14 +111,19 @@ bool isDarkBackground(const PageObject& o, const PageObjects& objects, const Pag
     (void)objects;
     if (!raster || raster->widthPx <= 0 || raster->heightPx <= 0 || raster->pageWidthPt <= 0.f ||
         raster->pageHeightPt <= 0.f || raster->planes.empty()) return false;
-    const int x0 = std::clamp(static_cast<int>(std::floor(o.x0 * raster->widthPx / raster->pageWidthPt)), 0,
-                              raster->widthPx - 1);
-    const int x1 = std::clamp(static_cast<int>(std::ceil(o.x1 * raster->widthPx / raster->pageWidthPt)), x0 + 1,
-                              raster->widthPx);
-    const int y0 = std::clamp(static_cast<int>(std::floor(o.y0 * raster->heightPx / raster->pageHeightPt)), 0,
-                              raster->heightPx - 1);
-    const int y1 = std::clamp(static_cast<int>(std::ceil(o.y1 * raster->heightPx / raster->pageHeightPt)), y0 + 1,
-                              raster->heightPx);
+    if (!std::isfinite(raster->pageWidthPt) || !std::isfinite(raster->pageHeightPt) ||
+        !std::isfinite(o.x0) || !std::isfinite(o.x1) ||
+        !std::isfinite(o.y0) || !std::isfinite(o.y1)) return false;
+    // Clamp in floating point BEFORE converting to int. Huge finite object
+    // bounds may overflow the intermediate float product, but not the cast.
+    const int x0 = static_cast<int>(std::clamp<double>(
+        std::floor(o.x0 * raster->widthPx / raster->pageWidthPt), 0, raster->widthPx - 1));
+    const int x1 = static_cast<int>(std::clamp<double>(
+        std::ceil(o.x1 * raster->widthPx / raster->pageWidthPt), x0 + 1, raster->widthPx));
+    const int y0 = static_cast<int>(std::clamp<double>(
+        std::floor(o.y0 * raster->heightPx / raster->pageHeightPt), 0, raster->heightPx - 1));
+    const int y1 = static_cast<int>(std::clamp<double>(
+        std::ceil(o.y1 * raster->heightPx / raster->pageHeightPt), y0 + 1, raster->heightPx));
     size_t sampled = 0, dark = 0;
     const int sx = std::max(1, (x1 - x0) / 64);
     const int sy = std::max(1, (y1 - y0) / 64);
@@ -152,10 +180,57 @@ const char* severityName(Severity severity) {
 float colorTacPercent(const ObjColor& c) {
     if (!c.present || isSpot(c)) return -1.f;
     if (c.kind == ColorSpaceKind::Cmyk && c.comps.size() >= 4) {
+        for (int i = 0; i < 4; ++i)
+            if (!std::isfinite(c.comps[static_cast<size_t>(i)])) return -1.f;
         return (c.comps[0] + c.comps[1] + c.comps[2] + c.comps[3]) * 100.f;
     }
-    if (c.hasCmyk) return (c.cmyk[0] + c.cmyk[1] + c.cmyk[2] + c.cmyk[3]) * 100.f;
+    if (c.hasCmyk) {
+        for (int i = 0; i < 4; ++i)
+            if (!std::isfinite(c.cmyk[i])) return -1.f;
+        return (c.cmyk[0] + c.cmyk[1] + c.cmyk[2] + c.cmyk[3]) * 100.f;
+    }
     return -1.f;
+}
+
+TacMeasurement measureRenderedProcessTac(const PageSeparation& raster) {
+    TacMeasurement m;
+    if (raster.widthPx <= 0 || raster.heightPx <= 0 || raster.planes.empty()) {
+        m.limitation = "Page separation raster is unavailable.";
+        return m;
+    }
+    constexpr std::uint64_t kMaxTacPixels = 64000000ULL;
+    const std::uint64_t pixels = static_cast<std::uint64_t>(raster.widthPx) *
+                                 static_cast<std::uint64_t>(raster.heightPx);
+    if (pixels == 0 || pixels > kMaxTacPixels) {
+        m.budgetExceeded = true;
+        m.limitation = "Page raster exceeds the TAC analysis pixel budget.";
+        return m;
+    }
+    m.widthPx = raster.widthPx;
+    m.heightPx = raster.heightPx;
+    std::vector<const InkPlane*> processPlanes;
+    for (const InkPlane& plane : raster.planes) {
+        if (plane.kind == kInkCyan || plane.kind == kInkMagenta ||
+            plane.kind == kInkYellow || plane.kind == kInkBlack) {
+            if (plane.pixels.size() >= pixels) processPlanes.push_back(&plane);
+        }
+    }
+    m.available = true;
+    m.rasterSampled = true;
+    if (processPlanes.empty()) {
+        m.limitation = "No process ink planes; spot inks are not converted to process TAC.";
+        return m;
+    }
+    int maxSum = 0;
+    for (std::uint64_t i = 0; i < pixels; ++i) {
+        int sum = 0;
+        for (const InkPlane* p : processPlanes) sum += p->pixels[i];
+        if (sum > maxSum) maxSum = sum;
+    }
+    m.maxRenderedProcessTacPercent = static_cast<float>(maxSum) * (100.f / 255.f);
+    m.limitation = "Sampled from rendered process plates at " +
+                   std::to_string(raster.widthPx) + "x" + std::to_string(raster.heightPx) + " px.";
+    return m;
 }
 
 namespace {
@@ -195,7 +270,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 
     std::vector<int> tacIds, rgbIds, labIds, richSmallTextIds, hairlineIds, lowResIds, lowResColorIds,
         lowResGrayIds, lowResBitmapIds, rgbImageIds, whiteOverprintIds, overprintIds, smallTextIds,
-        reverseTextIds, blackKnockoutIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds,
+        reverseTextIds, blackKnockoutIds, grayBlackTextIds, registrationIds, indexedIccIds, outsideTrimIds, safeMarginIds,
         nonUniformIds, image16BitIds, maskLowResIds;
     int maskUnchecked = 0;
     float worstAnisotropy = 0.f;
@@ -208,6 +283,7 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
     std::map<std::string, std::map<std::string, std::vector<int>>> normalizedSpots;
     std::map<std::string, std::vector<std::string>> duplicateNames;
     std::vector<int> dielineIds;
+    std::unordered_set<int> dielineIdSet, registrationIdSet;
     bool dielineFill = false;
     std::set<std::string> paintedSpotKeys;  // normalized colorant names painted by any object
     bool imageSpotSpace = false;            // a Separation/DeviceN image: its colorant is not attributable
@@ -236,27 +312,32 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
 
     auto addSpot = [&](const ObjColor& c, const PageObject& o, bool isFill) {
         if (!isSpot(c)) return;
-        std::string name = c.colorants.empty() ? c.csName : c.colorants[0];
-        if (c.kind == ColorSpaceKind::DeviceN) name = "DeviceN: " + name;
-        auto& ids = spotIds[name];
-        if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
-        const std::string normalized = normalizeSpot(name);
-        normalizedSpots[normalized][name].push_back(o.id);
+        // Every colorant is its own plate: a DeviceN colour can carry several spots.
+        std::vector<std::string> names;
+        if (c.colorants.empty()) names.push_back(c.csName);
+        for (const std::string& colorant : c.colorants)
+            if (c.kind != ColorSpaceKind::DeviceN || !isProcessColorant(colorant)) names.push_back(colorant);
+        for (const std::string& name : names) {
+            auto& ids = spotIds[name];
+            if (ids.empty() || ids.back() != o.id) ids.push_back(o.id);
+            normalizedSpots[normalizeSpot(name)][name].push_back(o.id);
+        }
         for (const std::string& colorant : c.colorants) paintedSpotKeys.insert(normalizeSpot(colorant));
         if (c.colorants.empty()) paintedSpotKeys.insert(normalizeSpot(c.csName));
-        if (dielineNames && spotMatches(c, *dielineNames)) {
+        // Gradients are left out: the die-line fix-up cannot rewrite them.
+        if (dielineNames && o.kind != ObjKind::Shading && spotMatches(c, *dielineNames)) {
             if (!o.overprint) {
                 if (isFill) dielineFill = true;
-                if (std::find(dielineIds.begin(), dielineIds.end(), o.id) == dielineIds.end())
-                    dielineIds.push_back(o.id);
+                if (dielineIdSet.insert(o.id).second) dielineIds.push_back(o.id);
             }
         }
-        if (registrationName(c) && std::find(registrationIds.begin(), registrationIds.end(), o.id) == registrationIds.end())
+        if (registrationName(c) && registrationIdSet.insert(o.id).second)
             registrationIds.push_back(o.id);
     };
 
     for (const PageObject& o : page.objects) {
-        const ObjColor* colors[2] = {&o.fill, &o.stroke};
+        const ObjColor shading = shadingColor(o);
+        const ObjColor* colors[3] = {&o.fill, &o.stroke, &shading};
 
         // --- colour checks (fills and strokes) ---
         bool tacHit = false, rgbHit = false, labHit = false;
@@ -270,12 +351,11 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
             if (c->kind == ColorSpaceKind::Rgb) rgbHit = true;
             if (c->kind == ColorSpaceKind::Lab) labHit = true;
             if (isSpot(*c)) {
-                addSpot(*c, o, c == &o.fill);
+                addSpot(*c, o, c != &o.stroke);
             }
             if (c->kind == ColorSpaceKind::Cmyk && c->comps.size() >= 4 &&
                 c->comps[0] >= 0.99f && c->comps[1] >= 0.99f && c->comps[2] >= 0.99f &&
-                c->comps[3] >= 0.99f &&
-                std::find(registrationIds.begin(), registrationIds.end(), o.id) == registrationIds.end())
+                c->comps[3] >= 0.99f && registrationIdSet.insert(o.id).second)
                 registrationIds.push_back(o.id);
         }
         if (tacHit) tacIds.push_back(o.id);
@@ -295,13 +375,16 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 size > 0.f && size < limits.minReverseTextPt &&
                 isDarkBackground(o, page, raster))
                 reverseTextIds.push_back(o.id);
-            if (isBlackOnly(o.fill) && !o.overprint) blackKnockoutIds.push_back(o.id);
+            if (isBlackOnly(o.fill) && !(o.overprint && o.opmKnown && o.opm == 1))
+                blackKnockoutIds.push_back(o.id);
+            if (isGrayBlack(o.fill)) grayBlackTextIds.push_back(o.id);
         }
 
         // --- hairlines ---
-        if (hairlineEnabled && o.stroke.present && o.strokeWidthPt < limits.minLineWidthPt) {
+        if (hairlineEnabled && o.stroke.present &&
+            (o.isHairlineOperator || (o.strokeWidthKnown && o.strokeWidthPt < limits.minLineWidthPt))) {
             hairlineIds.push_back(o.id);
-            thinnest = std::min(thinnest, o.strokeWidthPt);
+            if (o.strokeWidthKnown) thinnest = std::min(thinnest, o.strokeWidthPt);
         }
 
         // --- images ---
@@ -411,6 +494,45 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
     }
 
+    // Tiling-pattern artwork has no page position, so only its colours are checked. It cannot be
+    // selected; its findings carry no object ids.
+    size_t patternRgb = 0, patternRgbImages = 0, patternLab = 0, patternRegistration = 0, patternTac = 0;
+    float patternMaxTac = 0.f;
+    std::map<std::string, size_t> patternSpots;
+    for (const PageObject& o : page.patternArtwork) {
+        const ObjColor shading = shadingColor(o);
+        bool rgb = false, lab = false, registration = false, tacHit = false;
+        std::set<std::string> names;
+        for (const ObjColor* c : {&o.fill, &o.stroke, &shading}) {
+            if (!c->present) continue;
+            rgb = rgb || c->kind == ColorSpaceKind::Rgb;
+            lab = lab || c->kind == ColorSpaceKind::Lab;
+            registration = registration || registrationName(*c) ||
+                           (c->kind == ColorSpaceKind::Cmyk && c->comps.size() >= 4 && c->comps[0] >= 0.99f &&
+                            c->comps[1] >= 0.99f && c->comps[2] >= 0.99f && c->comps[3] >= 0.99f);
+            const float tac = colorTacPercent(*c);
+            if (tac > limits.maxTacPercent + 0.05f) {
+                tacHit = true;
+                patternMaxTac = std::max(patternMaxTac, tac);
+            }
+            if (!isSpot(*c)) continue;
+            if (c->colorants.empty()) names.insert(c->csName);
+            for (const std::string& colorant : c->colorants) {
+                paintedSpotKeys.insert(normalizeSpot(colorant));
+                if (c->kind != ColorSpaceKind::DeviceN || !isProcessColorant(colorant)) names.insert(colorant);
+            }
+        }
+        const bool image = o.kind == ObjKind::Image || o.kind == ObjKind::ImageMask;
+        if (image && o.imageColorspace.find("RGB") != std::string::npos) ++patternRgbImages;
+        if (o.imageColorSpaceKind == ColorSpaceKind::Separation || o.imageColorSpaceKind == ColorSpaceKind::DeviceN)
+            imageSpotSpace = true;
+        patternRgb += rgb;
+        patternLab += lab;
+        patternRegistration += registration;
+        patternTac += tacHit;
+        for (const std::string& name : names) ++patternSpots[name];
+    }
+
     for (const auto& normalized : normalizedSpots) {
         if (normalized.first.empty() || normalized.second.size() < 2) continue;
         std::vector<std::string> names;
@@ -474,11 +596,27 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 " set to overprint and will not print",
             whiteOverprintIds);
     }
-    if (!tacIds.empty()) {
-        add(Severity::Warning, "tac",
-            plural(tacIds.size(), "object exceeds", "objects exceed") +
-                fmt(" %.0f%% total ink", limits.maxTacPercent) + fmt(" (highest %.0f%%)", maxTac),
-            tacIds);
+    const TacMeasurement renderedTac = raster ? measureRenderedProcessTac(*raster) : TacMeasurement{};
+    const bool renderedTacExceeded =
+        renderedTac.available && renderedTac.maxRenderedProcessTacPercent > limits.maxTacPercent + 0.05f;
+    if (!tacIds.empty() || renderedTacExceeded) {
+        std::string msg;
+        if (renderedTacExceeded) {
+            msg = fmt("Rendered process TAC reaches %.0f%%", renderedTac.maxRenderedProcessTacPercent) +
+                  fmt(" (limit %.0f%%, ", limits.maxTacPercent) +
+                  std::to_string(renderedTac.widthPx) + "x" + std::to_string(renderedTac.heightPx) + " px)";
+            if (!tacIds.empty()) {
+                msg += "; " + plural(tacIds.size(), "object nominal sum exceeds",
+                                     "objects nominal sums exceed") +
+                       fmt(" %.0f%%", maxTac);
+            }
+        } else {
+            msg = plural(tacIds.size(), "object nominal process sum exceeds",
+                         "objects nominal process sums exceed") +
+                  fmt(" %.0f%%", limits.maxTacPercent) + fmt(" (highest %.0f%%", maxTac) +
+                  (raster ? "; rendered process TAC within limit)" : "; vector-only, page raster unavailable)");
+        }
+        add(Severity::Warning, "tac", msg, tacIds);
     }
     if (!rgbIds.empty()) {
         add(Severity::Warning, "rgb-color",
@@ -488,6 +626,23 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "rgb-image",
             plural(rgbImageIds.size(), "RGB image", "RGB images"), rgbImageIds);
     }
+    if (patternTac > 0)
+        add(Severity::Warning, "tac",
+            plural(patternTac, "tiling-pattern object exceeds", "tiling-pattern objects exceed") +
+                fmt(" %.0f%%", limits.maxTacPercent) + fmt(" nominal process ink (highest %.0f%%)", patternMaxTac), {});
+    if (patternRgb > 0 && limits.flagRgb)
+        add(Severity::Warning, "rgb-color",
+            plural(patternRgb, "tiling-pattern object uses", "tiling-pattern objects use") + " RGB color", {});
+    if (patternRgbImages > 0 && limits.flagRgb)
+        add(Severity::Warning, "rgb-image",
+            plural(patternRgbImages, "RGB image", "RGB images") + " inside a tiling pattern", {});
+    if (patternLab > 0)
+        add(Severity::Warning, "lab-color",
+            plural(patternLab, "tiling-pattern object uses", "tiling-pattern objects use") + " Lab color", {});
+    if (patternRegistration > 0)
+        add(Severity::Error, "registration-color",
+            plural(patternRegistration, "tiling-pattern object uses", "tiling-pattern objects use") +
+                " registration color", {});
     if (!labIds.empty()) {
         add(Severity::Warning, "lab-color",
             plural(labIds.size(), "object uses", "objects use") + " Lab color", labIds);
@@ -558,6 +713,11 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "black-text-no-overprint",
             plural(blackKnockoutIds.size(), "black text object is", "black text objects are") +
                 " 100% K only and not set to overprint", blackKnockoutIds);
+    if (!grayBlackTextIds.empty())
+        add(Severity::Warning, "black-text-gray",
+            plural(grayBlackTextIds.size(), "black text object uses", "black text objects use") +
+                " a gray color space instead of CMYK 100% K; it knocks out the inks below even if set to overprint",
+            grayBlackTextIds);
     if (!registrationIds.empty())
         add(Severity::Error, "registration-color",
             plural(registrationIds.size(), "object uses", "objects use") + " registration color", registrationIds);
@@ -610,6 +770,10 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
                 plural(entry.second.size(), "object", "objects"),
             entry.second);
     }
+    for (const auto& entry : patternSpots)
+        add(Severity::Info, "spot-color",
+            "Spot color \"" + entry.first + "\" on " +
+                plural(entry.second, "tiling-pattern object", "tiling-pattern objects"), {});
     if (!overprintIds.empty()) {
         add(Severity::Info, "overprint",
             plural(overprintIds.size(), "object has", "objects have") + " overprint set",
@@ -619,19 +783,33 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         add(Severity::Warning, "incomplete-scan",
             "The page has too many objects; the checks cover only part of it", {});
     }
+    if (geometry && (geometry->fontInspectionIncomplete || geometry->transparencyInspectionIncomplete)) {
+        add(Severity::Warning, "incomplete-scan",
+            "Resource traversal hit a cycle or safety budget; font or transparency inspection is incomplete", {});
+    }
+    if (geometry && geometry->spotInspectionIncomplete) {
+        add(Severity::Warning, "incomplete-scan",
+            "Spot resource cap reached; spot colorant inspection is incomplete", {});
+    }
+    if (renderedTac.budgetExceeded) {
+        add(Severity::Warning, "incomplete-scan",
+            "Rendered TAC analysis exceeded the pixel safety budget; coverage check is incomplete", {});
+    }
 
     if (geometry && geometry->available) {
         // Fonts
         std::string names;
         size_t missing = 0;
         for (const FontInfo& font : geometry->fonts) {
-            if (font.embedded || font.type3) continue;
+            if (font.embedded || font.status == FontStatus::NotApplicable) continue;
             if (missing < 5) names += (missing ? ", " : "") + font.name;
             ++missing;
         }
         if (geometry->transparencyUsed)
             add(Severity::Warning, "transparency-used",
-                "Transparency is used on this page; flattening is not yet available", {});
+                geometry->blendInspectionIncomplete
+                    ? "Blend-mode inspection is incomplete: malformed or oversized metadata; transparency is unknown"
+                    : "Transparency is used on this page; flattening is not yet available", {});
         if (missing > 0) {
             if (missing > 5) names += ", ...";
             add(Severity::Error, "font-not-embedded",
@@ -639,6 +817,12 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
         }
 
         // Boxes
+        if (!geometry->mediaValid)
+            add(Severity::Error, "media-box-invalid", "The page has no usable MediaBox", {});
+        if (geometry->boxesOutsideMedia)
+            add(Severity::Warning, "box-outside-media",
+                "A page box (Crop, Trim, Bleed or Art) extends outside the MediaBox; "
+                "it is clipped to the page, so trim and bleed sizes are not reliable", {});
         if (!geometry->hasTrim) {
             add(Severity::Warning, "no-trim-box", "The page has no TrimBox, so its trim size cannot be verified", {});
         } else if (!geometry->hasBleed) {
@@ -753,6 +937,22 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
     return runPreflightImpl(page, profile.limits, geometry, &profile.rules, &profile.dielineSpotNames, raster, images);
 }
 
+void addUnavailableFinding(std::vector<PreflightFinding>* findings, const PreflightProfile& profile,
+                           const std::string& message) {
+    PreflightRuleConfig config;  // enabled, Warning
+    const auto found = profile.rules.find("incomplete-scan");
+    if (found != profile.rules.end()) config = found->second;
+    if (!config.enabled) return;
+    findings->push_back(PreflightFinding{config.severity, "incomplete-scan", message, {}});
+    std::stable_sort(findings->begin(), findings->end(), [](const PreflightFinding& a, const PreflightFinding& b) {
+        return static_cast<int>(a.severity) > static_cast<int>(b.severity);
+    });
+}
+
+std::string geometryUnavailableMessage(const std::string& error) {
+    return "Page boxes, fonts and transparency could not be checked" + (error.empty() ? "" : ": " + error);
+}
+
 std::string formatReport(const std::vector<PreflightFinding>& findings) {
     if (findings.empty()) return "No problems found on this page.\n";
     std::string text;
@@ -772,12 +972,14 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         PageReport report;
         report.pageIndex = i;
         PageObjects objects;
-        report.scanned = engine.scanObjects(i, &objects, &report.error);
+        { ScanOptions opts; opts.usage = RenderUsage::Print; report.scanned = engine.scanObjects(i, opts, &objects, nullptr, &report.error); }
         if (report.scanned) {
             PageGeometry geometry;
             std::string ignored;
             const bool haveGeometry = engine.pageGeometry(i, &geometry, &ignored);
             report.findings = runPreflight(objects, limits, haveGeometry ? &geometry : nullptr);
+            if (!haveGeometry)
+                addUnavailableFinding(&report.findings, PreflightProfile(), geometryUnavailableMessage(ignored));
         }
         reports.push_back(std::move(report));
         if (progress) progress(i + 1, total);
@@ -788,7 +990,8 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
 std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const PreflightProfile& profile,
                                            const std::atomic<bool>* cancel,
                                            const std::function<void(int, int)>& progress,
-                                           const PreflightTiming& timing) {
+                                           const PreflightTiming& timing,
+                                           RenderUsage usage) {
     using Clock = std::chrono::steady_clock;
     std::vector<PageReport> reports;
     const int total = engine.pageCount();
@@ -823,13 +1026,15 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
         if (needImageMetadata) {
             ScanOptions options;
             options.imageDetail = ImageDetail::Metadata;
+            options.usage = usage;
             report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
         } else if (needImageGeometry) {
             ScanOptions options;
             options.imageDetail = ImageDetail::Geometry;
+            options.usage = usage;
             report.scanned = engine.scanObjects(i, options, &objects, &images, &report.error);
         } else {
-            report.scanned = engine.scanObjects(i, &objects, &report.error);
+            { ScanOptions opts; opts.usage = usage; report.scanned = engine.scanObjects(i, opts, &objects, nullptr, &report.error); }
         }
         auto mark = [&](const char* phase) {
             if (timing) timing(i, phase, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
@@ -852,12 +1057,37 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
                     }
                 }
             }
+            const auto tacRule = profile.rules.find("tac");
+            if (!needsRaster && (tacRule == profile.rules.end() || tacRule->second.enabled)) {
+                needsRaster = true;
+            }
             PageSeparation raster;
-            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
+            std::string rasterError;
+            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &rasterError, false, usage);
             if (needsRaster) mark("raster");
             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
                                             haveRaster ? &raster : nullptr,
                                             needImageGeometry || needImageMetadata ? &images : nullptr);
+            if (!haveGeometry)
+                addUnavailableFinding(&report.findings, profile, geometryUnavailableMessage(ignored));
+            if (needsRaster && !haveRaster)
+                addUnavailableFinding(&report.findings, profile,
+                    "Rendered ink coverage and reverse text could not be checked" +
+                        (rasterError.empty() ? "" : ": " + rasterError));
+            if (usage == RenderUsage::Print) {
+                std::vector<std::string> visWarnings;
+                std::string visErr;
+                if (!engine.detectUnsupportedVisibility(i, &visWarnings, &visErr)) {
+                    report.findings.push_back(PreflightFinding{
+                        Severity::Error, "unsupported-print-visibility",
+                        visErr.empty() ? "Print visibility could not be verified." : visErr, {}});
+                } else {
+                    for (const auto& w : visWarnings) {
+                        report.findings.push_back(PreflightFinding{
+                            Severity::Error, "unsupported-print-visibility", w, {}});
+                    }
+                }
+            }
             mark("rules");
         }
         reports.push_back(std::move(report));

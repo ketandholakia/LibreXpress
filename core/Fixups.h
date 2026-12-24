@@ -1,6 +1,10 @@
 #pragma once
+#include "Cancellation.h"
+#include "PdfPublication.h"
 #include "PreflightProfile.h"
+#include "export/ExportFileOps.h"
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -46,5 +50,13 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
 bool applyFixups(const std::string& input, const std::string& output,
                  const PreflightProfile& profile, const FixupSelection& selection,
                  FixupReport* report, std::string* error);
+bool applyFixups(const std::string& input, const std::string& output,
+                 const PreflightProfile& profile, const FixupSelection& selection,
+                 const CancellationToken& cancel,
+                 const std::shared_ptr<pexport::IFileOps>& ops,
+                 const pexport::FileStat* expectedSource,
+                 FixupReport* report,
+                 PdfPublishResult* publishResult,
+                 std::string* error);
 std::string formatFixupReport(const FixupReport& report);
 }

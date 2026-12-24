@@ -1,0 +1,21 @@
+# 8.3 WIP: regression tests after production changes
+writer matrix: 96 files written and decoded
+FAIL D:\ketan\github\pdffix_export\core\tests\tiff_composite_export_test.cpp:313  !w->begin(join(sb.dest, "s5.tif"), spec).isOk()
+FAIL D:\ketan\github\pdffix_export\core\tests\tiff_composite_export_test.cpp:891  e.r.res.error.code == code  [plates: verify.failed]
+FAIL D:\ketan\github\pdffix_export\core\tests\tiff_composite_export_test.cpp:891  e.r.res.error.code == code  [1-bit: verify.failed]
+FAIL D:\ketan\github\pdffix_export\core\tests\tiff_composite_export_test.cpp:905  hasIssue(checkBackendCapabilities(s), "unsupported.ccitt")
+damaged image stream: terminal=Failed code=backend.render.content_errors
+cancel latency (request to job return, small page, 20-row bands): 0.8 ms
+publication failure of the 2nd of 2 files: terminal=Failed code=tx.permission cleanup=1 leftovers=0 tifsLeft=0
+rollback failure: terminal=Failed code=tx.permission cleanup=0 leftovers=1 tifsLeft=1
+plan A4 @2400 dpi: ok=1 19843x28063 uncompressed=2.07 GiB container=classic bands=845 bandBytes=66.4 MiB
+plan A4 @4800 dpi: ok=1 39686x56126 uncompressed=8.30 GiB container=BigTIFF bands=422 bandBytes=68.7 MiB
+plan A4 @9600 dpi: ok=1 79371x112252 uncompressed=33.19 GiB container=BigTIFF bands=211 bandBytes=73.6 MiB
+production VerifiedBanded cancel latency: 1.2 ms
+production FullPage cancel latency: 0.8 ms
+highres 2400 dpi: strategy=FullPage px=480x480 totalMs=10
+highres 2540 dpi: strategy=FullPage px=508x508 totalMs=10
+highres 4800 dpi: strategy=FullPage px=480x480 totalMs=11
+highres 9600 dpi: strategy=FullPage px=480x480 totalMs=9
+tiff_composite_export_test: 6539 checks, 4 failed
+# exits: composite=1 core=0

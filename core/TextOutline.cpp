@@ -102,6 +102,19 @@ bool outlineTextInFile(const std::string&, const std::string&, const TextOutline
     return false;
 }
 
+bool outlineTextInFile(const std::string&, const std::string&, const TextOutlineOptions&,
+                       const CancellationToken&, const std::shared_ptr<pexport::IFileOps>&,
+                       const pexport::FileStat*, TextOutlineStats*, PdfPublishResult* publishResult,
+                       std::string* error) {
+    if (publishResult) {
+        publishResult->status = PdfPublishStatus::Failed;
+        publishResult->committed = false;
+        publishResult->error = "The LibreXpress native engine was built without libmupdf.";
+    }
+    if (error) *error = "The LibreXpress native engine was built without libmupdf.";
+    return false;
+}
+
 #else  // PDFFIX_HAVE_MUPDF
 
 namespace {
@@ -122,6 +135,7 @@ struct TextScan {
     int stroked;       // Tr 1, 2
     int vertical;      // wmode 1
     int nonEmbedded;
+    int depthLimitHit;
 };
 
 struct ScanProc {
@@ -161,7 +175,11 @@ void scanDquote(fz_context*, pdf_processor* proc, float, float, char*, size_t) {
 
 void scanDoForm(fz_context* ctx, pdf_processor* proc, const char*, pdf_obj* form) {
     ScanProc* sp = reinterpret_cast<ScanProc*>(proc);
-    if (sp->depth >= 4 || !form) return;
+    if (!form) return;
+    if (sp->depth >= 4) {
+        sp->scan->depthLimitHit = 1;
+        return;
+    }
     ++sp->depth;
     fz_try(ctx) {
         pdf_process_contents(ctx, proc, sp->doc, pdf_dict_get(ctx, form, PDF_NAME(Resources)), form, nullptr, nullptr);
@@ -216,7 +234,7 @@ void setReason(PageRaw* raw, const char* text) {
 
 /** All MuPDF work. POD locals only. */
 bool runOutline(const char* inPath, const char* outPath, int pageIndex, int includeNonEmbedded, PageRaw* raw,
-                int rawCap, int* pageCountOut, char* err, size_t errCap) {
+                int rawCap, int* pageCountOut, const CancellationToken* cancel, char* err, size_t errCap) {
     fz_context* ctx = newMupdfContext(FZ_STORE_DEFAULT);
     if (!ctx) {
         std::snprintf(err, errCap, "Cannot create the MuPDF context.");
@@ -240,6 +258,9 @@ bool runOutline(const char* inPath, const char* outPath, int pageIndex, int incl
         if (pageIndex >= count) fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page index out of range.");
 
         for (int i = 0; i < count; ++i) {
+            if (cancel && cancel->isCancellationRequested()) {
+                fz_throw(ctx, FZ_ERROR_ABORT, "Text to outlines cancelled.");
+            }
             if (pageIndex >= 0 && i != pageIndex) continue;  // status stays NotProcessed
 
             page = pdf_load_page(ctx, doc, i);
@@ -248,6 +269,9 @@ bool runOutline(const char* inPath, const char* outPath, int pageIndex, int incl
             if (!scanPageText(ctx, doc, page, &scan)) {
                 raw[i].status = kRawFailed;
                 setReason(&raw[i], "The page content could not be read.");
+            } else if (scan.depthLimitHit) {
+                raw[i].status = kRawSkipped;
+                setReason(&raw[i], "Form XObject nesting exceeds the text inspection depth limit.");
             } else if (!scan.hasText) {
                 raw[i].status = kRawNoText;
             } else if (scan.invisible) {
@@ -273,6 +297,9 @@ bool runOutline(const char* inPath, const char* outPath, int pageIndex, int incl
             page = nullptr;
         }
 
+        if (cancel && cancel->isCancellationRequested()) {
+            fz_throw(ctx, FZ_ERROR_ABORT, "Text to outlines cancelled.");
+        }
         pdf_write_options wopts = pdf_default_write_options;
         wopts.do_garbage = 1;
         wopts.do_compress = 1;  // outlined text is large; deflate the rewritten content streams
@@ -298,16 +325,38 @@ int pageCountOf(const std::string& path, std::string* error) {
     return engine.pageCount();
 }
 
+bool sameRect(const float a[4], const float b[4]) {
+    for (int i = 0; i < 4; ++i) {
+        if (std::fabs(a[i] - b[i]) > 0.05f) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
-bool outlineTextInFile(const std::string& inPath, const std::string& outPath, const TextOutlineOptions& options,
-                       TextOutlineStats* stats, std::string* error) {
+bool outlineTextInFile(const std::string& inPath, const std::string& outPath,
+                       const TextOutlineOptions& options,
+                       const CancellationToken& cancel,
+                       const std::shared_ptr<pexport::IFileOps>& ops,
+                       const pexport::FileStat* expectedSource,
+                       TextOutlineStats* stats,
+                       PdfPublishResult* publishResult,
+                       std::string* error) {
     if (stats) *stats = TextOutlineStats();
+    if (publishResult) *publishResult = PdfPublishResult();
     if (inPath.empty() || outPath.empty()) {
+        if (publishResult) {
+            publishResult->status = PdfPublishStatus::InvalidInput;
+            publishResult->error = "Missing file name.";
+        }
         if (error) *error = "Missing file name.";
         return false;
     }
     if (inPath == outPath) {
+        if (publishResult) {
+            publishResult->status = PdfPublishStatus::DestinationCollision;
+            publishResult->error = "The output must be a different file; the original is never overwritten.";
+        }
         if (error) *error = "The output must be a different file; the original is never overwritten.";
         return false;
     }
@@ -315,77 +364,175 @@ bool outlineTextInFile(const std::string& inPath, const std::string& outPath, co
     std::string countError;
     const int pages = pageCountOf(inPath, &countError);
     if (pages <= 0) {
-        if (error) *error = countError.empty() ? "The document has no pages." : countError;
+        const std::string msg = countError.empty() ? "The document has no pages." : countError;
+        if (publishResult) {
+            publishResult->status = PdfPublishStatus::InvalidInput;
+            publishResult->error = msg;
+        }
+        if (error) *error = msg;
         return false;
     }
 
     std::vector<PageRaw> raw(static_cast<size_t>(pages));
     std::memset(raw.data(), 0, raw.size() * sizeof(PageRaw));
-    int counted = 0;
-    char err[256] = {0};
-    // No fz_try in this frame: runOutline() contains it.
-    if (!runOutline(inPath.c_str(), outPath.c_str(), options.pageIndex, options.includeNonEmbedded ? 1 : 0,
-                    raw.data(), pages, &counted, err, sizeof(err))) {
-        if (error) *error = err[0] ? err : "Text to outlines failed.";
-        return false;
-    }
-
     TextOutlineStats result;
-    PdfSeparationEngine before, after;
-    std::string loadError;
-    const bool canVerify = options.verify && before.loadDocument(inPath, &loadError) &&
-                           after.loadDocument(outPath, &loadError);
 
-    int verifiedSoFar = 0;
-    for (int i = 0; i < pages; ++i) {
-        OutlinePageResult page;
-        page.pageIndex = i;
-        switch (raw[static_cast<size_t>(i)].status) {
-            case kRawNoText: page.status = OutlinePageStatus::NoText; ++result.pagesWithoutText; break;
-            case kRawConverted: page.status = OutlinePageStatus::Converted; ++result.pagesConverted; break;
-            case kRawSkipped:
-                page.status = OutlinePageStatus::Skipped;
-                page.reason = raw[static_cast<size_t>(i)].reason;
-                ++result.pagesSkipped;
-                break;
-            case kRawFailed:
-                page.status = OutlinePageStatus::Failed;
-                page.reason = raw[static_cast<size_t>(i)].reason;
-                ++result.pagesFailed;
-                break;
-            default: page.status = OutlinePageStatus::NotProcessed; break;
+    auto generateFn = [&](const std::string& stagedPath, std::string* genError) -> bool {
+        int counted = 0;
+        char err[256] = {0};
+        // No fz_try in this frame: runOutline() contains it.
+        if (!runOutline(inPath.c_str(), stagedPath.c_str(), options.pageIndex,
+                        options.includeNonEmbedded ? 1 : 0, raw.data(), pages, &counted, &cancel, err,
+                        sizeof(err))) {
+            if (genError) *genError = err[0] ? err : "Text to outlines failed.";
+            return false;
+        }
+        return true;
+    };
+
+    auto verifyFn = [&](const std::string& stagedPath, std::string* verifyError) -> bool {
+        result = TextOutlineStats();
+        PdfSeparationEngine before, after;
+        std::string loadError;
+        if (!before.loadDocument(inPath, &loadError)) {
+            if (verifyError) *verifyError = loadError.empty() ? "Original PDF could not be reopened for verification." : loadError;
+            return false;
+        }
+        if (!after.loadDocument(stagedPath, &loadError)) {
+            if (verifyError) *verifyError = loadError.empty() ? "Staged PDF could not be reopened for verification." : loadError;
+            return false;
+        }
+        if (before.pageCount() != pages || after.pageCount() != pages) {
+            if (verifyError) *verifyError = "Staged PDF page count does not match the original.";
+            return false;
         }
 
-        if (page.status == OutlinePageStatus::Converted) {
-            PageGeometry geometry;
-            std::string ignored;
-            if (canVerify && after.pageGeometry(i, &geometry, &ignored)) {
-                page.fontsRemaining = static_cast<int>(geometry.fonts.size());
+        int verifiedSoFar = 0;
+        bool allVerified = true;
+        std::string failureNote;
+
+        for (int i = 0; i < pages; ++i) {
+            if (cancel.isCancellationRequested()) {
+                if (verifyError) *verifyError = "Text to outlines cancelled.";
+                return false;
             }
-            if (canVerify && verifiedSoFar < options.maxVerifiedPages) {
+            OutlinePageResult page;
+            page.pageIndex = i;
+            switch (raw[static_cast<size_t>(i)].status) {
+                case kRawNoText: page.status = OutlinePageStatus::NoText; ++result.pagesWithoutText; break;
+                case kRawConverted: page.status = OutlinePageStatus::Converted; ++result.pagesConverted; break;
+                case kRawSkipped:
+                    page.status = OutlinePageStatus::Skipped;
+                    page.reason = raw[static_cast<size_t>(i)].reason;
+                    ++result.pagesSkipped;
+                    break;
+                case kRawFailed:
+                    page.status = OutlinePageStatus::Failed;
+                    page.reason = raw[static_cast<size_t>(i)].reason;
+                    ++result.pagesFailed;
+                    allVerified = false;
+                    if (failureNote.empty()) {
+                        failureNote = "Page " + std::to_string(i + 1) + " failed: " + page.reason;
+                    }
+                    break;
+                default: page.status = OutlinePageStatus::NotProcessed; break;
+            }
+
+            PageGeometry geomBefore, geomAfter;
+            std::string geomErr;
+            if (!before.pageGeometry(i, &geomBefore, &geomErr) ||
+                !after.pageGeometry(i, &geomAfter, &geomErr) ||
+                !sameRect(geomBefore.crop, geomAfter.crop) ||
+                !sameRect(geomBefore.media, geomAfter.media)) {
+                allVerified = false;
+                if (page.status == OutlinePageStatus::Converted) {
+                    page.verifyPassed = false;
+                    ++result.verifyFailures;
+                }
+                if (failureNote.empty()) {
+                    failureNote = "Page " + std::to_string(i + 1) + " geometry changed unexpectedly.";
+                }
+            } else if (page.status == OutlinePageStatus::Converted) {
+                page.fontsRemaining = static_cast<int>(geomAfter.fonts.size());
+                if (options.verify) {
+                    if (verifiedSoFar >= options.maxVerifiedPages) {
+                        page.verified = false;
+                        page.verifyPassed = false;
+                        page.reason = "Verification page limit exceeded; verification incomplete.";
+                        ++result.verifyFailures;
+                        allVerified = false;
+                        if (failureNote.empty()) {
+                            failureNote = "Verification incomplete: converted pages exceed maxVerifiedPages.";
+                        }
+                    } else {
+                        ++verifiedSoFar;
+                        PageSeparation a, b;
+                        std::string e1, e2;
+                        if (before.extractPage(i, options.verifyWidthPx, &a, &e1) &&
+                            after.extractPage(i, options.verifyWidthPx, &b, &e2)) {
+                            const PlaneComparison cmp = comparePlates(a, b, options.diffLevel);
+                            page.verified = cmp.comparable;
+                            page.worstDiffPercent = cmp.worstDiffPercent;
+                            page.worstPlane = cmp.worstPlane;
+                            page.verifyPassed = cmp.comparable && cmp.worstDiffPercent <= options.maxDiffPercent;
+                            if (!cmp.comparable) page.reason = cmp.note;
+                        } else {
+                            page.reason = "The page could not be rendered for the comparison.";
+                        }
+                        if (!page.verifyPassed) {
+                            ++result.verifyFailures;
+                            allVerified = false;
+                            if (failureNote.empty()) {
+                                failureNote = "Page " + std::to_string(i + 1) + " verification failed" +
+                                              (page.reason.empty() ? "." : ": " + page.reason);
+                            }
+                        }
+                    }
+                }
+            } else if (options.verify && verifiedSoFar < options.maxVerifiedPages &&
+                       (page.status == OutlinePageStatus::NotProcessed ||
+                        page.status == OutlinePageStatus::NoText ||
+                        page.status == OutlinePageStatus::Skipped)) {
                 ++verifiedSoFar;
                 PageSeparation a, b;
                 std::string e1, e2;
-                if (before.extractPage(i, options.verifyWidthPx, &a, &e1) &&
-                    after.extractPage(i, options.verifyWidthPx, &b, &e2)) {
-                    const PlaneComparison cmp = comparePlates(a, b, options.diffLevel);
-                    page.verified = cmp.comparable;
-                    page.worstDiffPercent = cmp.worstDiffPercent;
-                    page.worstPlane = cmp.worstPlane;
-                    page.verifyPassed = cmp.comparable && cmp.worstDiffPercent <= options.maxDiffPercent;
-                    if (!cmp.comparable) page.reason = cmp.note;
+                if (!before.extractPage(i, options.verifyWidthPx, &a, &e1) ||
+                    !after.extractPage(i, options.verifyWidthPx, &b, &e2)) {
+                    allVerified = false;
+                    if (failureNote.empty()) {
+                        failureNote = "Untargeted page " + std::to_string(i + 1) + " could not be rendered for verification.";
+                    }
                 } else {
-                    page.reason = "The page could not be rendered for the comparison.";
+                    const PlaneComparison cmp = comparePlates(a, b, options.diffLevel);
+                    if (!cmp.comparable || cmp.worstDiffPercent > options.maxDiffPercent) {
+                        allVerified = false;
+                        if (failureNote.empty()) {
+                            failureNote = "Untargeted page " + std::to_string(i + 1) + " changed unexpectedly.";
+                        }
+                    }
                 }
-                if (!page.verifyPassed) ++result.verifyFailures;
             }
+            result.pages.push_back(std::move(page));
         }
-        result.pages.push_back(std::move(page));
-    }
 
+        if (!allVerified) {
+            if (verifyError) {
+                *verifyError = failureNote.empty() ? "Text to outlines verification failed." : failureNote;
+            }
+            return false;
+        }
+        return true;
+    };
+
+    const bool ok = publishVerifiedPdf(inPath, outPath, "text-outline", expectedSource, cancel, ops,
+                                       generateFn, verifyFn, publishResult, error);
     if (stats) *stats = std::move(result);
-    if (error) error->clear();
-    return true;
+    return ok;
+}
+
+bool outlineTextInFile(const std::string& inPath, const std::string& outPath, const TextOutlineOptions& options,
+                       TextOutlineStats* stats, std::string* error) {
+    return outlineTextInFile(inPath, outPath, options, {}, nullptr, nullptr, stats, nullptr, error);
 }
 
 #endif  // PDFFIX_HAVE_MUPDF

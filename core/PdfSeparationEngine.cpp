@@ -1,8 +1,10 @@
 #include "PdfSeparationEngine.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "ColorManagement.h"
 #include "ImageMetadataReader.h"
@@ -10,10 +12,12 @@
 
 #if PDFFIX_HAVE_MUPDF
 #include <mupdf/fitz.h>
+#include <mupdf/pdf.h>
 #endif
 
 namespace pdffix {
 namespace {
+std::atomic<std::uint64_t> nextSamplingId{1};
 
 constexpr uint32_t kWireMagic = 0x50444658u;  // 'PDFX'
 constexpr uint32_t kWireVersion = 1u;
@@ -235,6 +239,15 @@ size_t PdfSeparationEngine::imageMetadataCacheEntries() const {
     return metaCache_ ? metaCache_->byXref.size() : 0;
 }
 
+void runFzPageWithUsage(fz_context* ctx, fz_page* page, fz_device* dev, fz_matrix ctm,
+                        RenderUsage usage, fz_cookie* cookie) {
+    if (pdf_page* pdfPage = pdf_page_from_fz_page(ctx, page)) {
+        pdf_run_page_with_usage(ctx, pdfPage, dev, ctm, renderUsageName(usage), cookie);
+    } else {
+        fz_run_page(ctx, page, dev, ctm, cookie);
+    }
+}
+
 void PdfSeparationEngine::closeDocumentLocked() {
 #if PDFFIX_HAVE_MUPDF
     auto* ctx = static_cast<fz_context*>(ctx_);
@@ -250,6 +263,7 @@ void PdfSeparationEngine::closeDocumentLocked() {
     (void)doc_;
 #endif
     ctx_ = nullptr;
+    std::lock_guard<std::mutex> rasterLock(rasterMutex_);
     baseRaster_ = CachedRaster{};
     regionRaster_ = CachedRaster{};
 }
@@ -337,7 +351,8 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
 }
 
 bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSeparation* out,
-                                       std::string* error) {
+                                       std::string* error, bool cacheForSampling,
+                                       RenderUsage usage) {
     std::lock_guard<std::mutex> lock(mutex_);
 
 #if !PDFFIX_HAVE_MUPDF
@@ -417,7 +432,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
             for (int i = 0; i < spots; ++i) {
                 fz_set_separation_behavior(ctx, seps, i, FZ_SEPARATION_SPOT);
             }
-        } else if (fz_page_uses_overprint(ctx, pageHandle)) {
+        } else {
             // Force overprint simulation for pages that declare OP but no spots.
             seps = fz_new_separations(ctx, 0);
         }
@@ -425,13 +440,25 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         const fz_rect bounds = fz_bound_page(ctx, pageHandle);  // CropBox at 72 dpi, y down
         pageWidthPt = bounds.x1 - bounds.x0;
         pageHeightPt = bounds.y1 - bounds.y0;
-        if (pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
+        if (!std::isfinite(bounds.x0) || !std::isfinite(bounds.y0) ||
+            !std::isfinite(pageWidthPt) || !std::isfinite(pageHeightPt) ||
+            pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
             fz_throw(ctx, FZ_ERROR_GENERIC, "Page has degenerate dimensions.");
         }
 
         width = std::clamp(targetWidthPx, 64, kMaxRasterWidth);
-        const float zoom = static_cast<float>(width) / pageWidthPt;
-        height = std::max(1, static_cast<int>(std::lround(pageHeightPt * zoom)));
+        const double zoom = static_cast<double>(width) / static_cast<double>(pageWidthPt);
+        const double scaledHeight = static_cast<double>(pageHeightPt) * zoom;
+        constexpr std::uint64_t kMaxExtractPixels = 64000000ULL;
+        constexpr std::uint64_t kMaxExtractBytes = 256ULL * 1024 * 1024;
+        if (!std::isfinite(scaledHeight) || scaledHeight <= 0.0 ||
+            scaledHeight > static_cast<double>(kMaxExtractPixels))
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster height exceeds the representable safety budget.");
+        height = std::max(1, static_cast<int>(std::lround(scaledHeight)));
+        const std::uint64_t pixels = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);
+        const std::uint64_t planes = static_cast<std::uint64_t>(4 + std::max(0, spots));
+        if (pixels > kMaxExtractPixels || planes == 0 || pixels > kMaxExtractBytes / planes)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page raster exceeds the memory safety budget.");
 
         pix = fz_new_pixmap(ctx, plateColorspace(ctx, doc), width, height, seps, 0);
         // Subtractive pixmaps clear to 0, i.e. no ink on paper.
@@ -439,8 +466,9 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
 
         dev = fz_new_draw_device(ctx, fz_identity, pix);
         const fz_matrix ctm =
-            fz_concat(fz_scale(zoom, zoom), fz_translate(-bounds.x0, -bounds.y0));
-        fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
+            fz_concat(fz_scale(static_cast<float>(zoom), static_cast<float>(zoom)),
+                      fz_translate(-bounds.x0, -bounds.y0));
+        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, nullptr);
         fz_close_device(ctx, dev);
 
         components = fz_pixmap_components(ctx, pix);
@@ -496,6 +524,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
     }
 
     PageSeparation page;
+    page.usage = usage;
     page.pageIndex = pageIndex;
     page.widthPx = width;
     page.heightPx = height;
@@ -552,6 +581,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         // Build the new cache completely before touching `raster_`, so a failure
         // leaves the previous cached raster intact.
         CachedRaster nextRaster;
+        nextRaster.usage = usage;
         nextRaster.pageIndex = pageIndex;
         nextRaster.width = width;
         nextRaster.height = height;
@@ -559,13 +589,20 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         nextRaster.components = components;
         nextRaster.spots = spots;
         const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
-        nextRaster.samples.assign(samples, samples + sampleBytes);
+        if (cacheForSampling) {
+            nextRaster.samples.assign(samples, samples + sampleBytes);
+            nextRaster.samplingId = nextSamplingId.fetch_add(1);
+            page.samplingId = nextRaster.samplingId;
+        }
 
         fz_drop_pixmap(ctx, pix);
         pix = nullptr;
 
-        baseRaster_ = std::move(nextRaster);
-        regionRaster_ = CachedRaster{};
+        if (cacheForSampling) {
+            std::lock_guard<std::mutex> rasterLock(rasterMutex_);
+            baseRaster_ = std::move(nextRaster);
+            regionRaster_ = CachedRaster{};
+        }
         *out = std::move(page);
     } catch (...) {
         if (pix) fz_drop_pixmap(ctx, pix);
@@ -580,7 +617,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
 
 bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt,
                                          float y1Pt, float scale, PageSeparation* out,
-                                         std::string* error) {
+                                         std::string* error, RenderUsage usage) {
     std::lock_guard<std::mutex> lock(mutex_);
 
 #if !PDFFIX_HAVE_MUPDF
@@ -604,6 +641,11 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     }
     if (scale <= 0.f || !std::isfinite(scale)) {
         setError(error, "Invalid region scale.");
+        return false;
+    }
+    if (!std::isfinite(x0Pt) || !std::isfinite(y0Pt) ||
+        !std::isfinite(x1Pt) || !std::isfinite(y1Pt) || x1Pt <= x0Pt || y1Pt <= y0Pt) {
+        setError(error, "Invalid region bounds.");
         return false;
     }
 
@@ -649,26 +691,47 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
             for (int i = 0; i < spots; ++i) {
                 fz_set_separation_behavior(ctx, seps, i, FZ_SEPARATION_SPOT);
             }
-        } else if (fz_page_uses_overprint(ctx, pageHandle)) {
+        } else {
             seps = fz_new_separations(ctx, 0);
         }
 
         const fz_rect bounds = fz_bound_page(ctx, pageHandle);
         pageWidthPt = bounds.x1 - bounds.x0;
         pageHeightPt = bounds.y1 - bounds.y0;
-        if (pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
+        if (!std::isfinite(bounds.x0) || !std::isfinite(bounds.y0) ||
+            !std::isfinite(pageWidthPt) || !std::isfinite(pageHeightPt) ||
+            pageWidthPt <= 1.f || pageHeightPt <= 1.f) {
             fz_throw(ctx, FZ_ERROR_GENERIC, "Page has degenerate dimensions.");
         }
 
+        if (!std::isfinite(x0Pt) || !std::isfinite(y0Pt) || !std::isfinite(x1Pt) ||
+            !std::isfinite(y1Pt) || !std::isfinite(scale) || scale <= 0.f)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region coordinates and scale must be finite and positive.");
+
         const float rx0 = std::clamp(x0Pt, 0.f, pageWidthPt);
         const float ry0 = std::clamp(y0Pt, 0.f, pageHeightPt);
+        // Validate before std::clamp: at the far page edge its lower
+        // bound would otherwise exceed the upper bound (undefined behaviour).
+        if (rx0 >= pageWidthPt || ry0 >= pageHeightPt ||
+            rx0 + 1e-3f > pageWidthPt || ry0 + 1e-3f > pageHeightPt)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region lies outside the page.");
         const float rx1 = std::clamp(x1Pt, rx0 + 1e-3f, pageWidthPt);
         const float ry1 = std::clamp(y1Pt, ry0 + 1e-3f, pageHeightPt);
         const float regionWPt = rx1 - rx0;
         const float regionHPt = ry1 - ry0;
+        if (regionWPt <= 0.f || regionHPt <= 0.f)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region has degenerate dimensions.");
 
-        width = std::clamp(static_cast<int>(std::lround(regionWPt * scale)), 64, kMaxRasterWidth);
-        height = std::clamp(static_cast<int>(std::lround(regionHPt * scale)), 64, kMaxRasterWidth);
+        width = static_cast<int>(std::lround(std::clamp(
+            static_cast<double>(regionWPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
+        height = static_cast<int>(std::lround(std::clamp(
+            static_cast<double>(regionHPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
+        constexpr std::uint64_t kMaxExtractPixels = 64000000ULL;
+        constexpr std::uint64_t kMaxExtractBytes = 256ULL * 1024 * 1024;
+        const std::uint64_t pixels = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);
+        const std::uint64_t planes = static_cast<std::uint64_t>(4 + std::max(0, spots));
+        if (pixels > kMaxExtractPixels || planes == 0 || pixels > kMaxExtractBytes / planes)
+            fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region raster exceeds the memory safety budget.");
         const float sx = static_cast<float>(width) / regionWPt;
         const float sy = static_cast<float>(height) / regionHPt;
 
@@ -679,7 +742,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         // fz_concat(a, b) applies a first: move the region's corner to the origin (in points), then scale.
         const fz_matrix ctm =
             fz_concat(fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)), fz_scale(sx, sy));
-        fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
+        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, nullptr);
         fz_close_device(ctx, dev);
 
         components = fz_pixmap_components(ctx, pix);
@@ -727,6 +790,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
     }
 
     PageSeparation page;
+    page.usage = usage;
     page.pageIndex = pageIndex;
     page.widthPx = width;
     page.heightPx = height;
@@ -776,6 +840,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         }
 
         CachedRaster nextRaster;
+        nextRaster.usage = usage;
         nextRaster.pageIndex = pageIndex;
         nextRaster.width = width;
         nextRaster.height = height;
@@ -784,11 +849,16 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         nextRaster.spots = spots;
         const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
         nextRaster.samples.assign(samples, samples + sampleBytes);
+        nextRaster.samplingId = nextSamplingId.fetch_add(1);
+        page.samplingId = nextRaster.samplingId;
 
         fz_drop_pixmap(ctx, pix);
         pix = nullptr;
 
-        regionRaster_ = std::move(nextRaster);
+        {
+            std::lock_guard<std::mutex> rasterLock(rasterMutex_);
+            regionRaster_ = std::move(nextRaster);
+        }
         *out = std::move(page);
     } catch (...) {
         if (pix) fz_drop_pixmap(ctx, pix);
@@ -801,12 +871,16 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
 #endif
 }
 
-bool PdfSeparationEngine::sampleInk(int pageIndex, int x, int y, bool fromRegion,
+bool PdfSeparationEngine::sampleInk(const PageSeparation& displayed, int x, int y, bool fromRegion,
                                     InkSample* out) const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(rasterMutex_);
     if (!out) return false;
     const CachedRaster& raster = fromRegion ? regionRaster_ : baseRaster_;
-    if (raster.pageIndex != pageIndex) return false;
+    if (!displayed.samplingId || raster.samplingId != displayed.samplingId ||
+        raster.usage != displayed.usage ||
+        raster.pageIndex != displayed.pageIndex || raster.width != displayed.widthPx ||
+        raster.height != displayed.heightPx ||
+        raster.components != static_cast<int>(displayed.planes.size())) return false;
     if (x < 0 || y < 0 || x >= raster.width || y >= raster.height) return false;
     if (raster.samples.empty()) return false;
 
@@ -833,6 +907,241 @@ bool PdfSeparationEngine::sampleInk(int pageIndex, int x, int y, bool fromRegion
 
     *out = sample;
     return true;
+}
+
+bool PdfSeparationEngine::detectPrintVisibilityLimitations(void* fzCtx, void* fzDoc, int pageIndex,
+                                                             std::vector<std::string>* warningsOut,
+                                                             std::string* error) {
+    if (warningsOut) warningsOut->clear();
+#if !PDFFIX_HAVE_MUPDF
+    (void)fzCtx; (void)fzDoc; (void)pageIndex;
+    setError(error, "The LibreXpress native engine was built without libmupdf.");
+    return false;
+#else
+    if (!fzCtx || !fzDoc) {
+        setError(error, "No document is loaded.");
+        return false;
+    }
+    auto* ctx = static_cast<fz_context*>(fzCtx);
+    auto* doc = static_cast<fz_document*>(fzDoc);
+    pdf_document* pdf = pdf_specifics(ctx, doc);
+    if (!pdf) return true;
+
+    struct VisFlags {
+        bool hasBaseOffPrintOn = false;
+        bool hasOcmdVe = false;
+        bool incomplete = false;
+        int visitedXrefs[512] = {};
+        int visitedCount = 0;
+    } vis;
+    fz_page* pageHandle = nullptr;
+    fz_var(pageHandle);
+
+    auto markVisited = [&](pdf_obj* obj) -> bool {
+        const int num = pdf_to_num(ctx, obj);
+        if (num <= 0) return true;
+        for (int i = 0; i < vis.visitedCount; ++i) {
+            if (vis.visitedXrefs[i] == num) return false;
+        }
+        if (vis.visitedCount >= 512) {
+            vis.incomplete = true;
+            return false;
+        }
+        vis.visitedXrefs[vis.visitedCount++] = num;
+        return true;
+    };
+
+    auto inspectOcObj = [&](pdf_obj* oc) {
+        if (!oc || !pdf_is_dict(ctx, oc)) return;
+        if (pdf_name_eq(ctx, pdf_dict_get(ctx, oc, PDF_NAME(Type)), PDF_NAME(OCMD)) &&
+            pdf_is_array(ctx, pdf_dict_get(ctx, oc, PDF_NAME(VE)))) {
+            vis.hasOcmdVe = true;
+        }
+    };
+
+    auto inspectResources = [&](auto& self, pdf_obj* res, int depth) -> void {
+        if (!res || !pdf_is_dict(ctx, res)) return;
+        if (depth >= 32) {
+            vis.incomplete = true;
+            return;
+        }
+        if (!markVisited(res)) return;
+
+        pdf_obj* props = pdf_dict_get(ctx, res, PDF_NAME(Properties));
+        if (pdf_is_dict(ctx, props)) {
+            const int pn = pdf_dict_len(ctx, props);
+            if (pn > 512) vis.incomplete = true;
+            const int cap = std::min(pn, 512);
+            for (int i = 0; i < cap; ++i) {
+                inspectOcObj(pdf_dict_get_val(ctx, props, i));
+            }
+        }
+
+        pdf_obj* xobjs = pdf_dict_get(ctx, res, PDF_NAME(XObject));
+        if (pdf_is_dict(ctx, xobjs)) {
+            const int xn = pdf_dict_len(ctx, xobjs);
+            if (xn > 512) vis.incomplete = true;
+            const int cap = std::min(xn, 512);
+            for (int i = 0; i < cap; ++i) {
+                pdf_obj* xo = pdf_dict_get_val(ctx, xobjs, i);
+                if (!pdf_is_stream(ctx, xo)) continue;
+                inspectOcObj(pdf_dict_get(ctx, xo, PDF_NAME(OC)));
+                if (pdf_name_eq(ctx, pdf_dict_get(ctx, xo, PDF_NAME(Subtype)), PDF_NAME(Form))) {
+                    if (markVisited(xo)) {
+                        self(self, pdf_dict_get(ctx, xo, PDF_NAME(Resources)), depth + 1);
+                    }
+                }
+            }
+        }
+    };
+
+    fz_try(ctx) {
+        pdf_obj* root = pdf_dict_get(ctx, pdf_trailer(ctx, pdf), PDF_NAME(Root));
+        pdf_obj* ocProps = pdf_dict_get(ctx, root, PDF_NAME(OCProperties));
+        if (ocProps) {
+            pdf_obj* d = pdf_dict_get(ctx, ocProps, PDF_NAME(D));
+            pdf_obj* baseState = d ? pdf_dict_get(ctx, d, PDF_NAME(BaseState)) : nullptr;
+            const bool baseOff = baseState && pdf_name_eq(ctx, baseState, PDF_NAME(OFF));
+            pdf_obj* offArr = d ? pdf_dict_get(ctx, d, PDF_NAME(OFF)) : nullptr;
+            pdf_obj* onArr = d ? pdf_dict_get(ctx, d, PDF_NAME(ON)) : nullptr;
+
+            auto isOcgOffInDefault = [&](pdf_obj* ocg) -> bool {
+                bool isOff = baseOff;
+                if (pdf_is_array(ctx, offArr)) {
+                    const int m = std::min(pdf_array_len(ctx, offArr), 512);
+                    for (int j = 0; j < m; ++j) {
+                        if (pdf_objcmp(ctx, pdf_array_get(ctx, offArr, j), ocg) == 0) {
+                            isOff = true;
+                            break;
+                        }
+                    }
+                }
+                if (pdf_is_array(ctx, onArr)) {
+                    const int m = std::min(pdf_array_len(ctx, onArr), 512);
+                    for (int j = 0; j < m; ++j) {
+                        if (pdf_objcmp(ctx, pdf_array_get(ctx, onArr, j), ocg) == 0) {
+                            isOff = false;
+                            break;
+                        }
+                    }
+                }
+                return isOff;
+            };
+
+            pdf_obj* ocgs = pdf_dict_get(ctx, ocProps, PDF_NAME(OCGs));
+            if (pdf_is_array(ctx, ocgs)) {
+                const int n = pdf_array_len(ctx, ocgs);
+                if (n > 512) vis.incomplete = true;
+                const int cap = std::min(n, 512);
+                for (int i = 0; i < cap; ++i) {
+                    pdf_obj* ocg = pdf_array_get(ctx, ocgs, i);
+                    if (!pdf_is_dict(ctx, ocg)) continue;
+                    if (isOcgOffInDefault(ocg)) {
+                        pdf_obj* usageDict = pdf_dict_get(ctx, ocg, PDF_NAME(Usage));
+                        pdf_obj* printDict = usageDict ? pdf_dict_get(ctx, usageDict, PDF_NAME(Print)) : nullptr;
+                        pdf_obj* printState = printDict ? pdf_dict_gets(ctx, printDict, "PrintState") : nullptr;
+                        if (printState && pdf_name_eq(ctx, printState, PDF_NAME(ON))) {
+                            vis.hasBaseOffPrintOn = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Also inspect /D /AS (automatic-state application) dictionaries targeting /Print.
+            pdf_obj* asArr = d ? pdf_dict_get(ctx, d, PDF_NAME(AS)) : nullptr;
+            if (pdf_is_array(ctx, asArr) && !vis.hasBaseOffPrintOn) {
+                const int an = std::min(pdf_array_len(ctx, asArr), 512);
+                for (int i = 0; i < an && !vis.hasBaseOffPrintOn; ++i) {
+                    pdf_obj* entry = pdf_array_get(ctx, asArr, i);
+                    if (!pdf_is_dict(ctx, entry)) continue;
+                    pdf_obj* evt = pdf_dict_gets(ctx, entry, "Event");
+                    if (!evt || !pdf_name_eq(ctx, evt, PDF_NAME(Print))) continue;
+                    pdf_obj* eOcgs = pdf_dict_get(ctx, entry, PDF_NAME(OCGs));
+                    if (!pdf_is_array(ctx, eOcgs)) continue;
+                    const int en = std::min(pdf_array_len(ctx, eOcgs), 512);
+                    for (int j = 0; j < en; ++j) {
+                        pdf_obj* ocg = pdf_array_get(ctx, eOcgs, j);
+                        if (pdf_is_dict(ctx, ocg) && isOcgOffInDefault(ocg)) {
+                            vis.hasBaseOffPrintOn = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (pageIndex >= 0 && pageIndex < fz_count_pages(ctx, doc)) {
+            pageHandle = fz_load_page(ctx, doc, pageIndex);
+            if (pdf_page* pp = pdf_page_from_fz_page(ctx, pageHandle)) {
+                inspectResources(inspectResources, pdf_page_resources(ctx, pp), 0);
+
+                // Inspect page /Annots (including widgets): /OC and /AP /N appearance Forms.
+                pdf_obj* annots = pdf_dict_get(ctx, pp->obj, PDF_NAME(Annots));
+                if (pdf_is_array(ctx, annots)) {
+                    const int an = std::min(pdf_array_len(ctx, annots), 512);
+                    for (int i = 0; i < an; ++i) {
+                        pdf_obj* annot = pdf_array_get(ctx, annots, i);
+                        if (!pdf_is_dict(ctx, annot)) continue;
+                        inspectOcObj(pdf_dict_get(ctx, annot, PDF_NAME(OC)));
+                        pdf_obj* ap = pdf_dict_get(ctx, annot, PDF_NAME(AP));
+                        pdf_obj* nAp = ap ? pdf_dict_get(ctx, ap, PDF_NAME(N)) : nullptr;
+                        if (pdf_is_stream(ctx, nAp)) {
+                            if (markVisited(nAp)) {
+                                inspectResources(inspectResources, pdf_dict_get(ctx, nAp, PDF_NAME(Resources)), 1);
+                            }
+                        } else if (pdf_is_dict(ctx, nAp)) {
+                            const int sn = std::min(pdf_dict_len(ctx, nAp), 64);
+                            for (int j = 0; j < sn; ++j) {
+                                pdf_obj* stForm = pdf_dict_get_val(ctx, nAp, j);
+                                if (pdf_is_stream(ctx, stForm) && markVisited(stForm)) {
+                                    inspectResources(inspectResources, pdf_dict_get(ctx, stForm, PDF_NAME(Resources)), 1);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    fz_always(ctx) {
+        if (pageHandle) fz_drop_page(ctx, pageHandle);
+    }
+    fz_catch(ctx) {
+        const char* message = fz_caught_message(ctx);
+        setError(error, message ? message : "Failed to inspect visibility metadata.");
+        return false;
+    }
+
+    if (warningsOut) {
+        if (vis.hasBaseOffPrintOn) {
+            warningsOut->push_back(
+                "Unsupported OCG configuration: a layer that is OFF by default with PrintState=ON "
+                "(or /AS /Print) remains hidden in MuPDF 1.28.7 Print rendering.");
+        }
+        if (vis.hasOcmdVe) {
+            warningsOut->push_back(
+                "Unsupported OCMD visibility expression (/VE): MuPDF 1.28.7 treats /VE as visible.");
+        }
+        if (vis.incomplete) {
+            warningsOut->push_back(
+                "Incomplete optional-content visibility inspection: resource traversal limit reached.");
+        }
+    }
+    return true;
+#endif
+}
+
+bool PdfSeparationEngine::detectUnsupportedVisibility(int pageIndex,
+                                                        std::vector<std::string>* warningsOut,
+                                                        std::string* error) const {
+    if (warningsOut) warningsOut->clear();
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!ctx_ || !doc_) {
+        setError(error, "No document is loaded.");
+        return false;
+    }
+    return detectPrintVisibilityLimitations(ctx_, doc_, pageIndex, warningsOut, error);
 }
 
 }  // namespace pdffix

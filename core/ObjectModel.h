@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "PdfSeparationEngine.h"  // RgbF
+#include "ObservedColor.h"
 
 // MuPDF's own typedef names; forward-declared so this header needs no MuPDF include.
 struct fz_context;
@@ -44,6 +46,9 @@ struct ObjColor {
     /** sRGB-ish device RGB equivalent (0..1). */
     bool hasRgb = false;
     RgbF rgb;
+    // OE-2: owned immutable callback provenance; independent of legacy display/
+    // matching fields above. No borrowed interpreter pointers leave the scan.
+    std::shared_ptr<const ObservedColorSpace> observedSpace;
 };
 
 enum class ObjKind { Path, Text, Image, ImageMask, Shading };
@@ -70,8 +75,19 @@ struct PageObject {
     ObjColor fill;    // present for filled paths, text, image masks
     ObjColor stroke;  // present for stroked paths / text
     float strokeWidthPt = 0.f;
+    float strokeWidthMaxPt = 0.f;
+    bool strokeWidthKnown = true;
+    bool isHairlineOperator = false;
     float alpha = 1.f;
     bool overprint = false;
+    // OE-1 observation metadata: the actual paint callback's effective channel
+    // params. Do not infer the other channel or a source operator identity.
+    bool fillOverprintKnown = false;
+    bool fillOverprint = false;
+    bool strokeOverprintKnown = false;
+    bool strokeOverprint = false;
+    bool opmKnown = false;
+    int opm = 0;
     float fontSizePt = 0.f;
     /** Text only: the font is a Type 3 font (glyph programs, not a simple/CID font). */
     bool type3Font = false;
@@ -93,6 +109,19 @@ struct PageObject {
     ColorSpaceKind imageColorSpaceKind = ColorSpaceKind::Other;
     bool imageIccBased = false;
     bool imageIndexed = false;
+    /** OE-2: callback inside a runtime tile container, not a uniform pattern tint. */
+    bool inPatternTile = false;
+
+    // Shadings only: the colour space the gradient is defined in (no single colour exists).
+    ColorSpaceKind shadingSpaceKind = ColorSpaceKind::None;
+    std::vector<std::string> shadingColorants;
+};
+
+struct CmykReplacementAdmission {
+    /** Empty when DeviceCMYK colour replacement is admitted for this page. */
+    std::string colourRestriction = "Page colour-replacement admission was not evaluated.";
+    /** Empty when overprint-only editing is admitted for this page. */
+    std::string overprintRestriction = "Page overprint admission was not evaluated.";
 };
 
 struct PageObjects {
@@ -101,8 +130,18 @@ struct PageObjects {
     float pageHeightPt = 0.f;
     /** In paint order: later objects are on top. */
     std::vector<PageObject> objects;
+    /**
+     * Tiling-pattern artwork whose page position is unknown: MuPDF replays one tile in pattern
+     * space, where the page clip does not apply. Kept apart from `objects` (no ids, not
+     * selectable, bounds not meaningful) so preflight can still check the colours it uses.
+     */
+    std::vector<PageObject> patternArtwork;
     /** True when the scan stopped early (object limit or an internal error). */
     bool truncated = false;
+    /** Capability-specific admission derived from actual substitution hazards. */
+    CmykReplacementAdmission cmykAdmission;
+    /** Retained compatibility flag: true when both CMYK capabilities are admitted. */
+    bool cmykReplacementSampleSafe = false;
 };
 
 enum class ColorRole { Fill, Stroke };

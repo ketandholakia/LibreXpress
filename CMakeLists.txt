@@ -2,9 +2,22 @@ cmake_minimum_required(VERSION 3.21)
 
 project(LibreXpress VERSION 0.1.0 LANGUAGES CXX)
 
+if(MSVC)
+    file(TO_CMAKE_PATH "${CMAKE_SOURCE_DIR}" _pdffix_source_path)
+    file(TO_CMAKE_PATH "${CMAKE_BINARY_DIR}" _pdffix_build_path)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# The development machine has 16 GB RAM. Ninja parallelism alone does not
+# serialize linkers, so define and attach explicit compile/link pools.
+if(CMAKE_GENERATOR MATCHES "Ninja")
+    set(CMAKE_JOB_POOLS "compile_pool=4;link_pool=1" CACHE STRING "Build resource pools")
+    set(CMAKE_JOB_POOL_COMPILE compile_pool CACHE STRING "Compile pool")
+    set(CMAKE_JOB_POOL_LINK link_pool CACHE STRING "Link pool")
+endif()
 
 option(PDFFIX_BUILD_APP "Build the Qt desktop application" ON)
 option(PDFFIX_BUILD_TESTS "Build the Qt-free core tests" ON)
@@ -30,7 +43,7 @@ if(PDFFIX_MUPDF_ROOT AND EXISTS "${PDFFIX_MUPDF_ROOT}/include/mupdf/fitz.h")
     set(_search_dirs "${PDFFIX_MUPDF_LIB_DIR}" "${PDFFIX_MUPDF_ROOT}/lib")
     foreach(_name IN LISTS PDFFIX_MUPDF_LIB_NAMES)
         find_library(_mupdf_${_name} NAMES ${_name} PATHS ${_search_dirs} NO_DEFAULT_PATH)
-        if(_mupdf_${_name})
+        if(_mupdf_${_name} AND NOT "${_mupdf_${_name}}" IN_LIST PDFFIX_MUPDF_LINK_LIBS)
             list(APPEND PDFFIX_MUPDF_LINK_LIBS "${_mupdf_${_name}}")
         endif()
     endforeach()
@@ -57,6 +70,48 @@ if(PDFFIX_USE_LCMS2)
     endif()
 endif()
 
+# --- libtiff (Phase 8.2 print export) --------------------------------------
+# Provisioned out of tree by scripts/provision_libtiff.bat (checksum + signature verified, static, /MD, LZW/PackBits/Deflate only, using
+# MuPDF's zlib). Configuration NEVER downloads anything: without a root the TIFF export is compiled out and the app reports it unavailable.
+# A root is only accepted together with the PROVENANCE.txt stamp the script writes.
+set(PDFFIX_LIBTIFF_ROOT "" CACHE PATH "libtiff install prefix made by scripts/provision_libtiff.bat (include/tiffio.h, lib/tiff.lib, PROVENANCE.txt)")
+set(PDFFIX_LIBTIFF_SOURCE_ROOT "" CACHE PATH "Optional source root used to remap libtiff diagnostic paths")
+set(PDFFIX_LIBTIFF_EXPECTED_VERSION "4.7.2")
+set(PDFFIX_LIBTIFF_EXPECTED_SHA256 "672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a")
+set(PDFFIX_HAVE_LIBTIFF 0)
+if(PDFFIX_LIBTIFF_ROOT)
+    if(NOT PDFFIX_HAVE_MUPDF)
+        message(FATAL_ERROR "pdffix: PDFFIX_LIBTIFF_ROOT needs MuPDF (libtiff uses MuPDF's zlib); configure MuPDF first.")
+    endif()
+    if(NOT EXISTS "${PDFFIX_LIBTIFF_ROOT}/PROVENANCE.txt")
+        message(FATAL_ERROR "pdffix: ${PDFFIX_LIBTIFF_ROOT} has no PROVENANCE.txt. Only a libtiff produced by scripts/provision_libtiff.bat is accepted.")
+    endif()
+    file(STRINGS "${PDFFIX_LIBTIFF_ROOT}/PROVENANCE.txt" _prov)
+    set(_ver_ok FALSE)
+    set(_sha_ok FALSE)
+    foreach(_l IN LISTS _prov)
+        if(_l STREQUAL "libtiff_version=${PDFFIX_LIBTIFF_EXPECTED_VERSION}")
+            set(_ver_ok TRUE)
+        endif()
+        if(_l STREQUAL "archive_sha256=${PDFFIX_LIBTIFF_EXPECTED_SHA256}")
+            set(_sha_ok TRUE)
+        endif()
+        if(_l MATCHES "^signature=(.*)$")
+            set(PDFFIX_LIBTIFF_SIGNATURE_STATUS "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    if(NOT _ver_ok OR NOT _sha_ok)
+        message(FATAL_ERROR "pdffix: ${PDFFIX_LIBTIFF_ROOT}/PROVENANCE.txt does not match the pinned libtiff ${PDFFIX_LIBTIFF_EXPECTED_VERSION} / SHA-256 ${PDFFIX_LIBTIFF_EXPECTED_SHA256}.")
+    endif()
+    if(NOT EXISTS "${PDFFIX_LIBTIFF_ROOT}/include/tiffio.h" OR NOT EXISTS "${PDFFIX_LIBTIFF_ROOT}/lib/tiff.lib")
+        message(FATAL_ERROR "pdffix: libtiff headers/library missing under ${PDFFIX_LIBTIFF_ROOT}.")
+    endif()
+    set(PDFFIX_HAVE_LIBTIFF 1)
+    message(STATUS "pdffix: libtiff ${PDFFIX_LIBTIFF_EXPECTED_VERSION} at ${PDFFIX_LIBTIFF_ROOT} (signature: ${PDFFIX_LIBTIFF_SIGNATURE_STATUS})")
+else()
+    message(STATUS "pdffix: PDFFIX_LIBTIFF_ROOT not set: TIFF export is DISABLED in this build (run scripts/provision_libtiff.bat). Nothing is downloaded.")
+endif()
+
 # --- core library (no Qt) ---------------------------------------------------
 add_library(pdffix_core STATIC
     core/PdfSeparationEngine.cpp
@@ -64,10 +119,15 @@ add_library(pdffix_core STATIC
     core/PlateCompositor.cpp
     core/CmykDisplay.cpp
     core/ObjectModel.cpp
+    core/ObjectProperties.cpp
+    core/InkComponentModel.cpp
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
+    core/SpotTintReplacement.cpp
+    core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
     core/PageBoxes.cpp
+    core/PdfPublication.cpp
     core/Preflight.cpp
     core/PreflightProfile.cpp
     core/PreflightReport.cpp
@@ -84,10 +144,26 @@ add_library(pdffix_core STATIC
     core/ImageMetadataReader.cpp
     core/MupdfContext.cpp
     core/ImageInventory.cpp
+    core/export/ExportTypes.cpp
+    core/export/ExportValidation.cpp
+    core/export/ExportGeometry.cpp
+    core/export/ExportInk.cpp
+    core/export/ExportPlanner.cpp
+    core/export/Sha256.cpp
+    core/export/ExportFileOps.cpp
+    core/export/ExportOutputTransaction.cpp
+    core/export/ExportSource.cpp
+    core/export/ExportJob.cpp
+    core/export/ExportManifest.cpp
+    core/export/IccProfile.cpp
+    core/export/ExportRasterizer.cpp
+    core/export/TiffWriter.cpp
+    core/export/TiffExportBackend.cpp
 )
 target_include_directories(pdffix_core PUBLIC core)
 target_compile_definitions(pdffix_core PUBLIC
     PDFFIX_HAVE_MUPDF=${PDFFIX_HAVE_MUPDF}
+    PDFFIX_HAVE_LIBTIFF=${PDFFIX_HAVE_LIBTIFF}
     PDFFIX_HAVE_LCMS2=${PDFFIX_HAVE_LCMS2}
 )
 find_package(Threads REQUIRED)
@@ -97,13 +173,31 @@ if(PDFFIX_HAVE_MUPDF)
     target_include_directories(pdffix_core PUBLIC "${PDFFIX_MUPDF_ROOT}/include")
     target_link_libraries(pdffix_core PUBLIC ${PDFFIX_MUPDF_LINK_LIBS})
 endif()
+if(PDFFIX_HAVE_LIBTIFF)
+    target_include_directories(pdffix_core PUBLIC "${PDFFIX_LIBTIFF_ROOT}/include")
+    target_link_libraries(pdffix_core PUBLIC "${PDFFIX_LIBTIFF_ROOT}/lib/tiff.lib")
+endif()
 if(PDFFIX_HAVE_LCMS2)
     target_include_directories(pdffix_core PUBLIC "${PDFFIX_LCMS2_INCLUDE}")
     target_link_libraries(pdffix_core PUBLIC "${PDFFIX_LCMS2_LIB}")
 endif()
 
 if(MSVC)
-    target_compile_options(pdffix_core PUBLIC /utf-8 /permissive-)
+    # MSVC 19.44 requires deterministic mode for /pathmap. This maps source,
+    # build, and dependency prefixes in __FILE__/debug records; the paired probe
+    # is recorded in spikes/evidence/phase8_4b/STAGE_A_PATH_AUDIT_AND_REBUILD_PLAN.md.
+    target_compile_options(pdffix_core PUBLIC
+        /utf-8 /permissive-
+        /experimental:deterministic
+        "/pathmap:${_pdffix_source_path}=/_/librexpress"
+        "/pathmap:${_pdffix_build_path}=/_/build")
+    foreach(_path_var PDFFIX_MUPDF_ROOT PDFFIX_LIBTIFF_ROOT PDFFIX_LIBTIFF_SOURCE_ROOT)
+        if(${_path_var})
+            file(TO_CMAKE_PATH "${${_path_var}}" _pdffix_dependency_path)
+            target_compile_options(pdffix_core PUBLIC
+                "/pathmap:${_pdffix_dependency_path}=/_/dependency/${_path_var}")
+        endif()
+    endforeach()
     target_compile_definitions(pdffix_core PUBLIC _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 
@@ -114,6 +208,97 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+    add_executable(oe1_properties_test core/tests/oe1_properties_test.cpp)
+    target_link_libraries(oe1_properties_test PRIVATE pdffix_core)
+    target_compile_definitions(oe1_properties_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME oe1_properties_test COMMAND oe1_properties_test)
+    add_executable(ink_component_model_test core/tests/ink_component_model_test.cpp)
+    target_link_libraries(ink_component_model_test PRIVATE pdffix_core)
+    add_test(NAME ink_component_model_test COMMAND ink_component_model_test)
+    add_executable(ink_component_scanner_test core/tests/ink_component_scanner_test.cpp)
+    target_link_libraries(ink_component_scanner_test PRIVATE pdffix_core)
+    target_compile_definitions(ink_component_scanner_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+    add_test(NAME ink_component_scanner_test COMMAND ink_component_scanner_test)
+    add_executable(oe3_replacement_test core/tests/oe3_replacement_test.cpp)
+    target_link_libraries(oe3_replacement_test PRIVATE pdffix_core)
+    add_test(NAME oe3_replacement_test COMMAND oe3_replacement_test)
+    if(PDFFIX_HAVE_MUPDF)
+        add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
+        target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
+        add_test(NAME oe3a_restricted_test COMMAND oe3a_restricted_test)
+        # QR-1A (review C1): blend-mode metadata runs hostile cases in child processes.
+        add_executable(quality_c1_blend_test core/tests/quality_c1_blend_test.cpp)
+        target_link_libraries(quality_c1_blend_test PRIVATE pdffix_core)
+        add_test(NAME quality_c1_blend_test COMMAND quality_c1_blend_test)
+        set_tests_properties(quality_c1_blend_test PROPERTIES TIMEOUT 400)
+        add_executable(quality_qr1_core_test core/tests/quality_qr1_core_test.cpp)
+        target_link_libraries(quality_qr1_core_test PRIVATE pdffix_core)
+        add_test(NAME quality_qr1_core_test COMMAND quality_qr1_core_test)
+        set_tests_properties(quality_qr1_core_test PROPERTIES TIMEOUT 120)
+        add_executable(quality_qr2_core_test core/tests/quality_qr2_core_test.cpp)
+        target_link_libraries(quality_qr2_core_test PRIVATE pdffix_core)
+        target_compile_definitions(quality_qr2_core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME quality_qr2_core_test COMMAND quality_qr2_core_test)
+        set_tests_properties(quality_qr2_core_test PROPERTIES TIMEOUT 180)
+        add_executable(quality_qr3_core_test core/tests/quality_qr3_core_test.cpp)
+        target_link_libraries(quality_qr3_core_test PRIVATE pdffix_core)
+        add_test(NAME quality_qr3_core_test COMMAND quality_qr3_core_test)
+        set_tests_properties(quality_qr3_core_test PROPERTIES TIMEOUT 180)
+        add_executable(quality_qr4_core_test core/tests/quality_qr4_core_test.cpp)
+        target_link_libraries(quality_qr4_core_test PRIVATE pdffix_core)
+        add_test(NAME quality_qr4_core_test COMMAND quality_qr4_core_test)
+        set_tests_properties(quality_qr4_core_test PROPERTIES TIMEOUT 180)
+
+        add_executable(quality_qr5_core_test core/tests/quality_qr5_core_test.cpp)
+        target_link_libraries(quality_qr5_core_test PRIVATE pdffix_core)
+        add_test(NAME quality_qr5_core_test COMMAND quality_qr5_core_test)
+        set_tests_properties(quality_qr5_core_test PROPERTIES TIMEOUT 180)
+
+        add_executable(quality_qr6_core_test core/tests/quality_qr6_core_test.cpp)
+        target_link_libraries(quality_qr6_core_test PRIVATE pdffix_core)
+        add_test(NAME quality_qr6_core_test COMMAND quality_qr6_core_test)
+        set_tests_properties(quality_qr6_core_test PROPERTIES TIMEOUT 180)
+        add_executable(preflight_silent_miss_test core/tests/preflight_silent_miss_test.cpp)
+        target_link_libraries(preflight_silent_miss_test PRIVATE pdffix_core)
+        add_test(NAME preflight_silent_miss_test COMMAND preflight_silent_miss_test)
+        set_tests_properties(preflight_silent_miss_test PROPERTIES TIMEOUT 180)
+        add_executable(oe5a_stage_a_feasibility_test core/tests/oe5a_stage_a_feasibility_test.cpp)
+        target_link_libraries(oe5a_stage_a_feasibility_test PRIVATE pdffix_core)
+        add_test(NAME oe5a_stage_a_feasibility_test COMMAND oe5a_stage_a_feasibility_test)
+        set_tests_properties(oe5a_stage_a_feasibility_test PROPERTIES TIMEOUT 180)
+        add_executable(oe5a_print_overprint_test core/tests/oe5a_print_overprint_test.cpp)
+        target_link_libraries(oe5a_print_overprint_test PRIVATE pdffix_core)
+        add_test(NAME oe5a_print_overprint_test COMMAND oe5a_print_overprint_test)
+        set_tests_properties(oe5a_print_overprint_test PROPERTIES TIMEOUT 180)
+        add_executable(oe5b_eligibility_test core/tests/oe5b_eligibility_test.cpp)
+        target_link_libraries(oe5b_eligibility_test PRIVATE pdffix_core)
+        add_test(NAME oe5b_eligibility_test COMMAND oe5b_eligibility_test)
+    endif()
+
+    # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
+    foreach(_t export_geometry_test export_planner_test export_job_test)
+        add_executable(${_t} core/tests/${_t}.cpp)
+        target_link_libraries(${_t} PRIVATE pdffix_core)
+        add_test(NAME ${_t} COMMAND ${_t})
+    endforeach()
+
+    # Phase 8.2 composite TIFF export (needs MuPDF and the provisioned libtiff; skipped - and said so - otherwise).
+    if(PDFFIX_HAVE_LIBTIFF AND PDFFIX_HAVE_MUPDF)
+        add_executable(tiff_composite_export_test core/tests/tiff_composite_export_test.cpp)
+        target_link_libraries(tiff_composite_export_test PRIVATE pdffix_core)
+        add_test(NAME tiff_composite_export_test COMMAND tiff_composite_export_test)
+        # Phase 8.3 separation (plate) TIFF export: analytical plate coverage, polarity/photometric matrix, 1-bit
+        # threshold + independent G4 decode, absent-ink policies, manifest, refusal gates, band fidelity.
+        add_executable(tiff_separation_export_test core/tests/tiff_separation_export_suite.cpp)
+        target_link_libraries(tiff_separation_export_test PRIVATE pdffix_core)
+        add_test(NAME tiff_separation_export_test COMMAND tiff_separation_export_test)
+        # Phase 8.2 development probe: one real export + peak working set / timings / cancel latency. Not a CTest target; the packaging
+        # scripts exclude "*probe*.exe" and never copy anything but LibreXpress.exe and its Qt runtime.
+        add_executable(phase8_2_export_probe spikes/phase8/phase8_2_export_probe.cpp)
+        target_link_libraries(phase8_2_export_probe PRIVATE pdffix_core psapi)
+    else()
+        message(STATUS "pdffix: tiff_composite_export_test NOT registered (needs MuPDF and PDFFIX_LIBTIFF_ROOT)")
+    endif()
 
     # Pixel-exact guard for the plate compositor (see core/tests/render_golden_test.cpp).
     add_executable(render_golden_test core/tests/render_golden_test.cpp)
@@ -151,6 +336,16 @@ if(PDFFIX_BUILD_TESTS)
     target_compile_definitions(image_preflight_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME image_preflight_test COMMAND image_preflight_test)
     if(PDFFIX_HAVE_MUPDF)
+        # Development probe. The production Form rejection test reuses the exact Stage A/A1 generators.
+        add_executable(oe3a_spot_tint_probe EXCLUDE_FROM_ALL
+            spikes/oe3a/oe3a_spot_tint_probe.cpp
+            spikes/oe3a/oe3a_stage_a1_form_isolation.cpp
+            spikes/oe3a/oe3b_font_feasibility.cpp)
+        target_include_directories(oe3a_spot_tint_probe PRIVATE core/tests)
+        target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
+        add_dependencies(oe3a_restricted_test oe3a_spot_tint_probe)
+        add_test(NAME oe3a_form_rejection_test COMMAND oe3a_spot_tint_probe --production-form-gate)
+        add_test(NAME oe3b_spot_eligibility_test COMMAND oe3a_spot_tint_probe --oe3b-production)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
         # Must match the defines libzxing was built with (platform/win32/libzxing.vcxproj); otherwise the
@@ -197,6 +392,14 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(phase7_5_perf PRIVATE pdffix_core)
         add_executable(fixup_probe core/tests/fixup_probe.cpp)
         target_link_libraries(fixup_probe PRIVATE pdffix_core)
+        # Phase 8.0 print-export feasibility spike. Needs a locally built static libtiff (see spikes/phase8/build_libtiff.bat);
+        # off unless PDFFIX_PHASE8_LIBTIFF_ROOT is set. Not a CTest target, never packaged, adds no production dependency.
+        set(PDFFIX_PHASE8_LIBTIFF_ROOT "" CACHE PATH "libtiff install prefix (include/tiffio.h, lib/tiff.lib) for the Phase 8.0 spike only")
+        if(PDFFIX_PHASE8_LIBTIFF_ROOT AND EXISTS "${PDFFIX_PHASE8_LIBTIFF_ROOT}/lib/tiff.lib")
+            add_executable(phase8_raster_spike spikes/phase8/phase8_raster_spike.cpp)
+            target_include_directories(phase8_raster_spike PRIVATE "${PDFFIX_PHASE8_LIBTIFF_ROOT}/include")
+            target_link_libraries(phase8_raster_spike PRIVATE pdffix_core "${PDFFIX_PHASE8_LIBTIFF_ROOT}/lib/tiff.lib" psapi)
+        endif()
     endif()
 endif()
 
@@ -215,6 +418,8 @@ if(PDFFIX_BUILD_APP)
         app/ImagesPanel.cpp
         app/ImageInventoryController.h
         app/ImageInventoryController.cpp
+        app/ExportController.h
+        app/ExportController.cpp
         app/MainWindow.h
         app/MainWindow.cpp
         app/SettingsMigration.h
@@ -237,6 +442,10 @@ if(PDFFIX_BUILD_APP)
         app/ui/actions/ActionRegistry.cpp
         app/ui/widgets/SegmentedControl.h
         app/ui/widgets/SegmentedControl.cpp
+        app/ui/widgets/InkComponentInspector.h
+        app/ui/widgets/InkComponentInspector.cpp
+        app/ui/dialogs/InkColourReplacementDialog.h
+        app/ui/dialogs/InkColourReplacementDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -258,12 +467,17 @@ if(PDFFIX_BUILD_APP)
         app/ui/workspace/ScreenGeometryUtils.cpp
         app/ui/dialogs/KeyboardShortcutsDialog.h
         app/ui/dialogs/KeyboardShortcutsDialog.cpp
+        app/ui/dialogs/ExportForPrintDialog.h
+        app/ui/dialogs/ExportForPrintDialog.cpp
+        app/ui/dialogs/ExportQaPresets.cpp
         app/ui/panels/OverlaysSection.h
         app/ui/panels/OverlaysSection.cpp
         app/ui/panels/SeparationsPanel.h
         app/ui/panels/SeparationsPanel.cpp
         app/ui/panels/ObjectsPanel.h
         app/ui/panels/ObjectsPanel.cpp
+        app/ui/panels/ObjectPropertiesPanel.h
+        app/ui/panels/ObjectPropertiesPanel.cpp
         app/ui/panels/PreflightPanel.h
         app/ui/panels/PreflightPanel.cpp
         app/ui/panels/FixupsPanel.h
@@ -277,6 +491,11 @@ if(PDFFIX_BUILD_APP)
 
     qt_add_executable(LibreXpress WIN32 app/main.cpp app/resources/librexpress.rc)
     target_link_libraries(LibreXpress PRIVATE librexpress_app)
+    if(MSVC)
+        # Keep the useful PDB beside the local build while recording only its basename
+        # in the PE image, not the developer's absolute build directory.
+        target_link_options(LibreXpress PRIVATE "/PDBALTPATH:%_PDB%")
+    endif()
 
     if(WIN32)
         find_program(PDFFIX_WINDEPLOYQT windeployqt HINTS "${Qt6_DIR}/../../../bin")
@@ -317,11 +536,96 @@ if(PDFFIX_BUILD_APP)
         target_link_libraries(ui_smoke_test PRIVATE librexpress_app)
         target_compile_definitions(ui_smoke_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME ui_smoke_test COMMAND ui_smoke_test)
+        qt_add_executable(oe1a_properties_panel_test app/tests/oe1a_properties_panel_test.cpp)
+        target_link_libraries(oe1a_properties_panel_test PRIVATE librexpress_app)
+        target_compile_definitions(oe1a_properties_panel_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME oe1a_properties_panel_test COMMAND oe1a_properties_panel_test)
+        qt_add_executable(ink_component_inspector_test app/tests/ink_component_inspector_test.cpp)
+        target_link_libraries(ink_component_inspector_test PRIVATE librexpress_app)
+        target_compile_definitions(ink_component_inspector_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME ink_component_inspector_test COMMAND ink_component_inspector_test)
+        set_tests_properties(ink_component_inspector_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        qt_add_executable(oe3_replacement_ui_test app/tests/oe3_replacement_ui_test.cpp)
+        target_link_libraries(oe3_replacement_ui_test PRIVATE librexpress_app)
+        target_compile_definitions(oe3_replacement_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME oe3_replacement_ui_test COMMAND oe3_replacement_ui_test)
+        set_tests_properties(oe3_replacement_ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        qt_add_executable(oe5a_integrated_ui_test app/tests/oe5a_integrated_ui_test.cpp)
+        target_link_libraries(oe5a_integrated_ui_test PRIVATE librexpress_app)
+        add_test(NAME oe5a_integrated_ui_test COMMAND oe5a_integrated_ui_test)
+        set_tests_properties(oe5a_integrated_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(PDFFIX_HAVE_MUPDF)
+            qt_add_executable(quality_qr1_ui_test app/tests/quality_qr1_ui_test.cpp)
+            target_include_directories(quality_qr1_ui_test PRIVATE core/tests)
+            target_link_libraries(quality_qr1_ui_test PRIVATE librexpress_app)
+            add_test(NAME quality_qr1_ui_test COMMAND quality_qr1_ui_test)
+            set_tests_properties(quality_qr1_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(quality_qr4_ui_test app/tests/quality_qr4_ui_test.cpp)
+            target_include_directories(quality_qr4_ui_test PRIVATE core/tests)
+            target_link_libraries(quality_qr4_ui_test PRIVATE librexpress_app)
+            add_test(NAME quality_qr4_ui_test COMMAND quality_qr4_ui_test)
+            set_tests_properties(quality_qr4_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(quality_qr7_ui_test app/tests/quality_qr7_ui_test.cpp)
+            target_include_directories(quality_qr7_ui_test PRIVATE core/tests)
+            target_compile_definitions(quality_qr7_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            target_link_libraries(quality_qr7_ui_test PRIVATE librexpress_app)
+            add_test(NAME quality_qr7_ui_test COMMAND quality_qr7_ui_test)
+            set_tests_properties(quality_qr7_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(oe3a_restricted_ui_test app/tests/oe3a_restricted_ui_test.cpp)
+            target_include_directories(oe3a_restricted_ui_test PRIVATE core/tests)
+            target_link_libraries(oe3a_restricted_ui_test PRIVATE librexpress_app)
+            add_test(NAME oe3a_restricted_ui_test COMMAND oe3a_restricted_ui_test)
+            set_tests_properties(oe3a_restricted_ui_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        endif()
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET ink_component_inspector_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ink_component_inspector_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ink_component_inspector_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:ink_component_inspector_test>/platforms/qoffscreen.dll")
+        endif()
+        set_tests_properties(oe1a_properties_panel_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET oe1a_properties_panel_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:oe1a_properties_panel_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:oe1a_properties_panel_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:oe1a_properties_panel_test>/platforms/qoffscreen.dll")
+        endif()
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET ui_smoke_test POST_BUILD
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:ui_smoke_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ui_smoke_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:ui_smoke_test>/platforms/qoffscreen.dll")
+        endif()
+
+        qt_add_executable(export_dialog_test app/tests/export_dialog_test.cpp)
+        target_link_libraries(export_dialog_test PRIVATE librexpress_app)
+        target_compile_definitions(export_dialog_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME export_dialog_test COMMAND export_dialog_test)
+        set_tests_properties(export_dialog_test PROPERTIES TIMEOUT 120)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET export_dialog_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:export_dialog_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:export_dialog_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:export_dialog_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Development-only, offscreen application-level export acceptance through MainWindow's
+        # registered action, the real dialog/controller, and the production TIFF backend.
+        qt_add_executable(export_app_integration_test app/tests/export_app_integration_test.cpp)
+        target_link_libraries(export_app_integration_test PRIVATE librexpress_app)
+        target_compile_definitions(export_app_integration_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata"
+            PDFFIX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME export_app_integration_test COMMAND export_app_integration_test)
+        set_tests_properties(export_app_integration_test PROPERTIES
+            TIMEOUT 900
+            ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET export_app_integration_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:export_app_integration_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:export_app_integration_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:export_app_integration_test>/platforms/qoffscreen.dll")
         endif()
 
         # Phase 1 design system, accessibility contrast, persistence and rendering-independence tests.

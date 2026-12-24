@@ -1,0 +1,79 @@
+Test project C:/Users/Ketan/AppData/Local/Temp/opencode/oe2_fresh_build
+      Start  1: core_test
+ 1/37 Test  #1: core_test ........................   Passed    2.30 sec
+      Start  2: oe1_properties_test
+ 2/37 Test  #2: oe1_properties_test ..............   Passed    0.03 sec
+      Start  3: ink_component_model_test
+ 3/37 Test  #3: ink_component_model_test .........   Passed    0.29 sec
+      Start  4: ink_component_scanner_test
+ 4/37 Test  #4: ink_component_scanner_test .......   Passed    0.09 sec
+      Start  5: export_geometry_test
+ 5/37 Test  #5: export_geometry_test .............   Passed    0.01 sec
+      Start  6: export_planner_test
+ 6/37 Test  #6: export_planner_test ..............   Passed    0.01 sec
+      Start  7: export_job_test
+ 7/37 Test  #7: export_job_test ..................   Passed   11.87 sec
+      Start  8: tiff_composite_export_test
+ 8/37 Test  #8: tiff_composite_export_test .......   Passed   12.91 sec
+      Start  9: tiff_separation_export_test
+ 9/37 Test  #9: tiff_separation_export_test ......   Passed    2.49 sec
+      Start 10: render_golden_test
+10/37 Test #10: render_golden_test ...............   Passed    1.45 sec
+      Start 11: image_inspection_test
+11/37 Test #11: image_inspection_test ............   Passed    0.23 sec
+      Start 12: scanner_equivalence_test
+12/37 Test #12: scanner_equivalence_test .........   Passed    1.44 sec
+      Start 13: image_identity_test
+13/37 Test #13: image_identity_test ..............   Passed    0.60 sec
+      Start 14: image_metadata_test
+14/37 Test #14: image_metadata_test ..............   Passed    0.85 sec
+      Start 15: image_inventory_test
+15/37 Test #15: image_inventory_test .............   Passed    0.71 sec
+      Start 16: image_preflight_test
+16/37 Test #16: image_preflight_test .............   Passed    0.06 sec
+      Start 17: settings_migration_test
+17/37 Test #17: settings_migration_test ..........   Passed    0.06 sec
+      Start 18: about_info_test
+18/37 Test #18: about_info_test ..................   Passed    0.02 sec
+      Start 19: splash_test
+19/37 Test #19: splash_test ......................   Passed    0.11 sec
+      Start 20: ui_smoke_test
+20/37 Test #20: ui_smoke_test ....................   Passed   14.82 sec
+      Start 21: oe1a_properties_panel_test
+21/37 Test #21: oe1a_properties_panel_test .......   Passed   18.00 sec
+      Start 22: ink_component_inspector_test
+22/37 Test #22: ink_component_inspector_test .....   Passed    3.82 sec
+      Start 23: export_dialog_test
+23/37 Test #23: export_dialog_test ...............   Passed    0.12 sec
+      Start 24: export_app_integration_test
+24/37 Test #24: export_app_integration_test ......   Passed   20.59 sec
+      Start 25: theme_test
+25/37 Test #25: theme_test .......................   Passed    5.80 sec
+      Start 26: icons_test
+26/37 Test #26: icons_test .......................   Passed    0.06 sec
+      Start 27: segmented_control_test
+27/37 Test #27: segmented_control_test ...........   Passed    2.98 sec
+      Start 28: images_panel_test
+28/37 Test #28: images_panel_test ................   Passed    0.09 sec
+      Start 29: phase7_7_integration_test
+29/37 Test #29: phase7_7_integration_test ........   Passed    2.08 sec
+      Start 30: phase7_8_acceptance_test
+30/37 Test #30: phase7_8_acceptance_test .........   Passed    1.84 sec
+      Start 31: panels_test
+31/37 Test #31: panels_test ......................   Passed    2.22 sec
+      Start 32: workspace_test
+32/37 Test #32: workspace_test ...................   Passed    2.23 sec
+      Start 33: hover_card_test
+33/37 Test #33: hover_card_test ..................   Passed    2.66 sec
+      Start 34: combined_integration_test
+34/37 Test #34: combined_integration_test ........   Passed    1.62 sec
+      Start 35: workspace_layout_test
+35/37 Test #35: workspace_layout_test ............   Passed    7.44 sec
+      Start 36: screen_geometry_test
+36/37 Test #36: screen_geometry_test .............   Passed    0.04 sec
+      Start 37: accessibility_test
+37/37 Test #37: accessibility_test ...............   Passed    0.91 sec
+
+100% tests passed out of 37
+
+Total Test time (real) = 122.91 sec

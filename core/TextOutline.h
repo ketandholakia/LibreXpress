@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "Cancellation.h"
+#include "PdfPublication.h"
 #include "PdfSeparationEngine.h"
 
 namespace pdffix {
@@ -76,12 +78,22 @@ PlaneComparison comparePlates(const PageSeparation& a, const PageSeparation& b, 
  *
  * Per page: text that MuPDF's vectoriser cannot reproduce faithfully is NOT converted and the page is
  * left as it was (Skipped, with the reason): invisible text (Tr 3), stroked or clipping text modes
- * (Tr 1, 2, 4-7), vertical writing, and (unless `includeNonEmbedded`) fonts that are not embedded.
- * Pages are checked in Form XObjects too. With `verify`, every converted page is rendered before and
- * after and compared; a failing page is reported (`verifyPassed == false`) but still written.
+ * (Tr 1, 2, 4-7), vertical writing, Form XObject nesting beyond the inspection limit, and
+ * (unless `includeNonEmbedded`) fonts that are not embedded.
+ * With `verify`, every converted page is rendered before and after and compared; any verification
+ * failure or incomplete verification aborts publication and leaves no output file.
  */
 bool outlineTextInFile(const std::string& inPath, const std::string& outPath,
                        const TextOutlineOptions& options, TextOutlineStats* stats, std::string* error);
+
+bool outlineTextInFile(const std::string& inPath, const std::string& outPath,
+                       const TextOutlineOptions& options,
+                       const CancellationToken& cancel,
+                       const std::shared_ptr<pexport::IFileOps>& ops,
+                       const pexport::FileStat* expectedSource,
+                       TextOutlineStats* stats,
+                       PdfPublishResult* publishResult,
+                       std::string* error);
 
 std::string describeOutlineResult(const TextOutlineStats& stats);
 

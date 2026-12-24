@@ -1,0 +1,20 @@
+﻿=== Stage L Performance & Peak Working Set ===
+
+Name                                    NumberOfCores NumberOfLogicalProcessors
+----                                    ------------- -------------------------
+Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz             6                        12
+
+
+
+
+TotalPhysicalMemory
+-------------------
+        16973471744
+
+
+
+quality_qr6_core_test.exe          rc= wall=  0.161s peakWS=   8.86 MiB
+quality_qr5_core_test.exe          rc= wall=  2.897s peakWS=1030.92 MiB
+scanner_equivalence_test.exe       rc= wall=  1.512s peakWS=  13.51 MiB
+phase7_5_preflight_baseline.exe    rc= wall=  0.216s peakWS=   2.85 MiB
+phase7_3_perf.exe                  rc= wall=  0.215s peakWS=   2.96 MiB

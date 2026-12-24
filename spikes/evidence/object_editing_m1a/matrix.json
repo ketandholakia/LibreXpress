@@ -1,0 +1,110 @@
+{
+  "_changed_generation": {
+    "exit": 0,
+    "locator_changes": true
+  },
+  "_stale_sha": {
+    "exit": 1,
+    "stderr": "REJECT: stale locator / source fingerprint mismatch\n"
+  },
+  "arbitrary_path.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/35a4d4f27e85b7ad463a4ab08f06c7930b6d6fd4ae2f63104b3e8b6ec5953049/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.1476 scanner_ms=0.0832 working_set_delta_bytes=385024\n  g1/35a4d4f27e85b7ad463a4ab08f06c7930b6d6fd4ae2f63104b3e8b6ec5953049/p0/stream4/paintEvent1:f scanner_ids=0\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/35a4d4f27e85b7ad463a4ab08f06c7930b6d6fd4ae2f63104b3e8b6ec5953049/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.1543 scanner_ms=0.1019 working_set_delta_bytes=172032\n  g1/35a4d4f27e85b7ad463a4ab08f06c7930b6d6fd4ae2f63104b3e8b6ec5953049/p0/stream4/paintEvent1:f scanner_ids=0\n"
+  },
+  "clip_excludes.pdf": {
+    "first_exit": 1,
+    "first_stderr": "",
+    "first_stdout": "g1/a6c0889b21ae45f5caa91c1f918e47065b2a10123aa99dcde1dd66f0c1b471ab/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=0 stray=0 mapping=REJECT probe_ms=0.1554 scanner_ms=0.0847 working_set_delta_bytes=397312\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 1,
+    "second_stderr": "",
+    "second_stdout": "g1/a6c0889b21ae45f5caa91c1f918e47065b2a10123aa99dcde1dd66f0c1b471ab/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=0 stray=0 mapping=REJECT probe_ms=0.114 scanner_ms=0.0645 working_set_delta_bytes=167936\n"
+  },
+  "identical_geometry.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.1416 scanner_ms=0.0793 working_set_delta_bytes=389120\n  g1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent2:f scanner_ids=1\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.1534 scanner_ms=0.0856 working_set_delta_bytes=389120\n  g1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/6dc0389925c6ae7f724ad48a73f3a50099f764bbe7f69e02dace7b8dba8c13fe/p0/stream4/paintEvent2:f scanner_ids=1\n"
+  },
+  "multiple_streams.pdf": {
+    "first_exit": 1,
+    "first_stderr": "",
+    "first_stdout": "g1/496ec0403665f1672bdf82d03609d6f1d9b25ecdc8bc949a1aa76fa69d2454f2/p0/stream-1/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/496ec0403665f1672bdf82d03609d6f1d9b25ecdc8bc949a1aa76fa69d2454f2/p0/stream-1/paintEvent2:S fill=0 stroke=1 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=REJECT probe_ms=0.2173 scanner_ms=0.1339 working_set_delta_bytes=401408\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 1,
+    "second_stderr": "",
+    "second_stdout": "g1/496ec0403665f1672bdf82d03609d6f1d9b25ecdc8bc949a1aa76fa69d2454f2/p0/stream-1/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/496ec0403665f1672bdf82d03609d6f1d9b25ecdc8bc949a1aa76fa69d2454f2/p0/stream-1/paintEvent2:S fill=0 stroke=1 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=REJECT probe_ms=0.2101 scanner_ms=0.1852 working_set_delta_bytes=315392\n"
+  },
+  "nested_form.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#1/form6#2/stream6/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#3/form6#4/stream6/paintEvent1:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.2535 scanner_ms=0.177 working_set_delta_bytes=430080\n  g1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#1/form6#2/stream6/paintEvent1:f scanner_ids=0\n  g1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#3/form6#4/stream6/paintEvent1:f scanner_ids=1\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#1/form6#2/stream6/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#3/form6#4/stream6/paintEvent1:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.2551 scanner_ms=0.2078 working_set_delta_bytes=430080\n  g1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#1/form6#2/stream6/paintEvent1:f scanner_ids=0\n  g1/721d4fc5069d6aa25c53006eb5604ba2d13ba85f4427dde3554f1da6037c056c/p0/form5#3/form6#4/stream6/paintEvent1:f scanner_ids=1\n"
+  },
+  "nested_state.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/a305e417dd36f88455f8f57a13c555048a90a7b8a512bfc45f4995fff777e3c8/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.1477 scanner_ms=0.0932 working_set_delta_bytes=389120\n  g1/a305e417dd36f88455f8f57a13c555048a90a7b8a512bfc45f4995fff777e3c8/p0/stream4/paintEvent1:f scanner_ids=0\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/a305e417dd36f88455f8f57a13c555048a90a7b8a512bfc45f4995fff777e3c8/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.1458 scanner_ms=0.0818 working_set_delta_bytes=385024\n  g1/a305e417dd36f88455f8f57a13c555048a90a7b8a512bfc45f4995fff777e3c8/p0/stream4/paintEvent1:f scanner_ids=0\n"
+  },
+  "shared_form_pages.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p0/form7#1/stream7/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.1921 scanner_ms=0.1252 working_set_delta_bytes=421888\n  g1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p0/form7#1/stream7/paintEvent1:f scanner_ids=0\ng1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p1/form7#1/stream7/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=1 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.0486 scanner_ms=0.05 working_set_delta_bytes=0\n  g1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p1/form7#1/stream7/paintEvent1:f scanner_ids=0\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p0/form7#1/stream7/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.1946 scanner_ms=0.135 working_set_delta_bytes=425984\n  g1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p0/form7#1/stream7/paintEvent1:f scanner_ids=0\ng1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p1/form7#1/stream7/paintEvent1:f fill=1 stroke=0 callbacks=0..1\npage=1 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.0489 scanner_ms=0.0582 working_set_delta_bytes=0\n  g1/d012eadfac405ac7e2df60033b0f8a4a95a5079607cacff0788d851903b03cc4/p1/form7#1/stream7/paintEvent1:f scanner_ids=0\n"
+  },
+  "text_clip.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent1:t fill=0 stroke=0 callbacks=0..0\ng1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.94 scanner_ms=0.661 working_set_delta_bytes=1044480\n  g1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent1:t scanner_ids=\n  g1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent2:f scanner_ids=0\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent1:t fill=0 stroke=0 callbacks=0..0\ng1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=0..1\npage=0 processor_path_callbacks=1 scanner_paths=1 stray=0 mapping=candidate probe_ms=0.8866 scanner_ms=0.6431 working_set_delta_bytes=1040384\n  g1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent1:t scanner_ids=\n  g1/c9c7ef50e713f2648ea1ceb8c34ca550a9885b8577c285edbe050ea8fa421cb7/p0/stream4/paintEvent2:f scanner_ids=0\n"
+  },
+  "text_fill_stroke.pdf": {
+    "first_exit": 1,
+    "first_stderr": "",
+    "first_stdout": "g1/baf1c100725d0217844f3ae966f182c6c2cfe37178ad98de8ceb216f474ecccd/p0/stream4/paintEvent1:t fill=0 stroke=0 callbacks=0..0\npage=0 processor_path_callbacks=0 scanner_paths=0 stray=2 mapping=REJECT probe_ms=0.8815 scanner_ms=0.6558 working_set_delta_bytes=1019904\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 1,
+    "second_stderr": "",
+    "second_stdout": "g1/baf1c100725d0217844f3ae966f182c6c2cfe37178ad98de8ceb216f474ecccd/p0/stream4/paintEvent1:t fill=0 stroke=0 callbacks=0..0\npage=0 processor_path_callbacks=0 scanner_paths=0 stray=2 mapping=REJECT probe_ms=0.8998 scanner_ms=0.6436 working_set_delta_bytes=1028096\n"
+  },
+  "truncated_stream.pdf": {
+    "first_exit": 0,
+    "first_stderr": "",
+    "first_stdout": "g1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.1451 scanner_ms=0.083 working_set_delta_bytes=389120\n  g1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent2:f scanner_ids=1\n",
+    "input_sha_unchanged": true,
+    "locators_stable": true,
+    "second_exit": 0,
+    "second_stderr": "",
+    "second_stdout": "g1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent1:f fill=1 stroke=0 callbacks=0..1\ng1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent2:f fill=1 stroke=0 callbacks=1..2\npage=0 processor_path_callbacks=2 scanner_paths=2 stray=0 mapping=candidate probe_ms=0.1549 scanner_ms=0.0827 working_set_delta_bytes=389120\n  g1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent1:f scanner_ids=0\n  g1/a09d589196f6416659f6054f2a5442fefba35d5d02e4c08cb62541e7cbdcc273/p0/stream4/paintEvent2:f scanner_ids=1\n"
+  }
+}

@@ -1,0 +1,9 @@
+# Phase 8.2 file safety and cancellation evidence
+
+The end-to-end test in `core/tests/tiff_composite_export_test.cpp` runs through `ExportJob`, `SourceSnapshot`, `OutputTransaction`, `TiffExportBackend` and `TiffWriter`. It checks the source PDF's SHA-256 before and after a successful export, confirms exactly one terminal result, verifies the TIFF before publication, and checks that the owned temporary root is empty. A second run targeting the same name fails without altering the first output.
+
+Failure-injection cases: cancel before start, after a rendered band, and during a writer callback; simulated write/disk-full and flush/finalisation failures; sample-byte corruption, truncation and directory corruption before verification; a simulated low free-space result; failure publishing the second of two files; and failure rolling the first file back. A normal partial publication is rolled back; when rollback itself is injected to fail, `cleanupComplete=false` and `leftovers` identify the surviving file. These injections are deterministic tests of the transaction's responses, **not** a genuine filled-volume or power-loss test.
+
+The development probe's cancellation runs (`performance_modes_and_mixed.log`) stopped after 3 of 9 bands at 1200 dpi and after 10 of 34 bands at 2400 dpi. The request-to-return interval measured at those hooks was 3.7 and 4.9 ms, respectively, with no published file. That is a band-boundary observation, not a worst-case latency for cancellation during a long MuPDF render or libtiff compression call. No cross-thread write to MuPDF's non-atomic `fz_cookie.abort` is used.
+
+Output publication is new-file-only. Individual renames are not a multi-file atomic transaction; the last successful rename is the commit point. The application does not delete another process's file on a collision. Genuine full-disk, forced process termination during publication, and concurrent third-party file replacement remain untested in this stage.

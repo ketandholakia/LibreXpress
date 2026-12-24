@@ -1,0 +1,65 @@
+OE-3B production font admission and verified Save As
+unused font resource: 1 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 384 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+unused font resource: fonts identical, text layout identical, plates/composite match the authored result
+Type1 process text: 1 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 384 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+Type1 process text: fonts identical, text layout identical, plates/composite match the authored result
+embedded TrueType process text: 1 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 384 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+embedded TrueType process text: fonts identical, text layout identical, plates/composite match the authored result
+Type0/CID process text: 1 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 384 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+Type0/CID process text: fonts identical, text layout identical, plates/composite match the authored result
+spot-coloured text: 2 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 509 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+spot-coloured text: fonts identical, text layout identical, plates/composite match the authored result
+text rendering modes: 2 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 471 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+text rendering modes: fonts identical, text layout identical, plates/composite match the authored result
+text clipping modes: 5 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 598 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+text clipping modes: fonts identical, text layout identical, plates/composite match the authored result
+inherited resources and text state: 2 qualified tint emission(s)
+  Black: 0 changed pixels; authored raster identical
+  Cyan: 0 changed pixels; authored raster identical
+  Magenta: 0 changed pixels; authored raster identical
+  PANTONE 485 C: 483 changed pixels; authored raster identical
+  Yellow: 0 changed pixels; authored raster identical
+inherited resources and text state: fonts identical, text layout identical, plates/composite match the authored result
+Production refused Type3 glyph with inherited tint: Page 1: Font /F4 (Type3): glyph programs may inherit changed colour state; Type 3 is not qualified.
+Production refused Type3 glyph with own colour: Page 1: Font /F4 (Type3): glyph programs may inherit changed colour state; Type 3 is not qualified.
+Production refused missing font reference: Page 1: Font /Nope (Tf): unresolved or unqualified font selection.
+Production refused unused Type3 resource: Page 1: Font /F4 (Type3): glyph programs may inherit changed colour state; Type 3 is not qualified.
+Production refused unknown font subtype: Page 1: Font /Odd (Unknown): unqualified font subtype.
+Production refused missing embedded TrueType program: Page 1: Font /Broken (TrueType): embedded TrueType FontFile2 is missing or unresolved.
+OE-3B FEASIBILITY PASS: ordinary fonts preserve definitions, text and geometry; Type3 shows the inherited-paint hazard.
+Exit code: 0

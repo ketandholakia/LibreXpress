@@ -1,0 +1,9 @@
+warning: UNHANDLED EXCEPTION!
+system error: cannot open this-file-does-not-exist.pdf: No such file or directory
+warning: padding truncated image
+warning: UNHANDLED EXCEPTION!
+system error: cannot open does-not-exist.pdf: No such file or directory
+Rotated boxes: media -30.00 -20.00 290.00 400.00, trim 17.00 15.00 254.00 355.00
+APPLY-ERROR(guard-exists): Choose a new, unused output filename; the output file already exists and cannot be replaced.
+APPLY-ERROR(guard-same): Choose a new, unused output filename; the output must be a different file and the original is never overwritten.
+core_test: all passed

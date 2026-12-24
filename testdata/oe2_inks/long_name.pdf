@@ -1,0 +1,55 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 240] /Resources << /Font << /F1 8 0 R >> /ExtGState << /A << /OP true /op false /OPM 0 >> /B << /OP false /op true /OPM 1 >> >> /ColorSpace << /S 5 0 R /T 9 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 91 >>
+stream
+/S cs 0 scn 10 40 50 60 re f
+/S cs 0.25 scn 80 40 50 60 re f
+/S cs 1 scn 150 40 50 60 re f
+
+endstream
+endobj
+5 0 obj
+[/Separation /Very#20long#20decoded#20ink#20name#20with#20escaped#20spaces#20#23#20slash#20#2F#20and#20exact#20Case#20xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx /DeviceCMYK 6 0 R]
+endobj
+6 0 obj
+<< /Length 17 /FunctionType 4 /Domain [0 1 ] /Range [0 1 0 1 0 1 0 1] >>
+stream
+{ pop 0 .2 .4 0 }
+endstream
+endobj
+7 0 obj
+null
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+9 0 obj
+[/Separation /Very#20long#20decoded#20ink#20name#20with#20escaped#20spaces#20#23#20slash#20#2F#20and#20exact#20Case#20xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx /DeviceCMYK 6 0 R]
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000370 00000 n 
+0000000511 00000 n 
+0000000824 00000 n 
+0000000947 00000 n 
+0000000967 00000 n 
+0000001037 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+1350
+%%EOF

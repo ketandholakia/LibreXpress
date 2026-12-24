@@ -1,0 +1,9 @@
+syntax error: unknown colorspace UnknownSpace
+warning: encountered syntax errors; page may not be correct
+syntax error: unknown colorspace UnknownSpace
+warning: encountered syntax errors; page may not be correct
+syntax error: too few components in DeviceN colorspace
+warning: encountered syntax errors; page may not be correct
+syntax error: too few components in DeviceN colorspace
+warning: encountered syntax errors; page may not be correct
+MuPDF 1.28.7: 40 fixture scans repeated; 66 observations; 5.354 ms total first scans; 11784 bytes estimated incremental owned snapshot metadata (not allocator peak)

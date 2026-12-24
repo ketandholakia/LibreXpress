@@ -1,0 +1,8 @@
+EPS read-back (cropped to BoundingBox) vs source: total ink in plate-pixel units; ratio=eps/source
+p8_cmyk_steps {'Black': 0.994, 'Cyan': 0.995, 'Magenta': 0.995, 'Yellow': 0.995}
+p8_spot {'Black': 0.986, 'Cyan': 0.994, 'DieCut': 1.012, 'Magenta': None, 'PANTONE 300 C': 1.0, 'PANTONE 485 C': 0.996, 'Varnish': 1.0, 'White': 1.0, 'Yellow': None}
+p8_overprint {'Black': 0.692, 'Cyan': 0.839, 'Magenta': 0.895, 'PANTONE 485 C': 0.996, 'Yellow': 0.629}
+p8_gradient_pattern {'Black': 0.037, 'Cyan': 1.052, 'Magenta': 1.157, 'Yellow': 1.031}
+p8_image {'Black': 1.0, 'Cyan': 1.0, 'Magenta': 1.0, 'Yellow': 1.0}
+p8_text {'Black': 1.0, 'Cyan': 1.01, 'Magenta': 1.0, 'Yellow': 1.0}
+p8_transparency {'Black': 0.755, 'Cyan': 1.706, 'Magenta': 1.508, 'Yellow': 1.828}

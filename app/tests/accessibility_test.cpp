@@ -85,6 +85,8 @@ int main(int argc, char** argv) {
             {"dockObjects", actions::kPanelsObjects},
             {"dockPreflight", actions::kPanelsPreflight},
             {"dockFixups", actions::kPanelsFixups},
+            {"dockImages", actions::kPanelsImages},
+            {"dockProperties", actions::kPanelsProperties},
         };
         for (const PanelRow& row : panels) {
             QDockWidget* dock = win.findChild<QDockWidget*>(QLatin1String(row.dockName));

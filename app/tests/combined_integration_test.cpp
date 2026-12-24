@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
         pdffix::InkSample sample;
         const int sx = static_cast<int>(std::lround(page.widthPx * 0.128));
         const int sy = static_cast<int>(std::lround(page.heightPx * 0.21));
-        CHECK(engine.sampleInk(0, sx, sy, false, &sample));
+        CHECK(engine.sampleInk(page, sx, sy, false, &sample));
         CHECK(sample.values[0] > 99.0f && sample.values[1] < 1.0f && sample.values[2] < 1.0f &&
               sample.values[3] < 1.0f);
     }

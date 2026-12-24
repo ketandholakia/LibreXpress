@@ -1,0 +1,107 @@
+UpdateCTestConfiguration  from :D:/ketan/github/pdffix_quality_deps/release/DartConfiguration.tcl
+Test project D:/ketan/github/pdffix_quality_deps/release
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 30
+    Start 30: quality_qr1_ui_test (run 1/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    6.65 sec
+    Start 30: quality_qr1_ui_test (run 2/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.39 sec
+    Start 30: quality_qr1_ui_test (run 3/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.27 sec
+    Start 30: quality_qr1_ui_test (run 4/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.22 sec
+    Start 30: quality_qr1_ui_test (run 5/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.47 sec
+    Start 30: quality_qr1_ui_test (run 6/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.30 sec
+    Start 30: quality_qr1_ui_test (run 7/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.37 sec
+    Start 30: quality_qr1_ui_test (run 8/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.34 sec
+    Start 30: quality_qr1_ui_test (run 9/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+    Test #30: quality_qr1_ui_test ..............   Passed    3.28 sec
+    Start 30: quality_qr1_ui_test (run 10/10)
+
+30: Test command: D:\ketan\github\pdffix_quality_deps\release\quality_qr1_ui_test.exe
+30: Working Directory: D:/ketan/github/pdffix_quality_deps/release
+30: Environment variables: 
+30:  QT_QPA_PLATFORM=offscreen
+30: Test timeout computed to be: 180
+30: QR-1 UI: 12 shutdown/cancel/progress-destruction cycles passed.
+1/1 Test #30: quality_qr1_ui_test ..............   Passed    3.23 sec
+
+The following tests passed:
+	quality_qr1_ui_test
+
+100% tests passed out of 1
+
+Total Test time (real) =  36.51 sec
+Exit code: 0

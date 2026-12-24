@@ -1,0 +1,359 @@
+[
+  {
+    "file": "widgets/devicecmyk_light.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "b40cef75a676fe1116e82f52d9cc56747a584f037e371baf4cd63cd612df51ad",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/devicen_dark.png",
+    "width_px": 400,
+    "height_px": 780,
+    "sha256": "cd5b5285e9b47893398082b46fc7694cb7545786deba66cd8c6ac1d36e7e8c7f",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/devicen_light.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "241bce5ea12902fa9ce19751576eb9fcdaf2febbda96646e1445f0626f672f3a",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/devicen_multispot.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "e72590e50c16b9886d920891c20310ab9ddfbca45d6a5fa5e095691e579403b6",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/devicen_process_spot_white_varnish.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "241bce5ea12902fa9ce19751576eb9fcdaf2febbda96646e1445f0626f672f3a",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/devicen_system.png",
+    "width_px": 400,
+    "height_px": 780,
+    "sha256": "774298b4da2b7b83bff485b68b0b5eb3a155f961bd74be6af7a7c62c4264f260",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/empty_dark.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "255df8b635f343ec3fa42a04f2fc323928d9b4e22a457905fe3ee1f3a3b96251",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/empty_light.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "0a94a7c093a70398213b04cda9a7c29dba71ffc39559e5418a45de35d941c4cf",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/large_inventory.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "623a870e83f7f070cb507246b7aae44bced550fc40188a82a10847a302f443d5",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/mixed.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "374cde50df8ab3a1b816e63bb4e95ab112e08c57b62044ac390a5c9a971ec55c",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/narrow_dark.png",
+    "width_px": 260,
+    "height_px": 780,
+    "sha256": "192364385bba83610ae4cc4d522b1cc8c04714f57ecca94e4fd416b719b5b450",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/narrow_light_or_system.png",
+    "width_px": 260,
+    "height_px": 780,
+    "sha256": "8ad1f36b238b4e44914b2592cf3862831d8adb88e7573642a8c866fc3198677f",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/native_rgb_no_ink_inference.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "97c1991426b86783990f7ea25a2a0d734e5518c0bae655a8af2f92cc731ecf62",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/process_sum_warning.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "15115b4aefc9144323fa44cf43c6ad2fd288fcb4cffa580c0275c3db872b71b0",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_cmyk_fill.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "5976e49f9eba196eb67649af8877999a0e301cfd87788578f2919c4f85fa9dcb",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_image.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "82c99fb921cb5680baf00cf21cfa053e585220179e8887f2bf3f311497523b44",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_image_mask.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "dbb4313a6c7cd94f0dac7f8191b908c49f68749aabc3b5883cb8771636525bef",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_multi_spot.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "8851965c1857d1ccf470d661fd6996a4f9b6b7f429de4df8ca39a23c304d9feb",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_process_spot.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "09976e23336b13f892a9e0ad4893deb615822a25e3e268f4a7573e93dcd6e376",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_process_spot_dark.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "55efd7bb4c4132855cb26694a55c4b413f3e8533537aeedf0e0770eb70231555",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_spot.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "1951f43c8fdda6575ef461c32d8cefb5203e5b79cf3854eff4b36e0a23aa9ddc",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/scanned_text.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "3ccbc06496e321410e677bf22e723557a5a5602d650c62c50657b92943a2cc3e",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/separation.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "32befdf2d3d2e059735bec6be7aa4dd648bcd9f6400b00c2cf8638bb2faf7fb9",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/stroke_mode.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "d3cd262cda33c68c2466f5511e65c3ad16b2933a2a5ea51e671e57d2bb7e94b1",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/unknown_metadata.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "5600da398e9edb6fdf32aad0f3122067dcfbd1a18e408262f70ba301aae8401d",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/unsupported.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "2d25d5c74d49ba75e882f0c60107492d76164837d6bb1e915cb169ef03723dc4",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "widgets/zero_vs_absent.png",
+    "width_px": 360,
+    "height_px": 780,
+    "sha256": "a99c8e83ce59d1bc92b53f2530e710fda774a7a13bd0b8cde15829c540ac2e55",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/canvas_after_inspector_update.png",
+    "width_px": 586,
+    "height_px": 1631,
+    "sha256": "f9157c74c0cb77201b28d9368488904801e94a7a0933179ccb56692feafdcc30",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/canvas_after_selection.png",
+    "width_px": 586,
+    "height_px": 1631,
+    "sha256": "f9157c74c0cb77201b28d9368488904801e94a7a0933179ccb56692feafdcc30",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/canvas_before_inspector_update.png",
+    "width_px": 586,
+    "height_px": 1631,
+    "sha256": "f9157c74c0cb77201b28d9368488904801e94a7a0933179ccb56692feafdcc30",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/canvas_before_selection.png",
+    "width_px": 586,
+    "height_px": 1631,
+    "sha256": "2e02db80c1e592977e9b6bc2744e7f1457a1d8a389de610271fb4cb03c917b5b",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/dark_image.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "98e55c9a96cca99d2b8fe7ea86c504e9ff2ed0e61ebb1e6f8efae21b9e6a9635",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/dark_mixed.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "4ab19f96ab65a9eeb97cc6b0bb07e3524ed0fcc8e01f1a5c4707be2cc1879650",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/dark_text.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "a8014d50405d154c4cf295b15ff2ed210e1c4438584aca06c6e01b084f029291",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/dark_vector.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "adc92d5cc04dd2ec1ab2d29a46833338b0060c1a83e877f90196ae10fc7b327f",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/focus_all_docks_hidden.png",
+    "width_px": 1500,
+    "height_px": 1736,
+    "sha256": "0fa8084e65673c98886ef3808a6e3ba79743a613c781c9774c9d046f1ee9a08e",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/focus_properties_data.png",
+    "width_px": 377,
+    "height_px": 1605,
+    "sha256": "2cd595e148ebf9430292c996fad1df16ff96d6eaeaa232dcd979af9469857140",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/inspect_tabified.png",
+    "width_px": 1500,
+    "height_px": 1736,
+    "sha256": "3e81f47d3a66351d98df5eb2b5b3a78adcff96d8a67bad4aa479603aa864ad57",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_empty.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "c0e369f988255d4ec6326862c7c4f225fb2eb755e37b9b299caf5163fe72bbeb",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_floating.png",
+    "width_px": 320,
+    "height_px": 640,
+    "sha256": "a88cde0fb35341e32db634ef30460d05c25597a4ba67a14ed5f0f489efe1d218",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_image.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "d2a727cb71af982ea5f0221db615bb323e18ed25de126c23762458ae0c09cb77",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_mixed.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "07f4bca823521e999b9ce4d49cf9fe18fec7ec6420e0a30e9e8dc6ff24d57b03",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_narrow.png",
+    "width_px": 260,
+    "height_px": 680,
+    "sha256": "129907c43d1b2e320fa1f2ec7cc7eeeb55f4e539c0b1fb518665e083b813fc0d",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_text.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "5e5bf5872d26e23573a5e1cdc8d1e06c0a42a10dc6dff6760be29e597b8445e3",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/light_vector.png",
+    "width_px": 360,
+    "height_px": 720,
+    "sha256": "c2c3d647bad36387ccaab933216b2911969fd0eec2f89fd56a1d2e35f6f4b8b7",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/preview_after.png",
+    "width_px": 833,
+    "height_px": 1631,
+    "sha256": "f31ec3904e5c12add4412c0fb21a6840d0ccb3b17af8a5b0e5c487039e33adce",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/preview_before_selection.png",
+    "width_px": 833,
+    "height_px": 1631,
+    "sha256": "e21809e914f3d4fb93fc71ba8fe9473f522e0edabee96fa90a1e8adfecff4c5a",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/properties_floating.png",
+    "width_px": 1500,
+    "height_px": 1736,
+    "sha256": "8071e1bc4a00c7585e345be1c5b9d8cc4673f74526541624464c8594535e36d7",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/properties_floating_dock.png",
+    "width_px": 377,
+    "height_px": 1605,
+    "sha256": "f2b3b7c0df73317406a16d956eeb2d6ddb10cdabe831389e418ae821574456f4",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/properties_visible.png",
+    "width_px": 1500,
+    "height_px": 1736,
+    "sha256": "557603b6ebdf391023467f240cf00a3463d7e7f89766ae6c1c8d93b6202db4c3",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  },
+  {
+    "file": "workspace/workspace_default_hidden.png",
+    "width_px": 1500,
+    "height_px": 900,
+    "sha256": "d5e075ad52afaf5cba9ea89f2c93f0f80688cab1f82d8be831643d6cc7bc6d36",
+    "qualification": "automated Qt offscreen, not desktop/DPI/AT"
+  }
+]

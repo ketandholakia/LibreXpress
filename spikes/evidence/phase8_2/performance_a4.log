@@ -1,0 +1,26 @@
+RESULT terminal=Completed code= dpi=300 comp=lzw mode=cmyk files=1 pages=1 px=2481x3508 bands=1 bandRowsPlan=3508 peakBandMiB=33.2 peakWorkingSetMiB=89.8 renderMs=109 writeMs=273 verifyMs=157 totalMs=487 wallMs=659 fileBytes=3908446 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\a4_300\probe.tif
+TIFFSIZE 300 probe.tif 3908446
+RESULT terminal=Completed code= dpi=600 comp=lzw mode=cmyk files=1 pages=1 px=4961x7016 bands=3 bandRowsPlan=3381 peakBandMiB=64.6 peakWorkingSetMiB=176.4 renderMs=352 writeMs=1104 verifyMs=635 totalMs=1702 wallMs=2349 fileBytes=13013726 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\a4_600\probe.tif
+TIFFSIZE 600 probe.tif 13013726
+RESULT terminal=Completed code= dpi=1200 comp=lzw mode=cmyk files=1 pages=1 px=9922x14032 bands=9 bandRowsPlan=1690 peakBandMiB=65.2 peakWorkingSetMiB=221.7 renderMs=1331 writeMs=4242 verifyMs=2263 totalMs=5656 wallMs=7928 fileBytes=42463166 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\a4_1200\probe.tif
+TIFFSIZE 1200 probe.tif 42463166
+RESULT terminal=Completed code= dpi=2400 comp=lzw mode=cmyk files=1 pages=1 px=19843x28064 bands=34 bandRowsPlan=845 peakBandMiB=66.4 peakWorkingSetMiB=225.7 renderMs=5212 writeMs=16935 verifyMs=9098 totalMs=22723 wallMs=31833 fileBytes=135156246 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\a4_2400\probe.tif
+TIFFSIZE 2400 probe.tif 135156246
+RESULT terminal=Completed code= dpi=2540 comp=lzw mode=cmyk files=1 pages=1 px=21001x29701 bands=38 bandRowsPlan=798 peakBandMiB=66.5 peakWorkingSetMiB=226.1 renderMs=5815 writeMs=18765 verifyMs=9993 totalMs=25480 wallMs=35485 fileBytes=147196870 cancelLatencyMs=-1.0 cleanup=1
+ISSUE warn geometry.crop_absent: Page 1: The page has no CropBox; the MediaBox is used.
+ISSUE warn color.output_intent_missing: The document has no OutputIntent profile; DeviceCMYK is used.
+FILE D:\ketan\github\pdffix_export_deps\perf_out\a4_2540\probe.tif
+TIFFSIZE 2540 probe.tif 147196870
+DONE

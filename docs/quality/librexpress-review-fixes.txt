@@ -1,0 +1,594 @@
+diff --git a/app/MainWindow.cpp b/app/MainWindow.cpp
+index dfc867f..0e6d4a8 100644
+--- a/app/MainWindow.cpp
++++ b/app/MainWindow.cpp
+@@ -204,6 +204,9 @@ MainWindow::~MainWindow() {
+     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
+     // A render in flight uses engine_; wait for it before the members go away.
+     watcher_.waitForFinished();
++    // The all-pages preflight worker also uses engine_ (and docCancel_): stop and join it too.
++    docCancel_ = true;
++    docWatcher_.waitForFinished();
+     previewTimer_.stop();
+     previewCancel_.requestCancel();
+     previewWatcher_.waitForFinished();
+@@ -3635,12 +3638,16 @@ void MainWindow::convertTextToOutlines() {
+     const QFileInfo source(currentPath_);
+     const QString suggested = source.absolutePath() + QStringLiteral("/") + source.completeBaseName() +
+                               QStringLiteral("_outlined.pdf");
++    // New file only: never offer to overwrite (the core refuses existing paths and any path that
++    // resolves to the open source, including case, UNC and 8.3 aliases).
+     const QString outPath =
+-        QFileDialog::getSaveFileName(this, tr("Save PDF with outlined text"), suggested, tr("PDF files (*.pdf)"));
++        QFileDialog::getSaveFileName(this, tr("Save PDF with outlined text"), suggested, tr("PDF files (*.pdf)"),
++                                     nullptr, QFileDialog::DontConfirmOverwrite);
+     if (outPath.isEmpty()) return;
+-    if (QFileInfo(outPath).absoluteFilePath() == source.absoluteFilePath()) {
++    if (QFileInfo(outPath).absoluteFilePath().compare(source.absoluteFilePath(), Qt::CaseInsensitive) == 0 ||
++        QFileInfo::exists(outPath)) {
+         QMessageBox::warning(this, tr("Choose another file"),
+-                             tr("The original file is never overwritten. Pick a different name."));
++                             tr("Existing files, including the original, are never overwritten. Pick a new name."));
+         return;
+     }
+ 
+diff --git a/core/Fixups.cpp b/core/Fixups.cpp
+index 61d1472..83d3768 100644
+--- a/core/Fixups.cpp
++++ b/core/Fixups.cpp
+@@ -262,7 +262,8 @@ bool previewFixups(const std::string& input, const PreflightProfile& profile,
+                     ": stroke on a non-path object"); }
+             }
+             if (auto* count = find(report, "black-text-overprint"); count &&
+-                object.kind == ObjKind::Text && black(object.fill) && !object.overprint) {
++                object.kind == ObjKind::Text && black(object.fill) &&
++                !(object.overprint && object.opmKnown && object.opm == 1)) {
+                 if (object.type3Font) {
+                     ++count->skipped;
+                     count->reasons.push_back("Page " + std::to_string(i+1) +
+@@ -365,6 +366,7 @@ struct State {
+     fz_matrix ctm;
+     bool blackFill, dieFill, dieStroke, dieFillSpace, dieStrokeSpace;
+     bool fillOverprint, strokeOverprint;
++    int opm;  // overprint mode; 0 is the PDF default
+     int textMode;
+     bool type3;
+ };
+@@ -376,9 +378,9 @@ struct Filter {
+     pdf_obj* resourceCopies[128];
+     int resourceDepth;
+     pdf_obj* gsOn;
+-    pdf_obj* gsOff[4];
++    pdf_obj* gsOff[8];      // index: (op ? 4 : 0) | (OP ? 2 : 0) | (OPM 1 ? 1 : 0)
+     char nameOn[32];
+-    char nameOff[4][32];
++    char nameOff[8][32];
+     State state;
+     State stack[128];
+     int depth;
+@@ -386,6 +388,7 @@ struct Filter {
+     bool inType3Glyph;
+     bool textFillOverprint;
+     bool textStrokeOverprint;
++    int textOpm;
+ };
+ bool spotName(const char* ink, const PreflightProfile* profile) {
+     if (!ink) return false;
+@@ -415,10 +418,9 @@ void pushResources(fz_context* ctx, pdf_processor* base, pdf_obj* res) {
+     };
+     uniqueName(p->nameOn, sizeof(p->nameOn), "PdffixOPon");
+     pdf_dict_puts(ctx, gs, p->nameOn, p->gsOn);
+-    for (int i = 0; i < 4; ++i) {
+-        const char prefix[] = {'P', 'd', 'f', 'f', 'i', 'x', 'O', 'P',
+-                               static_cast<char>('0' + (i >> 1)),
+-                               static_cast<char>('0' + (i & 1)), '\0'};
++    for (int i = 0; i < 8; ++i) {
++        char prefix[24];
++        std::snprintf(prefix, sizeof(prefix), "PdffixOP%d%d%d", (i >> 2) & 1, (i >> 1) & 1, i & 1);
+         uniqueName(p->nameOff[i], sizeof(p->nameOff[i]), prefix);
+         pdf_dict_puts(ctx, gs, p->nameOff[i], p->gsOff[i]);
+     }
+@@ -529,6 +531,10 @@ void opStroke(fz_context* ctx, pdf_processor* base, int yes) {
+     reinterpret_cast<Filter*>(base)->state.strokeOverprint = yes != 0;
+     if (base->chain->op_gs_OP) base->chain->op_gs_OP(ctx, base->chain, yes);
+ }
++void opMode(fz_context* ctx, pdf_processor* base, int value) {
++    reinterpret_cast<Filter*>(base)->state.opm = value;
++    if (base->chain->op_gs_OPM) base->chain->op_gs_OPM(ctx, base->chain, value);
++}
+ void mode(fz_context* ctx, pdf_processor* base, int render) {
+     reinterpret_cast<Filter*>(base)->state.textMode = render;
+     base->chain->op_Tr(ctx, base->chain, render);
+@@ -561,11 +567,14 @@ void et(fz_context* ctx, pdf_processor* base) {
+ // text object: wrapping BT/ET in q/Q would discard the clip added by text render modes 4-7. The
+ // show is only ever changed when the render mode has no clipping effect (mode 0), so the state
+ // round-trip is exact.
++// The ExtGState also sets OPM 1. With the default OPM 0, an overprinting DeviceCMYK 0/0/0/100 fill
++// still paints the zero C, M and Y and knocks them out (ISO 32000-1 8.6.7), so OP/op alone would
++// leave the press output unchanged.
+ bool beforeText(fz_context* ctx, pdf_processor* base) {
+     auto* p = reinterpret_cast<Filter*>(base);
+     if (!p->insideText) return false;
+     const bool blackText = p->raw->selection->blackText && p->state.blackFill &&
+-                           !p->state.fillOverprint;
++                           !(p->state.fillOverprint && p->state.opm == 1);
+     const bool dieText = p->raw->selection->dielines && p->state.dieFill &&
+                          !p->state.fillOverprint;
+     if (!blackText && !dieText) return false;
+@@ -577,20 +586,24 @@ bool beforeText(fz_context* ctx, pdf_processor* base) {
+     }
+     p->textFillOverprint = p->state.fillOverprint;
+     p->textStrokeOverprint = p->state.strokeOverprint;
++    p->textOpm = p->state.opm;
+     base->chain->op_gs_begin(ctx, base->chain, p->nameOn, p->gsOn);
+     base->chain->op_gs_end(ctx, base->chain);
+     p->state.fillOverprint = p->state.strokeOverprint = true;
++    p->state.opm = 1;
+     if (blackText) ++p->raw->text;
+     else ++p->raw->dielines;
+     return true;
+ }
+ void afterText(fz_context* ctx, pdf_processor* base) {
+     auto* p = reinterpret_cast<Filter*>(base);
+-    const int index = (p->textFillOverprint ? 2 : 0) | (p->textStrokeOverprint ? 1 : 0);
++    const int index = (p->textFillOverprint ? 4 : 0) | (p->textStrokeOverprint ? 2 : 0) |
++                      (p->textOpm == 1 ? 1 : 0);
+     base->chain->op_gs_begin(ctx, base->chain, p->nameOff[index], p->gsOff[index]);
+     base->chain->op_gs_end(ctx, base->chain);
+     p->state.fillOverprint = p->textFillOverprint;
+     p->state.strokeOverprint = p->textStrokeOverprint;
++    p->state.opm = p->textOpm;
+ }
+ void show(fz_context* ctx, pdf_processor* base, char* text, size_t length) {
+     const bool changed = beforeText(ctx, base);
+@@ -668,7 +681,7 @@ pdf_processor* factory(fz_context* ctx, pdf_document* doc, pdf_processor* chain,
+     p->super.op_g = fillG; p->super.op_rg = fillRgb;
+     p->super.op_cs = fillCs; p->super.op_CS = strokeCs;
+     p->super.op_sc_color = fillColor; p->super.op_SC_color = strokeColor;
+-    p->super.op_gs_op = opFill; p->super.op_gs_OP = opStroke;
++    p->super.op_gs_op = opFill; p->super.op_gs_OP = opStroke; p->super.op_gs_OPM = opMode;
+     p->super.op_Tr = mode; p->super.op_Tf = font;
+     p->super.op_d0 = glyphD0; p->super.op_d1 = glyphD1;
+     p->super.op_BT = bt; p->super.op_ET = et;
+@@ -679,17 +692,20 @@ pdf_processor* factory(fz_context* ctx, pdf_document* doc, pdf_processor* chain,
+     p->super.op_fstar = paint_fstar; p->super.op_B = paint_B;
+     p->super.op_Bstar = paint_Bstar; p->super.op_b = paint_b;
+     p->super.op_bstar = paint_bstar;
+-    p->gsOn = pdf_new_dict(ctx, doc, 2);
++    p->gsOn = pdf_new_dict(ctx, doc, 3);
+     pdf_dict_put_bool(ctx, p->gsOn, PDF_NAME(OP), 1);
+     pdf_dict_put_bool(ctx, p->gsOn, PDF_NAME(op), 1);
+-    for (int i = 0; i < 4; ++i) {
+-        p->gsOff[i] = pdf_new_dict(ctx, doc, 2);
+-        pdf_dict_put_bool(ctx, p->gsOff[i], PDF_NAME(OP), (i & 1) != 0);
+-        pdf_dict_put_bool(ctx, p->gsOff[i], PDF_NAME(op), (i & 2) != 0);
++    pdf_dict_put_int(ctx, p->gsOn, PDF_NAME(OPM), 1);
++    for (int i = 0; i < 8; ++i) {
++        p->gsOff[i] = pdf_new_dict(ctx, doc, 3);
++        pdf_dict_put_bool(ctx, p->gsOff[i], PDF_NAME(op), (i & 4) != 0);
++        pdf_dict_put_bool(ctx, p->gsOff[i], PDF_NAME(OP), (i & 2) != 0);
++        pdf_dict_put_int(ctx, p->gsOff[i], PDF_NAME(OPM), (i & 1) ? 1 : 0);
+     }
+     std::snprintf(p->nameOn, sizeof(p->nameOn), "PdffixOPon");
+-    for (int i = 0; i < 4; ++i)
+-        std::snprintf(p->nameOff[i], sizeof(p->nameOff[i]), "PdffixOP0%d", i);
++    for (int i = 0; i < 8; ++i)
++        std::snprintf(p->nameOff[i], sizeof(p->nameOff[i]), "PdffixOP%d%d%d",
++                      (i >> 2) & 1, (i >> 1) & 1, i & 1);
+     return &p->super;
+ }
+ struct SpotContext { const std::map<std::string, std::string>* names; int* changed; };
+diff --git a/core/ImageIdentityAdapter.cpp b/core/ImageIdentityAdapter.cpp
+index 139c39b..c787066 100644
+--- a/core/ImageIdentityAdapter.cpp
++++ b/core/ImageIdentityAdapter.cpp
+@@ -559,7 +559,7 @@ void detach(pdf_processor* proc, AdapterState::Impl* s) noexcept {
+     }
+ }
+ 
+-// ---- Page run (mirror of fz_run_page for a PDF page, MuPDF 1.28.7 source) -----------------------
++// ---- Page run (mirror of pdf_run_page_with_usage(..., "Print", ...), MuPDF 1.28.7 source) -------
+ 
+ /** pdf_run_annot_with_usage(), with the processor hooked. */
+ void runAnnot(fz_context* ctx, pdf_page* page, pdf_annot* annot, fz_device* dev, fz_matrix ctm, AdapterState::Impl* s) {
+@@ -591,7 +591,7 @@ void runAnnot(fz_context* ctx, pdf_page* page, pdf_annot* annot, fz_device* dev,
+         ctm = fz_concat(pageCtm, ctm);
+         pdf_obj* sp = pdf_dict_getl(ctx, page->obj, PDF_NAME(StructParent), nullptr);
+         const int spNum = pdf_to_int_default(ctx, sp, -1);
+-        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, "View", nullptr, dcs, nullptr, nullptr, nullptr);
++        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, "Print", nullptr, dcs, nullptr, nullptr, nullptr);
+         attached = attach(proc, s);
+         announcePage(s);
+         pdf_processor_push_resources(ctx, proc, pdf_page_resources(ctx, pdf_annot_page(ctx, annot)));
+@@ -671,7 +671,7 @@ void runContents(fz_context* ctx, pdf_page* page, fz_device* dev, fz_matrix ctm,
+             fz_rectto(ctx, path, cropbox.x0, cropbox.y0, cropbox.x1, cropbox.y1);
+             fz_clip_path(ctx, dev, path, 1, ctm, fz_infinite_rect);
+         }
+-        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, "View", nullptr, dcs, nullptr, nullptr, nullptr);
++        proc = pdf_new_run_processor(ctx, page->doc, dev, ctm, spNum, "Print", nullptr, dcs, nullptr, nullptr, nullptr);
+         attached = attach(proc, s);
+         announcePage(s);
+         pdf_process_contents(ctx, proc, doc, resources, contents, nullptr, nullptr);
+diff --git a/core/ImageIdentityAdapter.h b/core/ImageIdentityAdapter.h
+index 9d5d7d1..e69c28b 100644
+--- a/core/ImageIdentityAdapter.h
++++ b/core/ImageIdentityAdapter.h
+@@ -111,12 +111,13 @@ struct Attribution {
+ Attribution attribute(AdapterState* st, fz_image* image, PaintKind kind) noexcept;
+ 
+ /**
+- * Runs a PDF page exactly as fz_run_page() does in MuPDF 1.28 (contents, annotations, widgets; same matrices,
++ * Runs a PDF page exactly as pdf_run_page_with_usage(..., "Print", ...) does in MuPDF 1.28 (contents, annotations,
++ * widgets; non-printing annotations skipped; same matrices,
+  * default colour spaces, page group, CropBox clip, local-xref handling and error policy), but creates every
+  * run processor itself and attaches the identity hooks to it. MuPDF-style: may throw a MuPDF error, so call it
+  * only inside the caller's fz_try. Uses POD locals only.
+  * Returns 0 without running anything when the page is not a PDF page or the adapter is not compiled for this
+- * MuPDF version (the caller then runs fz_run_page itself).
++ * MuPDF version (the caller then runs the page itself, also with "Print"; see PrintRun.h).
+  */
+ int runPageWithIdentity(fz_context* ctx, fz_page* page, fz_device* dev, const float transform[6], AdapterState* st);
+ 
+diff --git a/core/ObjectScanner.cpp b/core/ObjectScanner.cpp
+index 7064056..1002679 100644
+--- a/core/ObjectScanner.cpp
++++ b/core/ObjectScanner.cpp
+@@ -25,6 +25,7 @@
+ #include "ImageMetadataReader.h"
+ #include "ObjectModel.h"
+ #include "PdfSeparationEngine.h"
++#include "PrintRun.h"
+ 
+ #if PDFFIX_HAVE_MUPDF
+ #include <mupdf/fitz.h>
+@@ -1032,13 +1033,13 @@ bool runScan(fz_context* ctx, fz_document* doc, int pageIndex, ScanState* st, fl
+         const fz_matrix base = fz_translate(-bounds.x0, -bounds.y0);
+         int ran = 0;
+         if (adapter) {
+-            // Identity: the same page run as fz_run_page, but on run processors with the identity hooks.
++            // Identity: the same print-intent page run as runPageForPrint, but on run processors with the identity hooks.
+             const float t[6] = {base.a, base.b, base.c, base.d, base.e, base.f};
+             if (st->img) st->img->hooked = true;
+             ran = imgid::runPageWithIdentity(ctx, page, dev, t, adapter);
+             if (!ran && st->img) st->img->hooked = false;
+         }
+-        if (!ran) fz_run_page(ctx, page, dev, base, nullptr);
++        if (!ran) runPageForPrint(ctx, page, dev, base, nullptr);
+         if (hooked) *hooked = ran;
+         fz_close_device(ctx, dev);
+         ok = true;
+diff --git a/core/PageGeometry.cpp b/core/PageGeometry.cpp
+index 6b9410e..26aaee9 100644
+--- a/core/PageGeometry.cpp
++++ b/core/PageGeometry.cpp
+@@ -164,16 +164,24 @@ void collectFonts(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
+     }
+ }
+ 
++bool nonNormalBlendName(fz_context* ctx, pdf_obj* value) {
++    if (!value || !pdf_is_name(ctx, value)) return false;
++    const char* name = pdf_to_name(ctx, value);
++    return name && std::strcmp(name, "Normal") != 0;
++}
++
++// /BM is a name or a flat array of names (ISO 32000-1, 8.4.5). Never recurse into the elements:
++// pdf_is_array follows indirect references, so a self-referencing array ("5 0 obj [5 0 R]") used
++// to recurse until the stack overflowed, which fz_try cannot catch.
+ bool nonNormalBlend(fz_context* ctx, pdf_obj* value) {
+     if (!value) return false;
+     if (pdf_is_array(ctx, value)) {
+         const int n = pdf_array_len(ctx, value);
+         for (int i = 0; i < n; ++i)
+-            if (nonNormalBlend(ctx, pdf_array_get(ctx, value, i))) return true;
++            if (nonNormalBlendName(ctx, pdf_array_get(ctx, value, i))) return true;
+         return false;
+     }
+-    const char* name = pdf_to_name(ctx, value);
+-    return name && std::strcmp(name, "Normal") != 0;
++    return nonNormalBlendName(ctx, value);
+ }
+ 
+ void scanTransparency(fz_context* ctx, pdf_obj* resources, GeomRaw* g, int depth) {
+diff --git a/core/PdfSeparationEngine.cpp b/core/PdfSeparationEngine.cpp
+index a964d2c..36e9306 100644
+--- a/core/PdfSeparationEngine.cpp
++++ b/core/PdfSeparationEngine.cpp
+@@ -7,6 +7,7 @@
+ #include "ColorManagement.h"
+ #include "ImageMetadataReader.h"
+ #include "MupdfContext.h"
++#include "PrintRun.h"
+ 
+ #if PDFFIX_HAVE_MUPDF
+ #include <mupdf/fitz.h>
+@@ -337,13 +338,14 @@ bool PdfSeparationEngine::loadDocument(const std::string& path, std::string* err
+ }
+ 
+ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSeparation* out,
+-                                       std::string* error) {
++                                       std::string* error, bool cacheForSampling) {
+     std::lock_guard<std::mutex> lock(mutex_);
+ 
+ #if !PDFFIX_HAVE_MUPDF
+     (void)pageIndex;
+     (void)targetWidthPx;
+     (void)out;
++    (void)cacheForSampling;
+     setError(error, "The LibreXpress native engine was built without libmupdf.");
+     return false;
+ #else
+@@ -440,7 +442,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
+         dev = fz_new_draw_device(ctx, fz_identity, pix);
+         const fz_matrix ctm =
+             fz_concat(fz_scale(zoom, zoom), fz_translate(-bounds.x0, -bounds.y0));
+-        fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
++        runPageForPrint(ctx, pageHandle, dev, ctm, nullptr);
+         fz_close_device(ctx, dev);
+ 
+         components = fz_pixmap_components(ctx, pix);
+@@ -550,22 +552,27 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
+         }
+ 
+         // Build the new cache completely before touching `raster_`, so a failure
+-        // leaves the previous cached raster intact.
++        // leaves the previous cached raster intact. A background pass leaves both
++        // cached rasters alone, so the viewer's hover readout keeps matching what it shows.
+         CachedRaster nextRaster;
+-        nextRaster.pageIndex = pageIndex;
+-        nextRaster.width = width;
+-        nextRaster.height = height;
+-        nextRaster.stride = stride;
+-        nextRaster.components = components;
+-        nextRaster.spots = spots;
+-        const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
+-        nextRaster.samples.assign(samples, samples + sampleBytes);
++        if (cacheForSampling) {
++            nextRaster.pageIndex = pageIndex;
++            nextRaster.width = width;
++            nextRaster.height = height;
++            nextRaster.stride = stride;
++            nextRaster.components = components;
++            nextRaster.spots = spots;
++            const size_t sampleBytes = static_cast<size_t>(stride) * static_cast<size_t>(height);
++            nextRaster.samples.assign(samples, samples + sampleBytes);
++        }
+ 
+         fz_drop_pixmap(ctx, pix);
+         pix = nullptr;
+ 
+-        baseRaster_ = std::move(nextRaster);
+-        regionRaster_ = CachedRaster{};
++        if (cacheForSampling) {
++            baseRaster_ = std::move(nextRaster);
++            regionRaster_ = CachedRaster{};
++        }
+         *out = std::move(page);
+     } catch (...) {
+         if (pix) fz_drop_pixmap(ctx, pix);
+@@ -679,7 +686,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
+         // fz_concat(a, b) applies a first: move the region's corner to the origin (in points), then scale.
+         const fz_matrix ctm =
+             fz_concat(fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)), fz_scale(sx, sy));
+-        fz_run_page(ctx, pageHandle, dev, ctm, nullptr);
++        runPageForPrint(ctx, pageHandle, dev, ctm, nullptr);
+         fz_close_device(ctx, dev);
+ 
+         components = fz_pixmap_components(ctx, pix);
+diff --git a/core/PdfSeparationEngine.h b/core/PdfSeparationEngine.h
+index da425c2..98facb5 100644
+--- a/core/PdfSeparationEngine.h
++++ b/core/PdfSeparationEngine.h
+@@ -129,8 +129,13 @@ public:
+      *                      Clamped to [64, kMaxRasterWidth].
+      * @param out           Filled on success.
+      * @param error         Filled on failure.
++     * @param cacheForSampling When true (the viewer), the raster replaces the cached one that
++     *                      sampleInk() reads. Background passes (the all-pages preflight) pass
++     *                      false so they don't swap the hover readout's raster for another page
++     *                      or width.
+      */
+-    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error);
++    bool extractPage(int pageIndex, int targetWidthPx, PageSeparation* out, std::string* error,
++                     bool cacheForSampling = true);
+ 
+     /**
+      * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
+diff --git a/core/Preflight.cpp b/core/Preflight.cpp
+index 55f725a..1503194 100644
+--- a/core/Preflight.cpp
++++ b/core/Preflight.cpp
+@@ -295,7 +295,10 @@ std::vector<PreflightFinding> runPreflightImpl(const PageObjects& page, const Pr
+                 size > 0.f && size < limits.minReverseTextPt &&
+                 isDarkBackground(o, page, raster))
+                 reverseTextIds.push_back(o.id);
+-            if (isBlackOnly(o.fill) && !o.overprint) blackKnockoutIds.push_back(o.id);
++            // DeviceCMYK 0/0/0/100 only protects C, M and Y with overprint on AND OPM 1; with OPM 0
++            // the zero components still knock out (ISO 32000-1 8.6.7).
++            if (isBlackOnly(o.fill) && !(o.overprint && o.opmKnown && o.opm == 1))
++                blackKnockoutIds.push_back(o.id);
+         }
+ 
+         // --- hairlines ---
+@@ -853,7 +856,10 @@ std::vector<PageReport> preflightDocument(PdfSeparationEngine& engine, const Pre
+                 }
+             }
+             PageSeparation raster;
+-            const bool haveRaster = needsRaster && engine.extractPage(i, 600, &raster, &ignored);
++            // cacheForSampling=false: this background pass must not replace the raster the
++            // viewer's hover readout samples (review finding H9).
++            const bool haveRaster =
++                needsRaster && engine.extractPage(i, 600, &raster, &ignored, /*cacheForSampling=*/false);
+             if (needsRaster) mark("raster");
+             report.findings = runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
+                                             haveRaster ? &raster : nullptr,
+diff --git a/core/PrintRun.h b/core/PrintRun.h
+new file mode 100644
+index 0000000..9c3127f
+--- /dev/null
++++ b/core/PrintRun.h
+@@ -0,0 +1,30 @@
++// Page run with print intent (review finding H6).
++//
++// fz_run_page() runs a PDF page with usage "View": annotations without the Print flag (comments,
++// review notes, most widgets) are drawn, and optional content follows its View state. Plates,
++// coverage, the object list and print TIFFs must show what prints, so they run with "Print".
++// Error handling mirrors fz_run_page(): an aborted run (cookie) is swallowed and the device is
++// marked so that fz_close_device() does not run on a half-drawn page. Non-PDF pages fall back
++// to fz_run_page().
++#pragma once
++
++#include <mupdf/fitz.h>
++#include <mupdf/pdf.h>
++
++namespace pdffix {
++
++inline void runPageForPrint(fz_context* ctx, fz_page* page, fz_device* dev, fz_matrix ctm, fz_cookie* cookie) {
++    pdf_page* pdfPage = pdf_page_from_fz_page(ctx, page);
++    if (!pdfPage) {
++        fz_run_page(ctx, page, dev, ctm, cookie);
++        return;
++    }
++    fz_try(ctx) { pdf_run_page_with_usage(ctx, pdfPage, dev, ctm, "Print", cookie); }
++    fz_catch(ctx) {
++        dev->close_device = nullptr;
++        fz_rethrow_unless(ctx, FZ_ERROR_ABORT);
++        fz_ignore_error(ctx);
++    }
++}
++
++}  // namespace pdffix
+diff --git a/core/TextOutline.cpp b/core/TextOutline.cpp
+index d9c479b..c74f42b 100644
+--- a/core/TextOutline.cpp
++++ b/core/TextOutline.cpp
+@@ -12,11 +12,13 @@
+ 
+ #include "MupdfContext.h"
+ #include "PageGeometry.h"
++#include "export/ExportOutputTransaction.h"
+ 
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdio>
+ #include <cstring>
++#include <filesystem>
+ 
+ #if PDFFIX_HAVE_MUPDF
+ #include <mupdf/pdf.h>
+@@ -312,29 +314,58 @@ bool outlineTextInFile(const std::string& inPath, const std::string& outPath, co
+         return false;
+     }
+ 
+-    std::string countError;
+-    const int pages = pageCountOf(inPath, &countError);
+-    if (pages <= 0) {
+-        if (error) *error = countError.empty() ? "The document has no pages." : countError;
++    // New-file-only, staged publication (same model as saveVerifiedReplacement). The PDF is written to
++    // an owned temp folder next to the destination, verified there, and only then moved to its final
++    // name with a no-replace rename. A string compare alone cannot tell that "A.PDF", a UNC path, an
++    // 8.3 name or a hard link is the open source; the transaction refuses any output that resolves to
++    // the source file (volume + file index), and an existing destination is never replaced.
++    using namespace pexport;
++    const auto ops = makeWinFileOps();
++    {
++        FileStat existing;
++        const auto status = ops->stat(outPath, &existing);
++        if (status.ok || status.code != kErrFileNotFound) {
++            if (error) *error = "Choose a new, unused output path; existing files are never overwritten.";
++            return false;
++        }
++    }
++    const auto destination = std::filesystem::u8path(outPath);
++    const auto finalName = destination.filename().u8string();
++    TxError txError;
++    auto tx = OutputTransaction::begin(ops, {destination.parent_path().u8string(), inPath, "text-outline"}, &txError);
++    if (!tx) {
++        if (error) *error = txError.message;
+         return false;
+     }
++    const auto abort = [&](const std::string& reason) {
++        tx->abort();
++        const auto& leftovers = tx->tempLeftovers();
++        if (error) *error = leftovers.empty() ? reason : reason + "\nCould not remove: " + leftovers.front();
++        return false;
++    };
++    std::string stagedPath;
++    if (!tx->stage(finalName, &stagedPath, &txError)) return abort(txError.message);
++
++    std::string countError;
++    const int pages = pageCountOf(inPath, &countError);
++    if (pages <= 0) return abort(countError.empty() ? "The document has no pages." : countError);
+ 
+     std::vector<PageRaw> raw(static_cast<size_t>(pages));
+     std::memset(raw.data(), 0, raw.size() * sizeof(PageRaw));
+     int counted = 0;
+     char err[256] = {0};
+     // No fz_try in this frame: runOutline() contains it.
+-    if (!runOutline(inPath.c_str(), outPath.c_str(), options.pageIndex, options.includeNonEmbedded ? 1 : 0,
+-                    raw.data(), pages, &counted, err, sizeof(err))) {
+-        if (error) *error = err[0] ? err : "Text to outlines failed.";
+-        return false;
+-    }
++    if (!runOutline(inPath.c_str(), stagedPath.c_str(), options.pageIndex, options.includeNonEmbedded ? 1 : 0,
++                    raw.data(), pages, &counted, err, sizeof(err)))
++        return abort(err[0] ? err : "Text to outlines failed.");
+ 
+     TextOutlineStats result;
++    // Scoped so both documents (and the staged file handle) are closed before the staged file is published.
++    {
+     PdfSeparationEngine before, after;
+     std::string loadError;
+     const bool canVerify = options.verify && before.loadDocument(inPath, &loadError) &&
+-                           after.loadDocument(outPath, &loadError);
++                           after.loadDocument(stagedPath, &loadError);
+ 
+     int verifiedSoFar = 0;
+     for (int i = 0; i < pages; ++i) {
+@@ -382,9 +413,16 @@ bool outlineTextInFile(const std::string& inPath, const std::string& outPath, co
+         }
+         result.pages.push_back(std::move(page));
+     }
++    }
++
++    if (!tx->markWritten(finalName, 0, &txError)) return abort(txError.message);
++    const CancellationToken notCancelled;
++    auto published = tx->commit(notCancelled);
++    if (!published.committed()) return abort(published.error.message);
+ 
+     if (stats) *stats = std::move(result);
+-    if (error) error->clear();
++    if (error) *error = tx->tempLeftovers().empty() ? std::string{} :
++        "Could not remove: " + tx->tempLeftovers().front();
+     return true;
+ }
+ 
+diff --git a/core/export/ExportRasterizer.cpp b/core/export/ExportRasterizer.cpp
+index 6874703..a27e464 100644
+--- a/core/export/ExportRasterizer.cpp
++++ b/core/export/ExportRasterizer.cpp
+@@ -21,6 +21,7 @@ extern "C" {
+ #include <mupdf/pdf.h>
+ }
+ #include "MupdfContext.h"
++#include "PrintRun.h"
+ 
+ namespace pdffix::pexport {
+ 
+@@ -552,7 +553,7 @@ int h_measurePage(fz_context* ctx, fz_document* doc, int pageIndex, fz_colorspac
+         const fz_matrix ctm = fz_concat(fz_scale(scale, scale), fz_translate(-b.x0, -b.y0));
+         fz_cookie cookie;
+         std::memset(&cookie, 0, sizeof cookie);
+-        fz_run_page(ctx, page, dev, ctm, &cookie);
++        runPageForPrint(ctx, page, dev, ctm, &cookie);
+         fz_close_device(ctx, dev);
+         out->cookieErrors = cookie.errors;
+         const int nc = fz_pixmap_components(ctx, pix);
+@@ -817,7 +818,7 @@ int h_loadPage(fz_context* ctx, fz_document* doc, int pageIndex, int box, double
+             list = fz_new_display_list(ctx, fz_bound_page(ctx, page));
+             fz_device* ldev = fz_new_list_device(ctx, list);
+             fz_try(ctx) {
+-                fz_run_page(ctx, page, ldev, fz_identity, &cookie);
++                runPageForPrint(ctx, page, ldev, fz_identity, &cookie);
+                 fz_close_device(ctx, ldev);
+             }
+             fz_always(ctx) { fz_drop_device(ctx, ldev); }

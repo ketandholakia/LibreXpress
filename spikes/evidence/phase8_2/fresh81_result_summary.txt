@@ -1,0 +1,35 @@
+Phase 8.1 fresh-checkout closure (clone of 1790d2b), recorded 2026-12-10
+HEAD: 1790d2b1c7da5d9168fa5a3dbde438946d367528
+/d/ketan/github/pdffix_export_deps/fresh81_result.txt:100% tests passed out of 28
+/d/ketan/github/pdffix_export_deps/fresh81_result.txt:Total Test time (real) = 133.19 sec
+/d/ketan/github/pdffix_export_deps/fresh81_result.txt:exit=0 
+/d/ketan/github/pdffix_export_deps/fresh81/build/Testing/Temporary/LastTest.log:render_golden_test: all passed (23 cases)
+ 1/28 Test  #1: core_test ........................   Passed    5.70 sec
+ 2/28 Test  #2: export_geometry_test .............   Passed    0.51 sec
+ 3/28 Test  #3: export_planner_test ..............   Passed    0.58 sec
+ 4/28 Test  #4: export_job_test ..................   Passed   12.31 sec
+ 5/28 Test  #5: render_golden_test ...............   Passed    4.40 sec
+ 6/28 Test  #6: image_inspection_test ............   Passed    3.22 sec
+ 7/28 Test  #7: scanner_equivalence_test .........   Passed    4.55 sec
+ 8/28 Test  #8: image_identity_test ..............   Passed    3.68 sec
+ 9/28 Test  #9: image_metadata_test ..............   Passed    3.95 sec
+10/28 Test #10: image_inventory_test .............   Passed    3.47 sec
+11/28 Test #11: image_preflight_test .............   Passed    2.95 sec
+12/28 Test #12: settings_migration_test ..........   Passed    0.93 sec
+13/28 Test #13: about_info_test ..................   Passed    0.67 sec
+14/28 Test #14: splash_test ......................   Passed    0.86 sec
+15/28 Test #15: ui_smoke_test ....................   Passed   19.67 sec
+16/28 Test #16: theme_test .......................   Passed    8.02 sec
+17/28 Test #17: icons_test .......................   Passed    2.63 sec
+18/28 Test #18: segmented_control_test ...........   Passed    6.14 sec
+19/28 Test #19: images_panel_test ................   Passed    3.29 sec
+20/28 Test #20: phase7_7_integration_test ........   Passed    5.02 sec
+21/28 Test #21: phase7_8_acceptance_test .........   Passed    4.48 sec
+22/28 Test #22: panels_test ......................   Passed    5.18 sec
+23/28 Test #23: workspace_test ...................   Passed    4.75 sec
+24/28 Test #24: hover_card_test ..................   Passed    5.26 sec
+25/28 Test #25: combined_integration_test ........   Passed    3.97 sec
+26/28 Test #26: workspace_layout_test ............   Passed    9.49 sec
+27/28 Test #27: screen_geometry_test .............   Passed    2.68 sec
+28/28 Test #28: accessibility_test ...............   Passed    3.50 sec
+8fb4953f837a141b173645c30b33c2f2345e8f1f9ca63cf331c0be28a5f15d9c */d/ketan/github/pdffix_export_deps/fresh81/testdata/golden/render_hashes.txt

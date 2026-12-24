@@ -1,7 +1,12 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
+
+#include "Cancellation.h"
+#include "PdfPublication.h"
+#include "export/ExportFileOps.h"
 
 namespace pdffix {
 
@@ -28,5 +33,12 @@ bool validPageBox(const float rect[4]);
 /** Only modifies requested page dictionary box entries; writes and verifies a NEW PDF. */
 bool writePageBoxes(const std::string& input, const std::string& output,
                     const std::vector<BoxChange>& changes, std::string* error);
+bool writePageBoxes(const std::string& input, const std::string& output,
+                    const std::vector<BoxChange>& changes,
+                    const CancellationToken& cancel,
+                    const std::shared_ptr<pexport::IFileOps>& ops,
+                    const pexport::FileStat* expectedSource,
+                    PdfPublishResult* publishResult,
+                    std::string* error);
 
 }  // namespace pdffix

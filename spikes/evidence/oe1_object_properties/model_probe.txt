@@ -1,0 +1,7 @@
+Local Release binary (after initial implementation build):
+OE-1 10000 four-object summaries ms=34.9948
+OE-1 property aggregation/stale gates passed
+
+This is a tiny-fixture single-process timing, not large-document
+throughput or allocator peak measurement. Final checkout/full-suite
+verification is recorded separately.

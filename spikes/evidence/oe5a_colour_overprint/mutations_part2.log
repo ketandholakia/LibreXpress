@@ -1,0 +1,6 @@
+﻿OE-5A Mutation Testing (M2, M4, M5, M6, M7)
+M2 | Missing GS restoration (leak outside q/Q) | DETECTED (exit=-1073741819)
+M4 | Shared OPM treated as channel-specific | DETECTED (exit=1)
+M5 | Preserve interpreted as Disable | DETECTED (exit=1)
+M6 | Shared resource modified outside scope | DETECTED (exit=1)
+M7 | Colour-only replacement alters overprint | DETECTED (exit=1)

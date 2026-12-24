@@ -1,0 +1,7 @@
+libtiff_version=4.7.2
+archive_sha256=672bd7d10aee4606171afb864f3570b83340f6a33e2c186dc0512f7145ffdf6a
+signature=VALIDSIG for pinned fingerprint B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D
+signer_fingerprint=B1FA7D81EEB8E66399178B9733EBBFC47B3DD87D
+codecs=lzw,packbits,zlib(deflate)
+zlib=MuPDF bundled libthirdparty.lib
+runtime=/MD static

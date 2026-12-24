@@ -15,6 +15,7 @@ namespace librexpress::ui {
 namespace actions {
 
 inline constexpr const char* kFileOpen = "file.open";
+inline constexpr const char* kFileExportForPrint = "file.exportForPrint";
 inline constexpr const char* kFileQuit = "file.quit";
 
 inline constexpr const char* kViewFit = "view.fit";
@@ -59,6 +60,7 @@ inline constexpr const char* kPanelsObjects = "panels.objects";
 inline constexpr const char* kPanelsPreflight = "panels.preflight";
 inline constexpr const char* kPanelsFixups = "panels.fixups";
 inline constexpr const char* kPanelsImages = "panels.images";
+inline constexpr const char* kPanelsProperties = "panels.properties";
 inline constexpr const char* kViewCanvasFocus = "view.canvasFocus";
 
 inline constexpr const char* kHelpShortcuts = "help.shortcuts";
