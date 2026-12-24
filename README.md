@@ -27,7 +27,9 @@ app/                          Qt Widgets application
 
 ## What it does now
 
-- Open a PDF (Ctrl+O, drag and drop, or `LibreXpress.exe file.pdf`), page spinner.
+- Open one or more PDFs (Ctrl+O, drag and drop, or `LibreXpress.exe a.pdf b.pdf`), page spinner.
+- Each PDF opens in its own window with its own panels. The **Window** menu lists the open PDFs, and
+  Ctrl+W closes one window. A new window starts with the current preflight profile and settings.
 - Separations panel: every process ink and every spot/Pantone plate, each with a
   visible checkbox, a Solo checkbox, and mean coverage.
 - Hover read-out in the status bar: position in mm, C/M/Y/K %, TAC, and any spot ink
@@ -177,7 +179,7 @@ Requires 64-bit Windows 10 (1809 or later) or Windows 11.
    runtime setup, which does ask for administrator rights.
 
 Start LibreXpress from the Start menu. The installer does not change your default PDF viewer; to open
-a file, use Ctrl+O or drag it onto the window.
+one or more files, use Ctrl+O or drag them onto the window.
 
 To upgrade, close LibreXpress and run the newer installer over the old version. To remove it, use
 **Settings > Apps > Installed apps** (**Apps & features** on Windows 10). Your settings are kept in

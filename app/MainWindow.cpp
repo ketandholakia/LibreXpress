@@ -110,6 +110,7 @@ QColor severityColor(pdffix::Severity severity) {
 }  // namespace
 
 MainWindow::MainWindow() {
+    registerWindow();
     setWindowTitle("LibreXpress");
     setAcceptDrops(true);
     buildUi();
@@ -195,6 +196,7 @@ MainWindow::MainWindow() {
 }
 
 MainWindow::~MainWindow() {
+    unregisterWindow();
     // The all-pages worker borrows engine_ and docCancel_. Stop it before
     // destroying any dependent state. Progress is atomic-only in the worker;
     // joining never depends on dispatching a GUI callback.
@@ -223,6 +225,10 @@ MainWindow::~MainWindow() {
     outlineWatcher_.waitForFinished();
     fixupWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
+    if (!closing_) saveWindowSettings();
+}
+
+void MainWindow::saveWindowSettings() {
     QSettings settings;
     settings.setValue("window/geometry", saveGeometry());
     // stateV3 dock topology; legacy stateV2 remains untouched for downgrade safety.
@@ -291,9 +297,16 @@ void MainWindow::buildUi() {
     QAction* quitAction = reg({
         acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
         QKeySequence::Quit, tr("Quit LibreXpress"), tr("Quit"),
-        tr("Close the application window"),
+        tr("Close every window and quit"),
     });
-    connect(quitAction, &QAction::triggered, this, &QWidget::close);
+    connect(quitAction, &QAction::triggered, this, &MainWindow::quitApplication);
+
+    QAction* closeAction = reg({
+        acts::kFileClose, tr("&Close window"), tr("Close"), QString(),
+        QKeySequence(Qt::CTRL | Qt::Key_W), tr("Close this window"), tr("Close window"),
+        tr("Close this window and its document; other windows stay open"),
+    });
+    connect(closeAction, &QAction::triggered, this, &QWidget::close);
 
     QAction* fitAction = reg({
         acts::kViewFit, tr("&Fit to window"), tr("Fit"), QStringLiteral("maximize-2"),
@@ -534,6 +547,7 @@ void MainWindow::buildUi() {
     QMenu* exportMenu = fileMenu->addMenu(tr("&Export"));
     exportMenu->addAction(exportForPrintAction);
     fileMenu->addSeparator();
+    fileMenu->addAction(closeAction);
     fileMenu->addAction(quitAction);
 
     QMenu* selectMenu = menuBar()->addMenu(tr("&Select"));
@@ -781,6 +795,11 @@ void MainWindow::buildUi() {
     }
 
     syncWorkspaceMenuChecks();
+
+    windowMenu_ = menuBar()->addMenu(tr("&Window"));
+    windowMenu_->setObjectName(QStringLiteral("windowMenu"));
+    connect(windowMenu_, &QMenu::aboutToShow, this, &MainWindow::rebuildWindowMenu);
+    rebuildWindowMenu();
 
     QMenu* helpMenu = menuBar()->addMenu(tr("&Help"));
     shortcutsHelpAction_ = reg({
@@ -1247,7 +1266,7 @@ void MainWindow::buildUi() {
                             5000);
                         return;
                     }
-                    openPath(path);
+                    openFiles({path});
                 });
     }
     connect(view_, &PageView::hoverPoint, this, &MainWindow::onHoverPoint);
@@ -1276,9 +1295,9 @@ void MainWindow::buildUi() {
 // ---------------------------------------------------------------------------
 
 void MainWindow::chooseFile() {
-    const QString path = QFileDialog::getOpenFileName(this, tr("Open PDF"), QString(),
-                                                      tr("PDF files (*.pdf);;All files (*)"));
-    if (!path.isEmpty()) openPath(path);
+    const QStringList paths = QFileDialog::getOpenFileNames(this, tr("Open PDF"), QString(),
+                                                            tr("PDF files (*.pdf);;All files (*)"));
+    if (!paths.isEmpty()) openFiles(paths);
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
@@ -1286,10 +1305,10 @@ void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
 }
 
 void MainWindow::dropEvent(QDropEvent* event) {
-    const QList<QUrl> urls = event->mimeData()->urls();
-    if (!urls.isEmpty() && urls.first().isLocalFile()) {
-        openPath(urls.first().toLocalFile());
-    }
+    QStringList paths;
+    for (const QUrl& url : event->mimeData()->urls())
+        if (url.isLocalFile()) paths << url.toLocalFile();
+    if (!paths.isEmpty()) openFiles(paths);
 }
 
 void MainWindow::showEvent(QShowEvent* event) {
@@ -1313,22 +1332,31 @@ void MainWindow::openPath(const QString& path) {
         showStatusMessage(tr("Wait for the current operation to finish."), 3000);
         return;
     }
+    // M15: Open into a temporary engine first so a failed open leaves the
+    // currently loaded document, engine_, and all UI panels completely intact.
+    std::string error;
+    if (!canOpen(path, &error)) {
+        QMessageBox::warning(this, tr("Cannot open PDF"), QString::fromStdString(error));
+        return;
+    }
+    loadPath(path);
+}
 
+bool MainWindow::canOpen(const QString& path, std::string* error) {
+    pdffix::PdfSeparationEngine tempEngine;
+    return tempEngine.loadDocument(path.toUtf8().toStdString(), error);
+}
+
+void MainWindow::loadPath(const QString& path) {
+    const QFileInfo openedInfo(path);
+    const qint64 openedSize = openedInfo.size();
+    const QDateTime openedModified = openedInfo.lastModified();
     const auto sourceOps = pdffix::pexport::makeWinFileOps();
     pdffix::pexport::FileStat sourceStamp;
     const auto sourcePath = QFileInfo(path).absoluteFilePath().toUtf8().toStdString();
     const bool haveSourceStamp = sourceOps->stat(sourcePath, &sourceStamp).ok;
 
-    // M15: Open into a temporary engine first so a failed open leaves the
-    // currently loaded document, engine_, and all UI panels completely intact.
     std::string error;
-    pdffix::PdfSeparationEngine tempEngine;
-    if (!tempEngine.loadDocument(path.toUtf8().toStdString(), &error)) {
-        QMessageBox::warning(this, tr("Cannot open PDF"), QString::fromStdString(error));
-        return;
-    }
-    tempEngine.closeDocument();
-
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
     cancelInkMeasurement(true);
     if (!engine_.loadDocument(path.toUtf8().toStdString(), &error)) {
@@ -1349,6 +1377,8 @@ void MainWindow::openPath(const QString& path) {
     pageImages_ = pdffix::PageImageScan{};
     observationDetail_ = pdffix::ImageDetail::None;
     currentPath_ = QFileInfo(path).absoluteFilePath();
+    openedSize_ = openedSize;
+    openedModified_ = openedModified;
     librexpress::ui::EmptyState::recordRecentFile(path);
     if (auto* empty = view_->emptyState()) {
         empty->setRecentFiles(librexpress::ui::EmptyState::loadRecentFiles());
@@ -4434,6 +4464,7 @@ void MainWindow::chooseCmykProfile() {
     updateCmykLabel();
     updateObjectProperties();
     recomposite();
+    shareCmykDisplay();
 }
 
 void MainWindow::useSimpleCmykDisplay(bool simple) {
@@ -4458,6 +4489,7 @@ void MainWindow::useSimpleCmykDisplay(bool simple) {
     updateCmykLabel();
     updateObjectProperties();
     recomposite();
+    shareCmykDisplay();
 }
 
 void MainWindow::syncThemeMenuChecks() {

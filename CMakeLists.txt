@@ -426,6 +426,7 @@ if(PDFFIX_BUILD_APP)
         app/ExportController.cpp
         app/MainWindow.h
         app/MainWindow.cpp
+        app/MainWindowDocuments.cpp
         app/SettingsMigration.h
         app/SettingsMigration.cpp
         app/SplashScreen.h
@@ -575,6 +576,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(quality_qr7_ui_test PRIVATE librexpress_app)
             add_test(NAME quality_qr7_ui_test COMMAND quality_qr7_ui_test)
             set_tests_properties(quality_qr7_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(multi_window_test app/tests/multi_window_test.cpp)
+            target_include_directories(multi_window_test PRIVATE core/tests)
+            target_link_libraries(multi_window_test PRIVATE librexpress_app)
+            add_test(NAME multi_window_test COMMAND multi_window_test)
+            set_tests_properties(multi_window_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(oe3a_restricted_ui_test app/tests/oe3a_restricted_ui_test.cpp)
             target_include_directories(oe3a_restricted_ui_test PRIVATE core/tests)
             target_link_libraries(oe3a_restricted_ui_test PRIVATE librexpress_app)

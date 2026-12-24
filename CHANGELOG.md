@@ -5,6 +5,14 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- Several PDFs can be open at once, each in its own window. Opening a file no longer replaces the one
+  you are looking at; the first file uses the empty window. You can choose or drop several files together.
+- The new **Window** menu lists the open PDFs. **File > Close window** (Ctrl+W) closes one of them, and
+  **Quit** closes them all.
+- Opening a PDF that is already open brings its window to the front, and reads the file again if it has
+  changed on disk.
+- A new window starts with the current preflight profile, including unsaved edits. The CMYK display
+  profile is always the same in every window.
 - **Help > About LibreXpress** shows the version number.
 
 ## 0.1.1 (pre-release) - 2026-12-24

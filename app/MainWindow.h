@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QFutureWatcher>
 #include <QMainWindow>
 #include <QPointer>
@@ -75,7 +76,23 @@ public:
     MainWindow();
     ~MainWindow() override;
 
-    /** Opens a PDF and renders its first page. Safe to call from main(). */
+    /**
+     * Makes a window that deletes itself once closed. It starts with the settings of `from`
+     * (preflight profile, display profile, panel layout and so on) when that is given.
+     */
+    static MainWindow* createWindow(const MainWindow* from = nullptr);
+    /** Every window that has not been closed, oldest first. */
+    static QList<MainWindow*> openWindows();
+    /** Ends what closed windows still have running and deletes every window; for main(). */
+    static void deleteAllWindows();
+
+    /**
+     * Opens each PDF in a window of its own: an empty window first, otherwise a new one. A file
+     * that is already open comes to the front, and is read again if it changed on disk.
+     */
+    void openFiles(const QStringList& paths);
+
+    /** Opens a PDF in this window, replacing the one it shows. */
     void openPath(const QString& path);
 
     const librexpress::ui::ActionRegistry* actionRegistry() const { return actionRegistry_; }
@@ -110,6 +127,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
     bool firstShowDone_ = false;
 
 private slots:
@@ -154,6 +172,29 @@ private slots:
 private:
     friend struct QualityQr1TestAccess;
     friend struct QualityQr7TestAccess;
+    friend struct MultiWindowTestAccess;
+
+    // --- one window per PDF (MainWindowDocuments.cpp) -----------------------------
+    static bool canOpen(const QString& path, std::string* error);
+    void loadPath(const QString& path);
+    void registerWindow();
+    void unregisterWindow();
+    void inheritFrom(const MainWindow& from);
+    void adoptCmykDisplay(const MainWindow& from);
+    void shareCmykDisplay();
+    bool fileChangedOnDisk() const;
+    void bringToFront();
+    void rebuildWindowMenu();
+    void quitApplication();
+    void saveWindowSettings();
+    void stopBackgroundWork();
+    bool backgroundWorkRunning() const;
+    QMenu* windowMenu_ = nullptr;
+    bool managed_ = false;  // made by createWindow(): deletes itself after closing
+    bool closing_ = false;
+    qint64 openedSize_ = -1;
+    QDateTime openedModified_;
+
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
         bool ok = false;

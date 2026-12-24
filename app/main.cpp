@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QIcon>
 #include <QPixmap>
+#include <QPointer>
 #include <QScreen>
 #include <QSettings>
 #include <QSplashScreen>
@@ -43,7 +44,7 @@ int main(int argc, char* argv[]) {
     parser.addHelpOption();
     QCommandLineOption noSplash("no-splash", "Do not show the splash screen.");
     parser.addOption(noSplash);
-    parser.addPositionalArgument("file", "PDF file to open.");
+    parser.addPositionalArgument("files", "PDF files to open, each in its own window.", "[files...]");
     parser.process(app);
 
     // Show the splash before the main window is built (that is the slow part of starting up).
@@ -62,20 +63,25 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    MainWindow window;
-    window.resize(1500, 880);
-    window.show();
+    const QPointer<MainWindow> window = MainWindow::createWindow();
+    window->resize(1500, 880);
+    window->show();
 
     const QStringList args = parser.positionalArguments();
     if (!args.isEmpty()) {
-        window.openPath(args.first());
+        window->openFiles(args);
     }
 
     if (splash) {
         // Close the splash once the minimum time has passed; the window is already visible.
         const int remaining = std::max(0, kMinSplashMs - int(splashClock.elapsed()));
         QSplashScreen* raw = splash.get();
-        QTimer::singleShot(remaining, raw, [raw, &window] { raw->finish(&window); });
+        QTimer::singleShot(remaining, raw, [raw, window] {
+            if (window) raw->finish(window);
+            else raw->close();
+        });
     }
-    return app.exec();
+    const int result = app.exec();
+    MainWindow::deleteAllWindows();
+    return result;
 }
