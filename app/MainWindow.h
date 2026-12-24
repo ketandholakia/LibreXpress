@@ -153,6 +153,7 @@ private slots:
 
 private:
     friend struct QualityQr1TestAccess;
+    friend struct QualityQr7TestAccess;
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
         bool ok = false;
@@ -308,6 +309,8 @@ private:
         QStringList stageFiles;  // every temporary file this job created
         QString summary;
     };
+    void closePreviewEngineSafely();
+    void onFixupTaskFinished();
     bool hasPendingChanges() const;
     pdffix::PdfSeparationEngine* activeEngine();
     void resetPreviewState();
@@ -321,6 +324,7 @@ private:
     QTimer previewSwapTimer_;
     PreviewResult pendingSwap_;
     bool haveSwap_ = false;
+    bool pendingPreviewClose_ = false;
     bool previewRunning_ = false;
     bool previewDirty_ = false;
     bool previewWantSwitch_ = false;
@@ -407,6 +411,9 @@ private:
     QFutureWatcher<std::vector<pdffix::PageReport>> docWatcher_;
     std::atomic<bool> docCancel_{false};
     bool docBusy_ = false;
+    bool docCancelled_ = false;
+    int docReportPageCount_ = 0;
+    pdffix::DocumentGeneration docReportGeneration_ = 0;
     std::vector<pdffix::PageReport> docReports_;
     QDialog* docDialog_ = nullptr;
     QTreeWidget* docTree_ = nullptr;
@@ -419,6 +426,16 @@ private:
     bool pendingImageZoom_ = false;
     int pendingCanvasSyncObjectId_ = -1;
     bool syncingImagePanel_ = false;
+    struct FixupTaskResult {
+        enum class Kind { PreviewFixups, SaveFixups, WriteBoxes };
+        Kind kind = Kind::PreviewFixups;
+        bool ok = false;
+        std::string error;
+        pdffix::FixupReport report;
+        QString outPath;
+    };
+    QFutureWatcher<FixupTaskResult> fixupWatcher_;
+    bool fixupBusy_ = false;
     bool replaceBusy_ = false;
     std::vector<pdffix::ReplaceRule> rules_;
     uint64_t replacementRuleRevision_ = 0;

@@ -782,9 +782,14 @@ int main(int argc, char** argv) {
     propertiesDock->raise();
     settle(120);
 
-    // --- stale async / failed open: never shows the old selection -----------
+    // --- failed open: the current document and its selection stay intact ----
     {
         CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
+        window.selectObjectIdsForTest({textIds.front()});
+        settle(60);
+        CHECK(panel->hasSelection());
+        const QString summaryBefore = panel->summaryText();
+        const QString titleBefore = window.windowTitle();
         // A failed open returns through a modal warning; close it from the timer.
         QTimer::singleShot(40, [] {
             for (QWidget* w : QApplication::topLevelWidgets()) {
@@ -793,7 +798,9 @@ int main(int argc, char** argv) {
         });
         window.openPath(kFixtureDir + QStringLiteral("/oe1a_does_not_exist.pdf"));
         settle(80);
-        CHECK(!panel->hasSelection());
+        CHECK(panel->hasSelection());
+        CHECK(panel->summaryText() == summaryBefore);
+        CHECK(window.windowTitle() == titleBefore);
         CHECK(propertiesDock->isVisible());  // a failure never hides a user-opened dock
     }
 
@@ -816,11 +823,14 @@ int main(int argc, char** argv) {
         CHECK(waitFor([&] { return afterAction->isEnabled(); }, 30000));
         afterAction->trigger();
         CHECK(waitFor([&] { return window.windowTitle().contains(QStringLiteral("PREVIEW")); }, 60000));
+        // The title changes before the page re-renders; the finished render resets the selection.
+        CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
         settle(250);
         saveWidget(view, QStringLiteral("preview_after.png"));
         beforeAction->trigger();
         CHECK(waitFor(
             [&] { return !window.windowTitle().contains(QStringLiteral("PREVIEW")); }, 30000));
+        CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
         settle(250);
 
         // The preview is loaded and the original is showing. Switching views
@@ -832,11 +842,13 @@ int main(int argc, char** argv) {
         window.setPreviewViewForTest(true);
         CHECK(!panel->hasSelection());
         CHECK(panel->summaryText() != originalSummary);
+        CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
         settle(300);
         window.selectObjectIdsForTest(spotIds);
         settle(80);
         window.setPreviewViewForTest(false);
         CHECK(!panel->hasSelection());
+        CHECK(waitFor([&] { return !window.engineBusyForTest(); }, 30000));
         settle(250);
     }
 

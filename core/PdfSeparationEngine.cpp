@@ -263,6 +263,7 @@ void PdfSeparationEngine::closeDocumentLocked() {
     (void)doc_;
 #endif
     ctx_ = nullptr;
+    std::lock_guard<std::mutex> rasterLock(rasterMutex_);
     baseRaster_ = CachedRaster{};
     regionRaster_ = CachedRaster{};
 }
@@ -598,6 +599,7 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
         pix = nullptr;
 
         if (cacheForSampling) {
+            std::lock_guard<std::mutex> rasterLock(rasterMutex_);
             baseRaster_ = std::move(nextRaster);
             regionRaster_ = CachedRaster{};
         }
@@ -853,7 +855,10 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         fz_drop_pixmap(ctx, pix);
         pix = nullptr;
 
-        regionRaster_ = std::move(nextRaster);
+        {
+            std::lock_guard<std::mutex> rasterLock(rasterMutex_);
+            regionRaster_ = std::move(nextRaster);
+        }
         *out = std::move(page);
     } catch (...) {
         if (pix) fz_drop_pixmap(ctx, pix);
@@ -868,7 +873,7 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
 
 bool PdfSeparationEngine::sampleInk(const PageSeparation& displayed, int x, int y, bool fromRegion,
                                     InkSample* out) const {
-    std::lock_guard<std::mutex> lock(mutex_);
+    std::lock_guard<std::mutex> lock(rasterMutex_);
     if (!out) return false;
     const CachedRaster& raster = fromRegion ? regionRaster_ : baseRaster_;
     if (!displayed.samplingId || raster.samplingId != displayed.samplingId ||

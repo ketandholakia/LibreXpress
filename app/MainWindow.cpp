@@ -190,6 +190,8 @@ MainWindow::MainWindow() {
             &MainWindow::onReplaceFinished);
     connect(&outlineWatcher_, &QFutureWatcher<OutlineResult>::finished, this,
             &MainWindow::onOutlineFinished);
+    connect(&fixupWatcher_, &QFutureWatcher<FixupTaskResult>::finished, this,
+            &MainWindow::onFixupTaskFinished);
 }
 
 MainWindow::~MainWindow() {
@@ -211,11 +213,14 @@ MainWindow::~MainWindow() {
     // A render in flight uses engine_; wait for it before the members go away.
     watcher_.waitForFinished();
     previewTimer_.stop();
+    previewSwapTimer_.stop();
+    pendingPreviewClose_ = false;
     previewCancel_.requestCancel();
     previewWatcher_.waitForFinished();
     replaceCancel_.requestCancel();
     replaceWatcher_.waitForFinished();
     outlineWatcher_.waitForFinished();
+    fixupWatcher_.waitForFinished();
     detailWatcher_.waitForFinished();
     QSettings settings;
     settings.setValue("window/geometry", saveGeometry());
@@ -1302,37 +1307,32 @@ void MainWindow::showEvent(QShowEvent* event) {
 }
 
 void MainWindow::openPath(const QString& path) {
-    if (busy_ || replaceBusy_) {
+    if (busy_ || replaceBusy_ || docBusy_ || fixupBusy_) {
         showStatusMessage(tr("Wait for the current operation to finish."), 3000);
         return;
     }
 
-    if (imageInventoryController_) imageInventoryController_->cancelAndWait();
-    // loadDocument closes the previous engine before attempting the new file.
-    // A failed open must not leave properties from that now-stale scan visible.
-    if (propertiesPanel_) propertiesPanel_->clear();
-    propertyContext_ = {};
-    const auto previousStamp = replacementSource_;
-    replacementSource_.reset();
     const auto sourceOps = pdffix::pexport::makeWinFileOps();
     pdffix::pexport::FileStat sourceStamp;
     const auto sourcePath = QFileInfo(path).absoluteFilePath().toUtf8().toStdString();
     const bool haveSourceStamp = sourceOps->stat(sourcePath, &sourceStamp).ok;
 
+    // M15: Open into a temporary engine first so a failed open leaves the
+    // currently loaded document, engine_, and all UI panels completely intact.
     std::string error;
-    // MuPDF takes UTF-8 paths; on Windows its fz_open_document converts them to wide chars.
-    if (!engine_.loadDocument(path.toUtf8().toStdString(), &error)) {
-        const auto previousPath = currentPath_.toUtf8().toStdString();
-        std::string restoreError;
-        if (previousStamp && pdffix::replacementSourceMatches(*sourceOps, previousPath, *previousStamp) &&
-            engine_.loadDocument(previousPath, &restoreError))
-            replacementSource_ = previousStamp;
-        ++previewGeneration_;
-        ++previewRevision_;
-        previewStale_ = true;
+    pdffix::PdfSeparationEngine tempEngine;
+    if (!tempEngine.loadDocument(path.toUtf8().toStdString(), &error)) {
         QMessageBox::warning(this, tr("Cannot open PDF"), QString::fromStdString(error));
         return;
     }
+    tempEngine.closeDocument();
+
+    if (imageInventoryController_) imageInventoryController_->cancelAndWait();
+    if (!engine_.loadDocument(path.toUtf8().toStdString(), &error)) {
+        QMessageBox::warning(this, tr("Cannot open PDF"), QString::fromStdString(error));
+        return;
+    }
+    replacementSource_.reset();
     if (haveSourceStamp && pdffix::replacementSourceMatches(*sourceOps, sourcePath, sourceStamp))
         replacementSource_ = sourceStamp;
 
@@ -1362,6 +1362,7 @@ void MainWindow::openPath(const QString& path) {
     rules_.clear();
     refreshRuleList();
     pageCount_ = engine_.pageCount();
+    if (imageInventoryController_) imageInventoryController_->setPageCount(pageCount_);
     pageIndex_ = 0;
     havePage_ = false;
     planeSignature_.clear();
@@ -1403,6 +1404,8 @@ void MainWindow::openPath(const QString& path) {
 
 void MainWindow::renderCurrentPage() {
     if (pageCount_ <= 0) return;
+    // No old scan data during an async render, also when this render has to queue behind another one.
+    if (propertiesPanel_) propertiesPanel_->clear();
     if (busy_) {
         pendingRender_ = true;  // run again (with the latest page / width) when this one ends
         return;
@@ -1410,7 +1413,6 @@ void MainWindow::renderCurrentPage() {
 
     busy_ = true;
     objectScanBusy_ = true;
-    if (propertiesPanel_) propertiesPanel_->clear(); // no old scan data during async render
     pendingRender_ = false;
     showStatusMessage(tr("Rendering page %1...").arg(pageIndex_ + 1));
     setCursor(Qt::BusyCursor);
@@ -1451,6 +1453,7 @@ void MainWindow::renderCurrentPage() {
 void MainWindow::onRenderFinished() {
     busy_ = false;
     objectScanBusy_ = false;
+    if (pendingPreviewClose_) closePreviewEngineSafely();
     unsetCursor();
     clearStatusMessage();
 
@@ -1769,6 +1772,7 @@ void MainWindow::startDetailRender() {
 void MainWindow::onDetailFinished() {
     busy_ = false;
     detailBusy_ = false;
+    if (pendingPreviewClose_) closePreviewEngineSafely();
     unsetCursor();
     clearStatusMessage();
     DetailResult result = detailWatcher_.future().takeResult();
@@ -1835,6 +1839,7 @@ void MainWindow::onHoverPoint(const QPointF& pos) {
 
     pdffix::InkSample sample;
     bool sampled = false;
+    // H10: sampleInk does not take the engine mutex, so it never waits for an inventory scan.
     if (detailActive_ && detailPageIndex_ == pageIndex_ && detailRegionPt_.contains(QPointF(xPt, yPt)) &&
         detailRegionPt_.width() > 0.0 && detailRegionPt_.height() > 0.0) {
         const int rx = static_cast<int>(std::floor((xPt - detailRegionPt_.x()) * detailPage_.widthPx / detailRegionPt_.width()));
@@ -2083,6 +2088,7 @@ void MainWindow::syncImagesThresholds() {
 
 void MainWindow::startImageScan() {
     if (!imageInventoryController_ || !haveDocument()) return;
+    imageInventoryController_->setPageCount(pageCount_);
     imageInventoryController_->setSource(activeEngine(), activeDocumentVersion(), previewRevision_);
     if (imagesWholeDocumentScope_) {
         imagesPanel_->setState(librexpress::ui::ImagesPanel::PanelState::Scanning);
@@ -2448,7 +2454,7 @@ void MainWindow::refreshOverlays() {
 void MainWindow::editPageBoxesRequested() { editPageBoxes(); }
 
 void MainWindow::editPageBoxes() {
-    if (busy_ || !havePage_ || !haveGeometry_ || !geometry_.available) {
+    if (busy_ || replaceBusy_ || docBusy_ || fixupBusy_ || !havePage_ || !haveGeometry_ || !geometry_.available) {
         showStatusMessage(tr("Wait for the PDF page and its boxes to load."), 4000);
         return;
     }
@@ -2541,15 +2547,19 @@ void MainWindow::editPageBoxes() {
         QMessageBox::warning(this, tr("Output exists"), tr("Choose a new filename; existing files cannot be replaced."));
         return;
     }
-    std::string error;
-    if (!pdffix::writePageBoxes(currentPath_.toUtf8().toStdString(), output.toUtf8().toStdString(),
-                               {change}, &error)) {
-        QMessageBox::warning(this, tr("Page boxes not saved"), QString::fromStdString(error));
-        return;
-    }
-    showStatusMessage(tr("Verified edited boxes in %1").arg(QDir::toNativeSeparators(output)), 8000);
-    if (QMessageBox::question(this, tr("Boxes saved"), tr("Open the new PDF now?")) == QMessageBox::Yes)
-        openPath(output);
+    // M16: Execute page-box rewrite off the GUI thread.
+    fixupBusy_ = true;
+    const std::string inPath = currentPath_.toUtf8().toStdString();
+    const std::string outPath = output.toUtf8().toStdString();
+    setCursor(Qt::WaitCursor);
+    showStatusMessage(tr("Saving edited page boxes..."), 0);
+    fixupWatcher_.setFuture(QtConcurrent::run([inPath, outPath, change, output]() {
+        FixupTaskResult res;
+        res.kind = FixupTaskResult::Kind::WriteBoxes;
+        res.outPath = output;
+        res.ok = pdffix::writePageBoxes(inPath, outPath, {change}, &res.error);
+        return res;
+    }));
 }
 
 void MainWindow::selectProfile(int index) {
@@ -2756,13 +2766,16 @@ void MainWindow::startDocumentCheck() {
         showStatusMessage(tr("Open a PDF first."), 3000);
         return;
     }
-    if (busy_ || docBusy_ || replaceBusy_) {
+    if (busy_ || docBusy_ || replaceBusy_ || fixupBusy_) {
         showStatusMessage(tr("Wait for the current operation to finish."), 3000);
         return;
     }
     docBusy_ = true;
     busy_ = true;  // keeps page changes and renders from touching the engine meanwhile
     docCancel_ = false;
+    docCancelled_ = false;
+    docReportPageCount_ = pageCount_;
+    docReportGeneration_ = inventoryGeneration_.current();
     if (preflightPanel_) {
         preflightPanel_->setState(librexpress::ui::PreflightPanel::State::Checking);
     }
@@ -2798,7 +2811,9 @@ void MainWindow::startDocumentCheck() {
 void MainWindow::onDocumentCheckFinished() {
     docBusy_ = false;
     busy_ = false;
+    if (pendingPreviewClose_) closePreviewEngineSafely();
     docReports_ = docWatcher_.future().takeResult();
+    docCancelled_ = docCancel_.load() || static_cast<int>(docReports_.size()) < docReportPageCount_;
     if (preflightPanel_ && havePage_) {
         preflightPanel_->setState(objects_.objects.empty()
                                       ? librexpress::ui::PreflightPanel::State::NoObjects
@@ -2875,10 +2890,15 @@ void MainWindow::showDocumentReport() {
         }
         node->setExpanded(pe + pw > 0);
     }
-    QString summary = tr("%1 page(s) checked: %2 error(s), %3 warning(s); %4 page(s) without findings.")
-                          .arg(docReports_.size()).arg(errors).arg(warnings).arg(clean);
+    QString summary;
+    if (docCancelled_ || static_cast<int>(docReports_.size()) < pageCount_) {
+        summary = tr("Partial (%1 of %2 pages — cancelled): %3 error(s), %4 warning(s); %5 page(s) without findings.")
+                      .arg(docReports_.size()).arg(pageCount_).arg(errors).arg(warnings).arg(clean);
+    } else {
+        summary = tr("%1 page(s) checked: %2 error(s), %3 warning(s); %4 page(s) without findings.")
+                      .arg(docReports_.size()).arg(errors).arg(warnings).arg(clean);
+    }
     if (failed > 0) summary += tr(" %1 page(s) could not be checked.").arg(failed);
-    if (static_cast<int>(docReports_.size()) < pageCount_) summary += tr(" (Stopped early.)");
     docSummary_->setText(summary);
     showStatusMessage(summary, 8000);
     docDialog_->show();
@@ -2898,6 +2918,19 @@ void MainWindow::onDocFindingActivated(QTreeWidgetItem* item) {
         showStatusMessage(tr("Wait for the current render to finish."), 3000);
         return;
     }
+    // M14: Verify the report matches the loaded Original (Before) document generation.
+    if (docReportGeneration_ != inventoryGeneration_.current()) {
+        showStatusMessage(tr("This report is from a different document. Re-run Check all pages."), 5000);
+        return;
+    }
+    if (showingPreview_) {
+        pendingSelectPage_ = page.pageIndex;
+        pendingSelect_ = ids;
+        setPreviewView(false);
+        if (page.pageIndex != pageIndex_) pageSpin_->setValue(page.pageIndex + 1);
+        showStatusMessage(tr("Switched to Original (Before) view to select finding from all-pages report."), 5000);
+        return;
+    }
     if (havePage_ && objects_.pageIndex == page.pageIndex) {
         if (!ids.empty()) {
             selected_ = ids;
@@ -2913,6 +2946,9 @@ void MainWindow::onDocFindingActivated(QTreeWidgetItem* item) {
 
 void MainWindow::copyDocumentReport() {
     QString text = tr("Preflight report - %1\n").arg(QFileInfo(currentPath_).fileName());
+    if (docCancelled_ || static_cast<int>(docReports_.size()) < pageCount_) {
+        text += tr("Partial (%1 of %2 pages — cancelled)\n").arg(docReports_.size()).arg(pageCount_);
+    }
     text += QString::fromStdString(pdffix::formatDocumentReport(docReports_));
     QGuiApplication::clipboard()->setText(text);
     showStatusMessage(tr("Report copied to the clipboard."), 3000);
@@ -2927,12 +2963,17 @@ void MainWindow::exportReport() {
     if (!docReports_.empty()) {
         QMessageBox scope(this);
         scope.setWindowTitle(tr("Export report"));
-        scope.setText(tr("Export the most recent all-pages check, or only the current page?"));
+        const bool isPartial = docCancelled_ || static_cast<int>(docReports_.size()) < pageCount_;
+        scope.setText(isPartial
+                          ? tr("The most recent all-pages check was cancelled (Partial: %1 of %2 pages — cancelled) and cannot be exported as a complete report. Export the current page instead?")
+                                .arg(docReports_.size()).arg(pageCount_)
+                          : tr("Export the most recent all-pages check, or only the current page?"));
         QPushButton* all = scope.addButton(tr("All pages"), QMessageBox::AcceptRole);
+        if (isPartial) all->setEnabled(false);
         QPushButton* current = scope.addButton(tr("Current page"), QMessageBox::ActionRole);
         scope.addButton(QMessageBox::Cancel);
         scope.exec();
-        if (scope.clickedButton() == all) pages = docReports_;
+        if (!isPartial && scope.clickedButton() == all) pages = docReports_;
         else if (scope.clickedButton() == current) {
             pdffix::PageReport page;
             page.pageIndex = pageIndex_; page.scanned = true; page.findings = findings_;
@@ -3385,7 +3426,7 @@ void MainWindow::previewBleedInViewer() {
 }
 
 void MainWindow::previewDocumentFixups() {
-    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_) {
+    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_ || fixupBusy_) {
         QMessageBox::information(this, tr("Fix-up preview"), tr("Open a PDF and wait for current operations to finish."));
         return;
     }
@@ -3395,21 +3436,22 @@ void MainWindow::previewDocumentFixups() {
         QMessageBox::warning(this, tr("Fix-up preview"), tr("Spot mappings must be exact 'source = destination' pairs with distinct, nonempty names."));
         return;
     }
-    pdffix::FixupReport report;
-    std::string error;
+    // M16: Run fix-up preview off the GUI thread.
+    fixupBusy_ = true;
+    const std::string inPath = currentPath_.toUtf8().toStdString();
+    const pdffix::PreflightProfile profile = activeProfile_;
     setCursor(Qt::WaitCursor);
-    const bool ok = pdffix::previewFixups(currentPath_.toUtf8().toStdString(), activeProfile_,
-                                           selection, &report, &error);
-    unsetCursor();
-    if (!ok) {
-        QMessageBox::warning(this, tr("Fix-up preview failed"), QString::fromStdString(error));
-        return;
-    }
-    updateFixupReport(report);
+    showStatusMessage(tr("Running fix-up preview..."), 0);
+    fixupWatcher_.setFuture(QtConcurrent::run([inPath, profile, selection]() {
+        FixupTaskResult res;
+        res.kind = FixupTaskResult::Kind::PreviewFixups;
+        res.ok = pdffix::previewFixups(inPath, profile, selection, &res.report, &res.error);
+        return res;
+    }));
 }
 
 void MainWindow::saveDocumentFixups() {
-    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_) {
+    if (currentPath_.isEmpty() || busy_ || replaceBusy_ || docBusy_ || fixupBusy_) {
         QMessageBox::information(this, tr("Save fixed PDF"), tr("Open a PDF and wait for current operations to finish."));
         return;
     }
@@ -3429,19 +3471,50 @@ void MainWindow::saveDocumentFixups() {
         QMessageBox::warning(this, tr("Save fixed PDF"), tr("Choose a new, unused filename. The original cannot be overwritten."));
         return;
     }
-    pdffix::FixupReport report;
-    std::string error;
+    // M16: Run fix-up save off the GUI thread.
+    fixupBusy_ = true;
+    const std::string inPath = currentPath_.toUtf8().toStdString();
+    const std::string outPath = output.toUtf8().toStdString();
+    const pdffix::PreflightProfile profile = activeProfile_;
     setCursor(Qt::WaitCursor);
-    const bool ok = pdffix::applyFixups(currentPath_.toUtf8().toStdString(),
-                                         output.toUtf8().toStdString(), activeProfile_,
-                                         selection, &report, &error);
+    showStatusMessage(tr("Saving fixed PDF..."), 0);
+    fixupWatcher_.setFuture(QtConcurrent::run([inPath, outPath, profile, selection, output]() {
+        FixupTaskResult res;
+        res.kind = FixupTaskResult::Kind::SaveFixups;
+        res.outPath = output;
+        res.ok = pdffix::applyFixups(inPath, outPath, profile, selection, &res.report, &res.error);
+        return res;
+    }));
+}
+
+void MainWindow::onFixupTaskFinished() {
+    fixupBusy_ = false;
     unsetCursor();
-    if (!ok) {
-        QMessageBox::warning(this, tr("Save fixed PDF failed"), QString::fromStdString(error));
-        return;
+    clearStatusMessage();
+    const FixupTaskResult res = fixupWatcher_.future().takeResult();
+    if (res.kind == FixupTaskResult::Kind::PreviewFixups) {
+        if (!res.ok) {
+            QMessageBox::warning(this, tr("Fix-up preview failed"), QString::fromStdString(res.error));
+            return;
+        }
+        updateFixupReport(res.report);
+    } else if (res.kind == FixupTaskResult::Kind::SaveFixups) {
+        if (!res.ok) {
+            QMessageBox::warning(this, tr("Save fixed PDF failed"), QString::fromStdString(res.error));
+            return;
+        }
+        updateFixupReport(res.report);
+        QMessageBox::information(this, tr("Fixed PDF saved"),
+                                 tr("Saved and verified %1.\nThe original PDF was not changed.").arg(res.outPath));
+    } else if (res.kind == FixupTaskResult::Kind::WriteBoxes) {
+        if (!res.ok) {
+            QMessageBox::warning(this, tr("Page boxes not saved"), QString::fromStdString(res.error));
+            return;
+        }
+        showStatusMessage(tr("Verified edited boxes in %1").arg(QDir::toNativeSeparators(res.outPath)), 8000);
+        if (QMessageBox::question(this, tr("Boxes saved"), tr("Open the new PDF now?")) == QMessageBox::Yes)
+            openPath(res.outPath);
     }
-    updateFixupReport(report);
-    QMessageBox::information(this, tr("Fixed PDF saved"), tr("Saved and verified %1.\nThe original PDF was not changed.").arg(output));
 }
 
 void MainWindow::refreshRuleList() {
@@ -3867,6 +3940,16 @@ void MainWindow::removePreviewFile(const QString& path) {
     }
 }
 
+void MainWindow::closePreviewEngineSafely() {
+    if (busy_) {
+        pendingPreviewClose_ = true;
+        previewSwapTimer_.start();
+        return;
+    }
+    pendingPreviewClose_ = false;
+    previewEngine_.closeDocument();
+}
+
 void MainWindow::resetPreviewState() {
     previewTimer_.stop();
     previewCancel_.requestCancel();
@@ -3885,7 +3968,7 @@ void MainWindow::resetPreviewState() {
     haveSwap_ = false;
     showingPreview_ = false;
     previewLoaded_ = false;
-    previewEngine_.closeDocument();
+    closePreviewEngineSafely();
     removePreviewFile(previewPath_);
     previewPath_.clear();
     if (pendingSwap_.generation) {
@@ -3952,7 +4035,7 @@ void MainWindow::schedulePreview() {
         previewStale_ = false;
         if (showingPreview_) setPreviewView(false);
         previewLoaded_ = false;
-        previewEngine_.closeDocument();
+        closePreviewEngineSafely();
         removePreviewFile(previewPath_);
         previewPath_.clear();
         return;
@@ -4107,6 +4190,7 @@ void MainWindow::onPreviewFinished() {
 }
 
 void MainWindow::finishPreviewSwap() {
+    if (pendingPreviewClose_ && !busy_) closePreviewEngineSafely();
     if (!haveSwap_) return;
     if (busy_) {  // a render may be using the preview engine; try again shortly
         previewSwapTimer_.start();

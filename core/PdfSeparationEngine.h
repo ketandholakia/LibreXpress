@@ -102,7 +102,7 @@ struct InkSample {
  * Page separation engine.
  *
  * Owns the `fz_context` / `fz_document` pair and is safe to call from any thread;
- * MuPDF itself is single threaded per context so every entry point takes `mutex_`.
+ * MuPDF itself is single threaded per context so every entry point that uses it takes `mutex_`.
  *
  * Rendering strategy: a page is rasterised exactly once into a
  * device-CMYK pixmap that carries one extra plane per active spot separation.
@@ -169,6 +169,7 @@ public:
      * Reads ink percentages only for the exact displayed render (including its
      * engine/document generation, region origin and scale via samplingId).
      * Returns false on any cache identity/dimension/channel mismatch or invalid coordinates.
+     * Takes only `rasterMutex_`, so it never waits for a scan or render running on another thread.
      */
     bool sampleInk(const PageSeparation& displayed, int x, int y, bool fromRegion, InkSample* out) const;
 
@@ -221,6 +222,8 @@ private:
     mutable std::mutex mutex_;
     void* ctx_ = nullptr;  // fz_context*
     void* doc_ = nullptr;  // fz_document*
+    /** Guards only the two rasters below, for short copies. Lock order: `mutex_`, then `rasterMutex_`. */
+    mutable std::mutex rasterMutex_;
     CachedRaster baseRaster_;
     CachedRaster regionRaster_;
     /** Image resource metadata of the loaded document; cleared on load/close (Phase 7.3). Guarded by mutex_. */
