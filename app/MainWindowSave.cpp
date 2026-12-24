@@ -79,6 +79,8 @@ void MainWindow::saveInPlace() {
     const pdffix::FixupSelection fixups = pendingFixupSelection(&validSpots);
     QStringList changes;
     if (!rules_.empty()) changes << tr("%n colour replacement(s)", nullptr, static_cast<int>(rules_.size()));
+    for (const auto& [source, target] : inkMerges_.sourceToTarget)
+        changes << QString::fromStdString(pdffix::describeInkMerge(source, target));
     if (fixups.hairlines) changes << tr("Fix-up: hairlines");
     if (fixups.blackText) changes << tr("Fix-up: black text overprint");
     if (fixups.dielines) changes << tr("Fix-up: die-line overprint");
@@ -101,9 +103,9 @@ void MainWindow::saveInPlace() {
 
     InPlaceJob job;
     job.changes = changes;
-    job.savesRules = !rules_.empty();
+    job.savesRules = hasPendingColourChanges();
     job.savesFixups = fixups.hairlines || fixups.blackText || fixups.dielines || fixups.spotMapping || fixups.bleed;
-    job.write = [rules = rules_, fixups, profile = activeProfile_, stamp = *replacementSource_, pages = pageCount_,
+    job.write = [rules = rules_, merges = inkMerges_, fixups, profile = activeProfile_, stamp = *replacementSource_, pages = pageCount_,
                  anyFixup = job.savesFixups](const std::string& input, const QString& folder,
                                              const pdffix::CancellationToken& cancel) {
         // The same steps in the same order as the After view.
@@ -125,6 +127,14 @@ void MainWindow::saveInPlace() {
             if (stats.unreadableColors > 0)
                 notes << tr("%1 color(s) could not be read and were left as they were.").arg(stats.unreadableColors);
             if (const QString left = spotsLeftNote(stats); !left.isEmpty()) notes << left;
+        }
+        if (!merges.sourceToTarget.empty()) {
+            const std::string output = utf8(QDir(folder).filePath(QStringLiteral("merged.pdf")));
+            if (!applyPendingMerges(merges, current, output, current == input ? &stamp : nullptr, cancel, &notes,
+                                    &result.error))
+                return result;
+            current = output;
+            changed += static_cast<int>(merges.sourceToTarget.size());  // at least the plate is gone
         }
         if (anyFixup) {
             const std::string output = utf8(QDir(folder).filePath(QStringLiteral("fixed.pdf")));
@@ -290,11 +300,15 @@ void MainWindow::finishInPlaceSave() {
     rememberBackup(path, written, backup);
 
     const std::vector<pdffix::ReplaceRule> rules = rules_;
+    const pdffix::InkMergeRequest merges = inkMerges_;
     const bool fixupsWereSaved = fixupsSaved_;
     endInPlaceSave();
     loadPath(path, pageIndex_);
     // Text and box edits leave the colour replacements waiting; a save of the fix-ups is done with them.
-    if (!inPlaceJob_.savesRules) rules_ = rules;
+    if (!inPlaceJob_.savesRules) {
+        rules_ = rules;
+        inkMerges_ = merges;
+    }
     fixupsSaved_ = inPlaceJob_.savesFixups || (inPlaceJob_.savesRules && fixupsWereSaved);
     refreshRuleList();
     if (inPlaceResult_.fixups) updateFixupReport(*inPlaceResult_.fixups);

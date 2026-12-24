@@ -26,6 +26,11 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 - **Convert this spot to CMYK** and **Convert all spot colors to CMYK** now compare every object with the original
   and write nothing if other artwork would change. Before, grouped artwork that takes its colour from the page
   around it could turn black without a warning.
+- **Merge into another ink**: right-click a spot ink in Separations to move everything it prints onto another spot
+  ink, on all pages, and remove the first ink. Tints are kept; where one colour uses both inks, the tints are
+  combined. The merge waits with the other pending changes, for After and Save. Nothing is written if a merge would
+  change the print (for example a tint overprinting the other ink) or if the ink is used in a gradient, image,
+  pattern, Type 3 font, soft mask or annotation; the window names the page and the reason.
 - **Help > About LibreXpress** shows the version number.
 
 ## 0.1.1 (pre-release) - 2026-12-24

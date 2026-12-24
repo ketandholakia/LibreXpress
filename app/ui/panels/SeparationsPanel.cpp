@@ -6,10 +6,12 @@
 #include "ui/widgets/InkRowDelegate.h"
 #include "ui/widgets/SectionHeader.h"
 
+#include <QContextMenuEvent>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QStyleOptionViewItem>
 #include <QToolButton>
@@ -154,6 +156,9 @@ bool SeparationsPanel::handleTreeEvent(QEvent* event) {
             }
             return false;
         }
+        case QEvent::ContextMenu:
+            showInkMenu(*static_cast<QContextMenuEvent*>(event));
+            return true;
         case QEvent::KeyPress: {
             auto* key = static_cast<QKeyEvent*>(event);
             QTreeWidgetItem* item = inkTree_->currentItem();
@@ -173,6 +178,22 @@ bool SeparationsPanel::handleTreeEvent(QEvent* event) {
         default:
             return false;
     }
+}
+
+void SeparationsPanel::showInkMenu(const QContextMenuEvent& event) {
+    const bool keyboard = event.reason() == QContextMenuEvent::Keyboard;
+    QTreeWidgetItem* item = keyboard ? inkTree_->currentItem()
+                                     : inkTree_->itemAt(inkTree_->viewport()->mapFromGlobal(event.globalPos()));
+    if (!item) return;
+    const InkRowData ink = rowFromItem(item);
+    if (!ink.isSpot) return;
+    inkTree_->setCurrentItem(item);
+    QMenu menu(this);
+    menu.setObjectName(QStringLiteral("inkMenu"));
+    QAction* merge = menu.addAction(tr("&Merge into another ink…"));
+    const QPoint pos = keyboard ? inkTree_->viewport()->mapToGlobal(inkTree_->visualItemRect(item).center())
+                                : event.globalPos();
+    if (menu.exec(pos) == merge) emit mergeInkRequested(ink.name);
 }
 
 void SeparationsPanel::setInks(const QVector<InkRowData>& rows) {

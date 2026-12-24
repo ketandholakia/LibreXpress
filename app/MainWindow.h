@@ -32,6 +32,7 @@
 #include "PageBoxes.h"
 #include "TextOutline.h"
 #include "Fixups.h"
+#include "InkMerge.h"
 #include "ui/panels/FixupsPanel.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/OverlaysSection.h"
@@ -320,6 +321,13 @@ private:
     void editPageBoxes();
     void editPageBoxesRequested();
     void refreshRuleList();
+    /** Asks which ink receives the artwork of `ink` and adds the merge to the pending changes. */
+    void mergeInk(const QString& ink);
+    static bool applyPendingMerges(const pdffix::InkMergeRequest& merges, const std::string& input,
+                                   const std::string& output, const pdffix::pexport::FileStat* stamp,
+                                   const pdffix::CancellationToken& cancel, QStringList* notes, std::string* error);
+    /** Colour replacements or ink merges that are not in the open PDF yet. */
+    bool hasPendingColourChanges() const { return !rules_.empty() || !inkMerges_.sourceToTarget.empty(); }
     /** Which replaced spots are still in the result, and where; empty when none are. */
     static QString spotsLeftNote(const pdffix::ReplaceStats& stats);
     void addRule(const pdffix::ReplaceRule& rule);
@@ -485,6 +493,8 @@ private:
         std::string error;
         pdffix::ReplaceStats stats;
         QString outPath;
+        QStringList merges;  // the ink merges in the file, and their warnings
+        bool replaced = true;  // colour rules ran
     };
 
     QFutureWatcher<RenderResult> watcher_;
@@ -543,6 +553,7 @@ private:
     bool fixupBusy_ = false;
     bool replaceBusy_ = false;
     std::vector<pdffix::ReplaceRule> rules_;
+    pdffix::InkMergeRequest inkMerges_;  // pending, applied after rules_ and before the fix-ups
     uint64_t replacementRuleRevision_ = 0;
     std::optional<pdffix::pexport::FileStat> replacementSource_;
     pdffix::CancellationSource replaceCancel_;

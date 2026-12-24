@@ -124,6 +124,7 @@ add_library(pdffix_core STATIC
     core/ObjectScanner.cpp
     core/ColorReplace.cpp
     core/SpotInkUse.cpp
+    core/InkMerge.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -233,6 +234,31 @@ if(PDFFIX_BUILD_TESTS)
         add_executable(spot_to_cmyk_test core/tests/spot_to_cmyk_test.cpp)
         target_link_libraries(spot_to_cmyk_test PRIVATE pdffix_core)
         add_test(NAME spot_to_cmyk_test COMMAND spot_to_cmyk_test)
+        add_executable(ink_merge_test core/tests/ink_merge_test.cpp)
+        target_link_libraries(ink_merge_test PRIVATE pdffix_core)
+        target_compile_definitions(ink_merge_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME ink_merge_test COMMAND ink_merge_test)
+        # The same code with a wrong tint formula. These builds pass only when the table test (IM-14) fails.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/InkMerge.cpp)
+        file(READ core/InkMerge.cpp PDFFIX_INK_MERGE_SOURCE)
+        foreach(mutant IN ITEMS add max)
+            if(mutant STREQUAL "add")
+                set(wrong_formula "return std::min(1.0, a + b);")
+            else()
+                set(wrong_formula "return std::max(a, b);")
+            endif()
+            string(REPLACE "return 1.0 - (1.0 - a) * (1.0 - b);" "${wrong_formula}" mutated "${PDFFIX_INK_MERGE_SOURCE}")
+            if(mutated STREQUAL PDFFIX_INK_MERGE_SOURCE)
+                message(FATAL_ERROR "The ink merge formula was not found in core/InkMerge.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ink_merge_${mutant}/InkMerge.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(ink_merge_mutation_${mutant}_test core/tests/ink_merge_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/ink_merge_${mutant}/InkMerge.cpp)
+            target_link_libraries(ink_merge_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(ink_merge_mutation_${mutant}_test PRIVATE INK_MERGE_MUTANT
+                PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME ink_merge_mutation_${mutant}_test COMMAND ink_merge_mutation_${mutant}_test)
+        endforeach()
         add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
         target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
         add_test(NAME oe3a_restricted_test COMMAND oe3a_restricted_test)
@@ -438,6 +464,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindow.cpp
         app/MainWindowDocuments.cpp
         app/MainWindowSave.cpp
+        app/MainWindowInkMerge.cpp
         app/SettingsMigration.h
         app/SettingsMigration.cpp
         app/SplashScreen.h
@@ -462,6 +489,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/widgets/InkComponentInspector.cpp
         app/ui/dialogs/InkColourReplacementDialog.h
         app/ui/dialogs/InkColourReplacementDialog.cpp
+        app/ui/dialogs/MergeInkDialog.h
+        app/ui/dialogs/MergeInkDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -605,6 +634,12 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(spot_to_cmyk_ui_test PRIVATE librexpress_app)
             add_test(NAME spot_to_cmyk_ui_test COMMAND spot_to_cmyk_ui_test)
             set_tests_properties(spot_to_cmyk_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
+            target_include_directories(ink_merge_ui_test PRIVATE core/tests)
+            target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)
+            target_compile_definitions(ink_merge_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME ink_merge_ui_test COMMAND ink_merge_ui_test)
+            set_tests_properties(ink_merge_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(oe3a_restricted_ui_test app/tests/oe3a_restricted_ui_test.cpp)
             target_include_directories(oe3a_restricted_ui_test PRIVATE core/tests)
             target_link_libraries(oe3a_restricted_ui_test PRIVATE librexpress_app)

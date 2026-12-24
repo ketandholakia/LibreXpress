@@ -148,7 +148,7 @@ void MainWindow::openFiles(const QStringList& paths) {
         }
         front = *open;
         if (!front->fileChangedOnDisk()) continue;
-        if (!front->rules_.empty() &&
+        if (front->hasPendingColourChanges() &&
             QMessageBox::question(this, tr("File changed"),
                                   tr("%1 has changed on disk. Reload it? Its unsaved colour replacements "
                                      "will be lost.").arg(QFileInfo(path).fileName())) != QMessageBox::Yes)
@@ -228,7 +228,7 @@ void MainWindow::quitApplication() {
     }
     QStringList unsaved;
     for (const MainWindow* window : windows)
-        if (window != this && !window->rules_.empty()) unsaved << QFileInfo(window->currentPath_).fileName();
+        if (window != this && window->hasPendingColourChanges()) unsaved << QFileInfo(window->currentPath_).fileName();
     if (!unsaved.isEmpty() &&
         QMessageBox::question(this, tr("Quit LibreXpress"),
                               tr("These other windows have unsaved colour replacements:\n\n%1\n\n"
