@@ -2,7 +2,9 @@
 
 LibreXpress is licensed under the GNU AGPL v3 or later (see `LICENSE` and `NOTICE`). This file lists
 what it builds on and what each license asks of you if you redistribute a build. It is a practical
-summary, not legal advice; check the license texts shipped with each component.
+summary, not legal advice; check the license texts shipped with each component. Copies of those texts
+are in `licenses/`, which the packaging scripts include in every build. Released Windows builds use
+Qt 6.8.3; its source is at https://download.qt.io/archive/qt/6.8/6.8.3/single/.
 
 ## MuPDF (Artifex Software, Inc.) - AGPL-3.0-or-later
 

@@ -3,7 +3,7 @@
 Desktop port of the pdffix separation viewer. The C++ engine from the Android app
 (`PdfSeparationEngine`, `ColorManagement`) is reused unchanged in `core/`, without JNI.
 
-![LibreXpress](testdata/ui_baseline/phase6-light/loaded_document.png)
+![LibreXpress showing preflight findings for a test page](docs/images/preflight.png)
 
 The interface is fully themeable (Light / Dark / System), with independent tool panels, workspace
 presets and a full keyboard-shortcut reference — see the [user guide](docs/USER_GUIDE.md) and the
@@ -150,6 +150,42 @@ are likewise skipped. Shared Form XObjects with incompatible scaling are rejecte
 without writing an output PDF when a single Form-local width cannot safely fix all
 uses. Images and shadings are not rewritten by these fix-ups. RGB-to-CMYK conversion
 is not part of Phase 3.
+
+## Install on Windows
+
+Requires 64-bit Windows 10 (1809 or later) or Windows 11.
+
+1. Open the [v0.1.0 release](https://github.com/ketandholakia/LibreXpress/releases/tag/v0.1.0) and
+   download `LibreXpress-0.1.0-Setup-x64.exe` and its `.sha256` file. This is a **pre-release**: the
+   release notes list the checks that are still open. See also the
+   [changelog](CHANGELOG.md).
+2. Optional: check the download in PowerShell. The hash must match the one in the `.sha256` file.
+
+   ```powershell
+   Get-FileHash .\LibreXpress-0.1.0-Setup-x64.exe -Algorithm SHA256
+   ```
+
+3. Run the installer. It is not code-signed, so Windows SmartScreen may warn about an unknown
+   publisher; choose **More info > Run anyway** only if the hash matches.
+4. Choose whether to install for yourself (no administrator rights needed) or for all users. If the
+   Microsoft Visual C++ runtime is missing or too old, the installer also runs Microsoft's own
+   runtime setup, which does ask for administrator rights.
+
+Start LibreXpress from the Start menu. The installer does not change your default PDF viewer; to open
+a file, use Ctrl+O or drag it onto the window.
+
+To upgrade, close LibreXpress and run the newer installer over the old version. To remove it, use
+**Settings > Apps > Installed apps** (**Apps & features** on Windows 10). Your settings are kept in
+both cases.
+
+### Portable version
+
+To run LibreXpress without installing it, download `LibreXpress-0.1.0-win64-portable.zip` from the same
+release, extract the whole folder and run `LibreXpress.exe` from it. The ZIP does not include the
+Microsoft Visual C++ runtime: if Windows reports a missing `VCRUNTIME140.dll` or `MSVCP140.dll`, or the
+app does not start, install the current
+[x64 runtime from Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe). Settings are stored in your
+Windows user profile, not in the folder.
 
 ## Build on Windows
 

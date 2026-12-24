@@ -70,6 +70,21 @@ foreach ($name in @('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'TIFF_EXPORT_
     if ((Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).Length -eq 0) { Fail "Required notice/guide is empty: $name" }
 }
 
+# Licence texts must match the repository's licenses/ folder exactly: none missing, extra or altered.
+$licenseSource = Join-Path (Split-Path -Parent $PSScriptRoot) 'licenses'
+$licenseNames = @(Get-ChildItem -LiteralPath $licenseSource -Filter '*.txt' -File | ForEach-Object { $_.Name })
+foreach ($name in @('Qt-LGPL-3.0.txt', 'Qt-GPL-3.0.txt', 'MuPDF-AGPL-3.0.txt')) {
+    if ($name -notin $licenseNames) { Fail "Required licence text missing from the repository: $name" }
+}
+foreach ($name in $licenseNames) {
+    $staged = Join-Path $stage "licenses/$name"
+    if (!(Test-Path -LiteralPath $staged -PathType Leaf)) { Fail "Licence text missing: licenses/$name"; continue }
+    if ((Get-FileHash -LiteralPath $staged).Hash -ne (Get-FileHash -LiteralPath (Join-Path $licenseSource $name)).Hash) {
+        Fail "Licence text differs from the repository: licenses/$name"
+    }
+}
+$allowedLicenses = @($licenseNames | ForEach-Object { "licenses/$_".ToLowerInvariant() })
+
 # Qt 6.8.3 deploys qsvg as the SVG image-format plugin; qpng is optional on this pinned build.
 $requiredPlugins = @('platforms/qwindows.dll', 'imageformats/qjpeg.dll', 'iconengines/qsvgicon.dll')
 foreach ($plugin in $requiredPlugins) {
@@ -142,7 +157,7 @@ foreach ($file in $allFiles) {
     $lower = $relative.ToLowerInvariant()
     if ($relative -notmatch '/') {
         if ($relative -notin $rootAllowed) { Fail "Unexpected root package file: $relative" }
-    } elseif ($lower -notin $allowedDlls) {
+    } elseif ($lower -notin $allowedDlls -and $lower -notin $allowedLicenses) {
         Fail "Unexpected non-approved plugin/package file: $relative"
     }
 }

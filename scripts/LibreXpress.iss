@@ -58,10 +58,13 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 [Code]
 function NeedsVcRedist: Boolean;
 var
-  Installed: Cardinal;
+  Installed, Major, Minor: Cardinal;
+  Key: String;
 begin
-  if RegQueryDWordValue(HKLM64, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Installed', Installed) then
-    Result := (Installed <> 1)
-  else
-    Result := True;
+  // The app is built with MSVC 14.44; an older installed runtime is not enough.
+  Key := 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64';
+  Result := not (RegQueryDWordValue(HKLM64, Key, 'Installed', Installed) and (Installed = 1) and
+                 RegQueryDWordValue(HKLM64, Key, 'Major', Major) and
+                 RegQueryDWordValue(HKLM64, Key, 'Minor', Minor) and
+                 ((Major > 14) or ((Major = 14) and (Minor >= 44))));
 end;

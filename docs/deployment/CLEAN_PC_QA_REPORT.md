@@ -1,5 +1,19 @@
 # LibreXpress Clean-PC & Package QA Report
 
+## v0.1.0 pre-release packages (2026-12-24)
+
+- `LibreXpress-0.1.0-Setup-x64.exe`: SHA-256
+  `7f622106222edf3e5041fe5d39db696b84cfae6888f07821121a63d2e6434f76`.
+- `LibreXpress-0.1.0-win64-portable.zip`: SHA-256
+  `4880fb8d73be39bd59eeb8530d68a416264dfdbe96ab16ac91a4361a6ed05d93`.
+- The strict package audit passed for all 51 staged files, including the texts in `licenses/`. CTest
+  passed 58/58 on the same build.
+- Same-host checks only: silent per-user install, installed files identical to the audited stage, open
+  `cmyk_spot_test.pdf` with a minimal `PATH`, normal close with exit code 0, and clean uninstall with
+  settings kept. The portable ZIP was extracted, opened the same file and closed with exit code 0.
+- Not tested: a second PC, the all-users install, an upgrade over an older version, and the Visual C++
+  runtime setup path. The QA2 items below remain open, so this is published as a **pre-release**.
+
 ## Phase 8.4B QA2 deployment remediation (2026-12-12)
 
 - Replacement internal candidate:

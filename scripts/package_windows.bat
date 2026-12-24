@@ -41,9 +41,10 @@ rem --- Qt runtime DLLs deployed by windeployqt --------------------------------
 for %%F in ("%BUILD%\*.dll") do copy /y "%%F" "%DEST%\" >nul
 
 rem --- Qt plugin directories ---------------------------------------------------
+rem The excluded image formats come from the optional Qt Image Formats add-on; the app does not use them.
 for %%D in (platforms styles imageformats iconengines tls networkinformation generic) do (
   if exist "%BUILD%\%%D" (
-    robocopy "%BUILD%\%%D" "%DEST%\%%D" /e /njh /njs /ndl /nc /ns >nul
+    robocopy "%BUILD%\%%D" "%DEST%\%%D" /e /xf qicns.dll qtga.dll qtiff.dll qwbmp.dll qwebp.dll /njh /njs /ndl /nc /ns >nul
     if errorlevel 8 exit /b 1
   )
 )
@@ -52,6 +53,8 @@ rem --- License notices and user documentation ---------------------------------
 copy /y "%ROOT%LICENSE" "%DEST%\" >nul
 copy /y "%ROOT%NOTICE" "%DEST%\" >nul
 copy /y "%ROOT%THIRD_PARTY_NOTICES.md" "%DEST%\" >nul
+robocopy "%ROOT%licenses" "%DEST%\licenses" *.txt /njh /njs /ndl /nc /ns >nul
+if errorlevel 8 exit /b 1
 copy /y "%ROOT%docs\deployment\TIFF_EXPORT_USER_GUIDE.md" "%DEST%\TIFF_EXPORT_USER_GUIDE.md" >nul || exit /b 1
 
 echo Done. Staged distribution: "%DEST%"
