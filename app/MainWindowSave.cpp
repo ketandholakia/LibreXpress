@@ -60,6 +60,10 @@ void rememberBackup(const QString& path, const pdffix::pexport::FileStat& stat, 
 
 }  // namespace
 
+QString MainWindow::knownOriginal() const {
+    return replacementSource_ ? knownBackup(currentPath_, *replacementSource_) : QString();
+}
+
 pdffix::FixupSelection MainWindow::pendingFixupSelection(bool* valid) {
     pdffix::FixupSelection selection = currentFixupSelection(valid);
     if (fixupsSaved_) {
@@ -270,6 +274,7 @@ void MainWindow::finishInPlaceSave() {
     }
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
     cancelInkMeasurement(true);
+    releaseComparedFile(currentPath_);
     engine_.closeDocument();
 
     const QString path = currentPath_;

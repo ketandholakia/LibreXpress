@@ -23,6 +23,7 @@ void MainWindow::mergeInk(const QString& ink) {
         return replacementSource_ && utf8(currentPath_) == path &&
                pdffix::replacementSourceMatches(*ops, path, *replacementSource_);
     };
+    if (referenceInTheWay()) return;
     if (replaceBusy_ || currentPath_.isEmpty()) {
         showStatusMessage(tr("Please wait for the current operation to finish."), 3000);
         return;

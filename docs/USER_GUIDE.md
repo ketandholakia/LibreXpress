@@ -129,6 +129,32 @@ The window warns you about this. Check those layers yourself before you print.
 
 After saving, check the plates in your RIP or another PDF viewer before the job goes to print.
 
+## Comparing two PDFs
+
+**View → Compare with another PDF…** (`Ctrl+Shift+C`) lists what would print differently between the open PDF
+and a reference PDF, ink by ink. Use it to check a customer's revision against the approved file, or a saved
+change against the original. It never changes either PDF.
+
+1. Choose the reference. The app first offers the original of a PDF that you saved in place, and the PDFs in
+   your other windows. **Choose another file…** opens any other PDF.
+2. Read the result in the **Compare** panel: which pages differ, which inks were added, removed or changed,
+   and where.
+3. Select a difference, or press `F3` and `Shift+F3`, to see it on the page.
+4. Press `Ctrl+Shift+B` (**Show reference**) to switch between the two PDFs at the same position and zoom. While the
+   reference is shown, you cannot select, change or save anything.
+
+- **Sensitivity** decides how small a tint difference is listed. *Fine* always finds a change of 1.5% ink, and
+  often one of 1%. Use *Normal* or *Coarse* if small tint changes hide the ones you are looking for.
+- The saved files are compared. **Unsaved changes are not included.** After a save the result is marked as out of
+  date: click **Compare again**.
+- *No differences found* means none at 300 ppi and the chosen sensitivity. It does not prove that the files are
+  the same: a movement under 0.1 mm, for example, may not be found.
+- If a page was not compared, the panel gives the reason and calls the result incomplete.
+
+**Limits.** Page 1 is compared with page 1, page 2 with page 2, and so on. An inserted page therefore makes every
+later page look different. Pages of different sizes are not compared, and artwork that has moved as a whole is
+listed as many differences.
+
 ## Export for Print (TIFF)
 
 Choose **File → Export → Export for Print…** to create verified TIFF output. The dialog inspects
@@ -185,7 +211,7 @@ indicator.
 Press `F1` (Help → Keyboard shortcuts) for the complete, always-current list generated from the
 action registry: `Ctrl+O` open, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
 `Ctrl+-` zoom, `Ctrl+R` replace color, `Ctrl+Shift+A` save with replacements, `Ctrl+B` toggle
-Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke.
+Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke, `Ctrl+Shift+C` compare, `F3` next difference.
 
 ## Images Inspection Panel (`Ctrl+Shift+5`)
 

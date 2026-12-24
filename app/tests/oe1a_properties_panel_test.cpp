@@ -888,7 +888,7 @@ int main(int argc, char** argv) {
         settle(120);
         CHECK(propertiesDock->isHidden());
         CHECK(window.workspaceManager()->activePreset() == WorkspacePreset::Default);
-        CHECK(window.workspaceManager()->docks().size() == 6);
+        CHECK(window.workspaceManager()->docks().size() == 7);
 
         // Focus snapshot with Properties visible restores it exactly.
         panelAction->trigger();

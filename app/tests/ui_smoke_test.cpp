@@ -198,9 +198,9 @@ int main(int argc, char** argv) {
         auto* findings = window.findChild<QTreeWidget*>(QStringLiteral("findingsTree"));
         auto* pageSpin = window.findChild<QSpinBox*>(QStringLiteral("pageSpin"));
         auto* raster = window.findChild<QComboBox*>(QStringLiteral("rasterWidth"));
-        CHECK(dockCount == 6 && view && inks && before && after && live && hairlines && rules &&
+        CHECK(dockCount == 7 && view && inks && before && after && live && hairlines && rules &&
               convertSpots && exportForPrint && summary && findings && pageSpin && raster);
-        if (!(dockCount == 6 && view && inks && before && after && live && hairlines && rules &&
+        if (!(dockCount == 7 && view && inks && before && after && live && hairlines && rules &&
               convertSpots && exportForPrint && summary && findings && pageSpin && raster))
             return 1;
         CHECK(window.actionRegistry()->action(QStringLiteral("file.exportForPrint")) == exportForPrint);

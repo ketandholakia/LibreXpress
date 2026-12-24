@@ -618,8 +618,9 @@ bool PdfSeparationEngine::extractPage(int pageIndex, int targetWidthPx, PageSepa
 bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt,
                                          float y1Pt, float scale, PageSeparation* out,
                                          std::string* error, RenderUsage usage,
-                                         bool cacheForSampling) {
+                                         bool cacheForSampling, int* contentErrors) {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (contentErrors) *contentErrors = 0;
 
 #if !PDFFIX_HAVE_MUPDF
     (void)cacheForSampling;
@@ -744,7 +745,9 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         // fz_concat(a, b) applies a first: move the region's corner to the origin (in points), then scale.
         const fz_matrix ctm =
             fz_concat(fz_translate(-(bounds.x0 + rx0), -(bounds.y0 + ry0)), fz_scale(sx, sy));
-        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, nullptr);
+        fz_cookie cookie = {};
+        runFzPageWithUsage(ctx, pageHandle, dev, ctm, usage, contentErrors ? &cookie : nullptr);
+        if (contentErrors) *contentErrors = cookie.errors + cookie.incomplete;
         fz_close_device(ctx, dev);
 
         components = fz_pixmap_components(ctx, pix);
@@ -870,6 +873,57 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
         return false;
     }
 
+    if (error) error->clear();
+    return true;
+#endif
+}
+
+bool PdfSeparationEngine::fileFacts(PdfFileFacts* out, std::string* error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+#if !PDFFIX_HAVE_MUPDF
+    (void)out;
+    setError(error, "The LibreXpress native engine was built without libmupdf.");
+    return false;
+#else
+    if (!out || !ctx_ || !doc_) {
+        setError(error, "No document is loaded.");
+        return false;
+    }
+    auto* ctx = static_cast<fz_context*>(ctx_);
+    auto* doc = static_cast<fz_document*>(doc_);
+    // Plain storage only between fz_try and fz_catch: a longjmp skips destructors.
+    bool isPdf = false, repaired = false, hasIntent = false;
+    unsigned char digest[16] = {};
+    fz_var(isPdf);
+    fz_var(repaired);
+    fz_var(hasIntent);
+    fz_try(ctx) {
+        if (pdf_document* pdf = pdf_specifics(ctx, doc)) {
+            isPdf = true;
+            repaired = pdf_was_repaired(ctx, pdf) != 0;
+        }
+        fz_colorspace* intent = fz_document_output_intent(ctx, doc);  // owned by the document
+        if (intent) {
+            fz_colorspace_digest(ctx, intent, digest);
+            hasIntent = true;
+        }
+    }
+    fz_catch(ctx) {
+        const char* message = fz_caught_message(ctx);
+        setError(error, message ? message : "Failed to read the document's properties.");
+        return false;
+    }
+    PdfFileFacts facts;
+    facts.isPdf = isPdf;
+    facts.repaired = repaired;
+    if (hasIntent) {
+        static const char* kHex = "0123456789abcdef";
+        for (const unsigned char byte : digest) {
+            facts.outputIntent += kHex[byte >> 4];
+            facts.outputIntent += kHex[byte & 15];
+        }
+    }
+    *out = std::move(facts);
     if (error) error->clear();
     return true;
 #endif

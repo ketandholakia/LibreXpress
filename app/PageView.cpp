@@ -269,6 +269,15 @@ void PageView::zoomToImageRect(const QRectF& imageRect, double paddingFraction) 
     update();
 }
 
+void PageView::adoptView(const PageView& other) {
+    if (scale_ == other.scale_ && offset_ == other.offset_) return;
+    const bool zoomed = scale_ != other.scale_;
+    scale_ = other.scale_;
+    offset_ = other.offset_;
+    if (zoomed) emit zoomChanged(scale_);
+    update();
+}
+
 QPointF PageView::imagePosAt(const QPointF& widgetPos) const {
     if (image_.isNull()) return QPointF(-1, -1);
     const QPointF p = (widgetPos - offset_) / scale_;

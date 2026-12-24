@@ -20,6 +20,7 @@ core/                         Qt-free library
   ObjectScanner.cpp           custom MuPDF device that records every painted object
   ColorReplace.*              replace rules + MuPDF color-filter rewrite, saves a new PDF
   InkMerge.*                  merges one spot ink into another, checks the result, saves a new PDF
+  PdfCompare.*                compares two PDFs plate by plate (read-only)
   tests/core_test.cpp         Tests that run without MuPDF or Qt
 app/                          Qt Widgets application
   MainWindow.*                menus, channel panel, TAC panel, hover read-out
@@ -98,6 +99,18 @@ Merge one spot ink into another:
 - Overlaps are checked only in layers that are switched on; the window warns about this.
 - See the [user guide](docs/USER_GUIDE.md#merge-one-spot-ink-into-another) for the steps and
   `docs/prepress/INK_MERGE_SPEC.md` for the exact rules.
+
+Compare two PDFs:
+
+- **View > Compare with another PDF…** (Ctrl+Shift+C) compares the saved PDF with a reference, ink by ink, and lists
+  the pages, inks and areas that would print differently. Neither PDF is changed.
+- F3 and Shift+F3 step through the differences. Ctrl+Shift+B switches the page between the two PDFs.
+- Compared at 300 ppi. Tint changes of 1.5% or more are always listed at the default sensitivity; movements under
+  0.1 mm may not be found.
+- Pages are compared by number. Pages of different sizes are not compared, and a page whose artwork has moved shows many
+  differences.
+- See the [user guide](docs/USER_GUIDE.md#comparing-two-pdfs) for the steps and
+  `docs/prepress/PDF_COMPARE_SPEC.md` for the exact rules.
 
 Preflight report (version 0.4):
 

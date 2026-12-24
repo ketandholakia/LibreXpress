@@ -88,6 +88,15 @@ struct PageSeparation {
     std::vector<uint8_t> toWireFormat() const;
 };
 
+/** What a comparison has to know about a document besides its pages. */
+struct PdfFileFacts {
+    bool isPdf = false;
+    /** The file was damaged and MuPDF rebuilt its object table. Can become true while pages are read. */
+    bool repaired = false;
+    /** Identifies the output intent's profile; "" without one. Equal profiles give equal text. */
+    std::string outputIntent;
+};
+
 /** Ink percentages under a single pixel, plus Total Area Coverage. */
 struct InkSample {
     static constexpr int kMaxChannels = 32;
@@ -152,10 +161,15 @@ public:
     /**
      * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
      * origin) at [scale] pixels per point. `cacheForSampling` as in extractPage.
+     * MuPDF leaves out content it cannot read and still succeeds; `contentErrors` (optional)
+     * receives how often that happened.
      */
     bool extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
                        PageSeparation* out, std::string* error,
-                       RenderUsage usage = RenderUsage::View, bool cacheForSampling = true);
+                       RenderUsage usage = RenderUsage::View, bool cacheForSampling = true,
+                       int* contentErrors = nullptr);
+
+    bool fileFacts(PdfFileFacts* out, std::string* error);
 
     bool detectUnsupportedVisibility(int pageIndex, std::vector<std::string>* warningsOut,
                                      std::string* error) const;

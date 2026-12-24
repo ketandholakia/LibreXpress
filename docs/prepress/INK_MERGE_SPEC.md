@@ -2,7 +2,6 @@
 
 Date: 2026-12-24
 Status: **stages 1 and 2 approved by the owner on 2026-12-24 and implemented.** Stages 3 and 4 are not approved.
-`ROADMAP.md` is unchanged.
 
 **Merge ink moves everything printed in one spot ink onto another spot ink, across the whole document, and
 removes the first ink.** Example: a file has `Brand Red` and `PANTONE 485 C`, the job will print only

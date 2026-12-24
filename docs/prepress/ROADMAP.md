@@ -52,6 +52,8 @@ QR-7 and QR-8 remain unauthorized pending owner acceptance.
 | 9 | Barcode inspection (was Phase 8) | Not started on this line; unfinished spike lives on branch `phase5-images-barcodes` |
 | 10 | ICC-aware display (was Phase 9) | Largely delivered by the hover/ICC integration; remaining scope to be reviewed |
 | 12 | PDF/X conformance rules (was Phase 11) | Not started |
+| Merge spot inks (`INK_MERGE_SPEC.md`) | Move one spot ink onto another and remove it | Stages 1 and 2 implemented; on main. Stages 3 (gradients) and 4 (images) not approved |
+| Compare two PDFs (`PDF_COMPARE_SPEC.md`) | Read-only, plate-by-plate comparison with a reference PDF | Stage 1 implemented 2026-12-24, not yet used on a customer's revision. Stages 2 (moved pages, unsaved changes) and 3 (reports) not approved |
 | Object Properties & Ink Management (OE-1-OE-6, separate gated track) | Read-only properties/ink inspection, existing colour-value replacement UX, separation-aware preview, optional general overprint feasibility | **OE-1/OE-1A/OE-2/OE-3 owner visually accepted. Restricted OE-3A pending visual acceptance; general spot tint replacement with Forms NO-GO.** OE-4–OE-6 not started. Selection/inspector updates preserve canvas geometry, global placement, pan/page rectangle, zoom, visible bounds and active dock tabs. Selected-object PDF rewriting **DEFERRED / NO-GO** after M1/M1A/M1B; exact same-run source operator→scanner identity, `/Contents` state continuity, clipping/unsupported rejection and Form isolation remain unproven (`OBJECT_EDITING_RESEARCH_CLOSURE.md`). No M1C or M2-M6; reopen only on separate owner approval and stated proof gates. |
 
 `PHASE7_IMAGE_INSPECTION_PLAN.md` keeps its original wording (Phase 8 = barcodes, 9 = ICC display, 11 = PDF/X) as a
