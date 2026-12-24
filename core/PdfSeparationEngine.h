@@ -151,11 +151,11 @@ public:
 
     /**
      * Rasterises a sub-region of [pageIndex] (in page points relative to CropBox
-     * origin) at [scale] pixels per point.
+     * origin) at [scale] pixels per point. `cacheForSampling` as in extractPage.
      */
     bool extractRegion(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
                        PageSeparation* out, std::string* error,
-                       RenderUsage usage = RenderUsage::View);
+                       RenderUsage usage = RenderUsage::View, bool cacheForSampling = true);
 
     bool detectUnsupportedVisibility(int pageIndex, std::vector<std::string>* warningsOut,
                                      std::string* error) const;

@@ -58,10 +58,31 @@ struct TacMeasurement {
     int widthPx = 0;
     int heightPx = 0;
     bool budgetExceeded = false;
+    /** Position of the highest value, in points from the top-left of the raster; -1 when unknown. */
+    float peakXPt = -1.f;
+    float peakYPt = -1.f;
+    /** Set when a very large page was sampled below kTacMinPpi; heavy ink narrower than this can be missed. */
+    float unreliableBelowPt = 0.f;
     std::string limitation;
 };
 
+/** Highest C+M+Y+K sum in an already rendered raster. */
 TacMeasurement measureRenderedProcessTac(const PageSeparation& raster);
+
+/** At this resolution an overlap 1 pt wide always covers at least one whole pixel. */
+constexpr float kTacMinPpi = 150.f;
+/** Pixels sampled on one page (about 3 x 2 m at kTacMinPpi) before the resolution is reduced. */
+constexpr double kTacMaxPagePixels = 400e6;
+
+/**
+ * Renders the whole page in tiles, at kTacMinPpi or finer, and measures the highest process ink sum.
+ * Small pages get at least 600 px of width. Tiles share one pixel grid, so a detail that crosses a
+ * tile edge is measured like any other. Not available, with `error` set, when a tile cannot be
+ * rendered or `*cancel` became true. Does not touch the rasters used for the hover readout.
+ */
+TacMeasurement measurePageProcessTac(PdfSeparationEngine& engine, int pageIndex, float pageWidthPt,
+                                     float pageHeightPt, RenderUsage usage, const std::atomic<bool>* cancel,
+                                     std::string* error, double maxPagePixels = kTacMaxPagePixels);
 
 /**
  * Runs every object-level check on one page. Errors first, then warnings, then info.
@@ -74,10 +95,12 @@ std::vector<PreflightFinding> runPreflight(const PageObjects& page, const Prefli
                                            const PageGeometry* geometry = nullptr,
                                            const PageSeparation* raster = nullptr,
                                            const PageImageScan* images = nullptr);
+/** `tac` (optional) replaces the ink coverage otherwise measured from `raster`. */
 std::vector<PreflightFinding> runPreflight(const PageObjects& page, const PreflightProfile& profile,
                                            const PageGeometry* geometry = nullptr,
                                            const PageSeparation* raster = nullptr,
-                                           const PageImageScan* images = nullptr);
+                                           const PageImageScan* images = nullptr,
+                                           const TacMeasurement* tac = nullptr);
 
 /**
 /**

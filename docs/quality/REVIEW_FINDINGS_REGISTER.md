@@ -103,5 +103,6 @@ ExportJob::start, thread-ctor) are in scope for QR-1D.
    golden baseline may ever change after per-plane evidence.
 2. QR-5 M1: implement Gray+1-bit or disable it consistently.
 3. QR-6: whether preflight sampling-resolution caps may change approved
-   rule behavior (requires a difference report).
+   rule behavior (requires a difference report). **Decided 2026-12-24:** the owner asked for small
+   overlaps to be caught; see `TAC_SAMPLING_DIFFERENCE_REPORT.md`.
 4. QR-8: appetite for the engine split vs targeted fixes.

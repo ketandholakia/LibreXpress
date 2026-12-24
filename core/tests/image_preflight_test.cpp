@@ -667,17 +667,25 @@ int main() {
                 }
             }
             const auto tacRule = profile.rules.find("tac");
-            if (tacRule == profile.rules.end() || tacRule->second.enabled) needsRaster = true;
+            const bool needsTac = tacRule == profile.rules.end() || tacRule->second.enabled;
+            std::string tacError;
+            const TacMeasurement tac =
+                needsTac ? measurePageProcessTac(engine, p, objects.pageWidthPt, objects.pageHeightPt,
+                                                 RenderUsage::Print, nullptr, &tacError)
+                         : TacMeasurement{};
             PageSeparation raster;
             std::string rasterError;
             const bool haveRaster = needsRaster && engine.extractPage(p, 600, &raster, &rasterError);
             std::vector<PreflightFinding> currentPage =
                 runPreflight(objects, profile, haveGeometry ? &geometry : nullptr,
-                             haveRaster ? &raster : nullptr, &images);
+                             haveRaster ? &raster : nullptr, &images, needsTac ? &tac : nullptr);
             // A page that cannot be rendered (page 20) must say its ink checks did not run.
             if (needsRaster && !haveRaster)
                 addUnavailableFinding(&currentPage, profile,
-                    "Rendered ink coverage and reverse text could not be checked: " + rasterError);
+                    "Small reversed text could not be checked: " + rasterError);
+            if (needsTac && !tac.available)
+                addUnavailableFinding(&currentPage, profile,
+                    "Rendered ink coverage could not be checked: " + tacError);
             if (describe(currentPage) != describe(whole[static_cast<size_t>(p)].findings)) allMatch = false;
         }
         check(allMatch, "current-page wiring equals the all-pages run on every page");
