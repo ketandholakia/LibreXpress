@@ -3,7 +3,7 @@
 ; Does NOT package test executables, spikes, or restricted ICC test fixtures.
 
 #define MyAppName "LibreXpress"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.1.1"
 #define MyAppPublisher "LibreXpress Contributors"
 #define MyAppExeName "LibreXpress.exe"
 #ifndef StageDir
@@ -32,7 +32,7 @@ SetupIconFile=..\app\resources\LibreXpress.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 ChangesAssociations=no
 OutputDir={#OutputDir}
-OutputBaseFilename=LibreXpress-0.1.0-Setup-x64
+OutputBaseFilename=LibreXpress-{#MyAppVersion}-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

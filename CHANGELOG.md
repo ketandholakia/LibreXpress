@@ -3,7 +3,7 @@
 Notable changes to LibreXpress. Versions follow the project version in `CMakeLists.txt`; the
 "version 0.2" to "version 0.10" labels in the README are earlier development milestones, not releases.
 
-## Unreleased
+## 0.1.1 (pre-release) - 2026-12-24
 
 - **Check all pages** now finds heavy-ink overlaps from 1 pt wide on pages up to about 3 x 2 m. It used to
   sample every page at 600 px width, so small overlaps on large pages were missed.

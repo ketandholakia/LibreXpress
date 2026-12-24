@@ -3,7 +3,8 @@
 ## 1. Installer Script
 
 - **Script**: `scripts/LibreXpress.iss` (Inno Setup 6)
-- **Target output**: `dist/LibreXpress-0.1.0-Setup-x64.exe`
+- **Target output**: `dist/LibreXpress-0.1.1-Setup-x64.exe`; the version comes from `MyAppVersion` in the script and must match
+  `CMakeLists.txt`
 - **Source staging**: Stages from `dist/LibreXpress-win64/` (built via `scripts/package_windows.bat`) and `build/vc_redist.x64.exe` (collected by `windeployqt`).
 
 ## 2. Configured Installer Behaviour

@@ -1,7 +1,7 @@
 param(
     [string]$BuildDir = (Join-Path $PSScriptRoot "..\build"),
     [string]$StageDir = (Join-Path $PSScriptRoot "..\dist\LibreXpress-win64"),
-    [string]$ZipPath  = (Join-Path $PSScriptRoot "..\dist\LibreXpress-0.1.0-win64-portable.zip"),
+    [string]$ZipPath  = (Join-Path $PSScriptRoot "..\dist\LibreXpress-0.1.1-win64-portable.zip"),
     [Parameter(Mandatory = $true)][string]$MuPdfRoot,
     [Parameter(Mandatory = $true)][string]$LibTiffRoot,
     [Parameter(Mandatory = $true)][string]$LibTiffSourceRoot,

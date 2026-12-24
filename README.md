@@ -160,14 +160,14 @@ is not part of Phase 3.
 
 Requires 64-bit Windows 10 (1809 or later) or Windows 11.
 
-1. Open the [v0.1.0 release](https://github.com/ketandholakia/LibreXpress/releases/tag/v0.1.0) and
-   download `LibreXpress-0.1.0-Setup-x64.exe` and its `.sha256` file. This is a **pre-release**: the
+1. Open the [v0.1.1 release](https://github.com/ketandholakia/LibreXpress/releases/tag/v0.1.1) and
+   download `LibreXpress-0.1.1-Setup-x64.exe` and its `.sha256` file. This is a **pre-release**: the
    release notes list the checks that are still open. See also the
    [changelog](CHANGELOG.md).
 2. Optional: check the download in PowerShell. The hash must match the one in the `.sha256` file.
 
    ```powershell
-   Get-FileHash .\LibreXpress-0.1.0-Setup-x64.exe -Algorithm SHA256
+   Get-FileHash .\LibreXpress-0.1.1-Setup-x64.exe -Algorithm SHA256
    ```
 
 3. Run the installer. It is not code-signed, so Windows SmartScreen may warn about an unknown
@@ -185,7 +185,7 @@ both cases.
 
 ### Portable version
 
-To run LibreXpress without installing it, download `LibreXpress-0.1.0-win64-portable.zip` from the same
+To run LibreXpress without installing it, download `LibreXpress-0.1.1-win64-portable.zip` from the same
 release, extract the whole folder and run `LibreXpress.exe` from it. The ZIP does not include the
 Microsoft Visual C++ runtime: if Windows reports a missing `VCRUNTIME140.dll` or `MSVCP140.dll`, or the
 app does not start, install the current
