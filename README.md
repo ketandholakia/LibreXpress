@@ -19,6 +19,7 @@ core/                         Qt-free library
   ObjectModel.*               object list types, hit testing, select-same-color, color table (no MuPDF)
   ObjectScanner.cpp           custom MuPDF device that records every painted object
   ColorReplace.*              replace rules + MuPDF color-filter rewrite, saves a new PDF
+  InkMerge.*                  merges one spot ink into another, checks the result, saves a new PDF
   tests/core_test.cpp         Tests that run without MuPDF or Qt
 app/                          Qt Widgets application
   MainWindow.*                menus, channel panel, TAC panel, hover read-out
@@ -77,6 +78,20 @@ Color replace and spot to CMYK (version 0.3):
   object is compared with the original afterwards, and nothing is written if other artwork would change.
 - Spot to CMYK accuracy equals the quality of the spot's alternate in the PDF; there is no Pantone
   library built in (the swatch data is licensed).
+
+Merge one spot ink into another:
+
+- Right-click a spot ink in **Separations** > *Merge into another ink…* moves everything it prints onto another
+  spot ink, on all pages, and removes the first ink. Tints are kept; where one color mixes both inks, the tints are
+  combined (50% and 30% become 65%).
+- The merge waits with the other pending changes, for **After** and Save. The plates and objects are compared with
+  the original before anything is saved.
+- A merge is refused, with the reason, if it would change the print (for example where a tint overprints the other
+  ink), or if the ink to remove is used in a gradient, image, tiling pattern, Type 3 font, soft mask or annotation.
+  There are no partial merges, and process inks cannot be merged.
+- Overlaps are checked only in layers that are switched on; the window warns about this.
+- See the [user guide](docs/USER_GUIDE.md#merge-one-spot-ink-into-another) for the steps and
+  `docs/prepress/INK_MERGE_SPEC.md` for the exact rules.
 
 Preflight report (version 0.4):
 
@@ -140,8 +155,8 @@ CropBox's top-left; the BleedBox helper expands TrimBox on every side. Checked b
 to a new PDF or, with **Update this PDF**, to the open one; the saved PDF is re-opened and its
 boxes verified before it becomes available. Content streams are not edited.
 
-Not in this version: replacing with a spot color, per-object replace, the high-resolution region
-re-render.
+Not in this version: replacing with a spot color (other than merging one spot ink into another), per-object
+replace, the high-resolution region re-render.
 
 Image inspection (Phase 7): the **Images** dock (`Ctrl+Shift+5`, shown in the **Inspect** workspace)
 provides asynchronous current-page and all-pages image inventory with resource metadata (dimensions,
