@@ -65,14 +65,20 @@ artwork is skipped; clipping is tracked by bounding box only; text is hit-tested
 
 Color replace and spot to CMYK (version 0.3):
 
-- Right-click a color in **Colors on page** > *Replace with CMYK...* (dialog with C/M/Y/K), or
-  *Convert this spot to CMYK* (uses the spot's own alternate, every tint), or
-  *Convert all spot colors to CMYK*. Edit > Replace color (Ctrl+R) does the same for the clicked object.
-- Rules collect in the **Replacements** tab (first matching rule wins). *Save as...* (or
-  Edit > Save with replacements as..., Ctrl+Shift+A) writes a NEW PDF and leaves the original unchanged.
-  You are offered to open the result.
-- Replacement is by color value across the page(s), covering fills and strokes: it is not per object.
-  Not processed: annotations, tiling patterns, shadings, images. Form XObjects are rewritten in place.
+- Right-click a color in **Colors on page** > *Replace Matching Colour…* (CMYK values, or the tint of a spot), or
+  *Convert this spot to CMYK (its alternate)* (every tint), or *Convert all spot colors to CMYK*.
+  Edit > Replace Matching Colour… (Ctrl+R) does the first for the selected object.
+- Pending rules are listed in the **Fix-ups** panel under **Legacy colour-replacement rules** (first matching rule
+  wins). *Save as...* there (or Edit > Save with replacements as..., Ctrl+Shift+A) writes a NEW PDF and leaves the
+  original unchanged. You are offered to open the result. File > Save writes them into the open PDF instead.
+- Replacement is by color value on all pages, covering fills and strokes: it is not per object. Gradients, images
+  and annotations are not changed. What else is reached depends on the change:
+  - CMYK colors: only colors set directly on the page, not inside Form XObjects or tiling patterns. Artwork there
+    that takes its color from the page can still change with it.
+  - The tint of a spot: only in simple PDFs without Form XObjects, images, gradients or patterns. The window gives
+    the reason when it is unavailable.
+  - Spot to CMYK, by its alternate or your own values: also inside Form XObjects and tiling patterns.
+- CMYK or tint changes and spot to CMYK changes cannot be pending together: save or remove one kind first.
 - **Edit > Allow replacing spot colours with CMYK** (off by default): Replace Matching Colour can then give a spot
   your own CMYK values instead of the alternate's. The values are for 100%; lighter tints are scaled. Every page
   object is compared with the original afterwards, and nothing is written if other artwork would change.
