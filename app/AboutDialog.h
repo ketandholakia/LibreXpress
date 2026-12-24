@@ -5,7 +5,7 @@
 namespace librexpress {
 
 /**
- * Help > About LibreXpress: logo, copyright and license, a credits tab for the third-party
+ * Help > About LibreXpress: logo, version, copyright and license, a credits tab for the third-party
  * components (MuPDF, Qt and the libraries bundled in MuPDF) and the full AGPL license text.
  * `mupdfVersion` may be empty when it is not known.
  */
