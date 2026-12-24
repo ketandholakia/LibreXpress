@@ -210,6 +210,7 @@ MainWindow::~MainWindow() {
     }
     // The inventory worker uses engine_; cancel and join it before anything goes away.
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
+    cancelInkMeasurement(true);
     // A render in flight uses engine_; wait for it before the members go away.
     watcher_.waitForFinished();
     previewTimer_.stop();
@@ -1266,6 +1267,7 @@ void MainWindow::buildUi() {
     detailTimer_.setInterval(300);
     connect(&detailTimer_, &QTimer::timeout, this, [this]() { startDetailRender(); });
     connect(view_, &PageView::viewChanged, this, [this]() { scheduleDetail(); });
+    connect(&inkWatcher_, &QFutureWatcher<InkResult>::finished, this, [this]() { onInkMeasured(); });
     connect(&detailWatcher_, &QFutureWatcher<DetailResult>::finished, this, [this]() { onDetailFinished(); });
 }
 
@@ -1328,6 +1330,7 @@ void MainWindow::openPath(const QString& path) {
     tempEngine.closeDocument();
 
     if (imageInventoryController_) imageInventoryController_->cancelAndWait();
+    cancelInkMeasurement(true);
     if (!engine_.loadDocument(path.toUtf8().toStdString(), &error)) {
         QMessageBox::warning(this, tr("Cannot open PDF"), QString::fromStdString(error));
         return;
@@ -1406,6 +1409,7 @@ void MainWindow::renderCurrentPage() {
     if (pageCount_ <= 0) return;
     // No old scan data during an async render, also when this render has to queue behind another one.
     if (propertiesPanel_) propertiesPanel_->clear();
+    cancelInkMeasurement(false);  // the engine is needed for the new page
     if (busy_) {
         pendingRender_ = true;  // run again (with the latest page / width) when this one ends
         return;
@@ -1469,6 +1473,7 @@ void MainWindow::onRenderFinished() {
     if (!result.ok) {
         QMessageBox::warning(this, tr("Cannot render page"),
                              QString::fromStdString(result.error));
+        if (havePage_) runPreflightChecks();  // the previous page stays shown; finish its ink check
         return;
     }
 
@@ -2035,8 +2040,88 @@ pdffix::PreflightLimits MainWindow::currentLimits() const {
     return activeProfile_.limits;
 }
 
+bool MainWindow::inkCoverageEnabled(const pdffix::PreflightProfile& profile) {
+    const auto it = profile.rules.find("tac");
+    return it == profile.rules.end() || it->second.enabled;
+}
+
+pdffix::PropertyContext MainWindow::shownPageInkKey() const {
+    pdffix::PropertyContext key = propertyContext_;
+    key.scannerRevision = 0;  // rendering the same page at another width does not change its ink
+    return key;
+}
+
+void MainWindow::startInkMeasurement() {
+    if (objectScanBusy_) return;  // another page is being rendered; its completion runs the checks again
+    const pdffix::PropertyContext key = shownPageInkKey();
+    const bool preview = key.documentVersion == static_cast<int>(pdffix::DocumentVersion::Preview);
+    if (key.documentGeneration != inventoryGeneration_.current() ||
+        (preview && (!previewLoaded_ || key.previewRevision != previewRevision_)))
+        return;  // the shown page's document is gone
+    if (inkBusy_) {
+        if (inkRunningKey_ == key && !inkCancel_) return;
+        inkCancel_ = true;
+        inkRestart_ = true;
+        return;
+    }
+    inkBusy_ = true;
+    inkRestart_ = false;
+    inkCancel_ = false;
+    inkRunningKey_ = key;
+    pdffix::PdfSeparationEngine* engine = preview ? &previewEngine_ : &engine_;
+    const std::atomic<bool>* cancel = &inkCancel_;
+    const int pageIndex = objects_.pageIndex;
+    const float width = objects_.pageWidthPt, height = objects_.pageHeightPt;
+    const auto usage = static_cast<pdffix::RenderUsage>(key.renderUsage);
+    inkWatcher_.setFuture(QtConcurrent::run([engine, cancel, key, pageIndex, width, height, usage]() {
+        InkResult result;
+        result.key = key;
+        result.tac = pdffix::measurePageProcessTac(*engine, pageIndex, width, height, usage, cancel, &result.error);
+        // Also when it finished: a request to stop means the document or page is changing.
+        result.cancelled = cancel->load();
+        return result;
+    }));
+}
+
+void MainWindow::cancelInkMeasurement(bool wait) {
+    inkRestart_ = false;
+    if (!inkBusy_) return;
+    inkCancel_ = true;
+    if (wait) inkWatcher_.waitForFinished();
+}
+
+void MainWindow::cancelPreviewInkMeasurement() {
+    // Before the preview file is closed or replaced. A measurement of the original goes on.
+    if (inkRunningKey_.documentVersion == static_cast<int>(pdffix::DocumentVersion::Preview))
+        cancelInkMeasurement(true);
+}
+
+void MainWindow::onInkMeasured() {
+    inkBusy_ = false;
+    InkResult result = inkWatcher_.future().takeResult();
+    if (!result.cancelled && !inkCancel_ && havePage_ && result.key == shownPageInkKey()) {
+        ink_ = std::move(result);
+        haveInk_ = true;
+        inkRestart_ = false;
+        if (docBusy_) inkRefreshDeferred_ = true;  // the panel shows the all-pages progress
+        else runPreflightChecks();
+        return;
+    }
+    if (inkRestart_ && havePage_) startInkMeasurement();
+}
+
+std::vector<pdffix::PreflightFinding> MainWindow::currentPageReportFindings() const {
+    std::vector<pdffix::PreflightFinding> findings = findings_;
+    if (inkPending_)
+        findings.push_back({pdffix::Severity::Warning, "incomplete-scan",
+                            "Ink coverage was still being measured; small heavy-ink areas can be missing", {}});
+    return findings;
+}
+
 void MainWindow::runPreflightChecks() {
     findings_.clear();
+    inkPending_ = false;
+    preflightPanel_->setInkCheckPending(false);
     if (!havePage_) {
         preflightPanel_->clearFindings(librexpress::ui::PreflightPanel::State::NoDocument);
         return;
@@ -2054,9 +2139,17 @@ void MainWindow::runPreflightChecks() {
         renderCurrentPage();
         return;
     }
+    // Until the background measurement is done, ink coverage comes from the displayed raster.
+    const bool needsInk = inkCoverageEnabled(activeProfile_);
+    const bool inkReady = needsInk && haveInk_ && ink_.key == shownPageInkKey();
+    inkPending_ = needsInk && !inkReady;
     findings_ = pdffix::runPreflight(objects_, activeProfile_, haveGeometry_ ? &geometry_ : nullptr,
                                      havePage_ ? &page_ : nullptr,
-                                     observationDetail_ >= pdffix::ImageDetail::Geometry ? &pageImages_ : nullptr);
+                                     observationDetail_ >= pdffix::ImageDetail::Geometry ? &pageImages_ : nullptr,
+                                     inkReady ? &ink_.tac : nullptr);
+    if (inkReady && !ink_.tac.available)
+        pdffix::addUnavailableFinding(&findings_, activeProfile_,
+            "Rendered ink coverage could not be checked" + (ink_.error.empty() ? "" : ": " + ink_.error));
     if (!haveGeometry_)
         pdffix::addUnavailableFinding(&findings_, activeProfile_, pdffix::geometryUnavailableMessage({}));
     if (viewerUsage_ == pdffix::RenderUsage::Print) {
@@ -2071,7 +2164,9 @@ void MainWindow::runPreflightChecks() {
         rows.append({f.severity, QString::fromStdString(f.message),
                      static_cast<int>(f.objectIds.size())});
     }
+    preflightPanel_->setInkCheckPending(inkPending_);
     preflightPanel_->setFindings(objects_.pageIndex + 1, rows);
+    if (inkPending_) startInkMeasurement();
 }
 
 pdffix::DocumentVersion MainWindow::activeDocumentVersion() const {
@@ -2819,6 +2914,10 @@ void MainWindow::onDocumentCheckFinished() {
                                       ? librexpress::ui::PreflightPanel::State::NoObjects
                                       : librexpress::ui::PreflightPanel::State::Ready);
     }
+    if (inkRefreshDeferred_) {
+        inkRefreshDeferred_ = false;
+        if (havePage_) runPreflightChecks();
+    }
     if (pendingRender_) renderCurrentPage();
     if (docReports_.empty()) {
         showStatusMessage(tr("The check was cancelled."), 4000);
@@ -2976,12 +3075,12 @@ void MainWindow::exportReport() {
         if (!isPartial && scope.clickedButton() == all) pages = docReports_;
         else if (scope.clickedButton() == current) {
             pdffix::PageReport page;
-            page.pageIndex = pageIndex_; page.scanned = true; page.findings = findings_;
+            page.pageIndex = pageIndex_; page.scanned = true; page.findings = currentPageReportFindings();
             pages.push_back(std::move(page));
         } else return;
     } else {
         pdffix::PageReport page;
-        page.pageIndex = pageIndex_; page.scanned = true; page.findings = findings_;
+        page.pageIndex = pageIndex_; page.scanned = true; page.findings = currentPageReportFindings();
         pages.push_back(std::move(page));
     }
 
@@ -3092,7 +3191,7 @@ void MainWindow::exportReport() {
 
 void MainWindow::copyReport() {
     QString text = tr("Preflight report - %1, page %2\n").arg(QFileInfo(currentPath_).fileName()).arg(pageIndex_ + 1);
-    text += QString::fromStdString(pdffix::formatReport(findings_));
+    text += QString::fromStdString(pdffix::formatReport(currentPageReportFindings()));
     QGuiApplication::clipboard()->setText(text);
     showStatusMessage(tr("Report copied to the clipboard."), 3000);
 }
@@ -3947,6 +4046,7 @@ void MainWindow::closePreviewEngineSafely() {
         return;
     }
     pendingPreviewClose_ = false;
+    cancelPreviewInkMeasurement();
     previewEngine_.closeDocument();
 }
 
@@ -4225,6 +4325,7 @@ void MainWindow::finishPreviewSwap() {
     std::string error;
     const bool wasShowing = showingPreview_;
     previewLoaded_ = false;
+    cancelPreviewInkMeasurement();
     if (!previewEngine_.loadDocument(result.path.toUtf8().toStdString(), &error)) {
         for (const QString& f : result.stageFiles) removePreviewFile(f);
         previewEngine_.closeDocument();

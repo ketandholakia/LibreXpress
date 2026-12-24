@@ -195,6 +195,22 @@ private:
     void clearStatusMessage();
     void rebuildColorTable();
     void runPreflightChecks();
+    // Ink coverage of the shown page, measured in the background exactly like the all-pages check.
+    struct InkResult {
+        pdffix::PropertyContext key;
+        pdffix::TacMeasurement tac;
+        std::string error;
+        bool cancelled = false;
+    };
+    static bool inkCoverageEnabled(const pdffix::PreflightProfile& profile);
+    pdffix::PropertyContext shownPageInkKey() const;
+    void startInkMeasurement();
+    /** Asks a running measurement to stop; `wait` also blocks until it has left the engine. */
+    void cancelInkMeasurement(bool wait);
+    void cancelPreviewInkMeasurement();
+    void onInkMeasured();
+    /** Findings of the shown page for a report; says so when the ink measurement is unfinished. */
+    std::vector<pdffix::PreflightFinding> currentPageReportFindings() const;
     /** Least expensive scan detail supplying every image rule the profile has enabled. */
     static pdffix::ImageDetail requiredImageDetail(const pdffix::PreflightProfile& profile);
     void startImageScan();
@@ -408,6 +424,15 @@ private:
     QRectF detailRegionPt_;
     pdffix::PageSeparation detailPage_;
     double zoomPercent_ = 100.0;
+    QFutureWatcher<InkResult> inkWatcher_;
+    std::atomic<bool> inkCancel_{false};
+    pdffix::PropertyContext inkRunningKey_;
+    bool inkBusy_ = false;          // a measurement is running; does not set busy_
+    bool inkRestart_ = false;       // measure the shown page when the running one has stopped
+    bool inkPending_ = false;       // the shown findings use the displayed raster until it is done
+    bool inkRefreshDeferred_ = false;  // finished during an all-pages check
+    bool haveInk_ = false;
+    InkResult ink_;
     QFutureWatcher<std::vector<pdffix::PageReport>> docWatcher_;
     std::atomic<bool> docCancel_{false};
     bool docBusy_ = false;

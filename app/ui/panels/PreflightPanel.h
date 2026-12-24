@@ -82,6 +82,9 @@ public:
     /** Replaces the displayed findings for `pageNumber` (1-based). */
     void setFindings(int pageNumber, const QVector<PreflightFindingRow>& rows);
     void clearFindings(State nextState = State::NoDocument);
+    /** The shown findings are preliminary: ink coverage is still being measured. */
+    void setInkCheckPending(bool pending);
+    bool isInkCheckPending() const { return inkCheckPending_; }
 
     void setSeverityFilter(SeverityFilter filter);
     SeverityFilter severityFilter() const { return filter_; }
@@ -114,6 +117,7 @@ private:
     State state_ = State::NoDocument;
     SeverityFilter filter_ = SeverityFilter::All;
     int pageNumber_ = 0;
+    bool inkCheckPending_ = false;
     int errorCount_ = 0;
     int warningCount_ = 0;
     int infoCount_ = 0;
