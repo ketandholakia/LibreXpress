@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(LibreXpress VERSION 0.1.0 LANGUAGES CXX)
+project(LibreXpress VERSION 0.1.1 LANGUAGES CXX)
 
 if(MSVC)
     file(TO_CMAKE_PATH "${CMAKE_SOURCE_DIR}" _pdffix_source_path)
