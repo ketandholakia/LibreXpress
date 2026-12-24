@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QFutureWatcher>
 #include <QMainWindow>
 #include <QPointer>
@@ -13,7 +14,9 @@
 #include <QTemporaryDir>
 
 #include <atomic>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -75,7 +78,23 @@ public:
     MainWindow();
     ~MainWindow() override;
 
-    /** Opens a PDF and renders its first page. Safe to call from main(). */
+    /**
+     * Makes a window that deletes itself once closed. It starts with the settings of `from`
+     * (preflight profile, display profile, panel layout and so on) when that is given.
+     */
+    static MainWindow* createWindow(const MainWindow* from = nullptr);
+    /** Every window that has not been closed, oldest first. */
+    static QList<MainWindow*> openWindows();
+    /** Ends what closed windows still have running and deletes every window; for main(). */
+    static void deleteAllWindows();
+
+    /**
+     * Opens each PDF in a window of its own: an empty window first, otherwise a new one. A file
+     * that is already open comes to the front, and is read again if it changed on disk.
+     */
+    void openFiles(const QStringList& paths);
+
+    /** Opens a PDF in this window, replacing the one it shows. */
     void openPath(const QString& path);
 
     const librexpress::ui::ActionRegistry* actionRegistry() const { return actionRegistry_; }
@@ -110,6 +129,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
     bool firstShowDone_ = false;
 
 private slots:
@@ -154,6 +174,63 @@ private slots:
 private:
     friend struct QualityQr1TestAccess;
     friend struct QualityQr7TestAccess;
+    friend struct MultiWindowTestAccess;
+    friend struct InPlaceSaveTestAccess;
+
+    // --- one window per PDF (MainWindowDocuments.cpp) -----------------------------
+    static bool canOpen(const QString& path, std::string* error);
+    /** `keepPage` >= 0 stays on that page and keeps the zoom: the same document after a save. */
+    void loadPath(const QString& path, int keepPage = -1);
+    void registerWindow();
+    void unregisterWindow();
+    void inheritFrom(const MainWindow& from);
+    void adoptCmykDisplay(const MainWindow& from);
+    void shareCmykDisplay();
+    bool fileChangedOnDisk() const;
+    void bringToFront();
+    void rebuildWindowMenu();
+    void quitApplication();
+    void saveWindowSettings();
+    void stopBackgroundWork();
+    bool backgroundWorkRunning() const;
+    QMenu* windowMenu_ = nullptr;
+    bool managed_ = false;  // made by createWindow(): deletes itself after closing
+    bool closing_ = false;
+    qint64 openedSize_ = -1;
+    QDateTime openedModified_;
+
+    // --- saving into the open file (MainWindowSave.cpp) ----------------------------
+    struct InPlaceResult {
+        bool ok = false;
+        bool nothingChanged = false;
+        std::string error;
+        QString staged;    // the finished PDF, inside the temporary folder
+        QString notes;     // shown after the save
+        QString question;  // asked before the original is replaced
+        std::optional<pdffix::FixupReport> fixups;
+    };
+    struct InPlaceJob {
+        QStringList changes;  // what the confirmation lists
+        bool savesRules = false;
+        bool savesFixups = false;
+        /** Worker thread: writes the new PDF into the folder without touching the original. */
+        std::function<InPlaceResult(const std::string& input, const QString& folder,
+                                    const pdffix::CancellationToken& cancel)> write;
+    };
+    /** The ticked fix-ups that the open file does not have yet. */
+    pdffix::FixupSelection pendingFixupSelection(bool* valid = nullptr);
+    void saveInPlace();
+    void startInPlaceSave(InPlaceJob job);
+    void onInPlaceWritten();
+    void finishInPlaceSave();
+    void endInPlaceSave();
+    InPlaceJob inPlaceJob_;
+    InPlaceResult inPlaceResult_;
+    QFutureWatcher<InPlaceResult> inPlaceWatcher_;
+    std::unique_ptr<QTemporaryDir> inPlaceFolder_;
+    bool inPlaceSaving_ = false;
+    bool fixupsSaved_ = false;  // the ticked fix-ups are already in the open file
+
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {
         bool ok = false;

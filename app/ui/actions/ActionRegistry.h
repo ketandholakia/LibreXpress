@@ -15,7 +15,9 @@ namespace librexpress::ui {
 namespace actions {
 
 inline constexpr const char* kFileOpen = "file.open";
+inline constexpr const char* kFileSave = "file.save";
 inline constexpr const char* kFileExportForPrint = "file.exportForPrint";
+inline constexpr const char* kFileClose = "file.close";
 inline constexpr const char* kFileQuit = "file.quit";
 
 inline constexpr const char* kViewFit = "view.fit";

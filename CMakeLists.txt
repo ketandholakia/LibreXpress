@@ -128,6 +128,7 @@ add_library(pdffix_core STATIC
     core/PageGeometry.cpp
     core/PageBoxes.cpp
     core/PdfPublication.cpp
+    core/PdfInPlaceSave.cpp
     core/Preflight.cpp
     core/PreflightProfile.cpp
     core/PreflightReport.cpp
@@ -208,6 +209,11 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+    if(WIN32)
+        add_executable(in_place_save_test core/tests/in_place_save_test.cpp)
+        target_link_libraries(in_place_save_test PRIVATE pdffix_core)
+        add_test(NAME in_place_save_test COMMAND in_place_save_test)
+    endif()
     add_executable(oe1_properties_test core/tests/oe1_properties_test.cpp)
     target_link_libraries(oe1_properties_test PRIVATE pdffix_core)
     target_compile_definitions(oe1_properties_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
@@ -426,6 +432,8 @@ if(PDFFIX_BUILD_APP)
         app/ExportController.cpp
         app/MainWindow.h
         app/MainWindow.cpp
+        app/MainWindowDocuments.cpp
+        app/MainWindowSave.cpp
         app/SettingsMigration.h
         app/SettingsMigration.cpp
         app/SplashScreen.h
@@ -575,6 +583,17 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(quality_qr7_ui_test PRIVATE librexpress_app)
             add_test(NAME quality_qr7_ui_test COMMAND quality_qr7_ui_test)
             set_tests_properties(quality_qr7_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(in_place_save_ui_test app/tests/in_place_save_ui_test.cpp)
+            target_include_directories(in_place_save_ui_test PRIVATE core/tests)
+            target_link_libraries(in_place_save_ui_test PRIVATE librexpress_app)
+            target_compile_definitions(in_place_save_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME in_place_save_ui_test COMMAND in_place_save_ui_test)
+            set_tests_properties(in_place_save_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(multi_window_test app/tests/multi_window_test.cpp)
+            target_include_directories(multi_window_test PRIVATE core/tests)
+            target_link_libraries(multi_window_test PRIVATE librexpress_app)
+            add_test(NAME multi_window_test COMMAND multi_window_test)
+            set_tests_properties(multi_window_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(oe3a_restricted_ui_test app/tests/oe3a_restricted_ui_test.cpp)
             target_include_directories(oe3a_restricted_ui_test PRIVATE core/tests)
             target_link_libraries(oe3a_restricted_ui_test PRIVATE librexpress_app)
