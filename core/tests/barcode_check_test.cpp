@@ -181,8 +181,26 @@ void rules() {
         rules.expected = whole;
         CHECK(judged(small, rules).empty());
     }
-    auto qr = good(Kind::QrCode);
-    CHECK(judged(qr, rules).empty());
+    // Other kinds: the same text or a warning, and never silence.
+    auto other39 = good(Kind::Code39);
+    other39.measured = false;
+    other39.text = "890123450003";
+    rules.expected = "890123450002";
+    CHECK(errors(other39, rules) == 0 && contains(judged(other39, rules), "W:The text is not the expected number (890123450002)"));
+    rules.expected = "890123450003";
+    CHECK(!contains(judged(other39, rules), "expected"));
+    CHECK(judged(good(Kind::QrCode), rules) == "N:The content was not compared with the expected number.|" && judged(good(Kind::DataMatrix)).empty());
+
+    test = "BC-20";  // the measured contrast decides about red light, not the picture that could be read
+    auto plateOnly = good(Kind::Code39);
+    plateOnly.measured = false;
+    plateOnly.seen = Seen::OnePlate;
+    plateOnly.plate = "Black";
+    plateOnly.contrast = 0.92;
+    CHECK(errors(plateOnly) == 0 && contains(judged(plateOnly), "W:The code is hard to read") && contains(judged(plateOnly), "on the Black plate"));
+    plateOnly.contrast = 0.1;
+    CHECK(errors(plateOnly) == 1 && contains(judged(plateOnly), "E:A scanner with red light would probably not see this code") &&
+          !contains(judged(plateOnly), "hard to read"));
 
     test = "limits";
     CHECK(contains(judged(good(Kind::Itf)), "N:This kind") && contains(judged(good(Kind::Code39)), "N:This kind") && judged(good(Kind::Code128)).empty());
@@ -393,6 +411,84 @@ void sizes() {
     CHECK(find(page("0 0 0 1 k BT /F 20 Tf 40 60 Td (No code) Tj ET"), {30, 30, 150, 110}).codes.empty());
 }
 
+/** Code 39 as some report programs write it: narrow and wide bars rounded to a grid of 0.75 pt, so that some have a wrong width. */
+std::string gridCode39(const char* text, double x, double y, double height, double begin = 0) {
+    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    REQUIRE(ctx);
+    fz_pixmap* pixels = nullptr;
+    fz_var(pixels);
+    fz_try(ctx) pixels = fz_new_barcode_pixmap(ctx, FZ_BARCODE_CODE39, text, 1, 0, 0, 0);
+    fz_catch(ctx) failed(__LINE__, fz_caught_message(ctx));
+    REQUIRE(pixels);
+    std::vector<int> runs;  // begins with a bar
+    bool bar = false;
+    for (int px = 0; px < pixels->w; ++px) {
+        const bool dark = pixels->samples[static_cast<ptrdiff_t>(pixels->h / 2) * pixels->stride + px * pixels->n] < 128;
+        if (dark != bar) runs.push_back(0);
+        bar = dark;
+        if (!runs.empty()) ++runs.back();
+    }
+    if (!bar) runs.pop_back();
+    fz_drop_pixmap(ctx, pixels);
+    fz_drop_context(ctx);
+    const int narrow = *std::min_element(runs.begin(), runs.end());
+    const auto grid = [](double v) { return std::round(v / 0.75) * 0.75; };
+    std::string out;
+    double at = begin;
+    for (size_t i = 0; i < runs.size(); ++i) {
+        const double next = at + (runs[i] > narrow ? 3 : 1) * 0.785;
+        if (i % 2 == 0) out += rect(x + grid(at), y, grid(next) - grid(at), height);
+        at = next;
+    }
+    return out + "f\n";
+}
+
+/** Bars in RGB black print in all four process inks. */
+void severalInks() {
+    const std::vector<std::string> four = {"Cyan", "Magenta", "Yellow", "Black"};
+    test = "BC-20";
+    std::string content = "0 0 0 rg ";
+    for (int i = 0; i < 8; ++i) content += gridCode39(("89012345000" + std::to_string(i + 1)).c_str(), 40 + i * 0.13, 20 + i * 45, 26, 0.30);
+    const auto codes = find(page(content, 260, 400)).codes;
+    int inRed = 0;
+    CHECK(codes.size() == 8);
+    for (const auto& code : codes) {
+        CHECK(code.kind == Kind::Code39 && contains(code.text, "89012345000") && code.inks == four && code.contrast > 0.85 && !code.inverted);
+        CHECK(errors(code) == 0 && !contains(judged(code), "red light would"));
+        inRed += code.seen == Seen::Scanner;
+    }
+    CHECK(inRed >= 7);  // 3 when the inks are only multiplied
+    // A rich black beside it must not hide a code in one ink.
+    CHECK(only(page(".9 .8 .8 1 k 0 0 200 25 re f 1 0 0 0 k " + ean()), __LINE__).seen == Seen::Scanner);
+
+    test = "BC-21";
+    int read = 0;
+    for (const char* ink : {"0 0 0 rg ", ".72 .67 .67 0 k ", ".72 0 0 0 k "}) {
+        const auto one = page(ink + gridCode39("890123450001", 40, 40, 26), 260, 110);  // on the page from y = 44 to 70
+        for (const double off : {-2.1, -1.0, 0.3, 1.4}) {
+            const auto marked = find(one, {32 + off, 38 - off, 222 - off, 80 + off}).codes;
+            read += static_cast<int>(marked.size());
+            for (const auto& code : marked) {
+                CHECK(code.text == "890123450001" && !code.inverted && !code.inks.empty() && code.contrast > 0.6);
+                CHECK(!contains(judged(code), "lighter") && errors(code) == 0);
+            }
+        }
+    }
+    CHECK(read >= 9);
+    // Codes that are lighter are still reported, on the page and in a marked area.
+    std::string unused;
+    const std::string light = "0 0 0 1 k 20 20 260 120 re f 0 0 0 0 k ";
+    const struct { Kind kind; std::string code; } lighter[] = {
+        {Kind::Code39, written(FZ_BARCODE_CODE39, "LOT4711", 0.9, 60, 50, false, &unused)},
+        {Kind::Code128, written(FZ_BARCODE_CODE128, "Lot-4711", 0.9, 60, 50, false, &unused)},
+        {Kind::QrCode, written(FZ_BARCODE_QRCODE, "https://example.com/a", 1.5, 60, 50, false, &unused)}};
+    for (const auto& [kind, drawn] : lighter)
+        for (const std::vector<double>& area : {std::vector<double>{}, {25, 25, 275, 135}, {10, 10, 290, 150}}) {
+            const auto code = only(page(light + drawn, 300, 160), __LINE__, area);
+            CHECK(code.kind == kind && code.inverted && code.contrast > 0.85 && contains(judged(code), "W:The code is lighter"));
+        }
+}
+
 /** A reader can return a valid number that is not there. Only the one that fits the bars counts. */
 void wrongReadings() {
     test = "BC-12";
@@ -466,7 +562,7 @@ int main(int argc, char** argv) {
     std::printf("%s noticed the mistake %d time(s)\n", BARCODE_MUTANT, noticed);
     return noticed > 0 ? 0 : 1;
 #else
-    const std::map<std::string, void (*)()> parts = {{"rules", rules}, {"kinds", kinds}, {"colours", colours}, {"sizes", sizes}, {"readings", wrongReadings}, {"places", places}};
+    const std::map<std::string, void (*)()> parts = {{"rules", rules}, {"kinds", kinds}, {"colours", colours}, {"sizes", sizes}, {"inks", severalInks}, {"readings", wrongReadings}, {"places", places}};
     if (argc > 1 && parts.count(argv[1])) {
         parts.at(argv[1])();
         std::printf(failures ? "%d checks failed\n" : "All checks passed\n", failures);

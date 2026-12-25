@@ -139,14 +139,20 @@ std::vector<BarcodeFinding> judgeBarcode(const FoundBarcode& code, const Barcode
         const bool same = !expected.empty() &&
                           (gtin(code.text) == expected || (code.kind == Kind::UpcE && gtin(upcEInFull(code.text)) == expected));
         if (!same) error("The number is not the expected one (" + rules.expected + ").");
+    } else if (!code.isTwoDimensional() && !rules.expected.empty() && code.text != rules.expected) {
+        // No error: a label can have another code beside the one with the number.
+        warning("The text is not the expected number (" + rules.expected + ").");
     }
-    if (code.seen != FoundBarcode::Seen::Scanner)
-        error("A scanner with red light would probably not see this code. It was found only " +
-              (code.seen == FoundBarcode::Seen::AllInks ? std::string("by treating every ink as dark.") : "on the " + code.plate + " plate."));
-    else if (code.contrast < rules.leastContrast)
-        error("The contrast in red light is too low: about " + fixed(code.contrast * 100, 0) + "%.");
+    const bool seenInRed = code.seen == FoundBarcode::Seen::Scanner;
+    const std::string found = seenInRed ? "" : code.seen == FoundBarcode::Seen::AllInks ? "by treating every ink as dark." : "on the " + code.plate + " plate.";
+    // The measured contrast decides, not the picture: a reader can fail for other reasons than the colour.
+    if (code.contrast < rules.leastContrast)
+        error(seenInRed ? "The contrast in red light is too low: about " + fixed(code.contrast * 100, 0) + "%."
+                        : "A scanner with red light would probably not see this code. It was found only " + found);
     else if (code.contrast < rules.goodContrast)
         warning("The contrast in red light is low: about " + fixed(code.contrast * 100, 0) + "%.");
+    if (!seenInRed && code.contrast >= rules.leastContrast)
+        warning("The code is hard to read. It is dark enough in red light, but it was read only " + found);
     if (code.inverted) {
         if (code.isEanOrUpc()) error("The bars are lighter than the background.");
         else warning("The code is lighter than the background. Some scanners cannot read that.");
@@ -193,6 +199,8 @@ std::vector<BarcodeFinding> judgeBarcode(const FoundBarcode& code, const Barcode
         warning("The bars print in more than one ink (" + list + "). Register errors make them wider.");
     }
     errors.insert(errors.end(), warnings.begin(), warnings.end());
+    if (code.isTwoDimensional() && !rules.expected.empty())
+        errors.push_back({BarcodeFinding::Level::Note, "The content was not compared with the expected number."});
     if (code.kind == Kind::Code39 || code.kind == Kind::Itf)
         errors.push_back({BarcodeFinding::Level::Note, "This kind of code can be without a check digit. Compare the text with the printed one."});
     return errors;
@@ -210,7 +218,7 @@ bool findBarcodes(const std::string&, const BarcodeSearch&, const CancellationTo
 
 namespace {
 
-constexpr double kSearchPpi = 300, kAreaPpi = 600, kMeasurePpi = 1200;
+constexpr double kSearchPpi = 300, kMeasurePpi = 1200;
 constexpr size_t kReadersAtOnce = 4;           // each needs about 100 MB for a full part
 constexpr int kTilePx = 4000;                  // extractRegion draws at most 4096
 constexpr double kOverlapPt = 110 / kMmPerPt;  // more than the largest code that has to be found
@@ -239,16 +247,19 @@ struct Picture {
     FoundBarcode::Seen seen = FoundBarcode::Seen::Scanner;
     int plate = -1;
     bool inverted = false;
+    /**
+     * Inks on each other multiply what they let through. That moves the edges of bars that print in several inks by a part
+     * of a pixel. With `added`, the inks are added instead, so half the brightness is exactly half a covered pixel. But then
+     * bars in one ink look pale beside a rich black, so reading needs both. And it can show bars that nobody can see, for
+     * example black overprinted on a dark green. Such readings are thrown away.
+     */
+    bool added = false;
 };
 
 /** How much of the red light an ink takes away. The red part of its display colour stands for that. */
 double takesRed(const InkPlane& plane) { return 1 - std::clamp<double>(plane.rgb.r, 0, 1); }
 
-/**
- * Inks on each other multiply what they let through. That moves the edges of bars that print in several inks by a part of a
- * pixel. With `added`, the inks are added instead, so half the brightness is exactly half a covered pixel: for measuring.
- */
-std::vector<std::uint8_t> drawPicture(const PageSeparation& plates, const Picture& picture, bool added = false) {
+std::vector<std::uint8_t> drawPicture(const PageSeparation& plates, const Picture& picture) {
     const size_t count = static_cast<size_t>(plates.widthPx) * plates.heightPx;
     std::vector<float> light(count, 1.f);
     for (size_t p = 0; p < plates.planes.size(); ++p) {
@@ -256,9 +267,9 @@ std::vector<std::uint8_t> drawPicture(const PageSeparation& plates, const Pictur
         const auto& plane = plates.planes[p];
         const float dark = static_cast<float>(picture.seen == FoundBarcode::Seen::Scanner ? takesRed(plane) : 1) / 255.f;
         if (dark <= 0) continue;
-        for (size_t i = 0; i < count; ++i) light[i] = added ? light[i] - dark * plane.pixels[i] : light[i] * (1 - dark * plane.pixels[i]);
+        for (size_t i = 0; i < count; ++i) light[i] = picture.added ? light[i] - dark * plane.pixels[i] : light[i] * (1 - dark * plane.pixels[i]);
     }
-    if (added) {
+    if (picture.added) {
         const float darkest = std::min(0.f, *std::min_element(light.begin(), light.end()));
         for (float& value : light) value = (value - darkest) / (1 - darkest);
     }
@@ -301,23 +312,25 @@ public:
         const double x0 = std::clamp(wanted[0], 0.0, width_), y0 = std::clamp(wanted[1], 0.0, height_);
         const double x1 = std::clamp(wanted[2], 0.0, width_), y1 = std::clamp(wanted[3], 0.0, height_);
         if (x1 - x0 < 1 || y1 - y0 < 1) throw Failure("The marked area is outside the page.");
-        const double ppi = std::min(kAreaPpi, kTilePx * 72 / std::max(x1 - x0, y1 - y0));
-        const auto part = draw(x0, y0, x1, y1, ppi);
-        const auto all = pictures(part);
-        const int white = static_cast<int>(ppi / 3);  // 8 mm: enough for every quiet zone up to 200%
-        for (const bool cutOut : {false, true})
-            if (report_->codes.empty()) read(part, all, white, 0, cutOut);
-        // The reader looks along the lines and columns of the picture, and misses codes at about 45 degrees.
-        for (const bool cutOut : {false, true})
-            if (report_->codes.empty()) read(part, all, white, 0, cutOut, true);
-        for (const double mm : {0.05, -0.05, 0.10, -0.10, 0.15, -0.15}) {
-            if (!report_->codes.empty()) return;
-            std::vector<Picture> together;
-            for (const auto& picture : all)
-                if (picture.plate < 0) together.push_back(picture);
+        // Where the bars fall between the pixels decides about codes that are hard to read. So look at more than one size.
+        const double most = kTilePx * 72 / std::max(x1 - x0, y1 - y0);
+        std::vector<Tile> parts;
+        for (const double ppi : {600.0, 900.0, 300.0})
+            if (parts.empty() || ppi <= most) parts.push_back(draw(x0, y0, x1, y1, std::min(ppi, most)));
+        const auto all = pictures(parts[0]);
+        const auto attempt = [&](const Tile& part, const std::vector<Picture>& pictures, double mm, bool turned) {
+            const int white = static_cast<int>(part.sx * 24);  // 8 mm: enough for every quiet zone up to 200%
             for (const bool cutOut : {false, true})
-                if (report_->codes.empty()) read(part, together, white, mm, cutOut);
-        }
+                if (report_->codes.empty()) read(part, pictures, white, mm, cutOut, turned);
+        };
+        for (const auto& part : parts) attempt(part, all, 0, false);
+        // The reader looks along the lines and columns of the picture, and misses codes at about 45 degrees.
+        attempt(parts[0], all, 0, true);
+        std::vector<Picture> together;
+        for (const auto& picture : all)
+            if (picture.plate < 0 && picture.added == all[0].added) together.push_back(picture);
+        for (const double mm : {0.04, -0.04, 0.08, -0.08, 0.12, -0.12, 0.15, -0.15})
+            for (size_t i = 0; i < std::min<size_t>(parts.size(), 2); ++i) attempt(parts[i], together, mm, false);
     }
 
 private:
@@ -352,10 +365,16 @@ private:
         std::vector<Picture> out;
         if (used.empty()) return out;
         using Seen = FoundBarcode::Seen;
-        for (const bool inverted : {false, true}) out.push_back({Seen::Scanner, -1, inverted});
-        if (used.size() == 1 && takesRed(tile.plates.planes[static_cast<size_t>(used[0])]) > 0.95) return out;
-        for (const bool inverted : {false, true}) out.push_back({Seen::AllInks, -1, inverted});
-        if (used.size() > 1)
+        const bool oneInk = used.size() == 1;
+        const auto together = [&](Seen seen) {
+            for (const bool added : {true, false})
+                if (!added || !oneInk)
+                    for (const bool inverted : {false, true}) out.push_back({seen, -1, inverted, added});
+        };
+        together(Seen::Scanner);
+        if (oneInk && takesRed(tile.plates.planes[static_cast<size_t>(used[0])]) > 0.95) return out;
+        together(Seen::AllInks);
+        if (!oneInk)
             for (const int plate : used)
                 for (const bool inverted : {false, true}) out.push_back({Seen::OnePlate, plate, inverted});
         return out;
@@ -368,10 +387,12 @@ private:
 
     /** Reads several pictures at once; what is found is looked at in their order, so the result is always the same. */
     void read(const Tile& tile, const std::vector<Picture>& pictures, int white, double widerMm, bool cutOut = false, bool turned = false) {
-        for (size_t first = 0; first < pictures.size(); first += kReadersAtOnce) {
+        const size_t size = static_cast<size_t>(tile.plates.widthPx) * tile.plates.heightPx;
+        const size_t atOnce = size * 4 < static_cast<size_t>(kTilePx) * kTilePx ? 2 * kReadersAtOnce : kReadersAtOnce;
+        for (size_t first = 0; first < pictures.size(); first += atOnce) {
             stopIfCancelled();
             std::vector<std::future<std::vector<Reading>>> readers;
-            const size_t end = std::min(pictures.size(), first + kReadersAtOnce);
+            const size_t end = std::min(pictures.size(), first + atOnce);
             for (size_t i = first; i < end; ++i)
                 readers.push_back(std::async(std::launch::async, [&, i] { return readPicture(tile, pictures[i], white, widerMm, cutOut, turned); }));
             for (size_t i = first; i < end; ++i)
@@ -382,8 +403,17 @@ private:
         }
     }
 
-    /** Makes everything dark white that is connected with the edge of the picture: neighbours of a code in a marked area. */
-    static void whitenFromEdge(std::vector<std::uint8_t>* pixels, int w, int h) {
+    /**
+     * Makes everything dark white that is connected with the edge of the picture: neighbours of a code in a marked area.
+     * False = there was nothing to change.
+     */
+    static bool whitenFromEdge(std::vector<std::uint8_t>* pixels, int w, int h) {
+        // Mostly dark there: that is the paper of an inverted picture. Without it the picture would be the right way round again.
+        const auto isDark = [&](int x, int y) { return (*pixels)[static_cast<size_t>(y) * w + x] < 128; };
+        int dark = 0;
+        for (int x = 0; x < w; ++x) dark += isDark(x, 0) + isDark(x, h - 1);
+        for (int y = 0; y < h; ++y) dark += isDark(0, y) + isDark(w - 1, y);
+        if (dark > w + h) return false;
         std::vector<int> open;
         const auto visit = [&](int x, int y) {
             auto& pixel = (*pixels)[static_cast<size_t>(y) * w + x];
@@ -393,6 +423,7 @@ private:
         };
         for (int x = 0; x < w; ++x) visit(x, 0), visit(x, h - 1);
         for (int y = 0; y < h; ++y) visit(0, y), visit(w - 1, y);
+        const bool changed = !open.empty();
         while (!open.empty()) {
             const int x = open.back() % w, y = open.back() / w;
             open.pop_back();
@@ -401,6 +432,7 @@ private:
             if (y > 0) visit(x, y - 1);
             if (y + 1 < h) visit(x, y + 1);
         }
+        return changed;
     }
 
     /** `white` pixels of paper are put around the picture, and the bars are made `widerMm` wider. */
@@ -408,8 +440,8 @@ private:
         std::vector<Reading> found;
         const int w = tile.plates.widthPx, h = tile.plates.heightPx, fullW = w + 2 * white, fullH = h + 2 * white;
         auto drawn = drawPicture(tile.plates, picture);
-        if (cutOut) whitenFromEdge(&drawn, w, h);
-        const int grow = static_cast<int>(std::lround(std::abs(widerMm) / kMmPerPt * tile.sx / 2));
+        if (cutOut && !whitenFromEdge(&drawn, w, h)) return found;  // the same picture was read before
+        const int grow = static_cast<int>(std::lround(std::abs(widerMm) / kMmPerPt * tile.sx));  // both sides together
         // Bars can stand or lie. Both ways are tried only when their width is changed.
         for (const bool lying : {false, true}) {
             if (lying && widerMm == 0) break;
@@ -418,7 +450,7 @@ private:
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) {
                     std::uint8_t value = drawn[static_cast<size_t>(y) * w + x];
-                    for (int d = -grow; d <= grow && grow > 0; ++d) {
+                    for (int d = -(grow / 2); d <= grow - grow / 2 && grow > 0; ++d) {
                         const int qx = lying ? x : std::clamp(x + d, 0, w - 1), qy = lying ? std::clamp(y + d, 0, h - 1) : y;
                         const std::uint8_t near = drawn[static_cast<size_t>(qy) * w + qx];
                         value = widerMm > 0 ? std::min(value, near) : std::max(value, near);
@@ -443,9 +475,9 @@ private:
                 pixels = std::move(square);
             }
             using Format = ZXing::BarcodeFormat;
+            const auto withBars = Format::EAN13 | Format::EAN8 | Format::UPCA | Format::UPCE | Format::Code128 | Format::Code39 | Format::ITF;
             const auto options = ZXing::ReaderOptions()
-                                     .setFormats(Format::EAN13 | Format::EAN8 | Format::UPCA | Format::UPCE | Format::Code128 |
-                                                 Format::Code39 | Format::ITF | Format::QRCode | Format::DataMatrix)
+                                     .setFormats(widerMm == 0 ? withBars | Format::QRCode | Format::DataMatrix : withBars)
                                      .setTryHarder(true)
                                      .setReturnErrors(true)
                                      .setMaxNumberOfSymbols(255);
@@ -510,7 +542,9 @@ private:
         code.angle = degrees(along);
         code.seen = picture.seen;
         if (picture.plate >= 0) code.plate = title(tile.plates.planes[static_cast<size_t>(picture.plate)]);
-        code.inverted = picture.inverted != result.isInverted();
+        const auto lines = brightnessOf(tile, picture, code);
+        if (picture.added && lines.high - lines.low < 0.1) return;  // only the sum shows it: not as printed
+        code.inverted = lines.isLighterThanAround().value_or(picture.inverted != result.isInverted());
         code.widenedMm = widerMm;
 
         auto& codes = report_->codes;
@@ -519,14 +553,18 @@ private:
             if (samePlace(known, code) && ((known.measured && length(known) >= length(code)) ||
                                            (known.kind == code.kind && known.text == code.text)))
                 return;
-        if (code.isEanOrUpc()) measure(picture, true, &code);
-        if (code.isEanOrUpc() && !code.measured) measure(picture, false, &code);
+        Picture shown = picture;
+        shown.inverted = code.inverted;
+        for (const bool added : {true, false}) {
+            shown.added = added;
+            if (code.isEanOrUpc() && !code.measured) measure(shown, &code);
+        }
         if (!code.measured) {
             if (code.isEanOrUpc() && (!code.checkDigitRight || code.seen != FoundBarcode::Seen::Scanner)) return;
             // A linear reading inside another code, for example across a QR code, is an accident.
             for (const auto& known : codes)
                 if (samePlace(known, code) && !code.isTwoDimensional()) return;
-            inksOfBox(tile, &code);
+            inksOfBox(tile, shown, &code);
         }
         if (code.measured || code.isTwoDimensional())
             codes.erase(std::remove_if(codes.begin(), codes.end(), [&](const FoundBarcode& known) {
@@ -546,8 +584,56 @@ private:
     }
     static std::string title(const InkPlane& plane) { return layoutInkTitle({plane.kind, plane.name, plane.rgb}); }
 
+    /** How light the plates are at one pixel, in the colours of a picture. Never inverted. */
+    static double brightness(const Tile& tile, const Picture& picture, size_t at) {
+        double light = 1;
+        for (size_t p = 0; p < tile.plates.planes.size(); ++p) {
+            const auto& plane = tile.plates.planes[p];
+            if (picture.plate >= 0 && static_cast<int>(p) != picture.plate) continue;
+            light *= 1 - (picture.seen == FoundBarcode::Seen::Scanner ? takesRed(plane) : 1) * plane.pixels[at] / 255.0;
+        }
+        return light;
+    }
+
+    /** The brightness on lines through a code, as the plates print. */
+    struct Brightness {
+        double low = 1, high = 0;     // inside the code
+        std::vector<double> outside;  // just outside its ends: that is background
+
+        /** What the reader says cannot be used, because the picture may have been changed for it. Empty = not clear. */
+        std::optional<bool> isLighterThanAround() const {
+            if (outside.empty() || high - low < 0.05) return {};
+            const auto paper = std::count_if(outside.begin(), outside.end(), [&](double value) { return value > (low + high) / 2; });
+            const double share = static_cast<double>(paper) / outside.size();
+            if (share > 0.3 && share < 0.7) return {};
+            return share <= 0.3;
+        }
+    };
+    static Brightness brightnessOf(const Tile& tile, const Picture& picture, const FoundBarcode& code) {
+        const Point start = middle(code, 0, 3), end = middle(code, 1, 2);
+        const Point down = (middle(code, 3, 2) - middle(code, 0, 1)) * 0.25;
+        const auto light = [&](Point p) -> std::optional<double> {
+            const double x = std::floor((p.x - tile.x0) * tile.sx), y = std::floor((p.y - tile.y0) * tile.sy);
+            if (x < 0 || y < 0 || x >= tile.plates.widthPx || y >= tile.plates.heightPx) return {};
+            return brightness(tile, picture, static_cast<size_t>(y) * tile.plates.widthPx + static_cast<size_t>(x));
+        };
+        Brightness out;
+        for (const double across : {-1.0, -0.5, 0.0, 0.5, 1.0}) {
+            for (double t = 0; t <= 1; t += 0.001)
+                if (const auto value = light(start + (end - start) * t + down * across)) {
+                    out.low = std::min(out.low, *value);
+                    out.high = std::max(out.high, *value);
+                }
+            // The reader's ends are right to a pixel or two. The narrowest quiet zones are a few modules.
+            for (double t = 0.004; t <= 0.02; t += 0.002)
+                for (const Point p : {start - (end - start) * t, end + (end - start) * t})
+                    if (const auto value = light(p + down * across)) out.outside.push_back(*value);
+        }
+        return out;
+    }
+
     /** For codes that are not measured: what differs between the light and the dark parts of the code's box. */
-    static void inksOfBox(const Tile& tile, FoundBarcode* code) {
+    static void inksOfBox(const Tile& tile, const Picture& picture, FoundBarcode* code) {
         const double* c = code->cornersPt;
         const auto [left, right] = std::minmax({c[0], c[2], c[4], c[6]});
         const auto [top, bottom] = std::minmax({c[1], c[3], c[5], c[7]});
@@ -555,30 +641,25 @@ private:
         const int x0 = std::clamp(static_cast<int>((left - tile.x0) * tile.sx), 0, w - 1), x1 = std::clamp(static_cast<int>((right - tile.x0) * tile.sx), x0, w - 1);
         const int y0 = std::clamp(static_cast<int>((top - tile.y0) * tile.sy), 0, h - 1), y1 = std::clamp(static_cast<int>((bottom - tile.y0) * tile.sy), y0, h - 1);
         // Light and dark parts are told apart in the picture in which the code was found.
-        const bool scanner = code->seen == FoundBarcode::Seen::Scanner;
-        const auto brightness = [&](size_t at, bool red) {
-            double light = 1;
-            for (const auto& plane : tile.plates.planes) light *= 1 - (red ? takesRed(plane) : 1) * plane.pixels[at] / 255.0;
-            return light;
-        };
+        const Picture red;
         double low = 1, high = 0;
         const auto each = [&](auto visit) {
             for (int y = y0; y <= y1; ++y)
                 for (int x = x0; x <= x1; ++x) visit(static_cast<size_t>(y) * w + x);
         };
         each([&](size_t at) {
-            const double light = brightness(at, scanner);
+            const double light = brightness(tile, picture, at);
             low = std::min(low, light);
             high = std::max(high, light);
         });
         std::vector<double> dark(tile.plates.planes.size()), paper(tile.plates.planes.size());
         double darkCount = 0, paperCount = 0, darkRed = 0, paperRed = 0;
         each([&](size_t at) {
-            const double light = (brightness(at, scanner) - low) / std::max(1e-9, high - low);
+            const double light = (brightness(tile, picture, at) - low) / std::max(1e-9, high - low);
             if (light > 0.2 && light < 0.8) return;  // an edge
             const bool isDark = (light <= 0.2) != code->inverted;
             for (size_t p = 0; p < dark.size(); ++p) (isDark ? dark : paper)[p] += tile.plates.planes[p].pixels[at] / 255.0;
-            (isDark ? darkRed : paperRed) += brightness(at, true);
+            (isDark ? darkRed : paperRed) += brightness(tile, red, at);
             ++(isDark ? darkCount : paperCount);
         });
         if (darkCount == 0 || paperCount == 0) return;
@@ -667,8 +748,8 @@ private:
         return best;
     }
 
-    /** Fills the measured values if the bars fit the number that was read. `added`: see drawPicture(). */
-    void measure(const Picture& picture, bool added, FoundBarcode* code) {
+    /** Fills the measured values if the bars fit the number that was read. */
+    void measure(const Picture& picture, FoundBarcode* code) {
         const std::vector<std::vector<double>> patterns = {barEdges(code->kind, code->text, false), barEdges(code->kind, code->text, true)};
         const int modules = static_cast<int>(barcodePattern(code->kind, code->text).size());
         if (modules == 0) return;
@@ -690,7 +771,7 @@ private:
         const double x0 = std::max(0.0, box[0] - growX), y0 = std::max(0.0, box[1] - growY);
         const double x1 = std::min(width_, box[2] + growX), y1 = std::min(height_, box[3] + growY);
         const Tile tile = draw(x0, y0, x1, y1, std::min(kMeasurePpi, kTilePx * 72 / std::max(x1 - x0, y1 - y0)));
-        const auto pixels = drawPicture(tile.plates, picture, added);
+        const auto pixels = drawPicture(tile.plates, picture);
         const auto inside = [&](Point p) { return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; };
 
         // The line must be at a right angle to the bars: turn it until the first bar begins at the same place everywhere.

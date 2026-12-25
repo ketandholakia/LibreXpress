@@ -74,14 +74,21 @@ find (section 6). So:
 1. Draw the plates at 300 ppi, with overprint, as they print. Search large pages in overlapping parts. The overlap must be
    larger than the largest code to be found; a code that is cut in two must be found in one of the parts.
 2. Search in this order: the scanner picture, all plates together, and each plate alone. Search each one inverted too.
-3. The scanner picture multiplies what each ink reflects in red light. The red part of the ink's display colour stands for
-   that. It is an **estimate**, and the window says so.
+3. The scanner picture combines what each ink reflects in red light. Read it, and the picture of all plates, in two
+   ways: first with the inks added, then multiplied. Multiplying moves the edges of bars that print in several inks, and
+   such codes are then not read. Adding makes a code in one ink pale beside a rich black. It can also show bars that
+   nobody can see, such as black overprinted on green: throw such a reading away. The red part of the ink's display
+   colour stands for what it reflects. It is an **estimate**, and the window says so.
 4. Two results in the same place with the same content are one code. The first picture in the order counts.
 5. In a marked area, put white around it before reading, so that a missing quiet zone does not hide the code. If that
-   fails, try again with the bars made up to 0.15 mm wider and narrower, and say that this was needed.
+   fails, try again with the bars made up to 0.15 mm wider and narrower, and say that this was needed. Draw the area at
+   600, 900 and 300 ppi: where the bars fall between the pixels decides about codes that are hard to read. QR Code and
+   Data Matrix have no bars, so they are not searched with changed widths.
 6. A marked area often holds a part of the neighbouring artwork. If nothing is read, make everything dark that touches the
    edge of the area white, and try again. Then try the area turned by 45 degrees: the reader misses codes near that angle.
    Measuring always uses the unchanged plates.
+7. Whether a code is lighter than its background comes from the plates: compare it with the space just outside its ends. Do
+   not use the picture in which it was read, because point 6 can turn an inverted picture the right way round again.
 
 ### 5.3 Believing a result
 
@@ -100,8 +107,8 @@ A reader can return a wrong number that looks valid. It happened once in the mea
 | Check | Error | Warning |
 |---|---|---|
 | Check digit | Wrong | - |
-| Expected number | Different from the typed one | - |
-| Readable in the scanner picture | No, only without regard to colour, for example red bars | - |
+| Expected number | EAN and UPC: different from the typed one | Code 128, Code 39, ITF: the text is not exactly the same |
+| Readable in the scanner picture | No, and the estimated contrast is below 40%, for example red bars | No, but the contrast is 40% or more: *hard to read* |
 | Inverted | Light bars on dark, for EAN and UPC | For other codes |
 | Estimated contrast | Below 40% | Below 60% |
 | Size of EAN and UPC | Below 80% or above 200% | Below 100% |
@@ -118,7 +125,10 @@ A reader can return a wrong number that looks valid. It happened once in the mea
 1. Always show the measured value, not only the verdict: *Size 80% (module 0.264 mm), reduction 0.050 mm*.
 2. The contrast limits are suggestions of LibreXpress, not GS1 limits. The owner can change them.
 3. The direction of the web is a setting, because the PDF does not know it. Suggest top to bottom, as in step and repeat.
-4. A code on a clear or metallic label depends on the white ink. The plates do not show what the material
+4. QR Code and Data Matrix are not compared with the expected number, and the result says so.
+5. The measured contrast decides whether a red scanner sees the bars. Which picture could be read does not decide it: a
+   reader can fail for other reasons, for example wrong bar widths.
+6. A code on a clear or metallic label depends on the white ink. The plates do not show what the material
    reflects. Say so if the page has an ink with a technical name such as *White*.
 
 ### 5.5 Measuring EAN and UPC
@@ -173,6 +183,8 @@ The numbers above are from the prototype. The finished program was measured on t
 - **Accuracy at 1200 ppi** is within the limits of the tests in section 11: 0.001 mm for the module, 0.002 mm for the
   reduction and 0.05 modules for the quiet zones.
 - **False alarms:** 386 pages in 263 files without barcodes gave no result. That includes one real label.
+- **Time of a marked area:** below a second when the code is read at once. An area of 70 x 32 mm in which nothing can be
+  read took up to 6 seconds, because everything is tried.
 - **Time:** 0.4 seconds for a label of 180 x 63 mm with 3 inks. A layout of 1000 x 1000 mm with 168 codes and 3 inks took
   32 to 37 seconds. That misses the target in section 7; every code is drawn again to measure it.
 
@@ -234,7 +246,7 @@ The numbers above are from the prototype. The finished program was measured on t
 | BC-13 | 30 codes on a page, and a code on the border of two parts | Each one found once |
 | BC-14 | Pages without a code: text, lines, patterns, images | Nothing found, and the message of section 10 |
 | BC-15 | Bars in a spot ink, in rich black, and black with overprint | Right inks; warning for more than one ink |
-| BC-16 | Expected number: the same, and one digit different | No error; error |
+| BC-16 | Expected number: the same, and one digit different; other kinds of code | No error; error; warning or note |
 | BC-17 | Cancel, damaged page, page with a very large size | Messages of section 10; no crash |
 | BC-18 | The PDF before and after a check | The same bytes |
 | BC-19 | Click on an entry | The frame is at the code, also when zoomed and on a turned page |
@@ -245,6 +257,13 @@ and "nothing found" shown as success. A test must notice each one.
 Before the first real use, compare one job with a barcode verifier or at least a scanner.
 
 Beside these there are tests for the notes, the digits 1, 2, 7 and 8, slanted codes, and closing a window during a check.
+Added after a test with a real report file (Code 39 in RGB black, bars rounded to a grid of 0.75 pt):
+
+| ID | Case | Expected |
+|---|---|---|
+| BC-20 | Bars in four inks on such a grid; contrast against the picture that was read | No error about red light; red bars still give it |
+| BC-21 | The same in a marked area; codes that really are lighter | Never called lighter; the others still are |
+
 A page of very large size (BC-17) was only timed by hand; it is not an automatic test.
 
 ## 12. Decisions for the owner

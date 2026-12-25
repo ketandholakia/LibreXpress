@@ -278,7 +278,7 @@ if(PDFFIX_BUILD_TESTS)
         add_test(NAME step_repeat_test COMMAND step_repeat_test)
         add_executable(barcode_check_test core/tests/barcode_check_test.cpp)
         target_link_libraries(barcode_check_test PRIVATE pdffix_core)
-        foreach(part IN ITEMS rules kinds colours sizes readings places)  # can run at the same time
+        foreach(part IN ITEMS rules kinds colours sizes inks readings places)  # can run at the same time
             add_test(NAME barcode_check_${part}_test COMMAND barcode_check_test ${part})
         endforeach()
         # Mistakes put into BarcodeCheck.cpp on purpose. The named test must notice each one.

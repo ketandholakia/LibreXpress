@@ -104,7 +104,7 @@ BarcodePanel::BarcodePanel(QWidget* parent) : QWidget(parent) {
     expected_ = new QLineEdit(this);
     expected_->setObjectName(QStringLiteral("barcodeExpected"));
     expected_->setPlaceholderText(tr("Not checked"));
-    expected_->setToolTip(tr("The number that EAN and UPC codes on this page must have"));
+    expected_->setToolTip(tr("The number that the barcodes on this page must have. QR Code and Data Matrix are not compared."));
     expected_->setClearButtonEnabled(true);
     form->addRow(tr("&Expected number:"), expected_);
     web_ = new QComboBox(this);

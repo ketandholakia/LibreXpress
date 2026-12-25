@@ -213,9 +213,12 @@ int main(int argc, char** argv) {
     view->fitToWindow();
     mark->click();
     CHECK(mark->isChecked() && view->markingArea());
+    const auto* status = widget<QLabel>(window, "statusReadout");
+    CHECK(status->text().startsWith("Drag a frame"));
     // Seen turned clockwise by 90 degrees: x = the old y from the bottom, y = the old x.
     drag(55, 95, 130, 100 + width + 5, 200);
     CHECK(!mark->isChecked() && !view->markingArea() && BarcodeTestAccess::running(window) && finished());
+    CHECK(!status->text().contains("Drag a frame"));
     CHECK(panel->summary() == "1 barcode was found in the marked area of page 2 (saved file).");
     CHECK(codes->count() == 1 && has("Error: The quiet zone on the left is too narrow: 3.0 modules") && has("Warning: The bars lie across the web"));
     CHECK(has("Turned by: 90.0 degrees") && frameAt(60, 100, 124.8, 100 + width, 200));
@@ -230,6 +233,7 @@ int main(int argc, char** argv) {
     QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
     QApplication::sendEvent(view, &escape);
     CHECK(!view->markingArea() && !mark->isChecked() && !BarcodeTestAccess::running(window));
+    CHECK(!status->text().contains("Drag a frame"));
     mark->click();
     drag(30, 70, 200, 130, 400);
     CHECK(finished() && codes->count() == 0);

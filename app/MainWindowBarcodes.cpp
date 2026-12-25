@@ -30,7 +30,10 @@ void MainWindow::connectBarcodePanel() {
         view_->setMarkingArea(on);
         if (on) showStatusMessage(tr("Drag a frame around the barcode. Press Esc to stop."), 8000);
     });
-    connect(view_, &PageView::markingStopped, this, [this] { barcodePanel_->setMarking(false); });
+    connect(view_, &PageView::markingStopped, this, [this] {
+        barcodePanel_->setMarking(false);
+        clearStatusMessage();  // "Drag a frame..."
+    });
     connect(view_, &PageView::areaMarked, this, &MainWindow::startBarcodeCheck);
     connect(barcodePanel_, &BarcodePanel::currentCodeChanged, this, [this](int, bool chosenByUser) {
         refreshOverlays();
