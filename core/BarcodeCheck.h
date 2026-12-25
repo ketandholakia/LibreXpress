@@ -40,6 +40,8 @@ struct FoundBarcode {
     std::string plate;
     bool inverted = false;
     bool checkDigitRight = true;
+    /** Symbology identifier "]C1" (GS1-128). Brackets in `text` are added by the reader, not stored in the bars. */
+    bool gs1 = false;
     /** The bars had to be made wider (or narrower, below 0) by this much before it could be read. */
     double widenedMm = 0;
     /** The inks of the bars, and what a red scanner sees between bars and paper (0 to 1). An estimate. */

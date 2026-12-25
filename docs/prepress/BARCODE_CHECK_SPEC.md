@@ -107,7 +107,7 @@ A reader can return a wrong number that looks valid. It happened once in the mea
 | Check | Error | Warning |
 |---|---|---|
 | Check digit | Wrong | - |
-| Expected number | EAN and UPC: different from the typed one | Code 128, Code 39, ITF: the text is not exactly the same |
+| Expected number | EAN and UPC: different from the typed one | Code 128, Code 39, ITF: the text is not exactly the same (for GS1-128, brackets may be left out) |
 | Readable in the scanner picture | No, and the estimated contrast is below 40%, for example red bars | No, but the contrast is 40% or more: *hard to read* |
 | Inverted | Light bars on dark, for EAN and UPC | For other codes |
 | Estimated contrast | Below 40% | Below 60% |
@@ -125,10 +125,14 @@ A reader can return a wrong number that looks valid. It happened once in the mea
 1. Always show the measured value, not only the verdict: *Size 80% (module 0.264 mm), reduction 0.050 mm*.
 2. The contrast limits are suggestions of LibreXpress, not GS1 limits. The owner can change them.
 3. The direction of the web is a setting, because the PDF does not know it. Suggest top to bottom, as in step and repeat.
-4. QR Code and Data Matrix are not compared with the expected number, and the result says so.
-5. The measured contrast decides whether a red scanner sees the bars. Which picture could be read does not decide it: a
+4. QR Code and Data Matrix are not compared with the expected number, and the result says so. For GS1-128 (symbology
+   identifier `]C1`), brackets may be typed or left out because the bars hold no brackets; in all other codes brackets
+   are real characters and must match exactly.
+5. If EAN or UPC bars have uneven widths (more than a quarter of a module from their place, for example in a
+   low-resolution image), size, quiet zones and height are not measured and the warning says so.
+6. The measured contrast decides whether a red scanner sees the bars. Which picture could be read does not decide it: a
    reader can fail for other reasons, for example wrong bar widths.
-6. A code on a clear or metallic label depends on the white ink. The plates do not show what the material
+7. A code on a clear or metallic label depends on the white ink. The plates do not show what the material
    reflects. Say so if the page has an ink with a technical name such as *White*.
 
 ### 5.5 Measuring EAN and UPC

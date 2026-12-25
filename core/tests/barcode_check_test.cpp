@@ -189,7 +189,27 @@ void rules() {
     CHECK(errors(other39, rules) == 0 && contains(judged(other39, rules), "W:The text is not the expected number (890123450002)"));
     rules.expected = "890123450003";
     CHECK(!contains(judged(other39, rules), "expected"));
+    // GS1-128 (]C1): brackets may be left out when typing the expected number; in all other codes they must match.
+    auto gs1 = good(Kind::Code128);
+    gs1.measured = false;
+    gs1.gs1 = true;
+    gs1.text = "(01)09501101530003";
+    rules.expected = "0109501101530003";
+    CHECK(!contains(judged(gs1, rules), "expected"));
+    rules.expected = "(01)09501101530003";
+    CHECK(!contains(judged(gs1, rules), "expected"));
+    rules.expected = "0109501101530004";
+    CHECK(errors(gs1, rules) == 0 && contains(judged(gs1, rules), "W:The text is not the expected number (0109501101530004)"));
+    gs1.gs1 = false;
+    rules.expected = "0109501101530003";
+    CHECK(errors(gs1, rules) == 0 && contains(judged(gs1, rules), "W:The text is not the expected number (0109501101530003)"));
+    rules.expected = "(01)09501101530003";
+    CHECK(!contains(judged(gs1, rules), "expected"));
     CHECK(judged(good(Kind::QrCode), rules) == "N:The content was not compared with the expected number.|" && judged(good(Kind::DataMatrix)).empty());
+    // Unmeasured EAN/UPC warns with the clearer explanation.
+    auto uneven = good(Kind::Ean13);
+    uneven.measured = false;
+    CHECK(contains(judged(uneven), "W:The bar widths are uneven, so size, quiet zones and height were not measured. Check them yourself. A low-resolution image can cause this."));
 
     test = "BC-20";  // the measured contrast decides about red light, not the picture that could be read
     auto plateOnly = good(Kind::Code39);
@@ -289,10 +309,49 @@ void kinds() {
         for (const bool asImage : {false, true}) {
             std::string image;
             const auto code = only(page(kBlack + written(type, text, module, 60, 40, asImage, &image), 320, 160), __LINE__);
-            CHECK(code.kind == kind && code.text == text && !code.measured && code.contrast > 0.8);
+            CHECK(code.kind == kind && code.text == text && !code.measured && !code.gs1 && code.contrast > 0.8);
             CHECK(code.inks == std::vector<std::string>{"Black"});
             if (code.kind != kind) std::printf("  %s, image %d\n", barcodeKindName(kind), asImage);
         }
+
+    // GS1-128 with Start C + FNC1 (ISO/IEC 15417) encoding (01)09501101530003: reader must set gs1 = true (]C1).
+    {
+        static const char* const kC128[] = {
+            "11011001100", "11001101100", "11001100110", "10010011000", "10010001100", "10001001100", "10011001000",
+            "10011000100", "10001100100", "11001001000", "11001000100", "11000100100", "10110011100", "10011011100",
+            "10011001110", "10111001100", "10011101100", "10011100110", "11001110010", "11001011100", "11001001110",
+            "11011100100", "11001110100", "11101101110", "11101001100", "11100101100", "11100100110", "11101100100",
+            "11100110100", "11100110010", "11011011000", "11011000110", "11000110110", "10100011000", "10001011000",
+            "10001000110", "10110001000", "10001101000", "10001100010", "11010001000", "11000101000", "11000100010",
+            "10110111000", "10110001110", "10001101110", "10111011000", "10111000110", "10001110110", "11101110110",
+            "11010001110", "11000101110", "11011101000", "11011100010", "11011101110", "11101011000", "11101000110",
+            "11100010110", "11101101000", "11101100010", "11100011010", "11101111010", "11001000010", "11110001010",
+            "10100110000", "10100001100", "10010110000", "10010000110", "10000101100", "10000100110", "10110010000",
+            "10110000100", "10011010000", "10011000010", "10000110100", "10000110010", "11000010010", "11001010000",
+            "11110111010", "11000010100", "10001111010", "10100111100", "10010111100", "10010011110", "10111100100",
+            "10011110100", "10011110010", "11110100100", "11110010100", "11110010010", "11011011110", "11011110110",
+            "11110110110", "10101111000", "10100011110", "10001011110", "10111101000", "10111100010", "11110101000",
+            "11110100010", "10111011110", "10111101110", "11101011110", "11110101110", "11010000100", "11010010000",
+            "11010011100"};
+        const int symbols[] = {105, 102, 1, 9, 50, 11, 1, 53, 0, 3};  // Start C, FNC1, 0109501101530003
+        int sum = symbols[0];
+        std::string pattern = kC128[symbols[0]];
+        for (size_t i = 1; i < std::size(symbols); ++i) {
+            sum += symbols[i] * static_cast<int>(i);
+            pattern += kC128[symbols[i]];
+        }
+        pattern += kC128[sum % 103];
+        pattern += "1100011101011";  // Stop
+        const auto code = only(page(kBlack + bars(pattern, 40, 40, 1.0, 30), 260, 110), __LINE__);
+        CHECK(code.kind == Kind::Code128 && code.gs1 && code.text == "(01)09501101530003");
+        BarcodeRules rules;
+        rules.expected = "0109501101530003";
+        CHECK(!contains(judged(code, rules), "expected"));
+        rules.expected = "(01)09501101530003";
+        CHECK(!contains(judged(code, rules), "expected"));
+        rules.expected = "0109501101530004";
+        CHECK(contains(judged(code, rules), "W:The text is not the expected number (0109501101530004)"));
+    }
 
     test = "digits";  // ink spread correction of digits 1, 2, 7 and 8 in the standard: not a bar width reduction
     {

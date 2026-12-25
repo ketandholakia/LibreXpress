@@ -232,11 +232,14 @@ could stop a scanner. It never changes the PDF.
 - **Warning**: for example a size below 100%, a contrast below 60%, low bars, bars that are too wide or reduced too much,
   bars across the web, or bars that print in more than one ink.
 - **Expected number**: an EAN or UPC code with another number is an error. For Code 128, Code 39 and ITF the text must be
-  exactly the same, and a difference is a warning, because a label can have a second code. QR Code and Data Matrix are not
-  compared, and the panel says so.
+  exactly the same, and a difference is a warning, because a label can have a second code. For GS1-128 codes, brackets
+  may be typed or left out; in all other codes brackets must match. QR Code and Data Matrix are not compared, and the
+  panel says so.
 - *Hard to read* means that the bars are dark enough in red light, but the code was read only from one plate, or only by
   treating every ink as dark. Uneven bar widths can cause that. Check the code with a scanner.
-- Size, bar width reduction, quiet zones and height are measured for EAN and UPC only. The other codes are only read.
+- Size, bar width reduction, quiet zones and height are measured for EAN and UPC only. If the bar widths are uneven (for
+  example in a low-resolution image), those values are not measured and the panel tells you to check them yourself. The
+  other codes are only read.
 - The page is checked as you see it: with your unsaved changes under **After**, without them under **Before**. The result
   disappears when the page changes.
 

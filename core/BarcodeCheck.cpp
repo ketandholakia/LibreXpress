@@ -110,6 +110,11 @@ std::string fixed(double value, int decimals) {
     return out;
 }
 
+std::string withoutBrackets(std::string text) {
+    text.erase(std::remove_if(text.begin(), text.end(), [](char c) { return c == '(' || c == ')'; }), text.end());
+    return text;
+}
+
 }  // namespace
 
 const char* barcodeKindName(Kind kind) {
@@ -139,9 +144,12 @@ std::vector<BarcodeFinding> judgeBarcode(const FoundBarcode& code, const Barcode
         const bool same = !expected.empty() &&
                           (gtin(code.text) == expected || (code.kind == Kind::UpcE && gtin(upcEInFull(code.text)) == expected));
         if (!same) error("The number is not the expected one (" + rules.expected + ").");
-    } else if (!code.isTwoDimensional() && !rules.expected.empty() && code.text != rules.expected) {
+    } else if (!code.isTwoDimensional() && !rules.expected.empty()) {
+        // GS1-128 bars hold no brackets; only the reader adds them around application identifiers.
+        const bool same = code.gs1 ? withoutBrackets(code.text) == withoutBrackets(rules.expected)
+                                   : code.text == rules.expected;
         // No error: a label can have another code beside the one with the number.
-        warning("The text is not the expected number (" + rules.expected + ").");
+        if (!same) warning("The text is not the expected number (" + rules.expected + ").");
     }
     const bool seenInRed = code.seen == FoundBarcode::Seen::Scanner;
     const std::string found = seenInRed ? "" : code.seen == FoundBarcode::Seen::AllInks ? "by treating every ink as dark." : "on the " + code.plate + " plate.";
@@ -162,7 +170,7 @@ std::vector<BarcodeFinding> judgeBarcode(const FoundBarcode& code, const Barcode
                 (code.widenedMm > 0 ? "wider." : "narrower."));
 
     if (code.isEanOrUpc() && !code.measured)
-        warning("The bars do not fit the number exactly, so the size and the quiet zones were not measured.");
+        warning("The bar widths are uneven, so size, quiet zones and height were not measured. Check them yourself. A low-resolution image can cause this.");
     if (code.measured) {
         const double size = std::round(code.moduleMm / kNominalModuleMm * 1000) / 10;
         if (size < 80) error("The code is too small: " + fixed(size, 1) + "%. The smallest size is 80%.");
@@ -532,6 +540,7 @@ private:
         code.kind = *kind;
         code.text = result.text();
         code.checkDigitRight = result.isValid();
+        code.gs1 = result.symbologyIdentifier() == "]C1";
         // Failed readings are common in ordinary artwork. Only a number whose bars are all there is worth more.
         if (!result.isValid() && (!code.isEanOrUpc() || result.error().type() != ZXing::Error::Checksum)) return;
         for (int i = 0; i < 4; ++i) {
