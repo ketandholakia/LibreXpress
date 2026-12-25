@@ -214,6 +214,39 @@ One label from one page. A label is refused if it contains a repeating (tiling) 
 or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no eye
 marks, staggered rows or different labels in one layout yet.
 
+## Checking barcodes
+
+The **Barcodes** panel (`Ctrl+Shift+8`) reads the barcodes of the page on screen from its printing plates and lists what
+could stop a scanner. It never changes the PDF.
+
+1. Click **Check this page**.
+2. **Count the codes.** The panel says how many it found. Compare that with the label.
+3. If one is missing, click **Mark an area** and drag a frame around it. `Esc` stops marking.
+4. Click a code in the list to see it on the page, with its errors, warnings and measured values.
+5. Optional: type the **Expected number**, and set how the **web runs** through the press.
+
+- **"No barcode was found" is not good news.** Codes with the worst faults are the ones that cannot be found. If you mark a
+  barcode and it still cannot be read, a scanner will probably fail too.
+- **Error**: the check digit is wrong, the number is not the expected one, a red scanner would probably not see the bars,
+  the contrast is below 40%, the size is below 80% or above 200%, or a quiet zone is too narrow.
+- **Warning**: for example a size below 100%, a contrast below 60%, low bars, bars that are too wide or reduced too much,
+  bars across the web, or bars that print in more than one ink.
+- **Expected number**: an EAN or UPC code with another number is an error. For Code 128, Code 39 and ITF the text must be
+  exactly the same, and a difference is a warning, because a label can have a second code. For GS1-128 codes, brackets
+  may be typed or left out; in all other codes brackets must match. QR Code and Data Matrix are not compared, and the
+  panel says so.
+- *Hard to read* means that the bars are dark enough in red light, but the code was read only from one plate, or only by
+  treating every ink as dark. Uneven bar widths can cause that. Check the code with a scanner.
+- Size, bar width reduction, quiet zones and height are measured for EAN and UPC only. If the bar widths are uneven (for
+  example in a low-resolution image), those values are not measured and the panel tells you to check them yourself. The
+  other codes are only read.
+- The page is checked as you see it: with your unsaved changes under **After**, without them under **Before**. The result
+  disappears when the page changes.
+
+**Limits.** The contrast is an estimate from the ink colours in the PDF. It does not know the material, so on clear or
+metallic labels it depends on the white ink. Codes that are turned by about 45 degrees are often not found; mark them.
+**The panel checks the artwork. It does not replace a scan of the printed label**, and it cannot give an ISO grade.
+
 ## Export for Print (TIFF)
 
 Choose **File → Export → Export for Print…** to create verified TIFF output. The dialog inspects
@@ -270,7 +303,7 @@ indicator.
 Press `F1` (Help → Keyboard shortcuts) for the complete, always-current list generated from the
 action registry: `Ctrl+O` open, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
 `Ctrl+-` zoom, `Ctrl+R` replace color, `Ctrl+Shift+A` save with replacements, `Ctrl+B` toggle
-Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke, `Ctrl+Shift+C` compare, `F3` next difference.
+Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke, `Ctrl+Shift+C` compare, `F3` next difference, `Ctrl+Shift+8` barcodes.
 
 ## Images Inspection Panel (`Ctrl+Shift+5`)
 

@@ -142,6 +142,7 @@ add_library(pdffix_core STATIC
     core/SpotPlateCompare.cpp
     core/PlateRegionCompare.cpp
     core/Fixups.cpp
+    core/BarcodeCheck.cpp
     core/Bleed.cpp
     core/ImageGeometry.cpp
     core/ImageInspection.cpp
@@ -179,6 +180,14 @@ target_link_libraries(pdffix_core PUBLIC Threads::Threads)
 if(PDFFIX_HAVE_MUPDF)
     target_include_directories(pdffix_core PUBLIC "${PDFFIX_MUPDF_ROOT}/include")
     target_link_libraries(pdffix_core PUBLIC ${PDFFIX_MUPDF_LINK_LIBS})
+    # The barcode reader inside MuPDF. The defines must be those that libzxing was built with
+    # (platform/win32/libzxing.vcxproj): with others its classes have another layout, and calls corrupt the memory.
+    set(PDFFIX_ZXING_INCLUDE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
+    set(PDFFIX_ZXING_DEFINES PDFFIX_HAVE_ZXING ZXING_HAS_CHAR8 ZXING_USE_ZINT ZXING_EXPERIMENTAL_API ZINT_NO_PNG)
+    if(EXISTS "${PDFFIX_ZXING_INCLUDE}/ReadBarcode.h")
+        set_source_files_properties(core/BarcodeCheck.cpp PROPERTIES
+            INCLUDE_DIRECTORIES "${PDFFIX_ZXING_INCLUDE}" COMPILE_DEFINITIONS "${PDFFIX_ZXING_DEFINES}")
+    endif()
 endif()
 if(PDFFIX_HAVE_LIBTIFF)
     target_include_directories(pdffix_core PUBLIC "${PDFFIX_LIBTIFF_ROOT}/include")
@@ -267,6 +276,49 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(step_repeat_test PRIVATE pdffix_core)
         target_compile_definitions(step_repeat_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
         add_test(NAME step_repeat_test COMMAND step_repeat_test)
+        add_executable(barcode_check_test core/tests/barcode_check_test.cpp)
+        target_link_libraries(barcode_check_test PRIVATE pdffix_core)
+        foreach(part IN ITEMS rules kinds colours sizes inks readings places)  # can run at the same time
+            add_test(NAME barcode_check_${part}_test COMMAND barcode_check_test ${part})
+        endforeach()
+        # Mistakes put into BarcodeCheck.cpp on purpose. The named test must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/BarcodeCheck.cpp)
+        file(READ core/BarcodeCheck.cpp PDFFIX_BARCODE_SOURCE)
+        foreach(mutant IN ITEMS red_is_dark edges_ignored quiet_sides quiet_limit)
+            if(mutant STREQUAL "red_is_dark")
+                set(part colours)
+                set(noticed_by "BC-03")
+                set(right "? takesRed(plane) : 1) / 255.f")
+                set(wrong "? 1 : 1) / 255.f")
+            elseif(mutant STREQUAL "edges_ignored")
+                set(part wrongReadings)
+                set(noticed_by "BC-12")
+                set(right "double smallest = 0.25")
+                set(wrong "double smallest = 25")
+            elseif(mutant STREQUAL "quiet_sides")
+                set(part rules)
+                set(noticed_by "BC-09")
+                set(right "quiet(code.left, needLeft,")
+                set(wrong "quiet(code.right, needLeft,")
+            else()
+                set(part rules)
+                set(noticed_by "BC-09")
+                set(right "wideLeft ? 11 :")
+                set(wrong "wideLeft ? 10 :")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_BARCODE_SOURCE}")
+            if(mutated STREQUAL PDFFIX_BARCODE_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/BarcodeCheck.cpp")
+            endif()
+            set(mutated_file ${CMAKE_CURRENT_BINARY_DIR}/barcode_${mutant}/BarcodeCheck.cpp)
+            file(CONFIGURE OUTPUT ${mutated_file} CONTENT "${mutated}" @ONLY)
+            set_source_files_properties(${mutated_file} PROPERTIES
+                INCLUDE_DIRECTORIES "${PDFFIX_ZXING_INCLUDE}" COMPILE_DEFINITIONS "${PDFFIX_ZXING_DEFINES}")
+            add_executable(barcode_mutation_${mutant}_test core/tests/barcode_check_test.cpp ${mutated_file})
+            target_link_libraries(barcode_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(barcode_mutation_${mutant}_test PRIVATE BARCODE_MUTANT="${noticed_by}" BARCODE_PART=${part})
+            add_test(NAME barcode_mutation_${mutant}_test COMMAND barcode_mutation_${mutant}_test)
+        endforeach()
         add_executable(layout_marks_test core/tests/layout_marks_test.cpp)
         target_link_libraries(layout_marks_test PRIVATE pdffix_core)
         target_compile_definitions(layout_marks_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
@@ -543,11 +595,8 @@ if(PDFFIX_BUILD_TESTS)
         add_test(NAME oe3a_form_rejection_test COMMAND oe3a_spot_tint_probe --production-form-gate)
         add_test(NAME oe3b_spot_eligibility_test COMMAND oe3a_spot_tint_probe --oe3b-production)
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
-        target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_MUPDF_ROOT}/thirdparty/zxing-cpp/core/src")
-        # Must match the defines libzxing was built with (platform/win32/libzxing.vcxproj); otherwise the
-        # Barcode/Result classes have a different layout here than in the library and ReadBarcodes corrupts memory.
-        target_compile_definitions(phase5_barcode_spike PRIVATE
-            ZXING_HAS_CHAR8 ZXING_USE_ZINT ZXING_EXPERIMENTAL_API ZINT_NO_PNG)
+        target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_ZXING_INCLUDE}")
+        target_compile_definitions(phase5_barcode_spike PRIVATE ${PDFFIX_ZXING_DEFINES})
         target_link_libraries(phase5_barcode_spike PRIVATE pdffix_core)
         add_executable(phase3_spike spikes/phase3_spike.cpp)
         target_link_libraries(phase3_spike PRIVATE pdffix_core)
@@ -627,11 +676,14 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowInkMerge.cpp
         app/MainWindowStepRepeat.cpp
         app/MainWindowCompare.cpp
+        app/MainWindowBarcodes.cpp
         app/CompareReferenceView.h
         app/CompareReferenceView.cpp
         app/DetailNeed.h
         app/ui/panels/ComparePanel.h
         app/ui/panels/ComparePanel.cpp
+        app/ui/panels/BarcodePanel.h
+        app/ui/panels/BarcodePanel.cpp
         app/SettingsMigration.h
         app/SettingsMigration.cpp
         app/SplashScreen.h
@@ -808,6 +860,26 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(pdf_compare_ui_test PRIVATE librexpress_app)
             add_test(NAME pdf_compare_ui_test COMMAND pdf_compare_ui_test)
             set_tests_properties(pdf_compare_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(barcode_ui_test app/tests/barcode_ui_test.cpp)
+            target_include_directories(barcode_ui_test PRIVATE core/tests)
+            target_link_libraries(barcode_ui_test PRIVATE librexpress_app)
+            add_test(NAME barcode_ui_test COMMAND barcode_ui_test)
+            set_tests_properties(barcode_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            # The panel without its words for "nothing found". The window test must stop at exactly that point.
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS app/ui/panels/BarcodePanel.cpp)
+            file(READ app/ui/panels/BarcodePanel.cpp unchanged)
+            string(REPLACE "if (count == 0 && !report_.cancelled) {" "if (count < 0) {" mutated "${unchanged}")
+            if(mutated STREQUAL unchanged)
+                message(FATAL_ERROR "The code to change was not found in app/ui/panels/BarcodePanel.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/barcode_silent/BarcodePanel.cpp CONTENT "${mutated}" @ONLY)
+            qt_add_executable(barcode_mutation_silent_test app/tests/barcode_ui_test.cpp ${CMAKE_CURRENT_BINARY_DIR}/barcode_silent/BarcodePanel.cpp
+                "$<FILTER:$<TARGET_OBJECTS:librexpress_app>,EXCLUDE,BarcodePanel\\.cpp>")
+            target_include_directories(barcode_mutation_silent_test PRIVATE core/tests app)
+            target_link_libraries(barcode_mutation_silent_test PRIVATE pdffix_core Qt6::Widgets Qt6::Concurrent Qt6::PrintSupport Qt6::Svg)
+            add_test(NAME barcode_mutation_silent_test COMMAND barcode_mutation_silent_test)
+            set_tests_properties(barcode_mutation_silent_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                PASS_REGULAR_EXPRESSION "summary\\(\\) == .No barcode was found on page 2")
             qt_add_executable(step_repeat_ui_test app/tests/step_repeat_ui_test.cpp)
             target_include_directories(step_repeat_ui_test PRIVATE core/tests)
             target_link_libraries(step_repeat_ui_test PRIVATE librexpress_app)

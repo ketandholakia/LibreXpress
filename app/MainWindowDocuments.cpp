@@ -277,6 +277,9 @@ void MainWindow::stopBackgroundWork() {
     disconnect(&replaceWatcher_, nullptr, this, nullptr);
     disconnect(&outlineWatcher_, nullptr, this, nullptr);
     disconnect(&fixupWatcher_, nullptr, this, nullptr);
+    disconnect(&barcodeWatcher_, nullptr, this, nullptr);
+    barcodeProgressTimer_.stop();
+    barcodeCancel_.requestCancel();
     disconnect(&compareWatcher_, nullptr, this, nullptr);
     compareProgressTimer_.stop();
     compareCancel_.requestCancel();
@@ -292,6 +295,7 @@ bool MainWindow::backgroundWorkRunning() const {
     return !watcher_.isFinished() || !docWatcher_.isFinished() || !inkWatcher_.isFinished() ||
            !previewWatcher_.isFinished() || !detailWatcher_.isFinished() || !replaceWatcher_.isFinished() ||
            !outlineWatcher_.isFinished() || !fixupWatcher_.isFinished() || !compareWatcher_.isFinished() ||
+           !barcodeWatcher_.isFinished() ||
            (referenceView_ && !referenceView_->isIdle()) ||
            (imageInventoryController_ && imageInventoryController_->isRunning());
 }
