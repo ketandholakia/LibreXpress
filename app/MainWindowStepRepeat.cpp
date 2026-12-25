@@ -6,6 +6,7 @@
 #include "ColorReplace.h"
 #include "Fixups.h"
 #include "StepRepeat.h"
+#include "ui/dialogs/LabelArea.h"
 #include "ui/dialogs/StepRepeatDialog.h"
 
 #include <QApplication>
@@ -18,24 +19,6 @@
 
 namespace {
 std::string utf8(const QString& text) { return text.toUtf8().toStdString(); }
-
-/** The path itself for a line: half its width lies outside the label. */
-QRectF outlineOf(const pdffix::PageObject& object) {
-    QRectF bounds;
-    bool first = true;
-    for (const auto& line : object.polys) {
-        for (const auto& point : line.pts) {
-            const QPointF p(point.x, point.y);
-            if (first) bounds = QRectF(p, p);
-            first = false;
-            bounds.setLeft(std::min(bounds.left(), p.x()));
-            bounds.setTop(std::min(bounds.top(), p.y()));
-            bounds.setRight(std::max(bounds.right(), p.x()));
-            bounds.setBottom(std::max(bounds.bottom(), p.y()));
-        }
-    }
-    return first ? QRectF(QPointF(object.x0, object.y0), QPointF(object.x1, object.y1)) : bounds;
-}
 }  // namespace
 
 void MainWindow::stepAndRepeat() {
@@ -67,7 +50,7 @@ void MainWindow::stepAndRepeat() {
     if (selected_.size() == 1) {
         const auto object = std::find_if(objects_.objects.begin(), objects_.objects.end(),
                                          [&](const auto& candidate) { return candidate.id == selected_.front(); });
-        if (object != objects_.objects.end()) source.selected = outlineOf(*object);
+        if (object != objects_.objects.end()) source.selected = librexpress::ui::labelOutlineOf(*object);
         if (source.selected && source.selected->isEmpty()) source.selected.reset();  // a straight line has no area
     }
     // Every ink, also those that are switched off in the Separations panel.

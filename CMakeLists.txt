@@ -143,6 +143,8 @@ add_library(pdffix_core STATIC
     core/PlateRegionCompare.cpp
     core/Fixups.cpp
     core/BarcodeCheck.cpp
+    core/PlateShape.cpp
+    core/WhitePlate.cpp
     core/Bleed.cpp
     core/ImageGeometry.cpp
     core/ImageInspection.cpp
@@ -276,6 +278,60 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(step_repeat_test PRIVATE pdffix_core)
         target_compile_definitions(step_repeat_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
         add_test(NAME step_repeat_test COMMAND step_repeat_test)
+        add_executable(white_plate_test core/tests/white_plate_test.cpp)
+        target_link_libraries(white_plate_test PRIVATE pdffix_core)
+        target_compile_definitions(white_plate_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME white_plate_test COMMAND white_plate_test)
+        foreach(part IN ITEMS 0 1 2 3)
+            add_test(NAME white_plate_corpus_${part}_test COMMAND white_plate_test --corpus ${part} 4)
+        endforeach()
+        # Mistakes put into WhitePlate.cpp on purpose (spec section 11). The named test must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/WhitePlate.cpp)
+        file(READ core/WhitePlate.cpp PDFFIX_WHITE_SOURCE)
+        foreach(mutant IN ITEMS white_first overprint_off half_shrink moved_white small_parts_silent white_objects_ignored)
+            if(mutant STREQUAL "white_first")
+                set(part inksAndWhiteObjects)
+                set(noticed_by "WP-04")
+                set(right "const bool drawWhiteLast = true;")
+                set(wrong "const bool drawWhiteLast = false;")
+            elseif(mutant STREQUAL "overprint_off")
+                set(part inksAndWhiteObjects)
+                set(noticed_by "WP-04")
+                set(right "pdf_dict_put_bool(ctx, gs, PDF_NAME(op), 1);")
+                set(wrong "pdf_dict_put_bool(ctx, gs, PDF_NAME(op), 0);")
+            elseif(mutant STREQUAL "half_shrink")
+                set(part coreBoxAndShrink)
+                set(noticed_by "WP-01")
+                set(right "const double shrinkPx = o.shrinkMm * kPtPerMm * scale;")
+                set(wrong "const double shrinkPx = 0.5 * o.shrinkMm * kPtPerMm * scale;")
+            elseif(mutant STREQUAL "moved_white")
+                set(part coreBoxAndShrink)
+                set(noticed_by "WP-01")
+                set(right "pt.x = area[0] + pt.x / scale;")
+                set(wrong "pt.x = area[0] + pt.x / scale + 0.2 * kPtPerMm;")
+            elseif(mutant STREQUAL "small_parts_silent")
+                set(part inksAndWhiteObjects)
+                set(noticed_by "WP-10")
+                set(right "if (!lost.empty()) {")
+                set(wrong "if (false && !lost.empty()) {")
+            else()
+                set(part inksAndWhiteObjects)
+                set(noticed_by "WP-08")
+                set(right "if (o.includeWhiteObjects) {")
+                set(wrong "if (false && o.includeWhiteObjects) {")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_WHITE_SOURCE}")
+            if(mutated STREQUAL PDFFIX_WHITE_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/WhitePlate.cpp")
+            endif()
+            set(mutated_file ${CMAKE_CURRENT_BINARY_DIR}/white_${mutant}/WhitePlate.cpp)
+            file(CONFIGURE OUTPUT ${mutated_file} CONTENT "${mutated}" @ONLY)
+            add_executable(white_mutation_${mutant}_test core/tests/white_plate_test.cpp ${mutated_file})
+            target_link_libraries(white_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(white_mutation_${mutant}_test PRIVATE WHITE_MUTANT="${noticed_by}" WHITE_PART=${part}
+                PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME white_mutation_${mutant}_test COMMAND white_mutation_${mutant}_test)
+        endforeach()
         add_executable(barcode_check_test core/tests/barcode_check_test.cpp)
         target_link_libraries(barcode_check_test PRIVATE pdffix_core)
         foreach(part IN ITEMS rules kinds colours sizes inks readings places)  # can run at the same time
@@ -675,6 +731,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowSave.cpp
         app/MainWindowInkMerge.cpp
         app/MainWindowStepRepeat.cpp
+        app/MainWindowWhitePlate.cpp
         app/MainWindowCompare.cpp
         app/MainWindowBarcodes.cpp
         app/CompareReferenceView.h
@@ -710,8 +767,12 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/InkColourReplacementDialog.cpp
         app/ui/dialogs/MergeInkDialog.h
         app/ui/dialogs/MergeInkDialog.cpp
+        app/ui/dialogs/LabelArea.h
+        app/ui/dialogs/LabelArea.cpp
         app/ui/dialogs/StepRepeatDialog.h
         app/ui/dialogs/StepRepeatDialog.cpp
+        app/ui/dialogs/WhitePlateDialog.h
+        app/ui/dialogs/WhitePlateDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -885,6 +946,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(step_repeat_ui_test PRIVATE librexpress_app)
             add_test(NAME step_repeat_ui_test COMMAND step_repeat_ui_test)
             set_tests_properties(step_repeat_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(white_plate_ui_test app/tests/white_plate_ui_test.cpp)
+            target_include_directories(white_plate_ui_test PRIVATE core/tests)
+            target_link_libraries(white_plate_ui_test PRIVATE librexpress_app)
+            add_test(NAME white_plate_ui_test COMMAND white_plate_ui_test)
+            set_tests_properties(white_plate_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
             target_include_directories(ink_merge_ui_test PRIVATE core/tests)
             target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)

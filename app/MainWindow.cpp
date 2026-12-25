@@ -364,6 +364,13 @@ void MainWindow::buildUi() {
     });
     connect(stepRepeatAction, &QAction::triggered, this, &MainWindow::stepAndRepeat);
 
+    QAction* whitePlateAction = reg({
+        acts::kFileWhitePlate, tr("&White plate..."), tr("White plate"), QStringLiteral("layers"),
+        QKeySequence(), tr("Add a white underprint spot plate as a new PDF"), tr("White plate"),
+        tr("Create a new PDF with one white underprint spot ink under the artwork"),
+    });
+    connect(whitePlateAction, &QAction::triggered, this, &MainWindow::whitePlate);
+
     QAction* quitAction = reg({
         acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
         QKeySequence::Quit, tr("Quit LibreXpress"), tr("Quit"),
@@ -634,6 +641,7 @@ void MainWindow::buildUi() {
     QMenu* exportMenu = fileMenu->addMenu(tr("&Export"));
     exportMenu->addAction(exportForPrintAction);
     fileMenu->addAction(stepRepeatAction);
+    fileMenu->addAction(whitePlateAction);
     fileMenu->addSeparator();
     fileMenu->addAction(closeAction);
     fileMenu->addAction(quitAction);

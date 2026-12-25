@@ -428,6 +428,8 @@ private:
     void mergeInk(const QString& ink);
     /** File > Step and repeat (MainWindowStepRepeat.cpp). */
     void stepAndRepeat();
+    /** File > White plate (MainWindowWhitePlate.cpp). */
+    void whitePlate();
     static bool applyPendingMerges(const pdffix::InkMergeRequest& merges, const std::string& input,
                                    const std::string& output, const pdffix::pexport::FileStat* stamp,
                                    const pdffix::CancellationToken& cancel, QStringList* notes, std::string* error);
