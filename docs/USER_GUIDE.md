@@ -155,6 +155,32 @@ change against the original. It never changes either PDF.
 later page look different. Pages of different sizes are not compared, and artwork that has moved as a whole is
 listed as many differences.
 
+## Step and repeat
+
+**File → Step and repeat…** places one label many times in a new PDF, for a sheet or for one repeat of a roll. The open
+PDF is not changed.
+
+1. Save or remove any pending changes. The layout is made from the saved file.
+2. Click the cut line of the label on the page. If the page has a TrimBox of the size of the label, you can skip this.
+3. Choose **File → Step and repeat…** and check the blue outline on the page. You can also type the position and size.
+4. Set the columns (across the web), the rows (around the cylinder), the gaps, side margin, bleed and rotation.
+   To start from a cylinder, change **Gap around** to **Repeat length** and type it: the gap is then calculated.
+5. Click **Create PDF…** and choose a name. The layout opens in a new window when it is written and checked.
+
+- **Every copy is compared with the original label, ink by ink, at 300 ppi.** If one would print differently, no file is
+  written and the message names its row and column.
+- The size of a selected cut line is measured on the line itself, without its width.
+- Neighbouring labels never overlap. If the gap is too small for the bleed, the bleed ends in the middle of the gap and
+  the window says how much is left.
+- There is half a gap at the start and at the end of the repeat, so the gap is the same where the repeats meet.
+- Step and repeat does not add bleed to a label that has none.
+- **Artwork outside the label is hidden, not removed.** If the page is a job sheet, its text is still inside the new PDF,
+  and inks used only there are listed with 0%. Keep that in mind before you send the file to someone else.
+
+**Limits.** One label from one page. A label is refused if it contains a repeating (tiling) pattern, or if an annotation
+or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no register marks,
+colour bars, staggered rows or different labels in one layout yet.
+
 ## Export for Print (TIFF)
 
 Choose **File → Export → Export for Print…** to create verified TIFF output. The dialog inspects

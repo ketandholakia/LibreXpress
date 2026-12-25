@@ -381,6 +381,8 @@ private:
     void refreshRuleList();
     /** Asks which ink receives the artwork of `ink` and adds the merge to the pending changes. */
     void mergeInk(const QString& ink);
+    /** File > Step and repeat (MainWindowStepRepeat.cpp). */
+    void stepAndRepeat();
     static bool applyPendingMerges(const pdffix::InkMergeRequest& merges, const std::string& input,
                                    const std::string& output, const pdffix::pexport::FileStat* stamp,
                                    const pdffix::CancellationToken& cancel, QStringList* notes, std::string* error);

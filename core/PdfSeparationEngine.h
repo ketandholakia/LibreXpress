@@ -169,6 +169,21 @@ public:
                        RenderUsage usage = RenderUsage::View, bool cacheForSampling = true,
                        int* contentErrors = nullptr);
 
+    /**
+     * extractRegion for many regions of one page: the page is read once and kept until another page, usage or
+     * document is asked for. With many copies of one artwork on a page, reading it again for every region is slow.
+     * Never cached for sampling.
+     */
+    bool extractRegionKeepingPage(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
+                                  PageSeparation* out, std::string* error, RenderUsage usage = RenderUsage::Print,
+                                  int* contentErrors = nullptr);
+
+    /**
+     * Shows only `areaPt` (x0, y0, x1, y1 in points from the visible page's top-left) of a page, turned clockwise by
+     * another `rotation` degrees. Changes the loaded document in memory, never the file; loading it again undoes it.
+     */
+    bool showOnlyArea(int pageIndex, const float areaPt[4], int rotation, std::string* error);
+
     bool fileFacts(PdfFileFacts* out, std::string* error);
 
     bool detectUnsupportedVisibility(int pageIndex, std::vector<std::string>* warningsOut,
@@ -232,10 +247,19 @@ private:
     };
 
     void closeDocumentLocked();
+    void dropKeptPageLocked();
+    bool extractRegionImpl(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
+                           PageSeparation* out, std::string* error, RenderUsage usage, bool cacheForSampling,
+                           bool keepPage, int* contentErrors);
 
     mutable std::mutex mutex_;
     void* ctx_ = nullptr;  // fz_context*
     void* doc_ = nullptr;  // fz_document*
+    /** The page of extractRegionKeepingPage. Guarded by mutex_. */
+    void* keptPage_ = nullptr;  // fz_display_list*
+    int keptPageIndex_ = -1;
+    RenderUsage keptPageUsage_ = RenderUsage::View;
+    int keptPageErrors_ = 0;
     /** Guards only the two rasters below, for short copies. Lock order: `mutex_`, then `rasterMutex_`. */
     mutable std::mutex rasterMutex_;
     CachedRaster baseRaster_;
