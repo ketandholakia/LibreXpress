@@ -214,6 +214,36 @@ One label from one page. A label is refused if it contains a repeating (tiling) 
 or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no eye
 marks, staggered rows or different labels in one layout yet.
 
+## White plate
+
+**File → White plate…** adds one new spot ink (named `White` by default) behind a label for clear or metallic material,
+and saves it as a new PDF (`<name>_white.pdf`). The open PDF is never changed.
+
+1. Save or remove any pending changes. The white plate is made from the saved file.
+2. Optionally select the label's cut line on the page. Otherwise choose **TrimBox** or **Typed size** in the window.
+3. Choose **File → White plate…** and check the preview on the grey checkerboard background. Switch on **Show white plate
+   alone** to inspect the white shape by itself.
+4. Set **Mode** (*Under the artwork* or *Whole label area*), **Shrink** (suggested `0.1 mm`; the right value depends on
+   the press), **Ink name**, **Small parts** (*No white* or *White without shrink*), **Inks that get white**, and
+   whether to include white objects.
+5. If the label has a barcode, click **Confirm barcode box** once for each barcode so the space between the bars and its
+   quiet zones gets solid white. You can also click **Draw box** and drag a rectangle on the preview, type **X / Y** and
+   **W / H** and click **Add box**, remove boxes one by one with **Remove selected**, or use **Clear all**. A barcode that
+   could not be read gets no suggestion.
+6. Click **Create PDF…** and choose a new file name. The file is checked before it is saved, and then opens in a new
+   window.
+
+- **Order of printing.** The white plate is drawn last with overprint on so it does not change any other plate. Your
+  press sets the real ink order. **A viewer that does not show overprint will show the white on top of the artwork.**
+- **Small parts.** Narrow lines and dots can lose their white when shrunk. The window counts them, marks them in red in
+  the preview, and warns you.
+- **White objects.** White text or shapes on clear film get white without a gap against neighbouring colours. White
+  parts touching the edge of the label area (probably a background) are off at first.
+- **Refusals.** Pages whose page transparency group blends colours in RGB or gray, pages that already have a white plate
+  or an ink with the same name, reserved/process ink names (`All`, `None`, `Cyan`, `Magenta`, `Yellow`, `Black`),
+  step-and-repeat layouts with two or more copies, and areas larger than 400 × 400 mm are refused. RGB groups inside
+  the artwork (not on the page itself) are allowed and checked plate by plate.
+
 ## Checking barcodes
 
 The **Barcodes** panel (`Ctrl+Shift+8`) reads the barcodes of the page on screen from its printing plates and lists what
