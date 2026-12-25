@@ -172,11 +172,12 @@ public:
     /**
      * extractRegion for many regions of one page: the page is read once and kept until another page, usage or
      * document is asked for. With many copies of one artwork on a page, reading it again for every region is slow.
-     * Never cached for sampling.
+     * Never cached for sampling. The height is drawn at scale * heightScale: a page that was made shorter by a factor
+     * is drawn in its first proportions with 1 / factor.
      */
     bool extractRegionKeepingPage(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
                                   PageSeparation* out, std::string* error, RenderUsage usage = RenderUsage::Print,
-                                  int* contentErrors = nullptr);
+                                  int* contentErrors = nullptr, double heightScale = 1);
 
     /**
      * Shows only `areaPt` (x0, y0, x1, y1 in points from the visible page's top-left) of a page, turned clockwise by
@@ -250,7 +251,7 @@ private:
     void dropKeptPageLocked();
     bool extractRegionImpl(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt, float scale,
                            PageSeparation* out, std::string* error, RenderUsage usage, bool cacheForSampling,
-                           bool keepPage, int* contentErrors);
+                           bool keepPage, int* contentErrors, double heightScale);
 
     mutable std::mutex mutex_;
     void* ctx_ = nullptr;  // fz_context*

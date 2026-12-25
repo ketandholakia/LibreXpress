@@ -1,8 +1,10 @@
 #pragma once
 
-// Places one label many times in a new PDF. Specification: docs/prepress/STEP_REPEAT_SPEC.md.
+// Places one label many times in a new PDF. Specifications: docs/prepress/STEP_REPEAT_SPEC.md and, for marks and
+// distortion, docs/prepress/MARKS_DISTORTION_SPEC.md.
 
 #include "Cancellation.h"
+#include "LayoutMarks.h"
 #include "PdfPublication.h"
 
 #include <functional>
@@ -27,8 +29,12 @@ struct StepRepeatOptions {
     double bleedPt = 0;
     /** 0, 90, 180 or 270 degrees clockwise. */
     int rotation = 0;
+    LayoutMarkOptions marks;
+    /** Below 1 the whole page is made shorter by this factor, for a flexo plate. Every other length is a printed length. */
+    double heightFactor = 1;
 };
 
+/** In printed size, before heightFactor. */
 struct StepRepeatPlan {
     double pageWidthPt = 0;
     double pageHeightPt = 0;
@@ -41,6 +47,7 @@ struct StepRepeatPlan {
     };
     /** Row by row from the top-left corner. */
     std::vector<Copy> copies;
+    std::vector<LayoutMark> marks;
     /** For example, less bleed than asked for. */
     std::vector<std::string> notes;
 };
@@ -50,6 +57,13 @@ constexpr int kMaxLayoutCopies = 2000;
 
 /** The arithmetic only, without a PDF. The preview and the file use the same plan. */
 bool planStepRepeat(const StepRepeatOptions& options, StepRepeatPlan* plan, std::string* error);
+
+/** The inks that print in the label and its bleed, in the order of the plates. Marks may use only these. */
+bool findLayoutInks(const std::string& input, const StepRepeatOptions& options, const CancellationToken& cancel,
+                    std::vector<LayoutInk>* inks, std::string* error);
+
+/** The factor by which LibreXpress has already made this page shorter. 1 when it has not, or cannot tell. */
+double recordedHeightFactor(const std::string& input, int pageIndex);
 
 /**
  * Writes the layout as a new PDF and compares every copy with the original label before the file gets its name.

@@ -4,6 +4,7 @@
 #include "MainWindow.h"
 
 #include "ColorReplace.h"
+#include "Fixups.h"
 #include "StepRepeat.h"
 #include "ui/dialogs/StepRepeatDialog.h"
 
@@ -77,6 +78,12 @@ void MainWindow::stepAndRepeat() {
         source.page = image;
 
     const std::string input = utf8(currentPath_);
+    source.heightFactor = pdffix::recordedHeightFactor(input, pageIndex_);
+    source.findInks = [input](const pdffix::StepRepeatOptions& options, const pdffix::CancellationToken& cancel,
+                              std::vector<pdffix::LayoutInk>* inks, std::string* error) {
+        return pdffix::findLayoutInks(input, options, cancel, inks, error);
+    };
+    source.isTechnical = [profile = activeProfile_](const QString& ink) { return pdffix::isDielineSpot(utf8(ink), profile); };
     Dialog dialog(
         std::move(source),
         [input, stamp = *replacementSource_](const QString& output, const pdffix::StepRepeatOptions& options,
@@ -86,7 +93,8 @@ void MainWindow::stepAndRepeat() {
         },
         [this](const pdffix::StepRepeatOptions& options) {
             const QFileInfo file(currentPath_);
-            const QString name = QStringLiteral("%1_%2x%3").arg(file.completeBaseName()).arg(options.columns).arg(options.rows);
+            QString name = QStringLiteral("%1_%2x%3").arg(file.completeBaseName()).arg(options.columns).arg(options.rows);
+            if (options.heightFactor < 1) name += QStringLiteral("_d%1").arg(options.heightFactor * 100, 0, 'f', 2);
             QString suggested = file.dir().filePath(name + QStringLiteral(".pdf"));
             for (int i = 2; QFileInfo::exists(suggested); ++i) suggested = file.dir().filePath(QStringLiteral("%1-%2.pdf").arg(name).arg(i));
             QString output = QFileDialog::getSaveFileName(QApplication::activeModalWidget(), tr("Create the Layout as a New PDF"), suggested,

@@ -177,9 +177,42 @@ PDF is not changed.
 - **Artwork outside the label is hidden, not removed.** If the page is a job sheet, its text is still inside the new PDF,
   and inks used only there are listed with 0%. Keep that in mind before you send the file to someone else.
 
-**Limits.** One label from one page. A label is refused if it contains a repeating (tiling) pattern, or if an annotation
-or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no register marks,
-colour bars, staggered rows or different labels in one layout yet.
+### Marks
+
+Switch on **Marks in the side margins** to add register marks, the name of each ink, ink patches and one line of text.
+
+- Marks print only in the inks of the label itself, so they never add a plate. Inks that print only outside the label, for
+  example in the text of a job sheet, are not in the list.
+- Switch off every ink that should get no marks. Spot inks with a technical name, such as *Die Cut*, *Varnish* or
+  *White*, are off at first. A cut line in an ordinary ink, such as magenta, is not recognised: switch that ink off yourself
+  if it has no plate.
+- The marks need room: with the suggested sizes and 1.5 mm bleed, the side margin must be at least 8.5 mm. The window says
+  how much is needed.
+- Names and patches are in the right margin, and continue in the left one if the repeat is too short.
+- The text line is not remembered for the next job.
+- Marks are refused on a page that blends its colours in RGB, because they could be missing on some plates.
+
+### Distortion for a flexo plate
+
+A flexo plate gets longer when it is bent around the cylinder. **Distortion for a flexo plate** makes the whole layout
+shorter in the direction in which the web runs, so that it prints at the right length.
+
+1. Choose how you have the value: as a percentage, as the K of the plate, or as the thickness of the plate and its base film.
+2. Type it. LibreXpress suggests no value: use the one from your plate maker.
+3. Compare the factor, percentage and K in the window with your own table.
+
+- **Distort only once.** If your RIP or plate maker already does it, leave this off.
+- All sizes in the window are printed sizes. In the new PDF everything is shorter, so round marks look flat there.
+- A layout that LibreXpress has distorted is recognised, and cannot be distorted again. One from another program cannot be
+  recognised.
+- Distortion is off again each time you open the window.
+- Before you make real plates, measure the repeat in the RIP or on a proof.
+
+### Limits of step and repeat
+
+One label from one page. A label is refused if it contains a repeating (tiling) pattern, or if an annotation
+or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no eye
+marks, staggered rows or different labels in one layout yet.
 
 ## Export for Print (TIFF)
 

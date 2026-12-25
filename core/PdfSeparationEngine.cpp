@@ -630,13 +630,14 @@ bool PdfSeparationEngine::extractRegion(int pageIndex, float x0Pt, float y0Pt, f
                                          std::string* error, RenderUsage usage,
                                          bool cacheForSampling, int* contentErrors) {
     return extractRegionImpl(pageIndex, x0Pt, y0Pt, x1Pt, y1Pt, scale, out, error, usage, cacheForSampling, false,
-                             contentErrors);
+                             contentErrors, 1);
 }
 
 bool PdfSeparationEngine::extractRegionKeepingPage(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt,
                                                    float scale, PageSeparation* out, std::string* error,
-                                                   RenderUsage usage, int* contentErrors) {
-    return extractRegionImpl(pageIndex, x0Pt, y0Pt, x1Pt, y1Pt, scale, out, error, usage, false, true, contentErrors);
+                                                   RenderUsage usage, int* contentErrors, double heightScale) {
+    return extractRegionImpl(pageIndex, x0Pt, y0Pt, x1Pt, y1Pt, scale, out, error, usage, false, true, contentErrors,
+                             heightScale);
 }
 
 bool PdfSeparationEngine::showOnlyArea(int pageIndex, const float areaPt[4], int rotation, std::string* error) {
@@ -685,13 +686,15 @@ bool PdfSeparationEngine::showOnlyArea(int pageIndex, const float areaPt[4], int
 
 bool PdfSeparationEngine::extractRegionImpl(int pageIndex, float x0Pt, float y0Pt, float x1Pt, float y1Pt,
                                             float scale, PageSeparation* out, std::string* error, RenderUsage usage,
-                                            bool cacheForSampling, bool keepPage, int* contentErrors) {
+                                            bool cacheForSampling, bool keepPage, int* contentErrors,
+                                            double heightScale) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (contentErrors) *contentErrors = 0;
 
 #if !PDFFIX_HAVE_MUPDF
     (void)cacheForSampling;
     (void)keepPage;
+    (void)heightScale;
     (void)usage;
     dropKeptPageLocked();
     (void)pageIndex;
@@ -782,7 +785,7 @@ bool PdfSeparationEngine::extractRegionImpl(int pageIndex, float x0Pt, float y0P
         }
 
         if (!std::isfinite(x0Pt) || !std::isfinite(y0Pt) || !std::isfinite(x1Pt) ||
-            !std::isfinite(y1Pt) || !std::isfinite(scale) || scale <= 0.f)
+            !std::isfinite(y1Pt) || !std::isfinite(scale) || scale <= 0.f || !std::isfinite(heightScale) || heightScale <= 0)
             fz_throw(ctx, FZ_ERROR_ARGUMENT, "Region coordinates and scale must be finite and positive.");
 
         const float rx0 = std::clamp(x0Pt, 0.f, pageWidthPt);
@@ -802,7 +805,7 @@ bool PdfSeparationEngine::extractRegionImpl(int pageIndex, float x0Pt, float y0P
         width = static_cast<int>(std::lround(std::clamp(
             static_cast<double>(regionWPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
         height = static_cast<int>(std::lround(std::clamp(
-            static_cast<double>(regionHPt) * scale, 64.0, static_cast<double>(kMaxRasterWidth))));
+            static_cast<double>(regionHPt) * scale * heightScale, 64.0, static_cast<double>(kMaxRasterWidth))));
         constexpr std::uint64_t kMaxExtractPixels = 64000000ULL;
         constexpr std::uint64_t kMaxExtractBytes = 256ULL * 1024 * 1024;
         const std::uint64_t pixels = static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height);

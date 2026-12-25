@@ -5,6 +5,7 @@
 #include <QDialog>
 #include <QFutureWatcher>
 #include <QImage>
+#include <QMap>
 #include <QRectF>
 #include <QTimer>
 
@@ -14,9 +15,13 @@
 #include <memory>
 #include <optional>
 
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QGroupBox;
 class QLabel;
+class QLineEdit;
+class QListWidget;
 class QProgressBar;
 class QPushButton;
 class QSpinBox;
@@ -29,7 +34,8 @@ public:
     enum class Kind { Page, Layout };
     StepRepeatPreview(Kind kind, QImage page, QSizeF pagePt, QWidget* parent = nullptr);
     /** `plan` can be null: then there is no layout to show. */
-    void show(const QRectF& labelPt, const pdffix::StepRepeatPlan* plan, int rotation, double bleedPt);
+    void show(const QRectF& labelPt, const pdffix::StepRepeatPlan* plan, int rotation, double bleedPt,
+              const std::vector<pdffix::LayoutInk>& inks = {});
     QSize sizeHint() const override { return {420, 260}; }
     QSize minimumSizeHint() const override { return {240, 130}; }
 
@@ -45,6 +51,7 @@ private:
     QSizeF pagePt_;
     QRectF label_;
     std::optional<pdffix::StepRepeatPlan> plan_;
+    std::vector<pdffix::LayoutInk> inks_;
     int rotation_ = 0;
     double bleed_ = 0;
 };
@@ -63,6 +70,13 @@ public:
         /** In points from the visible page's top-left. */
         std::optional<QRectF> selected;
         std::optional<QRectF> trim;
+        /** Below 1: LibreXpress has already made this page shorter for a flexo plate. */
+        double heightFactor = 1;
+        /** The inks that print in the label. Runs on a worker thread. */
+        std::function<bool(const pdffix::StepRepeatOptions& options, const pdffix::CancellationToken& cancel,
+                           std::vector<pdffix::LayoutInk>* inks, std::string* error)> findInks;
+        /** A cut line or another ink that is not printed. */
+        std::function<bool(const QString& ink)> isTechnical;
     };
     /** Runs on a worker thread. False with the reason in `error`. */
     using Writer = std::function<bool(const QString& output, const pdffix::StepRepeatOptions& options,
@@ -88,6 +102,13 @@ private:
     void loadSettings();
     void saveSettings() const;
     double aroundPt() const;
+    QWidget* createExtras();
+    /** Without marks and distortion. */
+    pdffix::StepRepeatOptions layoutOptions() const;
+    pdffix::LayoutMarkOptions markOptions() const;
+    double heightFactor() const;
+    void findInks();
+    void inksFound();
 
     Source source_;
     Writer writer_;
@@ -106,6 +127,28 @@ private:
     QDoubleSpinBox* bleed_ = nullptr;
     QComboBox* rotation_ = nullptr;
     QLabel* layoutMessage_ = nullptr;
+
+    QGroupBox* marks_ = nullptr;
+    QCheckBox* registers_ = nullptr;
+    QDoubleSpinBox* registerSize_ = nullptr;
+    QDoubleSpinBox* registerLine_ = nullptr;
+    QComboBox* registerCount_ = nullptr;
+    QCheckBox* names_ = nullptr;
+    QDoubleSpinBox* letterHeight_ = nullptr;
+    QCheckBox* patches_ = nullptr;
+    QDoubleSpinBox* patchSize_ = nullptr;
+    QLineEdit* tints_ = nullptr;
+    QLineEdit* text_ = nullptr;
+    QComboBox* textInk_ = nullptr;
+    QListWidget* inkList_ = nullptr;
+    QLabel* marksMessage_ = nullptr;
+    QGroupBox* distortion_ = nullptr;
+    QComboBox* distortionKind_ = nullptr;
+    QDoubleSpinBox* percent_ = nullptr;
+    QDoubleSpinBox* k_ = nullptr;
+    QDoubleSpinBox* thickness_ = nullptr;
+    QDoubleSpinBox* base_ = nullptr;
+    QLabel* distortionMessage_ = nullptr;
     QLabel* summary_ = nullptr;
     StepRepeatPreview* pagePreview_ = nullptr;
     StepRepeatPreview* layoutPreview_ = nullptr;
@@ -113,6 +156,17 @@ private:
     QLabel* failure_ = nullptr;
     QPushButton* create_ = nullptr;
     QPushButton* cancelButton_ = nullptr;
+
+    struct FoundInks {
+        std::array<double, 5> area{};  // label and bleed that were looked at
+        std::vector<pdffix::LayoutInk> inks;
+        std::string error;
+    };
+    QFutureWatcher<FoundInks> inkWatcher_;
+    pdffix::CancellationSource inkCancel_;
+    QTimer inkTimer_;
+    std::optional<FoundInks> found_;
+    QMap<QString, bool> inkChoices_;  // what the user switched, by ink name
 
     struct Written {
         bool ok = false;
