@@ -1,6 +1,6 @@
 # Trapping
 
-Status: **proposed (2026-12-25). Nothing is approved or implemented.** Section 10 lists the open decisions.
+Status: **stage 1 approved (2026-12-25), not implemented yet. Stage 2 is not approved.** Section 10 lists the decisions.
 
 ## 1. Purpose
 
@@ -40,8 +40,8 @@ For two touching colours A and B, a trap is needed only if **all** of these are 
 
 1. Going from A to B, at least one ink goes up and at least one goes down, each by 10 % or more. White paper next to a
    colour, or a colour that contains all the inks of its neighbour, needs no trap.
-2. The inks both sides share are not enough to hide a gap: the colour made of the smaller value of each ink is clearly
-   lighter than both A and B.
+2. The inks both sides share are not enough to hide a gap: the colour made of the smaller value of each ink has a
+   neutral density at least 0.1 below that of A and of B.
 3. Both areas are at least three trap widths wide at that place.
 
 Edges that are skipped because of rule 3, or because a side is a gradient or image, are counted and marked in the
@@ -52,7 +52,7 @@ preview.
 The lighter colour spreads into the darker one, so the darker shape keeps its form. Lightness is a neutral density
 figure worked out from the colour LibreXpress displays for each ink. It is an estimate, especially for spot inks and
 metallics, so the window lists each pair of colours with its direction, and the user can reverse or switch off a pair.
-Two colours of nearly equal density are listed and not trapped until the user chooses.
+Two colours whose densities differ by less than 0.1 are listed and not trapped until the user chooses.
 
 ### 4.3 What is drawn
 
@@ -104,15 +104,15 @@ takes about 10 s for a 200 x 150 mm label.
 
 Not measured: finding the flat areas on complex artwork, speed, and any result in a RIP or on press.
 
-## 10. Open decisions
+## 10. Decisions
 
 | # | Question | Suggestion |
 |---|---|---|
 | 1 | Does the RIP or plate maker already trap? | **Decided 2026-12-25: they do not**, so LibreXpress has to |
 | 2 | Default width | **Decided 2026-12-25: 0.15 mm**, changeable for each job |
 | 3 | A real job that needs traps, for testing | Owner picks one |
-| 4 | Lighter into darker, with a list to reverse pairs | Yes |
-| 5 | No traps on small text and thin lines in stage 1 | Yes |
+| 4 | Lighter into darker, with a list to reverse pairs | **Approved 2026-12-25** |
+| 5 | No traps on small text and thin lines in stage 1 | **Approved 2026-12-25** |
 
 ## 11. Acceptance tests (stage 1)
 
