@@ -2,6 +2,7 @@
 
 Date: 2026-12-24
 Status: **stage 1 is approved and implemented. Stages 2 and 3 are not approved.** Section 12 lists the decisions.
+Stage 3 is described in `MARKS_DISTORTION_SPEC.md`.
 
 **Step and repeat places one finished label many times on a sheet or on one repeat of a roll, and writes the layout as a
 new PDF.** The label is stored once and placed many times. Its artwork is not redrawn, flattened or converted.
