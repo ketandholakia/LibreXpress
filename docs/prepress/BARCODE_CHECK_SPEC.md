@@ -1,7 +1,7 @@
 # Barcode check: specification
 
 Date: 2026-12-25
-Status: **draft for the owner. Nothing is approved or implemented.** See section 12 for the decisions.
+Status: **stage 1 is approved and implemented. Stages 2 and 3 are not approved.** Section 12 lists the decisions.
 
 **The barcode check reads the barcodes of a page from its printing plates, and says what could stop a scanner from reading
 them.** It only reads. It never changes a PDF.
@@ -17,9 +17,10 @@ may be used to implement it.
 
 GS1 documents used: [GSCN 22-031](https://ref.gs1.org/standards/genspecs/gscn/2022/GSCN_22-031_ASP.pdf) (sizes and quiet
 zones of EAN-13), the [GS1 Sweden size guide](https://gs1.se/en/guides/how-to-guides/size-guide/) (EAN-8, UPC, GS1-128) and
-[GS1 UK on colours](https://gs1uk.org/knowledge-hub/barcodes/what-colour-should-a-barcode-be). **Check every number in 5.4
-against the current GS1 General Specifications before the code is written.** The values for UPC and QR were found only in
-secondary sources or not at all.
+[GS1 UK on colours](https://gs1uk.org/knowledge-hub/barcodes/what-colour-should-a-barcode-be). The numbers in 5.4
+were checked against a copy of the GS1 General Specifications, release 26, on another website, and the GS1 Sweden guide.
+**The official document could not be opened.** Size limits given for UPC-A and UPC-E by name were not found; they use the
+EAN-13 values. Compare 5.4 with the official document when you can.
 
 ## 2. Terms
 
@@ -78,12 +79,15 @@ find (section 6). So:
 4. Two results in the same place with the same content are one code. The first picture in the order counts.
 5. In a marked area, put white around it before reading, so that a missing quiet zone does not hide the code. If that
    fails, try again with the bars made up to 0.15 mm wider and narrower, and say that this was needed.
+6. A marked area often holds a part of the neighbouring artwork. If nothing is read, make everything dark that touches the
+   edge of the area white, and try again. Then try the area turned by 45 degrees: the reader misses codes near that angle.
+   Measuring always uses the unchanged plates.
 
 ### 5.3 Believing a result
 
 A reader can return a wrong number that looks valid. It happened once in the measurements.
 
-1. For EAN and UPC, draw a thin line through the code at 2400 ppi. Compare its edges with the pattern of the number that
+1. For EAN and UPC, draw the code at up to 1200 ppi and follow a line through it. Compare its edges with the pattern of the number that
    was read. The number of edges must be the same, and no edge may be more than a quarter of a module away from its place.
 2. Throw away a result that does not fit. If two different numbers were read in one place, keep the one that fits.
 3. If a result with a wrong check digit fits the bars, report it as a code with a wrong check digit. Otherwise do not show
@@ -128,6 +132,10 @@ A reader can return a wrong number that looks valid. It happened once in the mea
 5. Follow the paper outward from the first and the last bar until the brightness changes by more than a tenth of the
    contrast. The page edge does not end a quiet zone in the calculation; say *page ends here*.
 6. Measure at three heights and report the worst value of each check.
+7. The standard moves some edges inside the digits 1, 2, 7 and 8 by 1/13 module. Compare the edges with both patterns,
+   with and without this, and use the one that fits better. Otherwise a correct code seems to have a bar width reduction.
+8. For bars in several inks, add the inks for measuring instead of multiplying them. Multiplying made such bars 0.008 mm
+   too wide.
 
 ## 6. What was measured
 
@@ -160,12 +168,20 @@ codes.
 - **False alarms:** 373 pages in 262 test files and layouts without barcodes gave no result. That includes one real label.
 - **Time:** all pictures of a small page took 0.15 to 0.25 seconds, and the real label 0.8 seconds.
 
-**Not tested yet:** a real label with a barcode, codes made with a barcode font, EAN-8, UPC-E, Code 39 and ITF, a code that
-lies on the border of two parts, and scanning a print.
+The numbers above are from the prototype. The finished program was measured on the same day:
+
+- **Accuracy at 1200 ppi** is within the limits of the tests in section 11: 0.001 mm for the module, 0.002 mm for the
+  reduction and 0.05 modules for the quiet zones.
+- **False alarms:** 386 pages in 263 files without barcodes gave no result. That includes one real label.
+- **Time:** 0.4 seconds for a label of 180 x 63 mm with 3 inks. A layout of 1000 x 1000 mm with 168 codes and 3 inks took
+  32 to 37 seconds. That misses the target in section 7; every code is drawn again to measure it.
+
+**Not tested yet:** a real label with a barcode, codes made with a barcode font, and scanning a print.
 
 ## 7. Speed and memory
 
-- Target: 2 seconds for a label, and 20 seconds for a layout of 1000 x 1000 mm.
+- Target: 2 seconds for a label, and 20 seconds for a layout of 1000 x 1000 mm. The second one is not reached with many
+  codes (section 6).
 - Draw and search one part at a time. Do not keep the plates of a whole layout.
 - The search runs in the background and can be cancelled.
 
@@ -228,7 +244,12 @@ and "nothing found" shown as success. A test must notice each one.
 
 Before the first real use, compare one job with a barcode verifier or at least a scanner.
 
+Beside these there are tests for the notes, the digits 1, 2, 7 and 8, slanted codes, and closing a window during a check.
+A page of very large size (BC-17) was only timed by hand; it is not an automatic test.
+
 ## 12. Decisions for the owner
+
+Stage 1 was approved on 2026-12-25 with the recommended answers to 1, 3 and 4. Questions 2 and 5 are still open.
 
 1. **Approve stage 1?** Recommended: yes. It only reads, so it cannot damage a job.
 2. **Which codes do you use most?** Recommended: measure EAN and UPC exactly in stage 1, and only read the others. If you

@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "BarcodeCheck.h"
 #include "Cancellation.h"
 #include "ColorReplace.h"
 #include "ImageInspection.h"
@@ -68,6 +69,7 @@ class QTabWidget;
 
 namespace librexpress::ui {
 class ActionRegistry;
+class BarcodePanel;
 class ComparePanel;
 class OverlaysSection;
 class SegmentedControl;
@@ -189,6 +191,7 @@ private:
     void loadPath(const QString& path, int keepPage = -1);
     void registerWindow();
     void unregisterWindow();
+    friend struct BarcodeTestAccess;
     friend struct CompareTestAccess;
     void inheritFrom(const MainWindow& from);
     void adoptCmykDisplay(const MainWindow& from);
@@ -288,6 +291,48 @@ private:
     int comparePage_ = -1;  // position in the report
     int compareArea_ = -1;
     bool pendingDifferenceZoom_ = false;  // once the page has been rendered
+
+    // --- barcodes of the page on screen (MainWindowBarcodes.cpp) --------------------
+    struct BarcodeResult {
+        int run = 0;
+        bool ok = false;
+        std::string error;
+        pdffix::BarcodeReport report;
+    };
+    /** The file and page that a result belongs to. */
+    struct BarcodePage {
+        QString path;
+        int page = -1;
+        bool operator==(const BarcodePage& other) const { return path == other.path && page == other.page; }
+    };
+    void connectBarcodePanel();
+    /** False, with a message, while the page on screen cannot be checked. */
+    bool canCheckBarcodes();
+    BarcodePage barcodePageOnScreen() const;
+    /** `imageArea` in pixels of the page image; null = the whole page. */
+    void startBarcodeCheck(const QRectF& imageArea);
+    void onBarcodesFinished();
+    /** Waits until the check has let go of its file. */
+    void stopBarcodeCheck();
+    /** Drops the result and ends a running check. */
+    void clearBarcodes();
+    /** The same, if the result belongs to another page than the one on screen. */
+    void syncBarcodes();
+    void showCurrentBarcode();
+    static QRectF barcodeBox(const pdffix::FoundBarcode& code);
+    QList<PageView::OverlayRect> barcodeOverlays() const;
+    librexpress::ui::BarcodePanel* barcodePanel_ = nullptr;
+    QAction* panelBarcodesAction_ = nullptr;
+    QFutureWatcher<BarcodeResult> barcodeWatcher_;
+    pdffix::CancellationSource barcodeCancel_;
+    std::shared_ptr<std::atomic<double>> barcodeProgress_;
+    QTimer barcodeProgressTimer_;
+    bool checkingBarcodes_ = false;
+    int barcodeRun_ = 0;
+    BarcodePage barcodePage_;
+    QRectF barcodeArea_;  // points; null = the whole page
+    QString barcodeSearched_;
+    std::vector<pdffix::FoundBarcode> barcodeCodes_;
 
     // Sharper re-render of the visible region while zoomed in.
     struct DetailResult {

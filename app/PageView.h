@@ -99,6 +99,10 @@ public:
     /** The part of the base image currently visible in the widget (image pixels, clipped to the image). */
     QRectF visibleImageRect() const;
 
+    /** While on, dragging with the left button marks an area instead of moving the page. Esc ends it. */
+    void setMarkingArea(bool on);
+    bool markingArea() const { return marking_; }
+
 public slots:
     void fitToWindow();
     void fitToWidth();
@@ -117,8 +121,12 @@ signals:
     void emptyDoubleClicked();
     /** A click (press and release without dragging) on the page, in image pixels (fractional). */
     void clickedPoint(const QPointF& imagePos, Qt::KeyboardModifiers modifiers);
+    /** An area was marked, in image pixels. Marking has ended. */
+    void areaMarked(const QRectF& imageRect);
+    void markingStopped();
 
 protected:
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
@@ -141,6 +149,10 @@ private:
     double scale_ = 1.0;
     QPointF offset_;  // widget position of the image's top-left corner
     bool panning_ = false;
+    bool marking_ = false;
+    bool dragging_ = false;  // the frame of the marked area
+    QPointF markFrom_, markTo_;  // image pixels
+    QPointF clampedImagePos(const QPointF& widgetPos) const;
     QPoint lastMouse_;
     QPoint pressPos_;
     QList<QRectF> selectionRects_;

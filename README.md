@@ -128,6 +128,16 @@ Step and repeat:
 - See the [user guide](docs/USER_GUIDE.md#step-and-repeat) for the steps and `docs/prepress/STEP_REPEAT_SPEC.md` and
   `docs/prepress/MARKS_DISTORTION_SPEC.md` for the exact rules.
 
+Barcode check:
+
+- The **Barcodes** panel (Ctrl+Shift+8) finds the EAN, UPC, Code 128, Code 39, ITF, QR and Data Matrix codes of a page, and
+  lists what could stop a scanner: wrong check digit, bars that a red scanner does not see, low contrast, inverted bars.
+- EAN and UPC codes are measured: size, bar width reduction, quiet zones and height.
+- A code that is not found can be marked with the mouse. "No barcode found" is never shown as a success.
+- It only reads, and checks one page at a time. It is not a verifier and gives no ISO grade; the contrast is an estimate.
+- See the [user guide](docs/USER_GUIDE.md#checking-barcodes) for the steps and `docs/prepress/BARCODE_CHECK_SPEC.md` for the
+  exact rules.
+
 Preflight report (version 0.4):
 
 - The Preflight panel lists problems for the current page, errors first: white objects set to

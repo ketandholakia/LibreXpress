@@ -337,6 +337,13 @@ void PageView::paintEvent(QPaintEvent*) {
         }
     }
 
+    if (dragging_) {
+        QPen pen(librexpress::ui::overlay_colors::kBarcode, 1.5, Qt::DashLine);
+        pen.setCosmetic(true);
+        painter.setPen(pen);
+        painter.drawRect(QRectF(markFrom_, markTo_).normalized());
+    }
+
     // Overlays: cosmetic pens stay 1-2 screen pixels wide at any zoom.
     if (!hoverRect_.isNull()) {
         QPen pen(librexpress::ui::overlay_colors::kHoverOutline, 1.0);
@@ -374,7 +381,44 @@ void PageView::wheelEvent(QWheelEvent* event) {
     event->accept();
 }
 
+void PageView::setMarkingArea(bool on) {
+    if (on && image_.isNull()) on = false;
+    if (on == marking_) return;
+    marking_ = on;
+    dragging_ = false;
+    if (on) {
+        hoverCard_->dismiss();
+        setCursor(Qt::CrossCursor);
+        setFocus();  // for Esc
+    } else {
+        unsetCursor();
+        emit markingStopped();
+    }
+    update();
+}
+
+QPointF PageView::clampedImagePos(const QPointF& widgetPos) const {
+    const QPointF pos = (widgetPos - offset_) / scale_;
+    return {std::clamp(pos.x(), 0.0, double(image_.width())), std::clamp(pos.y(), 0.0, double(image_.height()))};
+}
+
+bool PageView::event(QEvent* event) {
+    if (marking_ && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) &&
+        static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
+        if (event->type() == QEvent::KeyPress) setMarkingArea(false);
+        event->accept();  // Esc is also the shortcut for "Clear selection"
+        return true;
+    }
+    return QWidget::event(event);
+}
+
 void PageView::mousePressEvent(QMouseEvent* event) {
+    if (marking_ && event->button() == Qt::LeftButton) {
+        dragging_ = true;
+        pressPos_ = event->pos();
+        markFrom_ = markTo_ = clampedImagePos(event->position());
+        return;
+    }
     if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton) {
         panning_ = true;
         hoverCard_->dismiss();
@@ -395,6 +439,10 @@ void PageView::mouseDoubleClickEvent(QMouseEvent* event) {
 void PageView::mouseMoveEvent(QMouseEvent* event) {
     lastCursor_ = event->position().toPoint();
     lastModifiers_ = event->modifiers();
+    if (dragging_) {
+        markTo_ = clampedImagePos(event->position());
+        update();
+    }
     if (panning_) {
         hoverCard_->dismiss();
         offset_ += QPointF(event->pos() - lastMouse_);
@@ -406,9 +454,21 @@ void PageView::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void PageView::mouseReleaseEvent(QMouseEvent* event) {
+    if (dragging_ && event->button() == Qt::LeftButton) {
+        dragging_ = false;
+        const QPoint moved = event->pos() - pressPos_;
+        const QRectF area = QRectF(markFrom_, clampedImagePos(event->position())).normalized();
+        update();
+        // Too small to be meant: wait for the next try.
+        if (std::min(std::abs(moved.x()), std::abs(moved.y())) < 4 || area.isEmpty()) return;
+        setMarkingArea(false);
+        emit areaMarked(area);
+        return;
+    }
     if (panning_ && (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton)) {
         panning_ = false;
-        unsetCursor();
+        if (marking_) setCursor(Qt::CrossCursor);
+        else unsetCursor();
         // A press/release that barely moved is a click, not a pan.
         if (event->button() == Qt::LeftButton &&
             (event->pos() - pressPos_).manhattanLength() < 4) {

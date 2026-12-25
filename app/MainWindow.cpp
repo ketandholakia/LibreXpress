@@ -5,6 +5,7 @@
 #include "ui/dialogs/InkColourReplacementDialog.h"
 #include "ui/dialogs/KeyboardShortcutsDialog.h"
 #include "ui/icons/IconProvider.h"
+#include "ui/panels/BarcodePanel.h"
 #include "ui/panels/ComparePanel.h"
 #include "ui/panels/ObjectsPanel.h"
 #include "ui/panels/ObjectPropertiesPanel.h"
@@ -278,6 +279,8 @@ MainWindow::~MainWindow() {
     compareCancel_.requestCancel();
     disconnect(&compareWatcher_, nullptr, this, nullptr);
     compareWatcher_.waitForFinished();
+    disconnect(&barcodeWatcher_, nullptr, this, nullptr);
+    stopBarcodeCheck();
     if (!closing_) saveWindowSettings();
 }
 
@@ -1309,6 +1312,14 @@ void MainWindow::buildUi() {
                  QKeySequence::UnknownKey, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_7), &panelCompareAction_);
     workspaceManager_->dock(QStringLiteral("dockCompare"))->hide();
     connectComparePanel();
+
+    // --- Barcodes dock: hidden until the user opens it ---------------------------
+    barcodePanel_ = new librexpress::ui::BarcodePanel(this);
+    makeToolDock(QStringLiteral("dockBarcodes"), tr("Barcodes"), barcodePanel_, acts::kPanelsBarcodes,
+                 tr("Show or hide the panel that checks the barcodes of the page"),
+                 QKeySequence::UnknownKey, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_8), &panelBarcodesAction_);
+    workspaceManager_->dock(QStringLiteral("dockBarcodes"))->hide();
+    connectBarcodePanel();
     if (panelsMenu_) {
         for (QAction* action : panelToggleActions_) {
             if (action) panelsMenu_->addAction(action);
@@ -1480,6 +1491,8 @@ void MainWindow::loadPath(const QString& path, int keepPage) {
     currentPath_ = QFileInfo(path).absoluteFilePath();
     if (sameDocument) markComparisonStale();
     else closeComparison();
+    clearBarcodes();
+    if (!sameDocument) barcodePanel_->clearExpected();
     openedSize_ = openedSize;
     openedModified_ = openedModified;
     librexpress::ui::EmptyState::recordRecentFile(path);
@@ -1713,6 +1726,7 @@ void MainWindow::onRenderFinished() {
         }
     }
     syncComparison();
+    syncBarcodes();
 }
 
 void MainWindow::rebuildChannelTree() {
@@ -2644,6 +2658,7 @@ void MainWindow::refreshOverlays() {
         }
     }
     overlays += compareOverlays();
+    overlays += barcodeOverlays();
     view_->setOverlays(overlays);
     QList<PageView::Outline> outlines;
     if (wireframeCheck_ && wireframeCheck_->isChecked()) {
@@ -4236,6 +4251,7 @@ void MainWindow::updateViewTitle() {
 }
 
 void MainWindow::removePreviewFile(const QString& path) {
+    if (!path.isEmpty() && path == barcodePage_.path) clearBarcodes();  // it may be reading the file
     if (!path.isEmpty() && !QFile::remove(path) && QFileInfo::exists(path)) {
         qWarning("Could not remove temporary replacement preview: %s", qPrintable(path));
     }
@@ -4297,6 +4313,7 @@ void MainWindow::setPreviewView(bool after) {
     }
     updateViewTitle();
     if (changed) {
+        syncBarcodes();
         if (propertiesPanel_) propertiesPanel_->clear();
         activeImageLocator_ = pdffix::PlacementLocator{};
         pendingImageLocator_ = pdffix::PlacementLocator{};
@@ -4778,6 +4795,8 @@ void MainWindow::syncPanelActions() {
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockProperties")) : nullptr);
     sync(panelCompareAction_,
          workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockCompare")) : nullptr);
+    sync(panelBarcodesAction_,
+         workspaceManager_ ? workspaceManager_->dock(QStringLiteral("dockBarcodes")) : nullptr);
 }
 
 void MainWindow::chooseCustomCanvasColor() {

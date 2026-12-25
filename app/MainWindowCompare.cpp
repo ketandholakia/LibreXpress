@@ -5,6 +5,7 @@
 
 #include "CompareReferenceView.h"
 #include "ui/actions/ActionRegistry.h"
+#include "ui/panels/BarcodePanel.h"
 #include "ui/panels/ComparePanel.h"
 #include "ui/panels/ObjectPropertiesPanel.h"
 #include "ui/theme/OverlayColors.h"
@@ -285,6 +286,7 @@ void MainWindow::markComparisonStale() {
 
 void MainWindow::releaseComparedFile(const QString& path) {
     for (MainWindow* window : openWindows()) {
+        if (sameFile(window->barcodePage_.path, path)) window->clearBarcodes();
         const bool isReference = sameFile(window->referencePath_, path);
         if (window->comparing_ && (isReference || sameFile(window->currentPath_, path))) {
             window->compareCancel_.requestCancel();
@@ -329,7 +331,7 @@ void MainWindow::showReference(bool on) {
         if (QAction* action = actionRegistry_->action(QLatin1String(id))) action->setEnabled(!on);
     for (QWidget* panel : {static_cast<QWidget*>(objectsPanel_), static_cast<QWidget*>(preflightPanel_),
                            static_cast<QWidget*>(fixupsPanel_), static_cast<QWidget*>(imagesPanel_),
-                           static_cast<QWidget*>(propertiesPanel_)})
+                           static_cast<QWidget*>(propertiesPanel_), static_cast<QWidget*>(barcodePanel_)})
         if (panel) panel->setEnabled(!on);
 }
 

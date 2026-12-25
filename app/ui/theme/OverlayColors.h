@@ -23,6 +23,9 @@ inline const QColor kTechnicalSpot(QStringLiteral("#ec2990"));
 // Differences between the open PDF and a reference
 inline const QColor kCompareArea(QStringLiteral("#e4002b"));
 
+// Barcodes that were found, and the marked area
+inline const QColor kBarcode(QStringLiteral("#7a3ff2"));
+
 // Wireframe object kind outlines
 inline const QColor kWireframePath(QStringLiteral("#188b54"));
 inline const QColor kWireframeText(QStringLiteral("#2c70cf"));
