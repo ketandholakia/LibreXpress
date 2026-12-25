@@ -1,7 +1,7 @@
 # Marks and distortion for step and repeat: specification
 
 Date: 2026-12-25
-Status: **draft for the owner. Nothing is approved or implemented.** See section 12 for the decisions.
+Status: **stage 1 is approved and implemented. Stage 2 is not approved.** Section 12 lists the decisions.
 
 **Marks** are register marks, ink names and ink patches in the side margins of a layout. **Distortion** makes a layout
 shorter in the direction in which the web runs, so that it prints at the right length from a flexo plate.
@@ -80,7 +80,8 @@ would make three more plates.
    example in the text of a job sheet, gets no marks.
 2. The user can switch each ink off. Suggest technical inks (cut line, varnish guide) as off.
 3. Draw a mark that belongs to several inks once for each ink, with overprint on. Draw the process inks first in one
-   `DeviceCMYK` step, and then each spot ink with the colour space object that the label itself uses.
+   `DeviceCMYK` step, and then each spot ink with the colour space object that the label itself uses. If the label has the
+   ink only as a part of a `DeviceN` space, write a new `Separation` space with the ink's name.
 4. **Refuse marks if the page has a transparency group with a blending colour space other than CMYK.** The process inks of
    the marks are then lost in MuPDF (section 6). Distortion is still allowed.
 
@@ -96,7 +97,7 @@ would make three more plates.
 1. One register mark on each side is in the middle of the repeat. With two, they are at a quarter and at three quarters.
 2. Patches and names form one column in the right margin, in the order of the plates. Text runs along the web.
 3. If a column is longer than the repeat, continue it in the left margin. If that is also full, refuse and give the
-   length that is missing.
+   length that is missing. The name and the patches of an ink stay together when there is room for that.
 4. Text is drawn as outlines, so that the file needs no font. Refuse a letter that the font does not have, and name it. An
    ink name with such a letter gets a number from its place in the list, and the window says so.
 5. The text line is empty at first. LibreXpress does not put a file name, a customer or a date there by itself.
@@ -172,7 +173,16 @@ MuPDF comparison covered up to 2200 x 2200 pixels of each layout.
 | Each ink with overprint (5.2) | Only the three inks | Only the three inks |
 | Both ways on a page that blends in `DeviceRGB` | **Process inks missing**, and with overprint also a spot ink | All inks |
 
-**Not tested yet:** marks with text outlines, opening a file in Acrobat or a RIP, and a printed plate.
+**With the finished stage 1:**
+
+- 16 layouts of `layout_marks_test`, with and without marks, have no differing sample in Ghostscript 8.64 at 150 ppi after
+  the app's rule. Marks, also those with text outlines, are only on the plates of the chosen inks.
+- Layouts of the real label without marks and distortion are byte for byte the same as before, in all four rotations.
+- The real label passes in five layouts with marks, four of them distorted. 100 labels with 3 inks take 7 seconds.
+- Seven planted mistakes in the code, among them unchecked marks, a wrong ink and a mark at the join of two repeats, are
+  each noticed by a test.
+
+**Not tested yet:** opening a file in Acrobat or a RIP, and a printed plate.
 
 ## 7. Speed and memory
 
@@ -192,7 +202,8 @@ MuPDF comparison covered up to 2200 x 2200 pixels of each layout.
 
 - Two new groups in the window, **Marks** and **Distortion**, each with a check box that is off at first.
 - The preview shows the marks in their inks and always shows the **printed** proportions.
-- Below the preview: printed size, size in the PDF, factor and percentage.
+- In the **Distortion** group: factor, percentage, K, printed size and size in the PDF. Problems with marks or distortion
+  are shown in their own group.
 - Settings are remembered as today, except the text line. **Distortion is always off when the window opens.** The last
   way and value are filled in when it is switched on, and the user sees them before creating the file.
 - All fields can be reached with the keyboard and have a name for screen readers.
@@ -204,7 +215,7 @@ MuPDF comparison covered up to 2200 x 2200 pixels of each layout.
 | Margin too narrow | The marks need a side margin of at least 8.5 mm. |
 | Factor missing or not allowed | Type the distortion. It must be more than 0% and at most 15%. |
 | Page is already distorted | This layout is already distorted (97.99%). Start from the original label. |
-| Page blends in RGB | Marks cannot be added: the page blends its colours in RGB, so they could be lost on some plates. |
+| Page blends in RGB or gray | Marks cannot be added: the page does not blend its colours in CMYK, so they could be lost on some plates. |
 | Letter missing | The text contains a letter that cannot be drawn: "...". |
 
 ## 11. Acceptance tests
@@ -237,6 +248,9 @@ Compare the files of MD-04, MD-05 and MD-08 in Ghostscript too. Before the first
 repeat with a ruler or in the RIP.
 
 ## 12. Decisions for the owner
+
+**Decided on 2026-12-25:** stage 1 with both marks and distortion, and the recommended answers to questions 3 to 6. A
+layout has not been checked in the RIP yet, and question 2 is still open: distortion is off until it is switched on.
 
 1. **Approve stage 1?** Recommended: yes, after one layout without marks has been checked in the RIP.
 2. **Does your RIP or plate maker already add distortion?** If it does, leave distortion out and build only the marks. Two

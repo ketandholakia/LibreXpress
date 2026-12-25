@@ -1,5 +1,6 @@
 // File > Step and repeat: the label area, the settings, the preview, writing, cancelling and opening the result.
-// Acceptance tests SR-08, SR-09, SR-17, SR-19 and SR-20 of docs/prepress/STEP_REPEAT_SPEC.md.
+// Acceptance tests SR-08, SR-09, SR-17, SR-19 and SR-20 of docs/prepress/STEP_REPEAT_SPEC.md, and MD-07, MD-10, MD-17 and
+// MD-18 of docs/prepress/MARKS_DISTORTION_SPEC.md.
 #include "export_tiff_test_support.h"
 #include "MainWindow.h"
 #include "StepRepeat.h"
@@ -10,13 +11,16 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
+#include <QGroupBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QProgressBar>
@@ -75,12 +79,12 @@ bool close(double a, double b, double by = 0.01) { return std::abs(a - b) < by; 
 constexpr double kMm = 72 / 25.4;
 
 /** A job sheet of 300 x 200 pt. The cut line, 1 pt wide, is 200 x 100 pt at view (40, 30). */
-void writeJob(const QString& path, const std::string& trim) {
+void writeJob(const QString& path, const std::string& trim, const std::string& second = "Brand Blue") {
     tt::MiniPdf file;
     file.page("0 0 0 .2 k 30 60 220 120 re f /R cs 1 scn 45 145 30 20 re f /B cs 1 scn 215 75 20 10 re f\n"
               "0 0 0 1 k BT /F 14 Tf 90 115 Td (Label Agx) Tj ET 0 1 0 0 K 1 w 40 70 200 100 re S 0 1 1 0 k 60 10 80 20 re f\n"
               "0 0 0 1 K 20 190 m 280 190 l S",
-              "/ColorSpace << /R " + tt::sepCs("Brand Red", "0 .9 .7 .1") + " /B " + tt::sepCs("Brand Blue", "1 .6 0 0") +
+              "/ColorSpace << /R " + tt::sepCs("Brand Red", "0 .9 .7 .1") + " /B " + tt::sepCs(second, "1 .6 0 0") +
                   " >> /Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>",
               "/MediaBox [0 0 300 200] " + trim);
     QFile out(path);
@@ -335,6 +339,124 @@ int main(int argc, char** argv) {
         d.close();
     });
     CHECK(!QFile::exists(dir.filePath("closed.pdf")) && QDir(dir.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot) == QStringList("settings"));
+
+    // Marks and distortion.
+    const auto die = dir.filePath("die.pdf");
+    writeJob(die, "/TrimBox [40 70 240 170]", "Die Cut");
+    open(die);
+    const auto ready = [&](StepRepeatDialog& d) { return widget<QPushButton>(d, "stepRepeatCreate")->isEnabled(); };
+    const auto short_ = dir.filePath("die_2x3_d97.00.pdf");
+    withDialog([&](StepRepeatDialog& d) {
+        auto* marks = widget<QGroupBox>(d, "stepRepeatMarks");
+        auto* distortion = widget<QGroupBox>(d, "stepRepeatDistortion");
+        CHECK(!marks->isChecked() && !distortion->isChecked() && ready(d));
+        widget<QSpinBox>(d, "stepRepeatColumns")->setValue(2);
+        widget<QSpinBox>(d, "stepRepeatRows")->setValue(3);
+        CHECK(!d.options().marks.any() && d.options().heightFactor == 1);
+        marks->setChecked(true);
+        CHECK(!ready(d) && message(d, "stepRepeatMarksMessage").contains("Looking for the inks"));
+        auto* inks = widget<QListWidget>(d, "stepRepeatInks");
+        CHECK(waitFor([&] { return inks->count() > 0; }));
+        // MD-10: only what prints in the label (magenta is the cut line), and the technical ink is off at first.
+        QStringList on, off;
+        for (int i = 0; i < inks->count(); ++i) (inks->item(i)->checkState() == Qt::Checked ? on : off) << inks->item(i)->text();
+        CHECK(on == QStringList({"Magenta", "Black", "Brand Red"}) && off == QStringList({"Die Cut"}));
+        CHECK(widget<QComboBox>(d, "stepRepeatTextInk")->currentText() == "Black");
+        CHECK(!ready(d) && message(d, "stepRepeatMarksMessage").contains("side margin of at least 8.5 mm"));
+        capture(d, "marks_no_room");
+        spin(d, "stepRepeatMargin")->setValue(8.5);
+        CHECK(ready(d) && message(d, "stepRepeatMarksMessage").isEmpty() && d.options().marks.inks.size() == 3);
+        widget<QLineEdit>(d, "stepRepeatTints")->setText("100; 5x");
+        CHECK(!ready(d) && message(d, "stepRepeatMarksMessage").contains("tints"));
+        widget<QLineEdit>(d, "stepRepeatTints")->setText("100, 50, 10");
+        CHECK(ready(d) && d.options().marks.tintsPercent == std::vector<int>({100, 50, 10}));
+        widget<QLineEdit>(d, "stepRepeatText")->setText("Job 12");
+        CHECK(ready(d) && d.options().marks.inks[size_t(d.options().marks.textInk)].kind == pdffix::kInkBlack);
+        inks->item(1)->setCheckState(Qt::Unchecked);
+        CHECK(!ready(d) && message(d, "stepRepeatMarksMessage").contains("ink of the text line"));
+        inks->item(1)->setCheckState(Qt::Checked);
+        for (const char* name : {"stepRepeatRegisters", "stepRepeatNames", "stepRepeatPatches"}) widget<QCheckBox>(d, name)->setChecked(false);
+        widget<QLineEdit>(d, "stepRepeatText")->clear();
+        CHECK(!ready(d) && message(d, "stepRepeatMarksMessage").contains("at least one kind"));
+        for (const char* name : {"stepRepeatRegisters", "stepRepeatNames", "stepRepeatPatches"}) widget<QCheckBox>(d, name)->setChecked(true);
+        widget<QLineEdit>(d, "stepRepeatText")->setText("Job 12");
+        // Another label area can have other inks.
+        spin(d, "stepRepeatHeight")->setValue(20 / kMm);
+        CHECK(!ready(d) && waitFor([&] { return !message(d, "stepRepeatMarksMessage").contains("Looking"); }));
+        CHECK(inks->findItems("Die Cut", Qt::MatchExactly).isEmpty());
+        spin(d, "stepRepeatHeight")->setValue(100 / kMm);
+        CHECK(waitFor([&] { return ready(d); }) && inks->count() == 4);
+
+        // Distortion: nothing is suggested, and the three ways agree.
+        distortion->setChecked(true);
+        CHECK(!ready(d) && spin(d, "stepRepeatPercent")->value() == 0 && message(d, "stepRepeatDistortionMessage").contains("Type the distortion"));
+        spin(d, "stepRepeatPercent")->setValue(16);
+        CHECK(!ready(d) && message(d, "stepRepeatDistortionMessage").contains("at most 15%"));
+        spin(d, "stepRepeatPercent")->setValue(3);
+        CHECK(ready(d) && close(d.options().heightFactor, 0.97, 1e-9));
+        const double repeat = 3 * (100 / kMm + 3);
+        CHECK(message(d, "stepRepeatDistortionMessage").contains(QString("Printed repeat %1 mm, in the PDF %2 mm").arg(repeat, 0, 'f', 2).arg(repeat * 0.97, 0, 'f', 2)));
+        CHECK(message(d, "stepRepeatDistortionMessage").contains("Do not also switch on distortion in the RIP."));
+        auto* kind = widget<QComboBox>(d, "stepRepeatDistortionKind");
+        kind->setCurrentIndex(1);
+        CHECK(!ready(d));
+        spin(d, "stepRepeatK")->setValue(repeat * 0.03);
+        CHECK(ready(d) && close(d.options().heightFactor, 0.97, 1e-5));
+        kind->setCurrentIndex(2);
+        CHECK(!ready(d));
+        spin(d, "stepRepeatThickness")->setValue(1.14);
+        CHECK(!ready(d));
+        spin(d, "stepRepeatBase")->setValue(0.18);
+        CHECK(ready(d) && close(d.options().heightFactor, 1 - 6.0319 / repeat, 1e-5));
+        capture(d, "marks_plate");
+        kind->setCurrentIndex(0);
+
+        // MD-17: the preview draws a patch where the plan puts it.
+        auto* preview = dynamic_cast<StepRepeatPreview*>(d.findChild<QWidget*>("stepRepeatLayoutPreview"));
+        const auto picture = preview->grab().toImage();
+        pdffix::StepRepeatPlan plan;
+        std::string error;
+        CHECK(pdffix::planStepRepeat(d.options(), &plan, &error));
+        const double scale = std::min((preview->width() - 34) / plan.pageWidthPt, (preview->height() - 8) / plan.pageHeightPt);
+        const QPointF origin((preview->width() - 26 - plan.pageWidthPt * scale) / 2 + 26, (preview->height() - plan.pageHeightPt * scale) / 2);
+        int seen = 0;
+        for (const auto& mark : plan.marks) {
+            if (mark.kind != pdffix::LayoutMark::Kind::Patch || mark.tintPercent != 100) continue;
+            const auto& r = mark.rectPt;
+            const auto colour = picture.pixelColor(((origin + QPointF(r[0] + r[2], r[1] + r[3]) / 2 * scale) * picture.devicePixelRatio()).toPoint());
+            CHECK(colour.green() < 130);  // magenta, black and red are dark in green
+            ++seen;
+        }
+        CHECK(seen == 3);
+        for (auto* field : d.findChildren<QAbstractSpinBox*>()) CHECK(!field->accessibleName().isEmpty());
+        for (auto* field : d.findChildren<QComboBox*>()) CHECK(!field->accessibleName().isEmpty());
+        capture(d, "marks");
+        chooseFile(short_);
+        widget<QPushButton>(d, "stepRepeatCreate")->click();
+        CHECK(QFileInfo(suggested) == QFileInfo(short_));
+    });
+    CHECK(QFile::exists(short_) && MainWindow::openWindows().size() == windows + 1);
+    auto* plate = MainWindow::openWindows().last();
+    CHECK(waitFor([&] { return !plate->engineBusyForTest() && plate->windowTitle().startsWith("die_2x3_d97.00.pdf"); }));
+    capture(*plate, "marks_result");
+    plate->close();
+    CHECK(waitFor([&] { return MainWindow::openWindows().size() == windows; }));
+    // MD-18: distortion is off again, but its value is not lost. The marks stay, without the text.
+    withDialog([&](StepRepeatDialog& d) {
+        CHECK(widget<QGroupBox>(d, "stepRepeatMarks")->isChecked() && widget<QLineEdit>(d, "stepRepeatText")->text().isEmpty());
+        CHECK(!widget<QGroupBox>(d, "stepRepeatDistortion")->isChecked() && spin(d, "stepRepeatPercent")->value() == 3 && d.options().heightFactor == 1);
+        CHECK(waitFor([&] { return ready(d); }));
+        widget<QGroupBox>(d, "stepRepeatMarks")->setChecked(false);
+        d.reject();
+    });
+    // MD-07: a distorted layout cannot be distorted again.
+    open(short_);
+    withDialog([&](StepRepeatDialog& d) {
+        CHECK(!widget<QGroupBox>(d, "stepRepeatDistortion")->isEnabled() && widget<QGroupBox>(d, "stepRepeatDistortion")->title().contains("already distorted (97.00%)"));
+        capture(d, "already_distorted");
+        d.reject();
+    });
+    open(trimmed);
 
     // SR-20: pending changes have to be saved first.
     InPlaceSaveTestAccess::recolour(window);
