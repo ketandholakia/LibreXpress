@@ -109,7 +109,7 @@ Not measured: finding the flat areas on complex artwork, speed, and any result i
 | # | Question | Suggestion |
 |---|---|---|
 | 1 | Does the RIP or plate maker already trap? | **Decided 2026-12-25: they do not**, so LibreXpress has to |
-| 2 | Default width | 0.15 mm |
+| 2 | Default width | **Decided 2026-12-25: 0.15 mm**, changeable for each job |
 | 3 | A real job that needs traps, for testing | Owner picks one |
 | 4 | Lighter into darker, with a list to reverse pairs | Yes |
 | 5 | No traps on small text and thin lines in stage 1 | Yes |
