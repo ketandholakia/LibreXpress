@@ -1,7 +1,8 @@
 # Step and repeat: specification
 
 Date: 2026-12-24
-Status: **stage 1 is approved and implemented. Stage 2 is not approved.** Section 12 lists the decisions.
+Status: **stage 1 and stage 2a (several labels, section 13.1) are implemented. Parts 2b and 2c are not approved.** Section 12 lists the
+decisions of stage 1.
 Stage 3 is replaced by `MARKS_DISTORTION_SPEC.md`, whose stage 1 is implemented.
 
 **Step and repeat places one finished label many times on a sheet or on one repeat of a roll, and writes the layout as a
@@ -298,3 +299,96 @@ On 2026-12-24 the owner approved stage 1 with the recommended choices.
    Removing it means rewriting the artwork, which is a separate and riskier job.
 6. **Is the cut line repeated with the label?** Recommended: yes, as it is in the open PDF. It then also shows whether the
    layout fits the die.
+
+## 13. Stage 2 (proposed 2026-12-26)
+
+On 2026-12-26 the owner approved part 2a with the suggestions in 13.7. Parts 2b and 2c are not approved.
+
+Stage 2 is three independent parts. Each can be approved, built and checked on its own, in the order below.
+
+Everything in sections 5 to 11 still applies: the labels are placed, never redrawn; the result is always a new PDF; and
+every copy is compared with its original before the file is kept.
+
+### 13.1 Stage 2a: several different labels in one layout
+
+For example four flavours of one product, side by side on one cylinder.
+
+1. A layout has up to 24 **labels**. Each is a page of the open PDF or of another PDF file.
+2. **All labels have the same cut size** (within 0.1 mm), because they share one die. Refuse otherwise, and show both
+   sizes. The label area of another file is taken from the same position, its TrimBox or typed values, and is shown in the
+   preview before anything is written.
+3. The user says which label goes where: **one label per column** (the usual case on a roll), one per row, or each
+   position on its own. A label that is placed nowhere is an error.
+4. Each label becomes its own form, `/L1`, `/L2`, ..., stored once. Rules 5.3 to 5.5 apply to each.
+5. **Inks:** show the list of all inks with the labels that use each. Warn when two names differ only in spaces or capital
+   letters, such as `PANTONE 348 C` and `Pantone 348C`: they would make two plates. Warn when one spot name has different
+   CMYK alternates in two files. Never rename an ink without being asked; merging inks is a separate function.
+6. **Blending:** the page gets a CMYK transparency group if any label has one. Labels without a group may join it. Refuse
+   to mix a label that blends in another colour space.
+7. **Layers:** in 2a, only the first file may have layers. Refuse another file that has them.
+8. The output intent and the colour settings come from the first file. Warn if another file has a different output intent.
+9. Marks use the inks of all labels together. Distortion applies to the whole layout, as today.
+10. Every source file is checked for changes on disk, and none may be the output.
+11. **Check:** each copy is compared with **its own** label, and every ink of every label must be present.
+
+### 13.2 Stage 2b: staggered copies
+
+1. Either every second **row** is moved across, or every second **column** is moved around, by a part of the step
+   (default half; typed as a percentage or in mm).
+2. Rows moved across make the page wider by the offset.
+3. Columns moved around **wrap round the repeat**: the part of a copy that leaves the end of the page appears at its start,
+   so the cylinder prints without a break. The two parts are drawn from the same form with their own clips.
+4. The check joins the two parts of a wrapped copy and compares it like any other copy, including a strip on each side of
+   the join.
+
+### 13.3 Stage 2c: saved layouts and cylinders
+
+1. A **cylinder list**: a name and the repeat in mm, for example as printed on the user's gears. Choosing one fills the
+   repeat. The list is the user's own; LibreXpress ships no values.
+2. A **saved layout**: a name, columns, gaps, margin, bleed, rotation, stagger, cylinder, marks and distortion. It does
+   not store the label area, the files or their paths.
+3. Both are kept in the application settings. Nothing is written into a PDF. A saved layout that no longer fits shows the
+   normal error.
+
+### 13.4 Other features that must be updated
+
+- A layout with several labels must still be recognised as a step and repeat layout by the functions that refuse one.
+  Write a mark in the page's `PieceInfo` (`LibreXpress/Private/StepRepeat`) and have those functions read it, instead of
+  relying only on a single form named `Label`.
+- The user guide describes each part as it is built.
+
+### 13.5 What was measured (2026-12-26)
+
+Generated pages: two forms side by side, one from a label that blends in CMYK with multiply and opacity, one from a plain
+label with overprint, and one with RGB colours. With a CMYK page group or with none, every label had the same plates as on
+its own page, in MuPDF and in Ghostscript 8.64.
+
+Not tested: real label files from different sources, one spot name with two alternates, layers, fonts with the same name
+in two files, wrapped copies, speed with many different labels, and any result in a RIP.
+
+### 13.6 Acceptance tests
+
+| ID | Part | Case | Expected |
+|---|---|---|---|
+| SR-21 | 2a | Three different labels, one per column, then per position | Every copy like its own label |
+| SR-22 | 2a | Labels from three files, with and without a CMYK page group | Every copy like its own label |
+| SR-23 | 2a | Sizes differ by 0.2 mm; label placed nowhere; second file with layers; RGB blending mixed with CMYK | Refused |
+| SR-24 | 2a | Ink names that differ in spaces or case; two alternates for one name | Warned |
+| SR-25 | 2a | A source file changes while the layout is made | No file written |
+| SR-26 | 2a | Trapping and white plate on a layout with several labels | Refused |
+| SR-27 | 2b | Rows moved by a half and by a quarter | Positions and page width as calculated |
+| SR-28 | 2b | Columns moved by a half | Wrapped copies are whole across the join |
+| SR-29 | 2c | Save, load and delete a layout and a cylinder; damaged settings | Same values; ignored without harm |
+
+The damaged-layout tests of section 11 gain: two labels swapped, the second part of a wrapped copy left out, and an ink
+of the second label missing.
+
+### 13.7 Decisions for the owner
+
+| # | Question | Suggestion |
+|---|---|---|
+| 1 | Which parts, and in which order? | 2a, then 2b, then 2c; approve one at a time |
+| 2 | Must all labels have the same size? | Yes. Different shapes on one web need nesting, which is out of scope |
+| 3 | How are labels placed? | Per column, per row, or per position |
+| 4 | Layers in a second file | Refuse in 2a |
+| 5 | Which stagger do your dies use? | Owner says: rows, columns or none |

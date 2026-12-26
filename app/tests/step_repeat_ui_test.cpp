@@ -23,6 +23,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QSettings>
@@ -466,6 +467,291 @@ int main(int argc, char** argv) {
     CHECK(!QApplication::activeModalWidget());
     std::printf("status with pending changes: %s\n", qPrintable(window.findChild<librexpress::ui::StatusInfoBar*>()->currentDisplayMessage()));
     CHECK(window.findChild<librexpress::ui::StatusInfoBar*>()->currentDisplayMessage().contains("pending changes first"));
+
+    // Stage 2a window checks (review item 8): Add label, Remove, three placements, page & area mode,
+    // "Same position" following label 1 changes, ink list with [L1]/[L2] & warnings, 1366x768 fit, Create.
+    {
+        const QString l1Path = dir.filePath(QStringLiteral("sr2a_ui_l1.pdf"));
+        const QString l2Path = dir.filePath(QStringLiteral("sr2a_ui_l2.pdf"));
+        auto writeSimplePdf = [](const QString& path, const std::string& spotName, const std::string& cmyk) {
+            const std::string content = "/S0 cs 1 scn 10 10 60 60 re f";
+            std::vector<std::string> objs;
+            objs.push_back("<< /Type /Catalog /Pages 2 0 R >>");
+            objs.push_back("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+            objs.push_back("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 80 80] /TrimBox [5 5 75 75] "
+                           "/Resources << /ColorSpace << /S0 [/Separation /" + spotName +
+                           " /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [" + cmyk +
+                           "] /N 1 >>] >> >> /Contents 4 0 R >>");
+            objs.push_back("<< /Length " + std::to_string(content.size()) + " >>\nstream\n" + content + "\nendstream");
+            std::string pdf = "%PDF-1.4\n%\xe2\xe3\xcf\xd3\n";
+            std::vector<size_t> offsets;
+            for (size_t i = 0; i < objs.size(); ++i) {
+                offsets.push_back(pdf.size());
+                pdf += std::to_string(i + 1) + " 0 obj\n" + objs[i] + "\nendobj\n";
+            }
+            const size_t xrefPos = pdf.size();
+            pdf += "xref\n0 " + std::to_string(objs.size() + 1) + "\n0000000000 65535 f \n";
+            for (size_t off : offsets) {
+                char buf[32];
+                std::snprintf(buf, sizeof(buf), "%010zu 00000 n \n", off);
+                pdf += buf;
+            }
+            pdf += "trailer\n<< /Size " + std::to_string(objs.size() + 1) + " /Root 1 0 R >>\nstartxref\n" +
+                   std::to_string(xrefPos) + "\n%%EOF\n";
+            QFile f(path);
+            CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            CHECK(f.write(pdf.data(), static_cast<qint64>(pdf.size())) == static_cast<qint64>(pdf.size()));
+            f.close();
+        };
+        writeSimplePdf(l1Path, "BrandGreen", "1 0 1 0");
+        writeSimplePdf(l2Path, "brandgreen", "0 1 1 0");
+
+        StepRepeatDialog::Source src;
+        src.inputPath = l1Path.toUtf8().toStdString();
+        src.pageIndex = 0;
+        src.pagePt = QSizeF(80, 80);
+        src.trim = QRectF(5, 5, 70, 70);
+        src.chooseLabelFile = [l2Path]() { return l2Path; };
+        src.findInks = [l1Path](const pdffix::StepRepeatOptions& o, const pdffix::CancellationToken& c,
+                                std::vector<pdffix::LayoutInk>* inks, std::string* e) {
+            return pdffix::findLayoutInks(l1Path.toUtf8().toStdString(), o, c, inks, e);
+        };
+        src.findMultiInks = [l1Path](const pdffix::StepRepeatOptions& o, const pdffix::CancellationToken& c,
+                                     pdffix::LayoutInksReport* rep, std::string* e) {
+            return pdffix::findMultiLabelInks(l1Path.toUtf8().toStdString(), o, c, rep, e);
+        };
+        src.inspectLabel = [](const std::string&, int, StepRepeatDialog::Source::LabelFileInfo* out, std::string*) {
+            out->pageCount = 2;
+            out->pagePt = QSizeF(80, 80);
+            out->trimPt = QRectF(5, 5, 70, 70);
+            return true;
+        };
+        const QString out2a = dir.filePath(QStringLiteral("sr2a_ui_out.pdf"));
+        StepRepeatDialog dlg(
+            std::move(src),
+            [l1Path](const QString& out, const pdffix::StepRepeatOptions& o, const pdffix::CancellationToken& c,
+                     const std::function<void(double)>& p, std::string* e) {
+                return pdffix::writeStepRepeat(l1Path.toUtf8().toStdString(), out.toUtf8().toStdString(), o, nullptr, c, p, nullptr, e);
+            },
+            [out2a](const pdffix::StepRepeatOptions&) { return out2a; });
+        dlg.show();
+        QApplication::processEvents();
+        CHECK(dlg.sizeHint().width() <= 1366 && dlg.sizeHint().height() <= 768);
+
+        widget<QSpinBox>(dlg, "stepRepeatColumns")->setValue(2);
+        widget<QSpinBox>(dlg, "stepRepeatRows")->setValue(2);
+        // Add label 2
+        widget<QPushButton>(dlg, "stepRepeatAddLabel")->click();
+        auto* lblList = widget<QListWidget>(dlg, "stepRepeatLabelList");
+        CHECK(lblList->count() == 2);
+        // Same position follows later changes to label 1 (review item 5)
+        const double origW = dlg.options().labels[1].labelPt[2] - dlg.options().labels[1].labelPt[0];
+        spin(dlg, "stepRepeatWidth")->setValue(spin(dlg, "stepRepeatWidth")->value() - 2.0);
+        const double newW1 = dlg.options().labels[0].labelPt[2] - dlg.options().labels[0].labelPt[0];
+        const double newW2 = dlg.options().labels[1].labelPt[2] - dlg.options().labels[1].labelPt[0];
+        CHECK(std::abs(newW1 - newW2) < 0.01 && newW2 < origW);
+        // Page choice & area mode
+        widget<QSpinBox>(dlg, "stepRepeatLabelPage")->setValue(2);
+        CHECK(dlg.options().labels[1].pageIndex == 1);
+        widget<QSpinBox>(dlg, "stepRepeatLabelPage")->setValue(1);
+        widget<QComboBox>(dlg, "stepRepeatLabelArea")->setCurrentIndex(1);  // TrimBox
+        CHECK(dlg.options().labels[1].labelPt[0] == 5.0);
+        widget<QComboBox>(dlg, "stepRepeatLabelArea")->setCurrentIndex(0);  // Same position
+        // Placements: PerColumn, PerRow, PerPosition
+        auto* placement = widget<QComboBox>(dlg, "stepRepeatPlacement");
+        placement->setCurrentIndex(1);
+        CHECK(dlg.options().placementMode == pdffix::LabelPlacementMode::PerRow);
+        placement->setCurrentIndex(2);
+        widget<QLineEdit>(dlg, "stepRepeatPositions")->setText(QStringLiteral("1, 2, 2, 1"));
+        CHECK(dlg.options().placementMode == pdffix::LabelPlacementMode::PerPosition);
+        // Combined ink list with [L1]/[L2] & collision warning
+        widget<QGroupBox>(dlg, "stepRepeatMarks")->setChecked(true);
+        auto* inks = widget<QListWidget>(dlg, "stepRepeatInks");
+        CHECK(waitFor([&] { return inks->count() >= 2; }));
+        bool sawTag = false;
+        for (int i = 0; i < inks->count(); ++i)
+            if (inks->item(i)->text().contains(QStringLiteral("[L1]")) || inks->item(i)->text().contains(QStringLiteral("[L2]")))
+                sawTag = true;
+        CHECK(sawTag);
+        CHECK(widget<QLabel>(dlg, "stepRepeatInkWarnings")->text().contains(QStringLiteral("spaces or capital")));
+        widget<QGroupBox>(dlg, "stepRepeatMarks")->setChecked(false);
+        // Create PDF
+        widget<QPushButton>(dlg, "stepRepeatCreate")->click();
+        CHECK(waitFor([&] { return QFile::exists(out2a) || !widget<QLabel>(dlg, "stepRepeatFailure")->text().isEmpty(); }));
+        CHECK(QFile::exists(out2a));
+        // Remove button check on a fresh dialog
+        StepRepeatDialog::Source src2;
+        src2.inputPath = l1Path.toUtf8().toStdString();
+        src2.pagePt = QSizeF(80, 80);
+        src2.chooseLabelFile = [l2Path]() { return l2Path; };
+        StepRepeatDialog dlg2(std::move(src2), {}, {});
+        widget<QPushButton>(dlg2, "stepRepeatAddLabel")->click();
+        CHECK(widget<QListWidget>(dlg2, "stepRepeatLabelList")->count() == 2);
+        widget<QPushButton>(dlg2, "stepRepeatRemoveLabel")->click();
+        CHECK(widget<QListWidget>(dlg2, "stepRepeatLabelList")->count() == 1);
+        // Review item 7: expectedStat is set when label is added, and changing the file refuses writing.
+        {
+            StepRepeatDialog::Source src3;
+            src3.inputPath = l1Path.toUtf8().toStdString();
+            src3.pagePt = QSizeF(80, 80);
+            src3.trim = QRectF(5, 5, 70, 70);
+            src3.chooseLabelFile = [l2Path]() { return l2Path; };
+            StepRepeatDialog dlg3(std::move(src3), {}, {});
+            widget<QSpinBox>(dlg3, "stepRepeatColumns")->setValue(2);
+            widget<QPushButton>(dlg3, "stepRepeatAddLabel")->click();
+            const auto opts3 = dlg3.options();
+            CHECK(opts3.labels.size() == 2 && opts3.labels[1].expectedStat.has_value());
+            // Modify the added file on disk
+            {
+                QFile mod(l2Path);
+                CHECK(mod.open(QIODevice::Append));
+                mod.write("% changed\n");
+            }
+            const QString refusedOut = dir.filePath(QStringLiteral("sr2a_ui_refused.pdf"));
+            pdffix::CancellationToken cancel3;
+            std::string err3;
+            CHECK(!pdffix::writeStepRepeat(l1Path.toUtf8().toStdString(), refusedOut.toUtf8().toStdString(),
+                                           opts3, nullptr, cancel3, {}, nullptr, &err3));
+            CHECK(!QFile::exists(refusedOut));
+        }
+
+        // Fault 1: preview crops added label to its own area + bleed, at all 4 rotations.
+        {
+            QImage l2Img(200, 200, QImage::Format_ARGB32_Premultiplied);
+            l2Img.fill(QColor(255, 0, 0));  // red margin outside TrimBox
+            {
+                QPainter p(&l2Img);
+                p.fillRect(QRect(40, 40, 120, 120), QColor(0, 0, 255));  // blue TrimBox (20,20,60,60 in 100x100 pt)
+                p.fillRect(QRect(40, 40, 40, 40), QColor(0, 255, 0));    // green top-left quadrant inside TrimBox
+            }
+            StepRepeatDialog::Source psrc;
+            psrc.inputPath = l1Path.toUtf8().toStdString();
+            psrc.pagePt = QSizeF(80, 80);
+            psrc.trim = QRectF(10, 10, 60, 60);
+            psrc.chooseLabelFile = [l2Path]() { return l2Path; };
+            psrc.inspectLabel = [l2Img](const std::string&, int, StepRepeatDialog::Source::LabelFileInfo* out, std::string*) {
+                out->pageCount = 1;
+                out->pagePt = QSizeF(100, 100);
+                out->trimPt = QRectF(20, 20, 60, 60);
+                out->thumbnail = l2Img;
+                return true;
+            };
+            StepRepeatDialog pdlg(std::move(psrc), {}, {});
+            pdlg.resize(1280, 740);
+            pdlg.show();
+            QApplication::processEvents();
+            widget<QSpinBox>(pdlg, "stepRepeatColumns")->setValue(2);
+            widget<QSpinBox>(pdlg, "stepRepeatRows")->setValue(1);
+            spin(pdlg, "stepRepeatBleed")->setValue(0.0);
+            widget<QPushButton>(pdlg, "stepRepeatAddLabel")->click();
+            widget<QComboBox>(pdlg, "stepRepeatLabelArea")->setCurrentIndex(1);  // TrimBox
+            QApplication::processEvents();
+
+            auto* preview = widget<QWidget>(pdlg, "stepRepeatLayoutPreview");
+            auto* rot = widget<QComboBox>(pdlg, "stepRepeatRotation");
+            for (int rIdx = 0; rIdx < 4; ++rIdx) {
+                rot->setCurrentIndex(rIdx);
+                QApplication::processEvents();
+                pdffix::StepRepeatPlan plan;
+                std::string perr;
+                CHECK(pdffix::planStepRepeat(pdlg.options(), &plan, &perr));
+                CHECK(plan.copies.size() == 2);
+                const auto& c2 = plan.copies[1].labelPt;
+                const QImage shot = preview->grab().toImage();
+                const double dpr = shot.devicePixelRatio();
+                const double scale = std::min((preview->width() - 34) / plan.pageWidthPt, (preview->height() - 8) / plan.pageHeightPt);
+                const QPointF origin((preview->width() - 26 - plan.pageWidthPt * scale) / 2 + 26, (preview->height() - plan.pageHeightPt * scale) / 2);
+                // Sample inside copy 2's edges (away from cut line and L2 tag in top-left corner).
+                const auto px = [&](double fx, double fy) {
+                    const QPointF pt = origin + QPointF(c2[0] + (c2[2] - c2[0]) * fx, c2[1] + (c2[3] - c2[1]) * fy) * scale;
+                    return shot.pixelColor((pt * dpr).toPoint());
+                };
+                // Must not show red margin at bottom/right/top-right edges.
+                const QColor rightEdge = px(0.92, 0.50);
+                const QColor bottomEdge = px(0.50, 0.92);
+                const QColor leftBottom = px(0.08, 0.80);
+                CHECK(rightEdge.red() < 80);
+                CHECK(bottomEdge.red() < 80);
+                CHECK(leftBottom.red() < 80);
+                // Green corner rotates: 0° -> TL, 90° -> TR, 180° -> BR, 270° -> BL.
+                const double gx[4] = {0.20, 0.80, 0.80, 0.20};
+                const double gy[4] = {0.25, 0.20, 0.80, 0.80};
+                const QColor g = px(gx[rIdx], gy[rIdx]);
+                CHECK(g.green() > 150 && g.blue() < 100 && g.red() < 100);
+            }
+        }
+
+        // Fault 2: inks are read with marks OFF when there are several labels, and re-read on page/area change.
+        {
+            int findCalls = 0;
+            StepRepeatDialog::Source msrc;
+            msrc.inputPath = l1Path.toUtf8().toStdString();
+            msrc.pagePt = QSizeF(80, 80);
+            msrc.trim = QRectF(5, 5, 70, 70);
+            msrc.chooseLabelFile = [l2Path]() { return l2Path; };
+            msrc.findMultiInks = [&findCalls, l1Path](const pdffix::StepRepeatOptions& o, const pdffix::CancellationToken& c,
+                                                       pdffix::LayoutInksReport* rep, std::string* e) {
+                ++findCalls;
+                return pdffix::findMultiLabelInks(l1Path.toUtf8().toStdString(), o, c, rep, e);
+            };
+            msrc.inspectLabel = [](const std::string&, int, StepRepeatDialog::Source::LabelFileInfo* out, std::string*) {
+                out->pageCount = 2;
+                out->pagePt = QSizeF(80, 80);
+                out->trimPt = QRectF(5, 5, 70, 70);
+                return true;
+            };
+            StepRepeatDialog mdlg(std::move(msrc), {}, {});
+            widget<QGroupBox>(mdlg, "stepRepeatMarks")->setChecked(false);
+            widget<QSpinBox>(mdlg, "stepRepeatColumns")->setValue(2);
+            widget<QPushButton>(mdlg, "stepRepeatAddLabel")->click();
+            CHECK(!widget<QGroupBox>(mdlg, "stepRepeatMarks")->isChecked());
+            auto* mInks = widget<QListWidget>(mdlg, "stepRepeatInks");
+            CHECK(waitFor([&] { return findCalls >= 1 && mInks->count() >= 2; }));
+            CHECK(widget<QLabel>(mdlg, "stepRepeatInkWarnings")->text().contains(QStringLiteral("spaces or capital")));
+            const int beforeArea = findCalls;
+            widget<QComboBox>(mdlg, "stepRepeatLabelArea")->setCurrentIndex(1);  // TrimBox
+            CHECK(waitFor([&] { return findCalls > beforeArea; }));
+            const int beforePage = findCalls;
+            widget<QSpinBox>(mdlg, "stepRepeatLabelPage")->setValue(2);
+            CHECK(waitFor([&] { return findCalls > beforePage; }));
+        }
+
+        // Fault 3: missing TrimBox disables Create and explains why; unreadable file is refused with reason.
+        {
+            StepRepeatDialog::Source fsrc;
+            fsrc.inputPath = l1Path.toUtf8().toStdString();
+            fsrc.pagePt = QSizeF(80, 80);
+            fsrc.trim = QRectF(5, 5, 70, 70);
+            bool failInspect = true;
+            fsrc.chooseLabelFile = [l2Path]() { return l2Path; };
+            fsrc.inspectLabel = [&failInspect](const std::string&, int, StepRepeatDialog::Source::LabelFileInfo* out, std::string* err) {
+                if (failInspect) {
+                    if (err) *err = "Cannot open PDF: damaged header";
+                    return false;
+                }
+                out->pageCount = 1;
+                out->pagePt = QSizeF(80, 80);
+                out->trimPt.reset();  // no TrimBox
+                return true;
+            };
+            StepRepeatDialog fdlg(std::move(fsrc), {}, {});
+            widget<QSpinBox>(fdlg, "stepRepeatColumns")->setValue(2);
+            // Try adding unreadable file: must NOT be added, must show reason.
+            widget<QPushButton>(fdlg, "stepRepeatAddLabel")->click();
+            CHECK(widget<QListWidget>(fdlg, "stepRepeatLabelList")->count() == 1);
+            CHECK(widget<QLabel>(fdlg, "stepRepeatInkWarnings")->text().contains(QStringLiteral("damaged header")));
+
+            // Now add a readable file with no TrimBox and choose TrimBox mode.
+            failInspect = false;
+            widget<QPushButton>(fdlg, "stepRepeatAddLabel")->click();
+            CHECK(widget<QListWidget>(fdlg, "stepRepeatLabelList")->count() == 2);
+            widget<QComboBox>(fdlg, "stepRepeatLabelArea")->setCurrentIndex(1);  // TrimBox
+            CHECK(!widget<QPushButton>(fdlg, "stepRepeatCreate")->isEnabled());
+            CHECK(widget<QLabel>(fdlg, "stepRepeatInkWarnings")->text().contains(QStringLiteral("no TrimBox")));
+            const auto& lbl2 = fdlg.options().labels[1].labelPt;
+            CHECK(lbl2[2] <= lbl2[0]);  // must NOT silently copy label 1's position
+        }
+    }
 
     std::printf("All step and repeat window checks passed\n");
     return 0;

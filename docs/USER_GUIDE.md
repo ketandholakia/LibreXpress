@@ -367,3 +367,13 @@ Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke, `Ctrl+Sh
 
 - **Hover Inspector (`View > Hover inspector`)**: Resting the pointer over an object displays a theme-aware floating card with object kind, declared fill/stroke colours, overprint status, position (mm), and sampled C/M/Y/K/TAC values.
 - **ICC Plate Rendering**: Plate separations render with ICC enabled into the document's CMYK output intent (or built-in CMYK fallback), keeping `DeviceCMYK` plates intact while colour-managing RGB/Lab/ICC content.
+
+## Step and repeat: several labels (Stage 2a)
+
+In **File > Step and repeat…**, use **Additional labels** to combine up to 24 different labels (from the open PDF or other PDF files) in one layout:
+
+- All labels must share the same cut size (within 0.1 mm).
+- Choose placement: **One per column**, **One per row**, or **Per position** (comma-separated label numbers, row by row). Every label must be placed at least once.
+- Only the first file may contain layers; labels that blend in a colour space other than CMYK cannot be mixed.
+- Combined inks from all labels are used for marks, with warnings for spot names that differ only in spaces or capital letters, differing alternate colour definitions, or differing output intents.
+- Each copy is checked against its own original label before the new PDF is saved. Multi-label layouts are marked in `PieceInfo/LibreXpress/Private/StepRepeat` so White plate refuses them.

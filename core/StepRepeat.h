@@ -9,10 +9,40 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace pdffix {
+
+constexpr int kMaxLayoutLabels = 24;
+constexpr double kMaxLabelSizeDiffPt = 0.1 * 72.0 / 25.4;  // 0.1 mm
+
+struct StepRepeatLabel {
+    /** Empty means the main `input` file passed to writeStepRepeat/checkStepRepeat. */
+    std::string path;
+    int pageIndex = 0;
+    /** Cut-size label area in points from the visible page's top-left (x0, y0, x1, y1). */
+    double labelPt[4] = {0, 0, 0, 0};
+    /** Optional stat to verify the source file did not change on disk while writing. */
+    std::optional<pexport::FileStat> expectedStat;
+};
+
+enum class LabelPlacementMode {
+    PerColumn,
+    PerRow,
+    PerPosition,
+};
+
+struct LayoutInkInfo {
+    LayoutInk ink;
+    std::vector<int> labelIndices;
+};
+
+struct LayoutInksReport {
+    std::vector<LayoutInkInfo> inks;
+    std::vector<std::string> warnings;
+};
 
 /** Lengths are PDF points. Rectangles are x0, y0, x1, y1 from the top-left corner, y down. */
 struct StepRepeatOptions {
@@ -32,6 +62,13 @@ struct StepRepeatOptions {
     LayoutMarkOptions marks;
     /** Below 1 the whole page is made shorter by this factor, for a flexo plate. Every other length is a printed length. */
     double heightFactor = 1;
+    /** Stage 2a: when empty or size 1, behaves as a classic single-label layout. */
+    std::vector<StepRepeatLabel> labels;
+    LabelPlacementMode placementMode = LabelPlacementMode::PerColumn;
+    /** Used when placementMode == PerPosition: size == rows * columns, values in [0, labels.size()). */
+    std::vector<int> positionLabels;
+
+    bool isMultiLabel() const { return labels.size() > 1; }
 };
 
 /** In printed size, before heightFactor. */
@@ -41,6 +78,7 @@ struct StepRepeatPlan {
     double gapAroundPt = 0;
     struct Copy {
         int row = 0, column = 0;
+        int labelIndex = 0;
         double labelPt[4] = {0, 0, 0, 0};
         /** Nothing of this copy prints outside: the label and as much bleed as there is room for. */
         double clipPt[4] = {0, 0, 0, 0};
@@ -61,6 +99,11 @@ bool planStepRepeat(const StepRepeatOptions& options, StepRepeatPlan* plan, std:
 /** The inks that print in the label and its bleed, in the order of the plates. Marks may use only these. */
 bool findLayoutInks(const std::string& input, const StepRepeatOptions& options, const CancellationToken& cancel,
                     std::vector<LayoutInk>* inks, std::string* error);
+
+/** Stage 2a: combined inks across all labels, with which labels use each and warnings for case/space collisions
+ *  or differing alternate definitions / output intents. */
+bool findMultiLabelInks(const std::string& input, const StepRepeatOptions& options, const CancellationToken& cancel,
+                        LayoutInksReport* report, std::string* error);
 
 /** The factor by which LibreXpress has already made this page shorter. 1 when it has not, or cannot tell. */
 double recordedHeightFactor(const std::string& input, int pageIndex);

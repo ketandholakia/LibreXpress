@@ -61,10 +61,37 @@ void MainWindow::stepAndRepeat() {
         source.page = image;
 
     const std::string input = utf8(currentPath_);
+    source.inputPath = input;
+    source.expectedStat = *replacementSource_;
     source.heightFactor = pdffix::recordedHeightFactor(input, pageIndex_);
     source.findInks = [input](const pdffix::StepRepeatOptions& options, const pdffix::CancellationToken& cancel,
                               std::vector<pdffix::LayoutInk>* inks, std::string* error) {
         return pdffix::findLayoutInks(input, options, cancel, inks, error);
+    };
+    source.findMultiInks = [input](const pdffix::StepRepeatOptions& options, const pdffix::CancellationToken& cancel,
+                                   pdffix::LayoutInksReport* report, std::string* error) {
+        return pdffix::findMultiLabelInks(input, options, cancel, report, error);
+    };
+    source.inspectLabel = [this](const std::string& path, int pg, Dialog::Source::LabelFileInfo* out, std::string* err) {
+        pdffix::PdfSeparationEngine eng;
+        if (!eng.loadDocument(path, err)) return false;
+        out->pageCount = eng.pageCount();
+        const int idx = std::clamp(pg, 0, std::max(0, out->pageCount - 1));
+        pdffix::PageGeometry geom;
+        if (eng.pageGeometry(idx, &geom, err) && geom.available) {
+            out->pagePt = QSizeF(geom.cropWidthPt, geom.cropHeightPt);
+            if (geom.hasTrim)
+                out->trimPt = QRectF(QPointF(geom.trim[0], geom.trim[1]), QPointF(geom.trim[2], geom.trim[3]));
+        }
+        pdffix::PageSeparation sep;
+        if (eng.extractPage(idx, 240, &sep, err)) {
+            QImage img(sep.widthPx, sep.heightPx, QImage::Format_RGBA8888);
+            if (!img.isNull() &&
+                pdffix::compositeRgba(sep, pdffix::makePlateStyles(sep, std::vector<pdffix::PlateState>(sep.planes.size())),
+                                      compositeOptions(), img.bits(), static_cast<size_t>(img.bytesPerLine())))
+                out->thumbnail = img;
+        }
+        return true;
     };
     source.isTechnical = [profile = activeProfile_](const QString& ink) { return pdffix::isDielineSpot(utf8(ink), profile); };
     Dialog dialog(

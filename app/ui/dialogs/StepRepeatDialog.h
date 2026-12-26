@@ -36,6 +36,13 @@ public:
     /** `plan` can be null: then there is no layout to show. */
     void show(const QRectF& labelPt, const pdffix::StepRepeatPlan* plan, int rotation, double bleedPt,
               const std::vector<pdffix::LayoutInk>& inks = {});
+    /** Stage 2a: per-label artwork and own geometry for copies with labelIndex > 0. */
+    struct ExtraLabelPreview {
+        QImage page;
+        QSizeF pagePt;
+        QRectF labelPt;
+    };
+    void setExtraLabels(const std::vector<ExtraLabelPreview>& labels) { extraLabels_ = labels; }
     QSize sizeHint() const override { return {420, 260}; }
     QSize minimumSizeHint() const override { return {240, 130}; }
 
@@ -52,6 +59,7 @@ private:
     QRectF label_;
     std::optional<pdffix::StepRepeatPlan> plan_;
     std::vector<pdffix::LayoutInk> inks_;
+    std::vector<ExtraLabelPreview> extraLabels_;
     int rotation_ = 0;
     double bleed_ = 0;
 };
@@ -65,6 +73,7 @@ class StepRepeatDialog : public QDialog {
 public:
     struct Source {
         int pageIndex = 0;
+        std::string inputPath;
         QSizeF pagePt;
         QImage page;
         /** In points from the visible page's top-left. */
@@ -75,6 +84,21 @@ public:
         /** The inks that print in the label. Runs on a worker thread. */
         std::function<bool(const pdffix::StepRepeatOptions& options, const pdffix::CancellationToken& cancel,
                            std::vector<pdffix::LayoutInk>* inks, std::string* error)> findInks;
+        /** Optional Stage 2a multi-label ink discovery with warnings. */
+        std::function<bool(const pdffix::StepRepeatOptions& options, const pdffix::CancellationToken& cancel,
+                           pdffix::LayoutInksReport* report, std::string* error)> findMultiInks;
+        /** Optional file picker for adding another label PDF. */
+        std::function<QString()> chooseLabelFile;
+        /** Optional inspector for an added label PDF/page (size, TrimBox, page count, thumbnail). */
+        struct LabelFileInfo {
+            int pageCount = 1;
+            QSizeF pagePt;
+            std::optional<QRectF> trimPt;
+            QImage thumbnail;
+        };
+        std::function<bool(const std::string& path, int pageIndex, LabelFileInfo* out, std::string* error)> inspectLabel;
+        /** Optional stat of the open input file (label 1) to detect edits on disk. */
+        std::optional<pdffix::pexport::FileStat> expectedStat;
         /** A cut line or another ink that is not printed. */
         std::function<bool(const QString& ink)> isTechnical;
     };
@@ -157,9 +181,43 @@ private:
     QPushButton* create_ = nullptr;
     QPushButton* cancelButton_ = nullptr;
 
+    enum class ExtraAreaMode { SamePosition = 0, TrimBox = 1, Typed = 2 };
+    struct ExtraLabelEntry {
+        std::string path;
+        int pageIndex = 0;
+        int pageCount = 1;
+        ExtraAreaMode areaMode = ExtraAreaMode::SamePosition;
+        QSizeF pagePt;
+        std::optional<QRectF> trimPt;
+        std::array<double, 4> typedPt = {0, 0, 0, 0};  // x, y, w, h
+        std::optional<pdffix::pexport::FileStat> expectedStat;
+        QImage thumbnail;
+        std::string inspectError;
+    };
+    QListWidget* labelList_ = nullptr;
+    QPushButton* addLabelButton_ = nullptr;
+    QPushButton* removeLabelButton_ = nullptr;
+    QSpinBox* labelPageSpin_ = nullptr;
+    QComboBox* labelAreaMode_ = nullptr;
+    std::array<QDoubleSpinBox*, 4> labelTypedFields_{};
+    QWidget* labelTypedWidget_ = nullptr;
+    QComboBox* placementMode_ = nullptr;
+    QLineEdit* positionEdit_ = nullptr;
+    QLabel* multiLabelWarnings_ = nullptr;
+    std::vector<ExtraLabelEntry> extraLabels_;
+    QString lastAddError_;
+    void refreshLabelList();
+    void syncExtraLabelControls();
+    void addExtraLabel();
+    void removeExtraLabel();
+    bool inspectExtraEntry(ExtraLabelEntry* entry);
+
     struct FoundInks {
         std::array<double, 5> area{};  // label and bleed that were looked at
+        std::vector<std::string> labelsKey;
         std::vector<pdffix::LayoutInk> inks;
+        std::vector<pdffix::LayoutInkInfo> inkInfos;
+        std::vector<std::string> warnings;
         std::string error;
     };
     QFutureWatcher<FoundInks> inkWatcher_;
