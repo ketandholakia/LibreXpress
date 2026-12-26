@@ -371,6 +371,13 @@ void MainWindow::buildUi() {
     });
     connect(whitePlateAction, &QAction::triggered, this, &MainWindow::whitePlate);
 
+    QAction* trappingAction = reg({
+        acts::kFileTrapping, tr("&Trapping..."), tr("Trapping"), QStringLiteral("layers"),
+        QKeySequence(), tr("Add overprint traps between touching flat colours as a new PDF"), tr("Trapping"),
+        tr("Create a new PDF with overprint trap strips where flat colours touch"),
+    });
+    connect(trappingAction, &QAction::triggered, this, &MainWindow::trapping);
+
     QAction* quitAction = reg({
         acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
         QKeySequence::Quit, tr("Quit LibreXpress"), tr("Quit"),
@@ -642,6 +649,7 @@ void MainWindow::buildUi() {
     exportMenu->addAction(exportForPrintAction);
     fileMenu->addAction(stepRepeatAction);
     fileMenu->addAction(whitePlateAction);
+    fileMenu->addAction(trappingAction);
     fileMenu->addSeparator();
     fileMenu->addAction(closeAction);
     fileMenu->addAction(quitAction);

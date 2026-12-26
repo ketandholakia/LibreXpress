@@ -145,6 +145,7 @@ add_library(pdffix_core STATIC
     core/BarcodeCheck.cpp
     core/PlateShape.cpp
     core/WhitePlate.cpp
+    core/Trapping.cpp
     core/Bleed.cpp
     core/ImageGeometry.cpp
     core/ImageInspection.cpp
@@ -336,6 +337,10 @@ if(PDFFIX_BUILD_TESTS)
                 PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
             add_test(NAME white_mutation_${mutant}_test COMMAND white_mutation_${mutant}_test)
         endforeach()
+        add_executable(trapping_test core/tests/trapping_test.cpp)
+        target_link_libraries(trapping_test PRIVATE pdffix_core)
+        target_compile_definitions(trapping_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME trapping_test COMMAND trapping_test)
         add_executable(barcode_check_test core/tests/barcode_check_test.cpp)
         target_link_libraries(barcode_check_test PRIVATE pdffix_core)
         foreach(part IN ITEMS rules kinds colours sizes inks readings places)  # can run at the same time
@@ -736,6 +741,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowInkMerge.cpp
         app/MainWindowStepRepeat.cpp
         app/MainWindowWhitePlate.cpp
+        app/MainWindowTrapping.cpp
         app/MainWindowCompare.cpp
         app/MainWindowBarcodes.cpp
         app/CompareReferenceView.h
@@ -777,6 +783,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/StepRepeatDialog.cpp
         app/ui/dialogs/WhitePlateDialog.h
         app/ui/dialogs/WhitePlateDialog.cpp
+        app/ui/dialogs/TrappingDialog.h
+        app/ui/dialogs/TrappingDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -955,6 +963,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(white_plate_ui_test PRIVATE librexpress_app)
             add_test(NAME white_plate_ui_test COMMAND white_plate_ui_test)
             set_tests_properties(white_plate_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(trapping_ui_test app/tests/trapping_ui_test.cpp)
+            target_include_directories(trapping_ui_test PRIVATE core/tests)
+            target_link_libraries(trapping_ui_test PRIVATE librexpress_app)
+            add_test(NAME trapping_ui_test COMMAND trapping_ui_test)
+            set_tests_properties(trapping_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
             target_include_directories(ink_merge_ui_test PRIVATE core/tests)
             target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)
