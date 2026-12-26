@@ -1,6 +1,6 @@
 # Trapping
 
-Status: **stage 1 approved (2026-12-25), not implemented yet. Stage 2 is not approved.** Section 10 lists the decisions.
+Status: **stage 1 implemented (2026-12-25) in `File > Trapping...`. Not yet tried in a RIP or on press. Stage 2 is not approved.** Section 10 lists the decisions.
 
 ## 1. Purpose
 
@@ -50,7 +50,8 @@ preview.
 ### 4.2 Which colour spreads
 
 The lighter colour spreads into the darker one, so the darker shape keeps its form. Lightness is a neutral density
-figure worked out from the colour LibreXpress displays for each ink. It is an estimate, especially for spot inks and
+figure worked out from the fixed process-ink densities (`Cyan = 0.61`, `Magenta = 0.76`, `Yellow = 0.16`, `Black = 1.70`,
+scaled by tint) and from the colour LibreXpress displays for each spot ink. It is an estimate, especially for spot inks and
 metallics, so the window lists each pair of colours with its direction, and the user can reverse or switch off a pair.
 Two colours whose densities differ by less than 0.1 are listed and not trapped until the user chooses.
 

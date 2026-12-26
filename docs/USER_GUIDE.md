@@ -244,6 +244,27 @@ and saves it as a new PDF (`<name>_white.pdf`). The open PDF is never changed.
   step-and-repeat layouts with two or more copies, and areas larger than 400 × 400 mm are refused. RGB groups inside
   the artwork (not on the page itself) are allowed and checked plate by plate.
 
+## Trapping
+
+**File → Trapping…** adds narrow overprint trap strips where two flat colours touch and saves the result as a new PDF
+(`<name>_trapped.pdf`). The open PDF is never changed.
+
+**Do not use this if your RIP or plate maker already traps.** Two sets of traps make wrong plates.
+
+1. Save or remove any pending changes. Trapping is made from the saved file.
+2. Choose **File → Trapping…**. The default trap width is `0.15 mm`.
+3. Check the **Inks to trap** list. Die-line, white and varnish inks are switched off automatically and are never spread
+   or received into.
+4. Review the **Colour pairs** list. Lighter colours spread into darker ones automatically; pairs with equal density are
+   listed as undecided and are not trapped until you pick a direction. You can reverse or switch off any pair.
+5. Check the preview: planned traps appear in magenta, skipped thin/small-text edges in orange dashed boxes, and edges
+   touching a gradient or image in blue dotted boxes.
+6. Click **Create PDF…** and choose a new file name. Traps are written into an optional content layer named `Trap` with
+   overprint (`/OPM 1`), checked at 1200 ppi plate by plate before the file is kept, and opened in a new window.
+
+- **Refusals.** Pages that do not blend in CMYK, step-and-repeat layouts, pages already marked as trapped, damaged page
+  content, unsaved changes, and existing output file names are refused.
+
 ## Checking barcodes
 
 The **Barcodes** panel (`Ctrl+Shift+8`) reads the barcodes of the page on screen from its printing plates and lists what
