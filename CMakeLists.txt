@@ -130,6 +130,7 @@ add_library(pdffix_core STATIC
     core/LayoutMarks.cpp
     core/StepRepeat.cpp
     core/Imposition.cpp
+    core/GangLayout.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -284,6 +285,43 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(step_repeat_2a_test PRIVATE pdffix_core)
         target_compile_definitions(step_repeat_2a_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
         add_test(NAME step_repeat_2a_test COMMAND step_repeat_2a_test)
+        add_executable(gang_layout_test core/tests/gang_layout_test.cpp)
+        target_link_libraries(gang_layout_test PRIVATE pdffix_core)
+        foreach(part IN ITEMS lanes against_all media refusals bleed random same damaged speed)
+            add_test(NAME gang_layout_${part}_test COMMAND gang_layout_test ${part})
+        endforeach()
+        # Mistakes put into GangLayout.cpp on purpose. The named part must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/GangLayout.cpp)
+        file(READ core/GangLayout.cpp PDFFIX_GANG_LAYOUT_SOURCE)
+        foreach(mutant IN ITEMS rounded_down gap_ignored wrong_size overlapping_bleed)
+            if(mutant STREQUAL "rounded_down")
+                set(part lanes)
+                set(right "return (a + b - 1) / b")
+                set(wrong "return a / b > 0 ? a / b : 1")
+            elseif(mutant STREQUAL "gap_ignored")
+                set(part lanes)
+                set(right "(size.h + o.gapAroundPt))")
+                set(wrong "size.h)")
+            elseif(mutant STREQUAL "wrong_size")
+                set(part lanes)
+                set(right "return rotation % 180 ? Size{h, w}")
+                set(wrong "return rotation % 360 == 90 ? Size{h, w}")
+            else()
+                set(part bleed)
+                set(right "const double half = std::max(0.0, axis ? around : across) / 2")
+                set(wrong "const double half = o.bleedPt")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_GANG_LAYOUT_SOURCE}")
+            if(mutated STREQUAL PDFFIX_GANG_LAYOUT_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/GangLayout.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_${mutant}/GangLayout.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(gang_layout_mutation_${mutant}_test core/tests/gang_layout_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_${mutant}/GangLayout.cpp)
+            target_link_libraries(gang_layout_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(gang_layout_mutation_${mutant}_test PRIVATE GANG_LAYOUT_MUTANT)
+            add_test(NAME gang_layout_mutation_${mutant}_test COMMAND gang_layout_mutation_${mutant}_test ${part})
+        endforeach()
         add_executable(imposition_test core/tests/imposition_test.cpp)
         target_link_libraries(imposition_test PRIVATE pdffix_core)
         target_compile_definitions(imposition_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
