@@ -128,6 +128,17 @@ Step and repeat:
 - See the [user guide](docs/USER_GUIDE.md#step-and-repeat) for the steps and `docs/prepress/STEP_REPEAT_SPEC.md` and
   `docs/prepress/MARKS_DISTORTION_SPEC.md` for the exact rules.
 
+Imposition:
+
+- **File > Imposition...** places several pages in rows and columns on each sheet in a new PDF, in any order.
+- Set the sheet, margin, gripper, gutters, bleed and rotation, turn every second row or column upside down, and scale
+  pages to their cell. The window shows every sheet before it is written.
+- Optional crop marks, only in the inks of the pages.
+- Every placed page is compared with the original, ink by ink, before the file gets its name.
+- Refused, with the reason: pages with tiling patterns, or with annotations that print. No booklets or duplex yet.
+- See the [user guide](docs/USER_GUIDE.md#imposition) for the steps and `docs/prepress/IMPOSITION_SPEC.md` for the exact
+  rules.
+
 Barcode check:
 
 - The **Barcodes** panel (Ctrl+Shift+8) finds the EAN, UPC, Code 128, Code 39, ITF, QR and Data Matrix codes of a page, and

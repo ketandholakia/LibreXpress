@@ -214,6 +214,37 @@ One label from one page. A label is refused if it contains a repeating (tiling) 
 or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no eye
 marks, staggered rows or different labels in one layout yet.
 
+## Imposition
+
+**File → Imposition…** places the pages of the open PDF in rows and columns on sheets, as a new PDF. The open PDF is not
+changed. To place one label many times, use **Step and repeat** instead.
+
+1. Save or remove any pending changes. The sheets are made from the saved file.
+2. Choose **File → Imposition…**. Leave **Pages** empty for all pages, or type them, for example `1,3-5`. They are placed
+   in the order in which you type them, from left to right and from top to bottom. A page can be there more than once.
+3. Choose the sheet, and type the margin and the gripper. LibreXpress does not suggest a gripper: ask your printer.
+4. Set the columns, rows, gutters and bleed, and look at every sheet in the preview.
+5. Click **Create PDF…** and choose a name. The sheets open in a new window when they are written and checked.
+
+- **Every placed page is compared with the original, ink by ink, at 300 ppi.** If one would print differently, no file is
+  written and the message names the page and its place.
+- A page is placed at its TrimBox. If it has none, the whole visible page is used.
+- A cell is as large as the largest page, or as large as you set it. Pages stand in the middle of their cell. A page that
+  is larger than its cell is refused unless you choose **Make larger pages smaller** or **Fit every page to its cell**.
+- **Upside down** turns every second row or column by 180 degrees, for example to put pages head to head.
+- Bleed ends in the middle of the gutter, so pages never overlap. Imposition does not add bleed to a page that has none.
+- Crop marks print in the inks of the pages on that sheet, so they never add a plate. They stand outside the pages, and
+  between them if the gutter has room.
+- The sheet, grid and marks are remembered. The pages, rotation, scaling and cell size are not.
+- **Artwork outside a page's TrimBox is hidden, not removed.** Keep that in mind before you send the file to someone else.
+
+### Limits of imposition
+
+One PDF, one side of the sheet, and at most 2,000 pages. There is no page order for booklets and no front and back yet.
+A page is refused if it contains a repeating (tiling) pattern, or if an annotation or form field that prints touches it.
+Links, bookmarks and form fields are not copied. Pages that blend in RGB cannot have crop marks, and cannot be on one
+sheet with pages that blend in CMYK.
+
 ## White plate
 
 **File → White plate…** adds one new spot ink (named `White` by default) behind a label for clear or metallic material,
