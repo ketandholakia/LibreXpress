@@ -34,6 +34,11 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 - **File > Imposition...** places the pages of a PDF in rows and columns on sheets, as a new PDF: any order of pages,
   gutters, margin, gripper, bleed, rotation, head-to-head rows, scaling to a cell, and crop marks in the inks of the
   pages. Every placed page is compared with the original, ink by ink, before the file is written.
+- Imposition also makes **booklets** that are folded and stapled, and sheets for printing **on both sides**: turned, tumbled,
+  work-and-turn and work-and-tumble. Every back is exactly behind its front.
+- Fixed: imposition refused pages with bleed if the crop marks began exactly where the bleed ended, as they do by default.
+- Fixed: imposition refused some pages with many small letters or thin lines, although they would print correctly. If a file
+  is refused, a message now says so.
 - **Help > About LibreXpress** shows the version number.
 
 ## 0.1.1 (pre-release) - 2026-12-24

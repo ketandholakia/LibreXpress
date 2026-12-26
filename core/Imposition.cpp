@@ -12,6 +12,7 @@
 #include <set>
 #include <sstream>
 #include <thread>
+#include <tuple>
 #include <utility>
 
 #if PDFFIX_HAVE_MUPDF
@@ -42,18 +43,33 @@ struct Cuts {
     std::vector<std::pair<double, double>> marks;
 };
 
-Cuts cutsOf(double start, double cell, double gutter, int count, const CropMarkOptions& o) {
+/** The cells along one direction. In a booklet every second space between them is a fold. */
+struct Cells {
+    int count;
+    double cell, gutter;
+    bool spreads;
+    double start = 0;
+
+    bool foldAfter(int i) const { return spreads && i % 2 == 0; }
+    /** Is there a space between two cells that is not a fold? */
+    bool hasGutters() const { return count > (spreads ? 2 : 1); }
+    double at(int i) const { return start + i * cell + (spreads ? i / 2 : i) * gutter; }
+    double end() const { return at(count - 1) + cell; }
+    double length() const { return end() - start; }
+};
+
+Cuts cutsOf(const Cells& cells, const CropMarkOptions& o) {
     Cuts out;
-    for (int i = 0; i < count; ++i) {
-        const double from = start + i * (cell + gutter);
-        if (i == 0 || gutter > kSamePt) out.at.push_back(from);
-        out.at.push_back(from + cell);
+    for (int i = 0; i < cells.count; ++i) {
+        const bool afterFold = i > 0 && cells.foldAfter(i - 1);
+        if (i == 0 || (!afterFold && cells.gutter > kSamePt)) out.at.push_back(cells.at(i));
+        if (!cells.foldAfter(i)) out.at.push_back(cells.at(i) + cells.cell);  // a fold is not cut
     }
-    const double end = start + count * cell + (count - 1) * gutter;
-    out.marks.push_back({start - o.offsetPt - o.lengthPt, start - o.offsetPt});
-    if (gutter - 2 * o.offsetPt >= kMinMarkPt) {
-        for (int i = 1; i < count; ++i) {
-            const double from = start + i * cell + (i - 1) * gutter + o.offsetPt, to = from + gutter - 2 * o.offsetPt;
+    out.marks.push_back({cells.start - o.offsetPt - o.lengthPt, cells.start - o.offsetPt});
+    if (cells.gutter - 2 * o.offsetPt >= kMinMarkPt) {
+        for (int i = 1; i < cells.count; ++i) {
+            if (cells.foldAfter(i - 1)) continue;
+            const double from = cells.at(i) - cells.gutter + o.offsetPt, to = cells.at(i) - o.offsetPt;
             if (to - from > 2 * o.lengthPt + kMinMarkPt) {
                 out.marks.push_back({from, from + o.lengthPt});
                 out.marks.push_back({to - o.lengthPt, to});
@@ -62,7 +78,31 @@ Cuts cutsOf(double start, double cell, double gutter, int count, const CropMarkO
             }
         }
     }
-    out.marks.push_back({end + o.offsetPt, end + o.offsetPt + o.lengthPt});
+    out.marks.push_back({cells.end() + o.offsetPt, cells.end() + o.offsetPt + o.lengthPt});
+    return out;
+}
+
+/** One piece of paper after cutting, or half of a folded one: positions in the document, -1 = blank. */
+struct Leaf {
+    int front = -1, back = -1;
+};
+
+std::vector<Leaf> leavesOf(const ImpositionOptions& o) {
+    const int count = static_cast<int>(o.pages.size());
+    const auto page = [&](int i) { return i < count ? o.pages[static_cast<size_t>(i)] : -1; };
+    std::vector<Leaf> out;
+    if (o.order == ImpositionOptions::Order::Booklet) {
+        // Specification 6.2. The left and right leaf of each folded sheet, from the outside to the inside.
+        const int total = (count + 3) / 4 * 4;
+        for (int k = 0; k < total / 4; ++k) {
+            out.push_back({page(total - 2 * k - 1), page(total - 2 * k - 2)});
+            out.push_back({page(2 * k), page(2 * k + 1)});
+        }
+    } else if (o.sides == ImpositionOptions::Sides::One) {
+        for (int i = 0; i < count; ++i) out.push_back({page(i), -1});
+    } else {
+        for (int i = 0; i < count; i += 2) out.push_back({page(i), page(i + 1)});
+    }
     return out;
 }
 
@@ -79,6 +119,10 @@ LayoutMark cropMark(double x0, double y0, double x1, double y1, double line) {
 }
 
 }  // namespace
+
+bool hasBackPages(ImpositionOptions::Sides sides) {
+    return sides == ImpositionOptions::Sides::Turn || sides == ImpositionOptions::Sides::Tumble;
+}
 
 bool parsePageList(const std::string& text, int pageCount, std::vector<int>* pages, std::string* error) {
     const auto fail = [&](const std::string& message) {
@@ -152,6 +196,20 @@ bool planImposition(const ImpositionOptions& o, const std::vector<ImpositionPage
     if (o.bleedPt > kMaxBleedPt + kSamePt) return fail("The bleed can be at most " + mm(kMaxBleedPt) + ".");
     if ((o.cellWidthPt > 0) != (o.cellHeightPt > 0)) return fail("Type both the width and the height of the cell.");
 
+    using Sides = ImpositionOptions::Sides;
+    const bool booklet = o.order == ImpositionOptions::Order::Booklet;
+    const bool tumbled = o.sides == Sides::Tumble || o.sides == Sides::WorkAndTumble;
+    if (o.sides == Sides::WorkAndTurn && o.columns % 2) return fail("Work-and-turn needs an even number of columns.");
+    if (o.sides == Sides::WorkAndTumble && o.rows % 2) return fail("Work-and-tumble needs an even number of rows.");
+    if (booklet) {
+        if (o.sides == Sides::One) return fail("A booklet is printed on both sides. Choose how the paper is turned.");
+        if (o.columns % 2) return fail("A booklet needs an even number of columns: two pages for each fold.");
+        if (o.sides == Sides::WorkAndTurn && o.columns % 4)
+            return fail("A booklet with work-and-turn needs 4, 8 or 12 columns: whole pairs of pages in each half of the sheet.");
+        if (o.rotation != 0 || o.alternate == ImpositionOptions::Alternate::Columns)
+            return fail("The pages of a booklet cannot be rotated. Only every second row can be upside down.");
+    }
+
     const auto widthOf = [&](int page) { return document[page].trimPt[2] - document[page].trimPt[0]; };
     const auto heightOf = [&](int page) { return document[page].trimPt[3] - document[page].trimPt[1]; };
     double cellWidth = o.cellWidthPt, cellHeight = o.cellHeightPt;
@@ -163,63 +221,96 @@ bool planImposition(const ImpositionOptions& o, const std::vector<ImpositionPage
     const bool turned = o.rotation % 180 != 0;
     ImpositionPlan out;
     const double w = out.cellWidthPt = turned ? cellHeight : cellWidth, h = out.cellHeightPt = turned ? cellWidth : cellHeight;
-    const double gridWidth = o.columns * w + (o.columns - 1) * o.gutterAcrossPt;
-    const double gridHeight = o.rows * h + (o.rows - 1) * o.gutterDownPt;
+    Cells across{o.columns, w, o.gutterAcrossPt, booklet}, down{o.rows, h, o.gutterDownPt, false};
+    const double gridWidth = across.length(), gridHeight = down.length();
+    // A tumbled sheet is gripped at its other edge for the back.
+    const double gripperTop = tumbled ? o.gripperPt : 0;
 
     // The marks may stand in the margin, but not in the gripper.
     const auto& marks = o.cropMarks;
     const double around = marks.on ? marks.offsetPt + marks.lengthPt : 0, side = std::max(o.marginPt, around);
-    const double needWidth = gridWidth + 2 * side, needHeight = gridHeight + 2 * side + o.gripperPt;
+    const double needWidth = gridWidth + 2 * side, needHeight = gridHeight + 2 * side + o.gripperPt + gripperTop;
     if (needWidth > o.sheetWidthPt + kSamePt || needHeight > o.sheetHeightPt + kSamePt)
         return fail("The pages do not fit on the sheet. It must be at least " + mm(needWidth) + " x " + mm(needHeight) +
                     (around > o.marginPt ? ", with the room for the crop marks." : "."));
-    const double left = (o.sheetWidthPt - gridWidth) / 2, top = (o.sheetHeightPt - o.gripperPt - gridHeight) / 2;
+    const double left = (o.sheetWidthPt - gridWidth) / 2, room = (o.sheetHeightPt - gripperTop - o.gripperPt - gridHeight) / 2;
+    across.start = left;
+    down.start = gripperTop + room;
+    for (int column = 1; booklet && column < o.columns; column += 2) out.foldsPt.push_back(across.at(column));
 
     if (marks.on) {
         if (marks.lengthPt < kMinMarkPt - kSamePt) return fail("Crop marks must be at least " + mm(kMinMarkPt) + " long.");
         if (!(marks.linePt > 0) || marks.linePt > kMmPt + kSamePt) return fail("The line of the crop marks can be at most 1 mm wide.");
         if (marks.offsetPt < o.bleedPt - kSamePt)
             return fail("The crop marks would print on the bleed. Their distance must be at least " + mm(o.bleedPt) + ".");
-        for (const auto& [gutter, count] : {std::pair{o.gutterAcrossPt, o.columns}, std::pair{o.gutterDownPt, o.rows}})
-            if (count > 1 && gutter > kSamePt && gutter < 2 * marks.linePt)
+        for (const Cells& cells : {across, down})
+            if (cells.hasGutters() && cells.gutter > kSamePt && cells.gutter < 2 * marks.linePt)
                 return fail("The gutter is too small for two crop marks next to each other. Use 0 or at least " + mm(2 * marks.linePt) + ".");
-        const Cuts x = cutsOf(left, w, o.gutterAcrossPt, o.columns, marks), y = cutsOf(top, h, o.gutterDownPt, o.rows, marks);
+        const Cuts x = cutsOf(across, marks), y = cutsOf(down, marks);
         for (const double at : x.at)
             for (const auto& [from, to] : y.marks) out.marks.push_back(cropMark(at, from, at, to, marks.linePt));
         for (const double at : y.at)
             for (const auto& [from, to] : x.marks) out.marks.push_back(cropMark(from, at, to, at, marks.linePt));
-        const auto note = [&](double gutter, int count, const char* where) {
-            if (count > 1 && gutter > kSamePt && gutter - 2 * marks.offsetPt < kMinMarkPt)
+        const auto note = [&](const Cells& cells, const char* where) {
+            if (cells.hasGutters() && cells.gutter > kSamePt && cells.gutter - 2 * marks.offsetPt < kMinMarkPt)
                 out.notes.push_back(std::string("There is no room for crop marks between the ") + where + ". They are only at the outside.");
         };
-        note(o.gutterAcrossPt, o.columns, "columns");
-        note(o.gutterDownPt, o.rows, "rows");
+        note(across, "columns");
+        note(down, "rows");
     }
 
-    const double across = std::min(o.bleedPt, o.gutterAcrossPt / 2), down = std::min(o.bleedPt, o.gutterDownPt / 2);
-    const double outside[4] = {std::min(o.bleedPt, left), std::min(o.bleedPt, top), std::min(o.bleedPt, left),
-                               std::min(o.bleedPt, top)};
-    const auto noteBleed = [&](double room, const char* where) {
-        if (room >= o.bleedPt - kSamePt) return;
-        out.notes.push_back((room < kSamePt ? "There is no room for bleed " : "There is room for only " + mm(room) + " of bleed ") +
+    const double bleedAcross = std::min(o.bleedPt, o.gutterAcrossPt / 2), bleedDown = std::min(o.bleedPt, o.gutterDownPt / 2);
+    const double outsideAcross = std::min(o.bleedPt, left), outsideDown = std::min(o.bleedPt, room);
+    /** Room for bleed after cell `i`, or before the first one with i = -1. */
+    const auto bleedAfter = [](const Cells& cells, int i, double between, double outside) {
+        if (i < 0 || i == cells.count - 1) return outside;
+        return cells.foldAfter(i) ? 0.0 : between;
+    };
+    const auto noteBleed = [&](double found, const char* where) {
+        if (found >= o.bleedPt - kSamePt) return;
+        out.notes.push_back((found < kSamePt ? "There is no room for bleed " : "There is room for only " + mm(found) + " of bleed ") +
                             std::string(where) + ".");
     };
-    if (o.columns > 1) noteBleed(across, "between the columns");
-    if (o.rows > 1) noteBleed(down, "between the rows");
-    noteBleed(std::min(outside[0], outside[1]), "at the edge of the sheet");
+    if (across.hasGutters()) noteBleed(bleedAcross, "between the columns");
+    if (down.hasGutters()) noteBleed(bleedDown, "between the rows");
+    noteBleed(std::min(outsideAcross, outsideDown), "at the edge of the sheet");
 
-    const int perSheet = o.columns * o.rows;
+    // Fronts go to all cells, or to the left or upper half of the sheet if the other half holds their backs.
+    const int frontColumns = o.sides == Sides::WorkAndTurn ? o.columns / 2 : o.columns;
+    const int frontRows = o.sides == Sides::WorkAndTumble ? o.rows / 2 : o.rows, perSheet = frontColumns * frontRows;
+    const auto leaves = leavesOf(o);
+    const int leafCount = static_cast<int>(leaves.size()), sidesPerSheet = hasBackPages(o.sides) ? 2 : 1;
+    out.sheets = (leafCount + perSheet - 1) / perSheet * sidesPerSheet;
+    for (int i = 0; i < leafCount; ++i) {
+        ImpositionPlan::Placement front;
+        front.sheet = i / perSheet * sidesPerSheet;
+        front.row = i % perSheet / frontColumns;
+        front.column = i % perSheet % frontColumns;
+        const bool other = (o.alternate == ImpositionOptions::Alternate::Rows && front.row % 2) ||
+                           (o.alternate == ImpositionOptions::Alternate::Columns && front.column % 2);
+        front.rotation = (o.rotation + (other ? 180 : 0)) % 360;
+        // A pair of booklet pages is turned as a whole: its left leaf is then on the right.
+        const Leaf& leaf = leaves[static_cast<size_t>(booklet && other ? i ^ 1 : i)];
+        front.page = leaf.front;
+        if (front.page >= 0) out.placements.push_back(front);
+        if (leaf.back < 0) continue;
+        // Behind the front, seen from the other side of the paper, and with the same edge of the page at the top.
+        ImpositionPlan::Placement back = front;
+        back.page = leaf.back;
+        back.sheet += sidesPerSheet - 1;
+        if (tumbled) back.row = o.rows - 1 - front.row;
+        else back.column = o.columns - 1 - front.column;
+        back.rotation = ((tumbled ? 540 : 360) - front.rotation) % 360;
+        out.placements.push_back(back);
+    }
+    std::sort(out.placements.begin(), out.placements.end(), [](const auto& a, const auto& b) {
+        return std::tie(a.sheet, a.row, a.column) < std::tie(b.sheet, b.row, b.column);
+    });
+
     std::set<int> smaller;
     double smallest = 1;
-    for (size_t i = 0; i < o.pages.size(); ++i) {
-        ImpositionPlan::Placement p;
-        p.page = o.pages[i];
-        p.sheet = static_cast<int>(i) / perSheet;
-        p.row = static_cast<int>(i) % perSheet / o.columns;
-        p.column = static_cast<int>(i) % perSheet % o.columns;
-        const bool other = (o.alternate == ImpositionOptions::Alternate::Rows && p.row % 2) ||
-                           (o.alternate == ImpositionOptions::Alternate::Columns && p.column % 2);
-        p.rotation = (o.rotation + (other ? 180 : 0)) % 360;
+    bool sameSize = true;
+    for (auto& p : out.placements) {
         const double pageWidth = widthOf(p.page), pageHeight = heightOf(p.page);
         const std::string name = "Page " + std::to_string(p.page + 1);
         if (!(pageWidth > 0) || !(pageHeight > 0)) return fail(name + " has no size.");
@@ -238,21 +329,25 @@ bool planImposition(const ImpositionOptions& o, const std::vector<ImpositionPage
         if (std::min(placedWidth, placedHeight) < kMinPlacedPt)
             return fail(name + " would be too small. Its shorter side must be at least " + mm(kMinPlacedPt) + ".");
 
-        const double x = left + p.column * (w + o.gutterAcrossPt), y = top + p.row * (h + o.gutterDownPt);
+        const double x = across.at(p.column), y = down.at(p.row);
         const double cell[4] = {x, y, x + w, y + h};
         std::copy(cell, cell + 4, p.cellPt);
-        const double cx = x + w / 2, cy = y + h / 2;
+        double cx = x + w / 2;
+        const double cy = y + h / 2;
+        if (booklet) cx = p.column % 2 ? x + placedWidth / 2 : x + w - placedWidth / 2;  // at the fold
+        sameSize = sameSize && std::abs(placedWidth - w) < kSamePt && std::abs(placedHeight - h) < kSamePt;
         const double trim[4] = {cx - placedWidth / 2, cy - placedHeight / 2, cx + placedWidth / 2, cy + placedHeight / 2};
         std::copy(trim, trim + 4, p.trimPt);
-        const double room[4] = {p.column == 0 ? outside[0] : across, p.row == 0 ? outside[1] : down,
-                                p.column == o.columns - 1 ? outside[2] : across, p.row == o.rows - 1 ? outside[3] : down};
+        const double free[4] = {bleedAfter(across, p.column - 1, bleedAcross, outsideAcross), bleedAfter(down, p.row - 1, bleedDown, outsideDown),
+                                bleedAfter(across, p.column, bleedAcross, outsideAcross), bleedAfter(down, p.row, bleedDown, outsideDown)};
         for (int edge = 0; edge < 2; ++edge) {
-            p.clipPt[edge] = std::max(trim[edge] - o.bleedPt, cell[edge] - room[edge]);
-            p.clipPt[edge + 2] = std::min(trim[edge + 2] + o.bleedPt, cell[edge + 2] + room[edge + 2]);
+            p.clipPt[edge] = std::max(trim[edge] - o.bleedPt, cell[edge] - free[edge]);
+            p.clipPt[edge + 2] = std::min(trim[edge + 2] + o.bleedPt, cell[edge + 2] + free[edge + 2]);
         }
-        out.placements.push_back(p);
     }
-    out.sheets = out.placements.back().sheet + 1;
+    const size_t blank = o.sides == Sides::One ? 0 : leaves.size() * 2 - o.pages.size();
+    if (blank) out.notes.push_back(blank == 1 ? "1 blank page is added at the end." : std::to_string(blank) + " blank pages are added at the end.");
+    if (booklet && !sameSize) out.notes.push_back("Not every page is as large as its cell. The pages stand at the fold.");
     if (!smaller.empty()) {
         char percent[16];
         std::snprintf(percent, sizeof(percent), "%.1f%%", smallest * 100);
@@ -557,14 +652,14 @@ void buildSheets(const std::string& input, const std::string& staged, const Impo
     for (const auto& sheet : sheets) {
         stopIfCancelled(cancel);
         // The group belongs to the sheet and not to the forms: overprint and blending then work as on the original page.
-        const PlacedPage& first = *placed.at(sheet.pages.front());
-        pdf_obj* group = first.group.value;
+        const PlacedPage* first = sheet.pages.empty() ? nullptr : placed.at(sheet.pages.front()).get();  // null: a blank back
+        pdf_obj* group = first ? first->group.value : nullptr;
         for (const int index : sheet.pages) {
             const PlacedPage& page = *placed.at(index);
             if (!sheet.marks.empty() && !page.cmyk)
                 throw Failure(pageName(index) + " does not blend its colours in CMYK, so crop marks could be lost on some plates. Switch them off.");
-            if (page.groupText == first.groupText) continue;
-            if (!page.cmyk || !first.cmyk)
+            if (page.groupText == first->groupText) continue;
+            if (!page.cmyk || !first->cmyk)
                 throw Failure("Pages " + std::to_string(sheet.pages.front() + 1) + " and " + std::to_string(index + 1) +
                               " blend their colours in different colour spaces and cannot be on one sheet.");
             if (!group) group = page.group.value;
@@ -581,6 +676,7 @@ void buildSheets(const std::string& input, const std::string& staged, const Impo
             drawing += "cm\n/" + formName(p->page) + " Do\nQ\n";
         }
         drawing += layoutMarksDrawing(sheet.marks, sheet.inks, o.sheetHeightPt);
+        if (drawing.empty()) drawing = "\n";
 
         std::vector<std::pair<std::string, pdf_obj*>> forms;
         std::vector<pdf_obj*> artwork;
@@ -619,8 +715,14 @@ void buildSheets(const std::string& input, const std::string& staged, const Impo
 
 // ---- checking (specification 5.6) -------------------------------------------------------------------------
 
-std::string where(const Placement& p) {
-    return "Page " + std::to_string(p.page + 1) + " on sheet " + std::to_string(p.sheet + 1) + ", row " + std::to_string(p.row + 1) +
+/** "sheet 2", or "sheet 1, back" for the same page of a PDF with fronts and backs. */
+std::string sheetName(const ImpositionOptions& o, int index) {
+    if (!hasBackPages(o.sides)) return "sheet " + std::to_string(index + 1);
+    return "sheet " + std::to_string(index / 2 + 1) + (index % 2 ? ", back" : ", front");
+}
+
+std::string where(const ImpositionOptions& o, const Placement& p) {
+    return "Page " + std::to_string(p.page + 1) + " on " + sheetName(o, p.sheet) + ", row " + std::to_string(p.row + 1) +
            ", column " + std::to_string(p.column + 1) + ",";
 }
 
@@ -642,7 +744,7 @@ void checkStructure(const std::string& input, const std::string& output, const I
     const auto near = [](double a, double b) { return std::abs(a - b) < 0.01; };
     for (size_t s = 0; s < sheets.size(); ++s) {
         const Sheet& sheet = sheets[s];
-        const std::string name = "Sheet " + std::to_string(s + 1);
+        const std::string name = sheetName(o, static_cast<int>(s));
         made.show(static_cast<int>(s));
         const bool marked = !sheet.marks.empty();
         const auto spots = std::count_if(sheet.inks.begin(), sheet.inks.end(), [](const LayoutInk& ink) { return ink.kind == kInkSpot; });
@@ -667,12 +769,12 @@ void checkStructure(const std::string& input, const std::string& output, const I
             length = fz_buffer_storage(ctx, data.value, &bytes);
         });
         if (!sound || !near(made.widthPt, o.sheetWidthPt) || !near(made.heightPt, o.sheetHeightPt))
-            throw Failure(name + " is not built as planned.");
+            throw Failure("The new PDF is not built as planned: " + name + ".");
         std::string drawing(reinterpret_cast<const char*>(bytes), length);
         const std::string marks = layoutMarksDrawing(sheet.marks, sheet.inks, o.sheetHeightPt);
         while (!drawing.empty() && drawing.back() != '\n') drawing.pop_back();
         if (drawing.size() < marks.size() || drawing.compare(drawing.size() - marks.size(), marks.size(), marks) != 0)
-            throw Failure("The crop marks of sheet " + std::to_string(s + 1) + " are not drawn as planned.");
+            throw Failure("The crop marks are not drawn as planned: " + name + ".");
         drawing.resize(drawing.size() - marks.size());
 
         std::istringstream in(drawing);
@@ -699,10 +801,10 @@ void checkStructure(const std::string& input, const std::string& output, const I
                 const auto expected = cornerOf(p->trimPt, corner + p->rotation / 90);
                 ok = near(at.first, expected.first) && near(o.sheetHeightPt - at.second, expected.second);
             }
-            if (!ok) throw Failure(where(*p) + " is missing or in the wrong place.");
+            if (!ok) throw Failure(where(o, *p) + " is missing or in the wrong place.");
         }
         std::string rest;
-        if (in >> rest) throw Failure(name + " contains more than the planned pages.");
+        if (in >> rest) throw Failure("There is more than the planned pages on " + name + ".");
     }
 }
 
@@ -744,7 +846,7 @@ void checkPlacement(PdfSeparationEngine& made, const std::string& input, const I
                                              &contentErrors))
             throw Failure(error);
         if (contentErrors > 0) throw Failure(pageName(p.page) + " is damaged and could not be drawn completely.");
-        if (out->widthPx != wPx || out->heightPx != hPx) throw Failure(where(p) + " could not be drawn at the requested resolution.");
+        if (out->widthPx != wPx || out->heightPx != hPx) throw Failure(where(o, p) + " could not be drawn at the requested resolution.");
     };
     /** On a pixel grid that starts `shift` pixels further. */
     const auto compare = [&](double shift) {
@@ -779,22 +881,32 @@ void checkPlacement(PdfSeparationEngine& made, const std::string& input, const I
     };
     const auto a = compare(0);
     if (a.state == PageCompareResult::State::NoDifferenceFound) return;
-    // A small letter exactly between two quarters of a pixel can fall to the other side. On another grid it does not,
-    // but a real difference is still there (STEP_REPEAT_SPEC.md 5.6.4).
-    const auto b = compare(0.4);
-    bool real = !a.addedInks.empty() || !a.removedInks.empty() || a.moreAreas || b.moreAreas;
-    const double close = 3 / scale;
-    for (const auto& one : a.areas)
-        for (const auto& other : b.areas)
-            real |= one.x0Pt < other.x1Pt + close && other.x0Pt < one.x1Pt + close && one.y0Pt < other.y1Pt + close &&
-                    other.y0Pt < one.y1Pt + close;
+    // Small letters and thin lines are rounded to parts of a pixel, in one PDF sometimes to the other side. Such specks are
+    // somewhere else on every grid. A real difference is at the same place on all of them (STEP_REPEAT_SPEC.md 5.6.4).
+    bool real = !a.addedInks.empty() || !a.removedInks.empty() || a.moreAreas;
+    if (!real) {
+        const double close = 3 / scale;
+        auto remaining = a.areas;
+        for (const double shift : {0.4, 0.7, 0.2, 0.55, 0.85, 0.1}) {
+            const auto b = compare(shift);
+            if (!b.moreAreas)
+                remaining.erase(std::remove_if(remaining.begin(), remaining.end(), [&](const auto& one) {
+                    return std::none_of(b.areas.begin(), b.areas.end(), [&](const auto& other) {
+                        return one.x0Pt < other.x1Pt + close && other.x0Pt < one.x1Pt + close && one.y0Pt < other.y1Pt + close &&
+                               other.y0Pt < one.y1Pt + close;
+                    });
+                }), remaining.end());
+            if (remaining.empty()) break;
+        }
+        real = !remaining.empty();
+    }
     if (!real) return;
     std::string list;
     const auto add = [&](const std::string& ink) { list += (list.empty() ? "" : ", ") + ink; };
     for (const auto& ink : a.addedInks) add(ink);
     for (const auto& ink : a.removedInks) add(ink);
     for (const auto& ink : a.changedInks) add(ink.ink);
-    throw Failure(where(p) + " would not print like the original (" + list + ").");
+    throw Failure(where(o, p) + " would not print like the original (" + list + ").");
 }
 
 /** Nothing prints beside the pages and the marks. */
@@ -830,7 +942,7 @@ void checkRest(PdfSeparationEngine& made, int index, const ImpositionOptions& o,
             for (const auto& plane : found.planes)
                 for (size_t i = 0; i < plane.pixels.size(); ++i)
                     if (plane.pixels[i] > kAllowedLevels && !planned[i])
-                        throw Failure("Artwork would print beside the pages on sheet " + std::to_string(index + 1) + ".");
+                        throw Failure("Artwork would print beside the pages on " + sheetName(o, index) + ".");
         }
 }
 

@@ -10,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPainter>
 #include <QProgressBar>
 #include <QPushButton>
@@ -83,10 +84,14 @@ void ImpositionPreview::paintEvent(QPaintEvent*) {
     const QRectF sheet(0, 0, options_.sheetWidthPt, options_.sheetHeightPt);
     painter.fillRect(sheet, Qt::white);
     if (options_.gripperPt > 0) {
-        const QRectF gripper(0, sheet.height() - options_.gripperPt, sheet.width(), options_.gripperPt);
-        painter.fillRect(gripper, QColor(225, 225, 225));
         painter.setPen(line(QColor(150, 150, 150)));
-        painter.drawLine(gripper.topLeft(), gripper.topRight());
+        const double inner = sheet.height() - options_.gripperPt;
+        painter.fillRect(QRectF(0, inner, sheet.width(), options_.gripperPt), QColor(225, 225, 225));
+        painter.drawLine(QPointF(0, inner), QPointF(sheet.width(), inner));
+        if (options_.sides == Options::Sides::Tumble || options_.sides == Options::Sides::WorkAndTumble) {  // the back is gripped here
+            painter.fillRect(QRectF(0, 0, sheet.width(), options_.gripperPt), QColor(225, 225, 225));
+            painter.drawLine(QPointF(0, options_.gripperPt), QPointF(sheet.width(), options_.gripperPt));
+        }
     }
     for (const auto& placed : plan_->placements) {
         if (placed.sheet != sheet_) continue;
@@ -130,6 +135,10 @@ void ImpositionPreview::paintEvent(QPaintEvent*) {
         painter.drawText(box, Qt::AlignCenter, number);
         painter.restore();
     }
+    QPen fold = line(QColor(200, 0, 90), 1.5);
+    fold.setStyle(Qt::DashLine);
+    painter.setPen(fold);
+    for (const double x : plan_->foldsPt) painter.drawLine(QPointF(x, 0), QPointF(x, sheet.height()));
     painter.setPen(line(Qt::black));
     for (const auto& mark : plan_->marks) {
         const auto& xy = mark.path.xy;
@@ -200,6 +209,21 @@ ImpositionDialog::ImpositionDialog(Source source, Writer writer, NameChooser cho
     pages_->setToolTip(tr("The pages are placed in this order. A page can be there more than once."));
     pages->addRow(tr("&Pages:"), pages_);
     connect(pages_, &QLineEdit::textChanged, this, &ImpositionDialog::replan);
+    order_ = choice(pages, tr("Or&der:"), "imOrder", {tr("Row by row"), tr("Booklet, folded and stapled")});
+    order_->setToolTip(tr("In a booklet the folded sheets are put into each other and stapled at the fold."));
+    sides_ = choice(pages, tr("Prin&t:"), "imSides",
+                    {tr("One side"), tr("Both sides, turned left to right"), tr("Both sides, turned top to bottom"),
+                     tr("Work-and-turn"), tr("Work-and-tumble")});
+    sides_->setItemData(3, tr("The left half holds the fronts and the right half the backs. The same sheet prints on both sides."), Qt::ToolTipRole);
+    sides_->setItemData(4, tr("The upper half holds the fronts and the lower half the backs. The same sheet prints on both sides."), Qt::ToolTipRole);
+    connect(order_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index == 1 && sides_->currentIndex() == 0) {  // a booklet needs both sides
+            const QSignalBlocker blocker(sides_);
+            sides_->setCurrentIndex(1);
+        }
+        replan();
+    });
+    connect(sides_, &QComboBox::currentIndexChanged, this, &ImpositionDialog::replan);
     scaling_ = choice(pages, tr("Si&ze:"), "imScaling", {tr("Keep the size"), tr("Make larger pages smaller"), tr("Fit every page to its cell")});
     rotation_ = choice(pages, tr("&Rotation:"), "imRotation", {tr("None"), tr("90° clockwise"), tr("180°"), tr("270° clockwise")});
     alternate_ = choice(pages, tr("&Upside down:"), "imAlternate", {tr("No pages"), tr("Every second row"), tr("Every second column")});
@@ -269,9 +293,9 @@ ImpositionDialog::ImpositionDialog(Source source, Writer writer, NameChooser cho
     preview_->setObjectName(QStringLiteral("imPreview"));
     right->addWidget(preview_, 1);
     auto* turning = new QHBoxLayout();
-    previous_ = new QPushButton(tr("Previous sheet"), this);
+    previous_ = new QPushButton(tr("Previous"), this);
     previous_->setObjectName(QStringLiteral("imPrevious"));
-    next_ = new QPushButton(tr("Next sheet"), this);
+    next_ = new QPushButton(tr("Next"), this);
     next_->setObjectName(QStringLiteral("imNext"));
     sheetLabel_ = new QLabel(this);
     sheetLabel_->setObjectName(QStringLiteral("imSheetLabel"));
@@ -292,6 +316,7 @@ ImpositionDialog::ImpositionDialog(Source source, Writer writer, NameChooser cho
         return text;
     };
     summary_ = label("imSummary");
+    printing_ = label("imPrinting");
     notes_ = label("imNotes");
     failure_ = label("imFailure");
     progress_ = new QProgressBar(this);
@@ -352,7 +377,9 @@ bool ImpositionDialog::readOptions(Options* o, std::string* error) const {
     o->marginPt = points(margin_);
     o->gripperPt = points(gripper_);
     o->bleedPt = points(bleed_);
-    o->rotation = rotation_->currentIndex() * 90;
+    o->order = static_cast<Options::Order>(order_->currentIndex());
+    o->sides = static_cast<Options::Sides>(sides_->currentIndex());
+    o->rotation = o->order == Options::Order::Booklet ? 0 : rotation_->currentIndex() * 90;
     o->alternate = static_cast<Options::Alternate>(alternate_->currentIndex());
     o->scaling = static_cast<Options::Scaling>(scaling_->currentIndex());
     o->cropMarks.on = marks_->isChecked();
@@ -364,7 +391,7 @@ bool ImpositionDialog::readOptions(Options* o, std::string* error) const {
 
 void ImpositionDialog::replan() {
     if (!create_) return;  // still being built
-    const bool turned = rotation_->currentIndex() % 2 != 0;
+    rotation_->setEnabled(order_->currentIndex() == 0);
     cellWidth_->setEnabled(ownCell_->isChecked());
     cellHeight_->setEnabled(ownCell_->isChecked());
     {
@@ -395,11 +422,31 @@ void ImpositionDialog::replan() {
     notes_->setVisible(!notes.isEmpty());
     summary_->setVisible(ok);
     if (ok) {
+        const bool turned = options.rotation % 180 != 0;
         const double width = turned ? plan_->cellHeightPt : plan_->cellWidthPt, height = turned ? plan_->cellWidthPt : plan_->cellHeightPt;
         summary_->setText(tr("Pages: %1. Sheets: %2. Cell: %3 x %4 mm.")
-                              .arg(plan_->placements.size()).arg(plan_->sheets).arg(inMm(width), inMm(height)));
+                              .arg(plan_->placements.size()).arg(pdffix::hasBackPages(options.sides) ? plan_->sheets / 2 : plan_->sheets).arg(inMm(width), inMm(height)));
     }
+    printing_->setText(ok ? printingHint(options) : QString());
+    printing_->setVisible(!printing_->text().isEmpty());
     showSheet(sheet_);
+}
+
+QString ImpositionDialog::printingHint(const Options& options) const {
+    const bool high = options.sheetHeightPt >= options.sheetWidthPt;
+    const QString longEdge = tr("Print on both sides and flip on the long edge."), shortEdge = tr("Print on both sides and flip on the short edge.");
+    switch (options.sides) {
+        case Options::Sides::One: return {};
+        case Options::Sides::Turn: return high ? longEdge : shortEdge;
+        case Options::Sides::Tumble: return high ? shortEdge : longEdge;
+        case Options::Sides::WorkAndTurn:
+            return tr("Print each sheet, turn the paper from left to right, and print the same sheet on the back. "
+                      "Cut it down the middle: each half has the same pages.");
+        case Options::Sides::WorkAndTumble:
+            return tr("Print each sheet, turn the paper from top to bottom, and print the same sheet on the back. "
+                      "Cut it across the middle: each half has the same pages.");
+    }
+    return {};
 }
 
 void ImpositionDialog::showSheet(int sheet) {
@@ -407,7 +454,9 @@ void ImpositionDialog::showSheet(int sheet) {
     sheet_ = std::clamp(sheet, 0, std::max(0, count - 1));
     previous_->setEnabled(sheet_ > 0);
     next_->setEnabled(sheet_ + 1 < count);
-    sheetLabel_->setText(count ? tr("Sheet %1 of %2").arg(sheet_ + 1).arg(count) : QString());
+    if (!count) sheetLabel_->clear();
+    else if (!pdffix::hasBackPages(static_cast<Options::Sides>(sides_->currentIndex()))) sheetLabel_->setText(tr("Sheet %1 of %2").arg(sheet_ + 1).arg(count));
+    else sheetLabel_->setText((sheet_ % 2 ? tr("Sheet %1 of %2, back") : tr("Sheet %1 of %2, front")).arg(sheet_ / 2 + 1).arg(count / 2));
     preview_->setSheet(sheet_);
     nextThumbnail();
 }
@@ -464,6 +513,11 @@ void ImpositionDialog::writeFinished() {
     } else {
         failure_->setText(QString::fromStdString(result.error));
         failure_->show();
+        // The writing can take a minute, and a line of text at the bottom is easy to miss.
+        auto* box = new QMessageBox(QMessageBox::Warning, tr("The PDF was not created"),
+                                    tr("No file was saved.") + QStringLiteral("\n\n") + failure_->text(), QMessageBox::Ok, this);
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        box->open();
         nextThumbnail();
     }
 }
@@ -486,7 +540,7 @@ QList<QPair<QString, QDoubleSpinBox*>> ImpositionDialog::storedLengths() const {
             {QStringLiteral("markOffset"), markOffset_},     {QStringLiteral("markLine"), markLine_}};
 }
 
-/** The pages, the cell size, scaling and rotation belong to one job and are not remembered. */
+/** The pages, their order, the sides, the cell size, scaling and rotation belong to one job and are not remembered. */
 void ImpositionDialog::loadSettings() {
     QSettings s;
     s.beginGroup(QStringLiteral("Imposition"));
