@@ -1,8 +1,7 @@
 # Step and repeat: specification
 
 Date: 2026-12-24
-Status: **stage 1 is approved and implemented. Part 2a of stage 2 (section 13) is approved and not
-implemented yet; parts 2b and 2c are not approved.** Section 12 lists the
+Status: **stage 1 and stage 2a (several labels, section 13.1) are implemented. Parts 2b and 2c are not approved.** Section 12 lists the
 decisions of stage 1.
 Stage 3 is replaced by `MARKS_DISTORTION_SPEC.md`, whose stage 1 is implemented.
 

@@ -4,6 +4,8 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -46,6 +48,19 @@ void setMessage(QLabel* label, const QString& text) {
     label->setVisible(!text.isEmpty());
 }
 QString millimetres(double points) { return QLocale().toString(points / kPtPerMm, 'f', 1); }
+
+std::vector<std::string> makeLabelsKey(const pdffix::StepRepeatOptions& o) {
+    std::vector<std::string> key;
+    if (!o.isMultiLabel()) return key;
+    key.reserve(o.labels.size());
+    for (const auto& lbl : o.labels) {
+        char buf[160];
+        std::snprintf(buf, sizeof(buf), "|%d|%.4f|%.4f|%.4f|%.4f",
+                      lbl.pageIndex, lbl.labelPt[0], lbl.labelPt[1], lbl.labelPt[2], lbl.labelPt[3]);
+        key.push_back(lbl.path + buf);
+    }
+    return key;
+}
 }  // namespace
 
 // ---- preview ----------------------------------------------------------------------------------------------
@@ -106,29 +121,66 @@ void StepRepeatPreview::paintLayout(QPainter& painter) {
     const QRectF page(origin, size);
     painter.fillRect(page, Qt::white);
 
-    // One picture of the label with its bleed, small enough to be drawn many times.
-    const QRectF area = label_.adjusted(-bleed_, -bleed_, bleed_, bleed_);
+    // One cropped picture of each label with its bleed, small enough to be drawn many times.
     const double ratio = devicePixelRatioF();
-    QImage picture((area.size() * scale * ratio).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
-    picture.fill(Qt::transparent);
-    if (!pagePt_.isEmpty() && !page_.isNull()) {
-        QPainter small(&picture);
-        small.setRenderHint(QPainter::SmoothPixmapTransform);
-        small.scale(picture.width() / area.width(), picture.height() / area.height());
-        small.translate(-area.topLeft());
-        small.drawImage(QRectF(QPointF(0, 0), pagePt_), page_);
+    const auto makeCrop = [&](const QImage& srcImg, const QSizeF& srcPagePt, const QRectF& srcLabelPt) {
+        const QRectF srcArea = srcLabelPt.adjusted(-bleed_, -bleed_, bleed_, bleed_);
+        QImage pic((srcArea.size() * scale * ratio).toSize().expandedTo({1, 1}), QImage::Format_ARGB32_Premultiplied);
+        pic.fill(Qt::transparent);
+        if (!srcPagePt.isEmpty() && !srcImg.isNull() && srcArea.width() > 0 && srcArea.height() > 0) {
+            QPainter small(&pic);
+            small.setRenderHint(QPainter::SmoothPixmapTransform);
+            small.scale(pic.width() / srcArea.width(), pic.height() / srcArea.height());
+            small.translate(-srcArea.topLeft());
+            small.drawImage(QRectF(QPointF(0, 0), srcPagePt), srcImg);
+        }
+        return std::pair<QRectF, QImage>(srcArea, pic);
+    };
+    const auto primary = makeCrop(page_, pagePt_, label_);
+    std::vector<std::pair<QRectF, QImage>> extraCrops;
+    extraCrops.reserve(extraLabels_.size());
+    for (const auto& extra : extraLabels_) {
+        if (!extra.page.isNull() && !extra.pagePt.isEmpty() && extra.labelPt.width() > 0 && extra.labelPt.height() > 0)
+            extraCrops.push_back(makeCrop(extra.page, extra.pagePt, extra.labelPt));
+        else
+            extraCrops.emplace_back(QRectF(), QImage());
     }
     const QPen cut(kLabelOutline, 1);
+    bool multiLabels = false;
+    for (const auto& copy : plan_->copies)
+        if (copy.labelIndex != 0) { multiLabels = true; break; }
     for (const auto& copy : plan_->copies) {
         const QRectF label = rectOf(copy.labelPt), clip = rectOf(copy.clipPt);
         painter.save();
         painter.setClipRect(QRectF(origin + clip.topLeft() * scale, clip.size() * scale).intersected(page));
         painter.translate(origin + label.center() * scale);
         painter.rotate(rotation_);
-        painter.drawImage(QRectF(QPointF(-area.width() / 2, -area.height() / 2) * scale, area.size() * scale), picture);
+        const int extraIdx = copy.labelIndex - 1;
+        if (extraIdx >= 0 && static_cast<size_t>(extraIdx) < extraCrops.size() &&
+            !extraCrops[static_cast<size_t>(extraIdx)].second.isNull()) {
+            const auto& crop = extraCrops[static_cast<size_t>(extraIdx)];
+            painter.drawImage(QRectF(QPointF(-crop.first.width() / 2, -crop.first.height() / 2) * scale, crop.first.size() * scale),
+                              crop.second);
+        } else {
+            painter.drawImage(QRectF(QPointF(-primary.first.width() / 2, -primary.first.height() / 2) * scale, primary.first.size() * scale),
+                              primary.second);
+        }
         painter.restore();
         painter.setPen(cut);
-        painter.drawRect(QRectF(origin + label.topLeft() * scale, label.size() * scale));
+        const QRectF drawn(origin + label.topLeft() * scale, label.size() * scale);
+        painter.drawRect(drawn);
+        if (multiLabels) {
+            painter.save();
+            const QString tag = QStringLiteral("L%1").arg(copy.labelIndex + 1);
+            QFont f = painter.font();
+            f.setBold(true);
+            f.setPointSize(std::max(7, std::min(12, static_cast<int>(drawn.height() * 0.25))));
+            painter.setFont(f);
+            painter.setPen(QColor(255, 255, 255));
+            painter.fillRect(QRectF(drawn.left() + 2, drawn.top() + 2, 24, 16), QColor(20, 20, 20, 190));
+            painter.drawText(QRectF(drawn.left() + 2, drawn.top() + 2, 24, 16), Qt::AlignCenter, tag);
+            painter.restore();
+        }
     }
     for (const auto& mark : plan_->marks) {
         QPainterPath path;
@@ -267,6 +319,123 @@ StepRepeatDialog::StepRepeatDialog(Source source, Writer writer, NameChooser cho
     layoutMessage_ = messageLabel("stepRepeatLayoutMessage", this);
     form->addRow(layoutMessage_);
     left->addWidget(layoutGroup);
+
+    auto* labelsGroup = new QGroupBox(tr("Additional labels"), this);
+    labelsGroup->setObjectName(QStringLiteral("stepRepeatLabelsGroup"));
+    auto* labelsLayout = new QVBoxLayout(labelsGroup);
+    labelsLayout->setContentsMargins(6, 4, 6, 4);
+    labelsLayout->setSpacing(3);
+    labelList_ = new QListWidget(labelsGroup);
+    labelList_->setObjectName(QStringLiteral("stepRepeatLabelList"));
+    labelList_->setAccessibleName(tr("Labels in the layout"));
+    labelList_->setMaximumHeight(56);
+    labelsLayout->addWidget(labelList_);
+    auto* labelButtons = new QHBoxLayout;
+    addLabelButton_ = new QPushButton(tr("Add label..."), labelsGroup);
+    addLabelButton_->setObjectName(QStringLiteral("stepRepeatAddLabel"));
+    removeLabelButton_ = new QPushButton(tr("Remove"), labelsGroup);
+    removeLabelButton_->setObjectName(QStringLiteral("stepRepeatRemoveLabel"));
+    removeLabelButton_->setEnabled(false);
+    labelButtons->addWidget(addLabelButton_);
+    labelButtons->addWidget(removeLabelButton_);
+    labelsLayout->addLayout(labelButtons);
+    auto* entryRow = new QHBoxLayout;
+    labelPageSpin_ = new QSpinBox(labelsGroup);
+    labelPageSpin_->setObjectName(QStringLiteral("stepRepeatLabelPage"));
+    labelPageSpin_->setAccessibleName(tr("Page of the selected added label"));
+    labelPageSpin_->setPrefix(tr("p."));
+    labelPageSpin_->setRange(1, 1);
+    labelPageSpin_->setEnabled(false);
+    labelAreaMode_ = new QComboBox(labelsGroup);
+    labelAreaMode_->setObjectName(QStringLiteral("stepRepeatLabelArea"));
+    labelAreaMode_->setAccessibleName(tr("Area of the selected added label"));
+    labelAreaMode_->addItem(tr("Same position"), static_cast<int>(ExtraAreaMode::SamePosition));
+    labelAreaMode_->addItem(tr("TrimBox"), static_cast<int>(ExtraAreaMode::TrimBox));
+    labelAreaMode_->addItem(tr("Typed"), static_cast<int>(ExtraAreaMode::Typed));
+    labelAreaMode_->setEnabled(false);
+    entryRow->addWidget(labelPageSpin_);
+    entryRow->addWidget(labelAreaMode_, 1);
+    labelsLayout->addLayout(entryRow);
+    labelTypedWidget_ = new QWidget(labelsGroup);
+    auto* typedGrid = new QHBoxLayout(labelTypedWidget_);
+    typedGrid->setContentsMargins(0, 0, 0, 0);
+    typedGrid->setSpacing(2);
+    const QString typedTips[4] = {tr("Left (mm)"), tr("Top (mm)"), tr("Width (mm)"), tr("Height (mm)")};
+    for (int i = 0; i < 4; ++i) {
+        auto* sp = new QDoubleSpinBox(labelTypedWidget_);
+        sp->setObjectName(QStringLiteral("stepRepeatLabelTyped%1").arg(i));
+        sp->setAccessibleName(typedTips[i]);
+        sp->setToolTip(typedTips[i]);
+        sp->setRange(0, kMaxSideMm);
+        sp->setDecimals(2);
+        sp->setKeyboardTracking(false);
+        labelTypedFields_[static_cast<size_t>(i)] = sp;
+        typedGrid->addWidget(sp);
+        connect(sp, &QDoubleSpinBox::valueChanged, this, [this, i](double v) {
+            const int row = labelList_ ? labelList_->currentRow() : -1;
+            if (row < 1 || static_cast<size_t>(row - 1) >= extraLabels_.size()) return;
+            extraLabels_[static_cast<size_t>(row - 1)].typedPt[static_cast<size_t>(i)] = v * kPtPerMm;
+            found_.reset();
+            refresh();
+        });
+    }
+    labelTypedWidget_->setVisible(false);
+    labelsLayout->addWidget(labelTypedWidget_);
+    placementMode_ = new QComboBox(labelsGroup);
+    placementMode_->setObjectName(QStringLiteral("stepRepeatPlacement"));
+    placementMode_->setAccessibleName(tr("Label placement"));
+    placementMode_->addItem(tr("One per column"), static_cast<int>(pdffix::LabelPlacementMode::PerColumn));
+    placementMode_->addItem(tr("One per row"), static_cast<int>(pdffix::LabelPlacementMode::PerRow));
+    placementMode_->addItem(tr("Per position"), static_cast<int>(pdffix::LabelPlacementMode::PerPosition));
+    labelsLayout->addWidget(placementMode_);
+    positionEdit_ = new QLineEdit(labelsGroup);
+    positionEdit_->setObjectName(QStringLiteral("stepRepeatPositions"));
+    positionEdit_->setAccessibleName(tr("Label number for each position, row by row"));
+    positionEdit_->setPlaceholderText(tr("1, 2, ..."));
+    positionEdit_->setVisible(false);
+    labelsLayout->addWidget(positionEdit_);
+    multiLabelWarnings_ = messageLabel("stepRepeatInkWarnings", labelsGroup);
+    labelsLayout->addWidget(multiLabelWarnings_);
+    left->addWidget(labelsGroup);
+    labelsGroup->setFixedWidth(330);
+    connect(addLabelButton_, &QPushButton::clicked, this, &StepRepeatDialog::addExtraLabel);
+    connect(removeLabelButton_, &QPushButton::clicked, this, &StepRepeatDialog::removeExtraLabel);
+    connect(labelList_, &QListWidget::currentRowChanged, this, [this](int) { syncExtraLabelControls(); });
+    connect(labelPageSpin_, &QSpinBox::valueChanged, this, [this](int page1) {
+        const int row = labelList_ ? labelList_->currentRow() : -1;
+        if (row < 1 || static_cast<size_t>(row - 1) >= extraLabels_.size()) return;
+        auto& entry = extraLabels_[static_cast<size_t>(row - 1)];
+        if (entry.pageIndex == page1 - 1) return;
+        entry.pageIndex = page1 - 1;
+        lastAddError_.clear();
+        inspectExtraEntry(&entry);
+        refreshLabelList();
+        labelList_->setCurrentRow(row);
+        found_.reset();
+        refresh();
+    });
+    connect(labelAreaMode_, &QComboBox::currentIndexChanged, this, [this](int) {
+        const int row = labelList_ ? labelList_->currentRow() : -1;
+        if (row < 1 || static_cast<size_t>(row - 1) >= extraLabels_.size()) return;
+        auto& entry = extraLabels_[static_cast<size_t>(row - 1)];
+        lastAddError_.clear();
+        entry.areaMode = static_cast<ExtraAreaMode>(labelAreaMode_->currentData().toInt());
+        if (entry.areaMode == ExtraAreaMode::Typed && entry.typedPt[2] <= 0 && entry.typedPt[3] <= 0) {
+            entry.typedPt = label_;
+        }
+        syncExtraLabelControls();
+        found_.reset();
+        refresh();
+    });
+    connect(placementMode_, &QComboBox::currentIndexChanged, this, [this](int) {
+        const bool perPos = static_cast<pdffix::LabelPlacementMode>(placementMode_->currentData().toInt()) ==
+                            pdffix::LabelPlacementMode::PerPosition;
+        positionEdit_->setVisible(perPos);
+        refresh();
+    });
+    connect(positionEdit_, &QLineEdit::textChanged, this, &StepRepeatDialog::refresh);
+    refreshLabelList();
+
     left->addStretch(1);
     labelGroup->setFixedWidth(330);
     layoutGroup->setFixedWidth(330);
@@ -325,7 +494,8 @@ StepRepeatDialog::StepRepeatDialog(Source source, Writer writer, NameChooser cho
     for (auto* box : {registerCount_, textInk_, distortionKind_}) connect(box, &QComboBox::currentIndexChanged, this, &StepRepeatDialog::refresh);
     for (auto* line : {tints_, text_}) connect(line, &QLineEdit::textChanged, this, &StepRepeatDialog::refresh);
     connect(inkList_, &QListWidget::itemChanged, this, [this](QListWidgetItem* item) {
-        inkChoices_[item->text()] = item->checkState() == Qt::Checked;
+        const QString raw = item->data(Qt::UserRole).toString();
+        inkChoices_[raw.isEmpty() ? item->text() : raw] = item->checkState() == Qt::Checked;
         refresh();
     });
     connect(labelSource_, &QComboBox::activated, this, &StepRepeatDialog::useLabelSource);
@@ -480,15 +650,27 @@ void StepRepeatDialog::findInks() {
     }
     inkCancel_ = pdffix::CancellationSource{};
     const auto o = layoutOptions();
-    inkWatcher_.setFuture(QtConcurrent::run([find = source_.findInks, o, cancel = inkCancel_.token()] {
-        FoundInks result;
-        result.area = {o.labelPt[0], o.labelPt[1], o.labelPt[2], o.labelPt[3], o.bleedPt};
-        if (!find || !find(o, cancel, &result.inks, &result.error)) {
-            result.inks.clear();
-            if (result.error.empty()) result.error = "The inks could not be read.";
-        }
-        return result;
-    }));
+    inkWatcher_.setFuture(QtConcurrent::run(
+        [find = source_.findInks, findMulti = source_.findMultiInks, o, cancel = inkCancel_.token()] {
+            FoundInks result;
+            result.area = {o.labelPt[0], o.labelPt[1], o.labelPt[2], o.labelPt[3], o.bleedPt};
+            result.labelsKey = makeLabelsKey(o);
+            if (o.isMultiLabel() && findMulti) {
+                pdffix::LayoutInksReport rep;
+                if (!findMulti(o, cancel, &rep, &result.error)) {
+                    result.inks.clear();
+                    if (result.error.empty()) result.error = "The inks could not be read.";
+                } else {
+                    for (const auto& info : rep.inks) result.inks.push_back(info.ink);
+                    result.inkInfos = std::move(rep.inks);
+                    result.warnings = std::move(rep.warnings);
+                }
+            } else if (!find || !find(o, cancel, &result.inks, &result.error)) {
+                result.inks.clear();
+                if (result.error.empty()) result.error = "The inks could not be read.";
+            }
+            return result;
+        }));
 }
 
 void StepRepeatDialog::inksFound() {
@@ -502,9 +684,17 @@ void StepRepeatDialog::inksFound() {
     inkList_->clear();
     textInk_->clear();
     int black = 0;
-    for (const auto& ink : found_->inks) {
+    for (size_t idx = 0; idx < found_->inks.size(); ++idx) {
+        const auto& ink = found_->inks[idx];
         const QString title = QString::fromStdString(pdffix::layoutInkTitle(ink));
-        auto* item = new QListWidgetItem(title, inkList_);
+        QString display = title;
+        if (idx < found_->inkInfos.size() && !found_->inkInfos[idx].labelIndices.empty()) {
+            QStringList tags;
+            for (int li : found_->inkInfos[idx].labelIndices) tags << QStringLiteral("L%1").arg(li + 1);
+            display = QStringLiteral("%1 [%2]").arg(title, tags.join(QStringLiteral(", ")));
+        }
+        auto* item = new QListWidgetItem(display, inkList_);
+        item->setData(Qt::UserRole, title);
         QPixmap colour(12, 12);
         colour.fill(QColor::fromRgbF(std::clamp(ink.rgb.r, 0.f, 1.f), std::clamp(ink.rgb.g, 0.f, 1.f), std::clamp(ink.rgb.b, 0.f, 1.f)));
         item->setIcon(colour);
@@ -603,7 +793,165 @@ pdffix::StepRepeatOptions StepRepeatDialog::layoutOptions() const {
     o.sideMarginPt = margin_->value() * kPtPerMm;
     o.bleedPt = bleed_->value() * kPtPerMm;
     o.rotation = rotation_->currentData().toInt();
+    if (!extraLabels_.empty() && labelList_) {
+        pdffix::StepRepeatLabel first;
+        first.path = source_.inputPath;
+        first.pageIndex = source_.pageIndex;
+        std::copy(o.labelPt, o.labelPt + 4, first.labelPt);
+        first.expectedStat = source_.expectedStat;
+        o.labels.push_back(first);
+        for (const auto& entry : extraLabels_) {
+            pdffix::StepRepeatLabel lbl;
+            lbl.path = entry.path;
+            lbl.pageIndex = entry.pageIndex;
+            lbl.expectedStat = entry.expectedStat;
+            if (entry.areaMode == ExtraAreaMode::SamePosition) {
+                std::copy(o.labelPt, o.labelPt + 4, lbl.labelPt);
+            } else if (entry.areaMode == ExtraAreaMode::TrimBox) {
+                if (entry.trimPt) {
+                    lbl.labelPt[0] = entry.trimPt->left();
+                    lbl.labelPt[1] = entry.trimPt->top();
+                    lbl.labelPt[2] = entry.trimPt->right();
+                    lbl.labelPt[3] = entry.trimPt->bottom();
+                } else {
+                    lbl.labelPt[0] = lbl.labelPt[1] = lbl.labelPt[2] = lbl.labelPt[3] = 0;
+                }
+            } else if (entry.areaMode == ExtraAreaMode::Typed) {
+                lbl.labelPt[0] = entry.typedPt[0];
+                lbl.labelPt[1] = entry.typedPt[1];
+                lbl.labelPt[2] = entry.typedPt[0] + entry.typedPt[2];
+                lbl.labelPt[3] = entry.typedPt[1] + entry.typedPt[3];
+            } else {
+                std::copy(o.labelPt, o.labelPt + 4, lbl.labelPt);
+            }
+            o.labels.push_back(lbl);
+        }
+        o.placementMode = static_cast<pdffix::LabelPlacementMode>(placementMode_->currentData().toInt());
+        if (o.placementMode == pdffix::LabelPlacementMode::PerPosition) {
+            const auto parts = positionEdit_->text().split(',', Qt::SkipEmptyParts);
+            for (const QString& part : parts) {
+                bool ok = false;
+                const int val = part.trimmed().toInt(&ok);
+                o.positionLabels.push_back(ok ? val - 1 : -1);
+            }
+        }
+    }
     return o;
+}
+
+bool StepRepeatDialog::inspectExtraEntry(ExtraLabelEntry* entry) {
+    if (!entry) return false;
+    entry->inspectError.clear();
+    entry->pagePt = QSizeF();
+    entry->trimPt.reset();
+    entry->thumbnail = QImage();
+    if (source_.inspectLabel) {
+        Source::LabelFileInfo info;
+        std::string err;
+        if (!source_.inspectLabel(entry->path, entry->pageIndex, &info, &err)) {
+            entry->inspectError = err.empty() ? tr("The file could not be opened.").toStdString() : err;
+            return false;
+        }
+        entry->pageCount = std::max(1, info.pageCount);
+        entry->pagePt = info.pagePt;
+        entry->trimPt = info.trimPt;
+        entry->thumbnail = info.thumbnail;
+    }
+    return true;
+}
+
+void StepRepeatDialog::syncExtraLabelControls() {
+    const int row = labelList_ ? labelList_->currentRow() : -1;
+    const bool isExtra = row >= 1 && static_cast<size_t>(row - 1) < extraLabels_.size();
+    if (removeLabelButton_) removeLabelButton_->setEnabled(isExtra);
+    if (labelPageSpin_) {
+        const QSignalBlocker b(labelPageSpin_);
+        labelPageSpin_->setEnabled(isExtra);
+        if (isExtra) {
+            const auto& entry = extraLabels_[static_cast<size_t>(row - 1)];
+            labelPageSpin_->setRange(1, std::max(1, entry.pageCount));
+            labelPageSpin_->setValue(entry.pageIndex + 1);
+        }
+    }
+    if (labelAreaMode_) {
+        const QSignalBlocker b(labelAreaMode_);
+        labelAreaMode_->setEnabled(isExtra);
+        if (isExtra) {
+            const auto& entry = extraLabels_[static_cast<size_t>(row - 1)];
+            labelAreaMode_->setCurrentIndex(static_cast<int>(entry.areaMode));
+            if (labelTypedWidget_) labelTypedWidget_->setVisible(entry.areaMode == ExtraAreaMode::Typed);
+            if (entry.areaMode == ExtraAreaMode::Typed) {
+                for (size_t i = 0; i < 4; ++i) {
+                    const QSignalBlocker sb(labelTypedFields_[i]);
+                    labelTypedFields_[i]->setValue(entry.typedPt[i] / kPtPerMm);
+                }
+            }
+        } else if (labelTypedWidget_) {
+            labelTypedWidget_->setVisible(false);
+        }
+    }
+}
+
+void StepRepeatDialog::refreshLabelList() {
+    if (!labelList_) return;
+    const int prevRow = labelList_->currentRow();
+    labelList_->clear();
+    const QString firstName = source_.inputPath.empty()
+                                  ? tr("Open file")
+                                  : QFileInfo(QString::fromStdString(source_.inputPath)).fileName();
+    labelList_->addItem(tr("L1: %1 (p.%2)").arg(firstName).arg(source_.pageIndex + 1));
+    for (size_t i = 0; i < extraLabels_.size(); ++i) {
+        const auto& lbl = extraLabels_[i];
+        labelList_->addItem(tr("L%1: %2 (p.%3)")
+                                .arg(i + 2)
+                                .arg(QFileInfo(QString::fromStdString(lbl.path)).fileName())
+                                .arg(lbl.pageIndex + 1));
+    }
+    if (prevRow >= 0 && prevRow < labelList_->count()) labelList_->setCurrentRow(prevRow);
+    syncExtraLabelControls();
+    if (placementMode_) placementMode_->setEnabled(!extraLabels_.empty());
+    if (positionEdit_) positionEdit_->setVisible(!extraLabels_.empty() &&
+                                                 static_cast<pdffix::LabelPlacementMode>(placementMode_->currentData().toInt()) ==
+                                                     pdffix::LabelPlacementMode::PerPosition);
+}
+
+void StepRepeatDialog::addExtraLabel() {
+    if (extraLabels_.size() + 1 >= static_cast<size_t>(pdffix::kMaxLayoutLabels)) return;
+    const QString path = source_.chooseLabelFile
+                             ? source_.chooseLabelFile()
+                             : QFileDialog::getOpenFileName(this, tr("Add Label PDF"), QString(), tr("PDF files (*.pdf)"));
+    if (path.isEmpty()) return;
+    lastAddError_.clear();
+    ExtraLabelEntry entry;
+    entry.path = path.toUtf8().toStdString();
+    entry.pageIndex = 0;
+    entry.areaMode = ExtraAreaMode::SamePosition;
+    entry.typedPt = label_;
+    const auto ops = pdffix::pexport::makeWinFileOps();
+    pdffix::pexport::FileStat st;
+    if (ops && ops->stat(entry.path, &st).ok && !st.isDirectory)
+        entry.expectedStat = st;
+    if (!inspectExtraEntry(&entry)) {
+        lastAddError_ = tr("Could not add %1: %2")
+                            .arg(QFileInfo(path).fileName(), QString::fromStdString(entry.inspectError));
+        refresh();
+        return;
+    }
+    extraLabels_.push_back(std::move(entry));
+    refreshLabelList();
+    if (labelList_) labelList_->setCurrentRow(labelList_->count() - 1);
+    found_.reset();
+    refresh();
+}
+
+void StepRepeatDialog::removeExtraLabel() {
+    const int row = labelList_ ? labelList_->currentRow() : -1;
+    if (row < 1 || static_cast<size_t>(row - 1) >= extraLabels_.size()) return;
+    lastAddError_.clear();
+    extraLabels_.erase(extraLabels_.begin() + (row - 1));
+    refreshLabelList();
+    found_.reset();
+    refresh();
 }
 
 void StepRepeatDialog::refresh() {
@@ -627,34 +975,63 @@ void StepRepeatDialog::refresh() {
 
     // Marks and distortion say what is wrong next to their own settings.
     const std::array<double, 5> area{o.labelPt[0], o.labelPt[1], o.labelPt[2], o.labelPt[3], o.bleedPt};
+    const auto labelsKey = makeLabelsKey(o);
     bool ready = ok;
     QStringList aboutMarks;
-    auto withMarks = o;
-    if (marks_->isChecked() && hasLabel && inside) {
-        if (!found_ || found_->area != area) {
-            aboutMarks << tr("Looking for the inks of the label...");
+    QStringList labelWarnings;
+    if (!lastAddError_.isEmpty()) labelWarnings << lastAddError_;
+    for (size_t i = 0; i < extraLabels_.size(); ++i) {
+        const auto& entry = extraLabels_[i];
+        if (!entry.inspectError.empty()) {
+            labelWarnings << tr("L%1: %2").arg(i + 2).arg(QString::fromStdString(entry.inspectError));
             ready = false;
+        }
+        if (entry.areaMode == ExtraAreaMode::TrimBox && !entry.trimPt) {
+            labelWarnings << tr("L%1 has no TrimBox. Choose Same position or Typed, or pick a page with a TrimBox.").arg(i + 2);
+            ready = false;
+        }
+    }
+    const bool canFindInks = o.isMultiLabel() ? (bool(source_.findMultiInks) || bool(source_.findInks)) : bool(source_.findInks);
+    const bool needInks = (marks_->isChecked() || (o.isMultiLabel() && canFindInks)) && hasLabel && inside;
+    const bool inksCurrent = found_ && found_->area == area && found_->labelsKey == labelsKey;
+    auto withMarks = o;
+    if (needInks) {
+        if (!inksCurrent) {
+            if (marks_->isChecked()) {
+                aboutMarks << tr("Looking for the inks of the label...");
+                ready = false;
+            }
+            if (o.isMultiLabel() && !marks_->isChecked()) labelWarnings << tr("Looking for the inks of the labels...");
             inkTimer_.start();
         } else if (!found_->error.empty()) {
-            aboutMarks << QString::fromStdString(found_->error);
-            ready = false;
-        } else if (ok) {
-            withMarks.marks = markOptions();
-            const size_t before = plan.notes.size();
-            pdffix::StepRepeatPlan marked;
-            if (!withMarks.marks.any()) {
-                aboutMarks << tr("Choose at least one kind of mark.");
+            if (marks_->isChecked()) {
+                aboutMarks << QString::fromStdString(found_->error);
                 ready = false;
-            } else if (pdffix::planStepRepeat(withMarks, &marked, &error)) {
-                plan = std::move(marked);
-                for (size_t i = before; i < plan.notes.size(); ++i) aboutMarks << QString::fromStdString(plan.notes[i]);
-            } else {
-                aboutMarks << QString::fromStdString(error);
-                ready = false;
+            }
+            if (o.isMultiLabel()) labelWarnings << QString::fromStdString(found_->error);
+        } else {
+            if (o.isMultiLabel()) {
+                for (const auto& w : found_->warnings) labelWarnings << QString::fromStdString(w);
+            }
+            if (marks_->isChecked() && ok) {
+                withMarks.marks = markOptions();
+                const size_t before = plan.notes.size();
+                pdffix::StepRepeatPlan marked;
+                if (!withMarks.marks.any()) {
+                    aboutMarks << tr("Choose at least one kind of mark.");
+                    ready = false;
+                } else if (pdffix::planStepRepeat(withMarks, &marked, &error)) {
+                    plan = std::move(marked);
+                    for (size_t i = before; i < plan.notes.size(); ++i) aboutMarks << QString::fromStdString(plan.notes[i]);
+                } else {
+                    aboutMarks << QString::fromStdString(error);
+                    ready = false;
+                }
             }
         }
     }
     setMessage(marksMessage_, aboutMarks.join(QLatin1Char('\n')));
+    if (multiLabelWarnings_) setMessage(multiLabelWarnings_, labelWarnings.join(QLatin1Char('\n')));
 
     const int kind = distortionKind_->currentIndex();
     auto* plate = static_cast<QFormLayout*>(distortion_->layout());
@@ -687,6 +1064,16 @@ void StepRepeatDialog::refresh() {
                                      millimetres(plan.pageWidthPt), millimetres(plan.pageHeightPt),
                                      QLocale().toString(plan.pageHeightPt / kPtPerMm, 'f', 2), QLocale().toString(plan.pageHeightPt / 72, 'f', 3),
                                      QLocale().toString(plan.gapAroundPt / kPtPerMm, 'f', 2)));
+    std::vector<StepRepeatPreview::ExtraLabelPreview> extraPreviews;
+    extraPreviews.reserve(extraLabels_.size());
+    for (size_t i = 0; i < extraLabels_.size(); ++i) {
+        StepRepeatPreview::ExtraLabelPreview ep;
+        ep.page = extraLabels_[i].thumbnail;
+        ep.pagePt = extraLabels_[i].pagePt;
+        if (i + 1 < o.labels.size()) ep.labelPt = rectOf(o.labels[i + 1].labelPt);
+        extraPreviews.push_back(std::move(ep));
+    }
+    layoutPreview_->setExtraLabels(extraPreviews);
     layoutPreview_->setAccessibleDescription(summary_->text());
     pagePreview_->show(hasLabel ? label : QRectF(), nullptr, 0, 0);
     layoutPreview_->show(label, ok ? &plan : nullptr, o.rotation, o.bleedPt, withMarks.marks.inks);
