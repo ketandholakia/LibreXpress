@@ -479,6 +479,13 @@ inline void checkLayoutMarks(PdfSeparationEngine& layout, int page, const std::v
         // Less than the distance to anything else. Two crop marks can be as close as the width of their lines. A few
         // pixels around them are needed, because the comparison looks at the neighbours of each pixel.
         grow(mark.rectPt, mark.kind == LayoutMark::Kind::Crop ? mark.linePt / 16 : kLayoutMarkClearPt * 0.8, area);
+        if (mark.kind == LayoutMark::Kind::Crop) {
+            // The bleed of a page may touch the end of a crop mark, so 0.1 mm at both ends is not looked at here. The
+            // caller compares the drawn coordinates.
+            const int along = area[2] - area[0] > area[3] - area[1] ? 0 : 1;
+            area[along] = mark.rectPt[along] + 0.3;
+            area[along + 2] = mark.rectPt[along + 2] - 0.3;
+        }
         const double shorter = std::min(area[2] - area[0], area[3] - area[1]);
         const double scale = std::max(kMarkPpi / 72, (kMinRasterPx + 2) / shorter);
         const int width = static_cast<int>(std::ceil((area[2] - area[0]) * scale)), height = static_cast<int>(std::ceil((area[3] - area[1]) * scale));

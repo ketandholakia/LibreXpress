@@ -135,7 +135,8 @@ Imposition:
   pages to their cell. The window shows every sheet before it is written.
 - Optional crop marks, only in the inks of the pages.
 - Every placed page is compared with the original, ink by ink, before the file gets its name.
-- Refused, with the reason: pages with tiling patterns, or with annotations that print. No booklets or duplex yet.
+- Booklets that are folded and stapled, and printing on both sides: turned, tumbled, work-and-turn or work-and-tumble.
+- Refused, with the reason: pages with tiling patterns, or with annotations that print.
 - See the [user guide](docs/USER_GUIDE.md#imposition) for the steps and `docs/prepress/IMPOSITION_SPEC.md` for the exact
   rules.
 
