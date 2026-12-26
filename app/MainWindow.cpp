@@ -371,6 +371,13 @@ void MainWindow::buildUi() {
     });
     connect(impositionAction, &QAction::triggered, this, &MainWindow::imposition);
 
+    QAction* gangLabelsAction = reg({
+        acts::kFileGangLabels, tr("&Gang labels..."), tr("Gang labels"), QStringLiteral("copy"),
+        QKeySequence(), tr("Place labels of different sizes on one layout in a new PDF"), tr("Gang labels"),
+        tr("Place labels of different sizes and quantities on one roll or sheet in a new PDF, with the number of impressions"),
+    });
+    connect(gangLabelsAction, &QAction::triggered, this, &MainWindow::gangLabels);
+
     QAction* whitePlateAction = reg({
         acts::kFileWhitePlate, tr("&White plate..."), tr("White plate"), QStringLiteral("layers"),
         QKeySequence(), tr("Add a white underprint spot plate as a new PDF"), tr("White plate"),
@@ -656,6 +663,7 @@ void MainWindow::buildUi() {
     exportMenu->addAction(exportForPrintAction);
     fileMenu->addAction(stepRepeatAction);
     fileMenu->addAction(impositionAction);
+    fileMenu->addAction(gangLabelsAction);
     fileMenu->addAction(whitePlateAction);
     fileMenu->addAction(trappingAction);
     fileMenu->addSeparator();

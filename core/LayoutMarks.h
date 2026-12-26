@@ -61,6 +61,9 @@ struct LayoutMark {
     double linePt = 0;
 };
 
+/** A crop mark: a straight line across or down. It has no inks yet. */
+LayoutMark cropMark(double x0, double y0, double x1, double y1, double linePt);
+
 /** Where the marks go. False with the reason when there is no room, or a letter cannot be drawn. */
 bool planLayoutMarks(const LayoutMarkOptions& options, double pageWidthPt, double pageHeightPt, double sideMarginPt,
                      double bleedPt, std::vector<LayoutMark>* marks, std::vector<std::string>* notes, std::string* error);

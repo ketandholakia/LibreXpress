@@ -240,22 +240,6 @@ void recordFactor(fz_context* ctx, pdf_obj* page, double factor) {
     pdf_dict_puts_drop(ctx, pdf_dict_put_dict(ctx, own, PDF_NAME(Private), 1), "HeightFactor", pdf_new_real(ctx, static_cast<float>(factor)));
 }
 
-void recordStepRepeatMark(fz_context* ctx, pdf_obj* page, double factor) {
-    char now[32] = {};
-    const std::time_t seconds = std::time(nullptr);
-    if (const std::tm* utc = std::gmtime(&seconds)) std::strftime(now, sizeof(now), "D:%Y%m%d%H%M%SZ", utc);
-    pdf_dict_puts_drop(ctx, page, "LastModified", pdf_new_text_string(ctx, now));
-    pdf_obj* pieces = pdf_dict_get(ctx, page, PDF_NAME(PieceInfo));
-    if (!pdf_is_dict(ctx, pieces)) pieces = pdf_dict_put_dict(ctx, page, PDF_NAME(PieceInfo), 1);
-    pdf_obj* own = pdf_dict_gets(ctx, pieces, "LibreXpress");
-    if (!pdf_is_dict(ctx, own)) own = pdf_dict_puts_dict(ctx, pieces, "LibreXpress", 2);
-    pdf_dict_puts_drop(ctx, own, "LastModified", pdf_new_text_string(ctx, now));
-    pdf_obj* priv = pdf_dict_get(ctx, own, PDF_NAME(Private));
-    if (!pdf_is_dict(ctx, priv)) priv = pdf_dict_put_dict(ctx, own, PDF_NAME(Private), 2);
-    pdf_dict_puts_drop(ctx, priv, "StepRepeat", PDF_TRUE);
-    if (factor < 1) pdf_dict_puts_drop(ctx, priv, "HeightFactor", pdf_new_real(ctx, static_cast<float>(factor)));
-}
-
 bool hasStepRepeatMark(fz_context* ctx, pdf_obj* page) {
     bool found = false;
     guarded(ctx, [&] {
@@ -331,15 +315,6 @@ std::string outputIntentSignature(fz_context* ctx, pdf_document* doc) {
     return sig;
 }
 
-bool docHasOcProperties(fz_context* ctx, pdf_document* doc) {
-    bool yes = false;
-    guarded(ctx, [&] {
-        pdf_obj* root = pdf_dict_get(ctx, pdf_trailer(ctx, doc), PDF_NAME(Root));
-        yes = pdf_dict_get(ctx, root, PDF_NAME(OCProperties)) != nullptr;
-    });
-    return yes;
-}
-
 std::string spotAlternateKey(fz_context* ctx, pdf_obj* space) {
     std::string out;
     guarded(ctx, [&] {
@@ -361,12 +336,6 @@ std::string spotAlternateKey(fz_context* ctx, pdf_obj* space) {
 }
 
 // ---- writing (specification 5.4) --------------------------------------------------------------------------
-
-std::string heightChange(double factor) {
-    std::string out = "q\n1 0 0 ";
-    appendPdfNumber(&out, factor);
-    return out + "0 0 cm\n";
-}
 
 void buildLayoutMulti(const std::string& input, const std::string& output, const std::string& staged,
                       const StepRepeatOptions& o, const StepRepeatPlan& plan) {
