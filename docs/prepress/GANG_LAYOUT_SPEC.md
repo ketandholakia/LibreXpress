@@ -1,7 +1,7 @@
 # Gang labels: specification
 
 Date: 2026-12-26
-Status: **approved. The planner (sections 4 to 6) is implemented. Writing the PDF, its check and the window are not yet.**
+Status: **approved and implemented. Layouts have not yet been opened in a RIP or printed.**
 
 **Gang labels puts labels of different sizes, each with an ordered quantity, on one roll repeat or sheet, says how often
 to print it, and writes the layout as a new PDF.** Every label is stored once and placed many times. Its artwork is not
@@ -125,7 +125,18 @@ each label the copies, the printed number and the overrun. The impressions are s
 | GL-11 | 24 labels | Planned in under 2 s |
 | GL-12 | Damaged plans: a copy moved, left out, turned, or quantities not met | Refused by the separate check |
 
-The tests of the PDF and the window are added with those parts.
+
+| ID | Case | Expected |
+|---|---|---|
+| GL-20 | Three labels with different sizes and inks, turned and not, in all three ways | Written, and every copy prints like its label |
+| GL-21 | The same with marks | Written and checked |
+| GL-22 | Guillotine crop marks on and off | Present or absent |
+| GL-23 | Distortion on a roll | The page records the factor |
+| GL-24 | A distorted layout used as a label | Refused |
+| GL-25 | Layers in a later file, RGB blending, a tiling pattern, a changed file, output = a source, area off the page, cancel | Refused, and no file |
+
+Damaged layouts (labels swapped, one left out or moved 0.5 pt, something added, an ink missing or changed) must be
+refused by the check. The window has its own test (`gang_layout_ui_test`).
 
 ## 11. Not included
 

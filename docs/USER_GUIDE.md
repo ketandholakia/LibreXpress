@@ -269,6 +269,42 @@ A page is refused if it contains a repeating (tiling) pattern, or if an annotati
 Links, bookmarks and form fields are not copied. Pages that blend in RGB cannot have crop marks, and cannot be on one
 sheet with pages that blend in CMYK.
 
+## Gang labels
+
+**File → Gang labels…** places labels of **different sizes**, each with an ordered quantity, on one roll repeat or sheet,
+says how often to print it, and writes the layout as a new PDF. The labels are not changed. For one label, or several of
+the same size in a fixed grid, use **Step and repeat**.
+
+1. Open the first label and save or remove any pending changes. To use a cut line, select it before you open the window.
+2. Choose **File → Gang labels…**. Click **Add labels…** for the other files, or **Add next page** for the next page of a
+   file. Up to 24 labels.
+3. For each label type the **quantity**, and choose its area (whole page, TrimBox, the selected object, or typed values).
+   **Rotation** turns it; **May turn** lets LibreXpress turn it by another 90 degrees if that saves material.
+4. Choose the **cutting**:
+
+   | Cutting | For | Result |
+   |---|---|---|
+   | **Slit lanes** | A roll that is slit along the web | Each lane holds one label. This is the best layout there is for this way of cutting. |
+   | **Guillotine** | Sheets | Every cut runs from edge to edge. A good layout, not a proven best one. |
+   | **Free positions** | Laser or plotter, roll or sheets | Uses the material best. A good layout, not a proven best one, and never worse than the other two. |
+
+5. Type the **sizes** you can use, one on each line, width x height in mm. On a roll the height is the repeat. The size
+   that needs the least material is used.
+6. Set the gaps, margins and bleed, and if wanted the marks. Look at the preview and the table: how often each label is
+   on the layout, how many are made, and how many of those are extra.
+7. Click **Create PDF…**. **Note the number of impressions**: the file does not hold it. **Copy and close** puts it, with
+   the list of labels, on the clipboard.
+
+- Every label is on the layout at least once. If they do not all fit on one layout, LibreXpress says so and writes
+  nothing: make two jobs.
+- Labels are never scaled.
+- Every copy is compared with its own label, ink by ink, at 300 ppi, before the file gets its name.
+- Guillotine layouts have crop marks where there is room. A note says when some cuts have none.
+- **Print height** below 100 % shortens the layout for a flexo plate (rolls only).
+- Refused, with the reason: tiling patterns, annotations that print, labels that are already distorted, pages that blend
+  in RGB, and layers in any file but the first.
+- Artwork outside a label area is hidden in the new PDF, not removed.
+
 ## White plate
 
 **File → White plate…** adds one new spot ink (named `White` by default) behind a label for clear or metallic material,

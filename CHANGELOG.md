@@ -40,6 +40,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 - Fixed: imposition refused some pages with many small letters or thin lines, although they would print correctly. If a file
   is refused, a message now says so.
 - **Help > About LibreXpress** shows the version number.
+- **File > Gang labels...** places labels of different sizes and quantities on one roll repeat or sheet, for slit lanes,
+  a guillotine or free cutting, says how many impressions to run, and writes a checked PDF.
 
 ## 0.1.1 (pre-release) - 2026-12-24
 

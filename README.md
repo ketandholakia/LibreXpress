@@ -140,6 +140,15 @@ Imposition:
 - See the [user guide](docs/USER_GUIDE.md#imposition) for the steps and `docs/prepress/IMPOSITION_SPEC.md` for the exact
   rules.
 
+Gang labels:
+
+- **File > Gang labels...** places labels of different sizes, each with an ordered quantity, on one roll repeat or sheet,
+  works out the impressions, and writes the layout as a new PDF.
+- Cut as slit lanes, with a guillotine, or in free positions. The size that needs the least material is chosen.
+- Every copy is compared with its own label, ink by ink, before the file gets its name.
+- See the [user guide](docs/USER_GUIDE.md#gang-labels) for the steps and `docs/prepress/GANG_LAYOUT_SPEC.md` for the
+  exact rules.
+
 Barcode check:
 
 - The **Barcodes** panel (Ctrl+Shift+8) finds the EAN, UPC, Code 128, Code 39, ITF, QR and Data Matrix codes of a page, and
