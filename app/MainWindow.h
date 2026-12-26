@@ -430,6 +430,7 @@ private:
     void stepAndRepeat();
     /** File > Imposition (MainWindowImposition.cpp). */
     void imposition();
+    void gangLabels();
     /** File > White plate (MainWindowWhitePlate.cpp). */
     void whitePlate();
     /** File > Trapping (MainWindowTrapping.cpp). */

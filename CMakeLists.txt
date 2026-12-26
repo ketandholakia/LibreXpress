@@ -881,6 +881,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowInkMerge.cpp
         app/MainWindowStepRepeat.cpp
         app/MainWindowImposition.cpp
+        app/MainWindowGangLayout.cpp
         app/MainWindowWhitePlate.cpp
         app/MainWindowTrapping.cpp
         app/MainWindowCompare.cpp
@@ -922,6 +923,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/LabelArea.cpp
         app/ui/dialogs/ImpositionDialog.h
         app/ui/dialogs/ImpositionDialog.cpp
+        app/ui/dialogs/GangLayoutDialog.h
+        app/ui/dialogs/GangLayoutDialog.cpp
         app/ui/dialogs/StepRepeatDialog.h
         app/ui/dialogs/StepRepeatDialog.cpp
         app/ui/dialogs/WhitePlateDialog.h
@@ -1100,6 +1103,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(imposition_ui_test PRIVATE librexpress_app)
             add_test(NAME imposition_ui_test COMMAND imposition_ui_test)
             set_tests_properties(imposition_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(gang_layout_ui_test app/tests/gang_layout_ui_test.cpp)
+            target_include_directories(gang_layout_ui_test PRIVATE core/tests)
+            target_link_libraries(gang_layout_ui_test PRIVATE librexpress_app)
+            add_test(NAME gang_layout_ui_test COMMAND gang_layout_ui_test)
+            set_tests_properties(gang_layout_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(step_repeat_ui_test app/tests/step_repeat_ui_test.cpp)
             target_include_directories(step_repeat_ui_test PRIVATE core/tests)
             target_link_libraries(step_repeat_ui_test PRIVATE librexpress_app)

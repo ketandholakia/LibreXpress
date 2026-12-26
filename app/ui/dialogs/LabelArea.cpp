@@ -2,8 +2,32 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace librexpress::ui {
+
+bool inspectLabelFile(const std::string& path, int pageIndex, const pdffix::CompositeOptions& composite, LabelFileInfo* out,
+                      std::string* error) {
+    pdffix::PdfSeparationEngine engine;
+    if (!engine.loadDocument(path, error)) return false;
+    out->pageCount = engine.pageCount();
+    const int page = std::clamp(pageIndex, 0, std::max(0, out->pageCount - 1));
+    pdffix::PageGeometry geometry;
+    if (engine.pageGeometry(page, &geometry, error) && geometry.available) {
+        out->pagePt = QSizeF(geometry.cropWidthPt, geometry.cropHeightPt);
+        if (geometry.hasTrim)
+            out->trimPt = QRectF(QPointF(geometry.trim[0], geometry.trim[1]), QPointF(geometry.trim[2], geometry.trim[3]));
+    }
+    pdffix::PageSeparation drawn;
+    if (engine.extractPage(page, 240, &drawn, error)) {
+        QImage image(drawn.widthPx, drawn.heightPx, QImage::Format_RGBA8888);
+        if (!image.isNull() &&
+            pdffix::compositeRgba(drawn, pdffix::makePlateStyles(drawn, std::vector<pdffix::PlateState>(drawn.planes.size())),
+                                  composite, image.bits(), static_cast<size_t>(image.bytesPerLine())))
+            out->thumbnail = image;
+    }
+    return true;
+}
 
 QRectF labelOutlineOf(const pdffix::PageObject& object) {
     QRectF bounds;
