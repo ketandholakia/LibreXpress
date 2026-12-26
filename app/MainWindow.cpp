@@ -4,6 +4,8 @@
 #include "ui/actions/ActionRegistry.h"
 #include "ui/dialogs/InkColourReplacementDialog.h"
 #include "ui/dialogs/KeyboardShortcutsDialog.h"
+#include "ui/actions/ShortcutManager.h"
+#include <QToolButton>
 #include "ui/icons/IconProvider.h"
 #include "ui/panels/BarcodePanel.h"
 #include "ui/panels/ComparePanel.h"
@@ -894,8 +896,13 @@ void MainWindow::buildUi() {
                     }
                     syncWorkspaceMenuChecks();
                     if (preset == librexpress::ui::WorkspacePreset::Focus) {
+                        const QString key = workspaceRestorePrevAction_
+                            ? workspaceRestorePrevAction_->shortcut().toString(QKeySequence::NativeText)
+                            : QString();
                         showStatusMessage(
-                            tr("Focus workspace: press Ctrl+Shift+F12 to restore the previous layout."),
+                            key.isEmpty()
+                                ? tr("Focus workspace: use View > Workspace to restore the previous layout.")
+                                : tr("Focus workspace: press %1 to restore the previous layout.").arg(key),
                             6000);
                     }
                 });
@@ -912,8 +919,8 @@ void MainWindow::buildUi() {
     shortcutsHelpAction_ = reg({
         acts::kHelpShortcuts, tr("&Keyboard shortcuts..."), tr("Shortcuts"), QString(),
         QKeySequence(Qt::Key_F1),
-        tr("Show every registered keyboard shortcut"), tr("Keyboard shortcuts"),
-        tr("Open the keyboard shortcut reference generated from the action registry"),
+        tr("Show and change keyboard shortcuts"), tr("Keyboard shortcuts"),
+        tr("Open the list of keyboard shortcuts, where you can change them"),
     });
     connect(shortcutsHelpAction_, &QAction::triggered, this, [this]() {
         if (!actionRegistry_) return;
@@ -1343,6 +1350,7 @@ void MainWindow::buildUi() {
     }
     syncImagesThresholds();
     syncPanelActions();
+    bindShortcuts();  // every action is registered by now
 
     // --- status bar (reusable StatusInfoBar + embedded ZoomControl) -----
     statusInfoBar_ = new librexpress::ui::StatusInfoBar(this);
@@ -1376,6 +1384,7 @@ void MainWindow::buildUi() {
                 &PageView::actualSize);
     }
     setReadout(tr("No document"));
+    followShortcutsInWidgets();
 
     connect(view_, &PageView::emptyDoubleClicked, this, &MainWindow::chooseFile);
     if (auto* empty = view_->emptyState()) {
@@ -1420,6 +1429,47 @@ void MainWindow::buildUi() {
 // ---------------------------------------------------------------------------
 // Opening documents
 // ---------------------------------------------------------------------------
+
+void MainWindow::bindShortcuts() {
+    auto& shortcuts = librexpress::ui::ShortcutManager::instance();
+    const QStringList ids = actionRegistry_->allIds();
+    for (const QString& id : ids) {
+        QAction* action = actionRegistry_->action(id);
+        // A key assigned by the user must work even for a command that is in no menu.
+        addAction(action);
+        shortcuts.registerCommand(
+            id, action->property(librexpress::ui::ActionRegistry::kPropAccessibleName).toString(),
+            action->shortcut());
+        shortcuts.bindAction(id, action);
+    }
+}
+
+void MainWindow::followShortcutsInWidgets() {
+    using librexpress::ui::ActionRegistry;
+    namespace acts = librexpress::ui::actions;
+    const auto follow = [this](QWidget* widget, const char* id, const QString& text) {
+        ActionRegistry::followShortcut(widget, actionRegistry_->action(QLatin1String(id)), text);
+    };
+    if (auto* zoom = statusInfoBar_->zoomControl()) {
+        follow(zoom->zoomOutButton(), acts::kViewZoomOut, tr("Zoom out"));
+        follow(zoom->zoomInButton(), acts::kViewZoomIn, tr("Zoom in"));
+        follow(zoom->fitWindowButton(), acts::kViewFit, tr("Fit to window"));
+        follow(zoom->actualSizeButton(), acts::kViewActual, tr("Actual pixels 1:1 raster scale"));
+    }
+    if (auto* objects = objectsPanel_) {
+        follow(objects->sameFillButton(), acts::kSelectSameFill, tr("Select same fill color"));
+        follow(objects->sameStrokeButton(), acts::kSelectSameStroke, tr("Select same stroke color"));
+        follow(objects->clearSelectionButton(), acts::kSelectClear, tr("Clear selection"));
+    }
+}
+
+QString MainWindow::previewBannerText() const {
+    const QAction* toggle =
+        actionRegistry_->action(QLatin1String(librexpress::ui::actions::kViewToggleBeforeAfter));
+    const QString key = toggle ? toggle->shortcut().toString(QKeySequence::NativeText) : QString();
+    return key.isEmpty() ? tr("PREVIEW - changes not saved")
+                         : tr("PREVIEW - changes not saved (%1: original)").arg(key);
+}
 
 void MainWindow::chooseFile() {
     const QStringList paths = QFileDialog::getOpenFileNames(this, tr("Open PDF"), QString(),
@@ -4324,7 +4374,7 @@ void MainWindow::setPreviewView(bool after) {
     (after ? afterAction_ : beforeAction_)->setChecked(true);
     if (statusInfoBar_) {
         statusInfoBar_->setPreviewBanner(
-            after ? tr("PREVIEW - changes not saved (Ctrl+B: original)") : QString());
+            after ? previewBannerText() : QString());
         statusInfoBar_->setPreviewState(after, liveAction_ && liveAction_->isChecked());
     }
     updateViewTitle();
@@ -4620,7 +4670,7 @@ void MainWindow::finishPreviewSwap() {
             pendingResetView_ = false;
             if (statusInfoBar_) {
                 statusInfoBar_->setPreviewBanner(
-                    tr("PREVIEW - changes not saved (Ctrl+B: original)"));
+                    previewBannerText());
                 statusInfoBar_->setPreviewState(true, liveAction_ && liveAction_->isChecked());
             }
             updateViewTitle();

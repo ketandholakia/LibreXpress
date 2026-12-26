@@ -5,6 +5,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- You can change keyboard shortcuts in **Help > Keyboard shortcuts** (F1). Changes apply to every window,
+  are remembered, and can all be reset to the defaults.
 - Several PDFs can be open at once, each in its own window. Opening a file no longer replaces the one
   you are looking at; the first file uses the empty window. You can choose or drop several files together.
 - The new **Window** menu lists the open PDFs. **File > Close window** (Ctrl+W) closes one of them, and

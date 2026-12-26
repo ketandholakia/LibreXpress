@@ -28,6 +28,28 @@ QString formatToolTip(const QString& baseTip, const QString& fallbackText,
     return tip;
 }
 
+constexpr const char* kPropShownShortcut = "lxShownShortcut";
+
+/** Rewrites the key at the end of the tooltip after the action's shortcut changed. */
+void syncShortcutText(QAction* act) {
+    const QString shown = act->property(kPropShownShortcut).toString();
+    const QString key = act->shortcut().toString(QKeySequence::NativeText);
+    if (key == shown) return;
+    act->setProperty(kPropShownShortcut, key);  // first: the setters below emit changed() again
+
+    const QString oldTip = act->toolTip();
+    QString tip = oldTip;
+    const QString suffix = QStringLiteral(" (%1)").arg(shown);
+    if (!shown.isEmpty() && tip.endsWith(suffix)) tip.chop(suffix.size());
+    if (!key.isEmpty()) tip += QStringLiteral(" (%1)").arg(key);
+
+    if (act->statusTip() == oldTip) act->setStatusTip(tip);
+    if (act->property(ActionRegistry::kPropAccessibleDescription).toString() == oldTip) {
+        act->setProperty(ActionRegistry::kPropAccessibleDescription, tip);
+    }
+    act->setToolTip(tip);
+}
+
 }  // namespace
 
 ActionRegistry::ActionRegistry(QObject* parent) : QObject(parent) {}
@@ -73,6 +95,9 @@ QAction* ActionRegistry::registerAction(const ActionSpec& spec) {
     act->setProperty(kPropAccessibleName, accName);
     act->setProperty(kPropAccessibleDescription, accDesc);
     act->setProperty(kPropKeepLabelVisible, spec.keepLabelVisible);
+
+    act->setProperty(kPropShownShortcut, spec.shortcut.toString(QKeySequence::NativeText));
+    connect(act, &QAction::changed, act, [act] { syncShortcutText(act); });
 
     order_.append(spec.id);
     actions_.insert(spec.id, act);
@@ -123,6 +148,16 @@ void ActionRegistry::applyAccessibility(QWidget* target, const QAction* action) 
     if (!name.isEmpty()) target->setAccessibleName(name);
     if (!desc.isEmpty()) target->setAccessibleDescription(desc);
     if (!action->toolTip().isEmpty()) target->setToolTip(action->toolTip());
+}
+
+void ActionRegistry::followShortcut(QWidget* widget, QAction* action, const QString& text) {
+    if (!widget || !action) return;
+    const auto show = [widget, action, text] {
+        const QString key = action->shortcut().toString(QKeySequence::NativeText);
+        widget->setToolTip(key.isEmpty() ? text : QStringLiteral("%1 (%2)").arg(text, key));
+    };
+    connect(action, &QAction::changed, widget, show);
+    show();
 }
 
 }  // namespace librexpress::ui

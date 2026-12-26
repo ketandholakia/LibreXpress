@@ -147,6 +147,9 @@ public:
     /** Applies the action's registered accessible name/description to a widget (e.g. QToolButton). */
     static void applyAccessibility(QWidget* target, const QAction* action);
 
+    /** Gives `widget` the tooltip "`text` (key)" and keeps the key up to date with `action`. */
+    static void followShortcut(QWidget* widget, QAction* action, const QString& text);
+
 private:
     QStringList order_;
     QHash<QString, QAction*> actions_;
