@@ -103,18 +103,6 @@ std::vector<Leaf> leavesOf(const ImpositionOptions& o) {
     return out;
 }
 
-LayoutMark cropMark(double x0, double y0, double x1, double y1, double line) {
-    LayoutMark mark;
-    mark.kind = LayoutMark::Kind::Crop;
-    mark.linePt = line;
-    mark.path.steps = "ml";
-    mark.path.xy = {x0, y0, x1, y1};
-    const double half = line / 2, dx = x0 == x1 ? half : 0, dy = y0 == y1 ? half : 0;
-    const double rect[4] = {x0 - dx, y0 - dy, x1 + dx, y1 + dy};
-    std::copy(rect, rect + 4, mark.rectPt);
-    return mark;
-}
-
 }  // namespace
 
 bool hasBackPages(ImpositionOptions::Sides sides) {

@@ -131,6 +131,7 @@ add_library(pdffix_core STATIC
     core/StepRepeat.cpp
     core/Imposition.cpp
     core/GangLayout.cpp
+    core/GangLayoutPdf.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -290,6 +291,27 @@ if(PDFFIX_BUILD_TESTS)
         foreach(part IN ITEMS lanes against_all media refusals bleed random same damaged speed)
             add_test(NAME gang_layout_${part}_test COMMAND gang_layout_test ${part})
         endforeach()
+        add_executable(gang_layout_pdf_test core/tests/gang_layout_pdf_test.cpp)
+        target_link_libraries(gang_layout_pdf_test PRIVATE pdffix_core)
+        target_compile_definitions(gang_layout_pdf_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        foreach(part IN ITEMS artwork distortion safety damaged)
+            add_test(NAME gang_layout_pdf_${part}_test COMMAND gang_layout_pdf_test ${part})
+        endforeach()
+        # The same for GangLayoutPdf.cpp: the check must compare the plates.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/GangLayoutPdf.cpp)
+        file(READ core/GangLayoutPdf.cpp PDFFIX_GANG_PDF_SOURCE)
+        set(right "if (!difference.empty()) throw")
+        string(REPLACE "${right}" "if (difference.empty() && !difference.empty()) throw" mutated "${PDFFIX_GANG_PDF_SOURCE}")
+        if(mutated STREQUAL PDFFIX_GANG_PDF_SOURCE)
+            message(FATAL_ERROR "The code to change was not found in core/GangLayoutPdf.cpp")
+        endif()
+        file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_plates_ignored/GangLayoutPdf.cpp CONTENT "${mutated}" @ONLY)
+        add_executable(gang_layout_mutation_plates_ignored_test core/tests/gang_layout_pdf_test.cpp
+            ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_plates_ignored/GangLayoutPdf.cpp)
+        target_link_libraries(gang_layout_mutation_plates_ignored_test PRIVATE pdffix_core)
+        target_compile_definitions(gang_layout_mutation_plates_ignored_test PRIVATE GANG_LAYOUT_MUTANT
+            PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME gang_layout_mutation_plates_ignored_test COMMAND gang_layout_mutation_plates_ignored_test damaged)
         # Mistakes put into GangLayout.cpp on purpose. The named part must notice each one.
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/GangLayout.cpp)
         file(READ core/GangLayout.cpp PDFFIX_GANG_LAYOUT_SOURCE)

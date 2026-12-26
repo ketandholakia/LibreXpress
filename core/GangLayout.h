@@ -4,9 +4,12 @@
 // Specification: docs/prepress/GANG_LAYOUT_SPEC.md.
 
 #include "Cancellation.h"
+#include "Imposition.h"  // CropMarkOptions
 #include "LayoutMarks.h"
 #include "StepRepeat.h"
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -48,6 +51,8 @@ struct GangOptions {
     double endMarginPt = 0;
     double gripperPt = 0;
     LayoutMarkOptions marks;
+    /** Guillotine cutting only: marks at the cuts. Their distance is never less than the bleed. */
+    CropMarkOptions cropMarks;
     /** Rolls only, as in StepRepeatOptions. */
     double heightFactor = 1;
 
@@ -79,6 +84,8 @@ struct GangPlan {
     std::vector<GangCopy> copies;
     std::vector<GangLabelResult> results;
     std::vector<LayoutMark> marks;
+    /** Without inks: they print in all inks of the layout. */
+    std::vector<LayoutMark> cutMarks;
     std::vector<std::string> notes;
 };
 
@@ -87,5 +94,18 @@ bool planGangLayout(const GangOptions& options, const CancellationToken& cancel,
 
 /** Checks a plan on its own, whichever method made it. */
 bool validateGangPlan(const GangOptions& options, const GangPlan& plan, std::string* error);
+
+/**
+ * Writes the layout as a new PDF and compares every copy with its original label before the file gets its name.
+ * `input` is the file of the labels without a path of their own, and it is never changed.
+ */
+bool writeGangLayout(const std::string& input, const std::string& output, const GangOptions& options,
+                     const pexport::FileStat* expectedSource, const CancellationToken& cancel,
+                     const std::function<void(double)>& progress, PdfPublishResult* result, std::string* error,
+                     const std::shared_ptr<pexport::IFileOps>& fileOps = nullptr);
+
+/** The check on its own: `layout` holds exactly the copies that `options` ask for, and each prints like its label. */
+bool checkGangLayout(const std::string& input, const std::string& layout, const GangOptions& options,
+                     const CancellationToken& cancel, const std::function<void(double)>& progress, std::string* error);
 
 }  // namespace pdffix

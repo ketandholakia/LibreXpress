@@ -459,6 +459,94 @@ void cutAreas(const GangOptions& o, GangPlan* plan) {
         }
 }
 
+/** The copies, cut apart by the straight cuts that run through the whole group along one axis. */
+std::vector<std::vector<const GangCopy*>> cutApart(std::vector<const GangCopy*> group, int axis) {
+    std::stable_sort(group.begin(), group.end(),
+                     [axis](const GangCopy* a, const GangCopy* b) { return a->labelPt[axis] < b->labelPt[axis]; });
+    std::vector<std::vector<const GangCopy*>> out;
+    double reached = -std::numeric_limits<double>::max();
+    for (const GangCopy* copy : group) {
+        if (copy->labelPt[axis] >= reached - kSamePt) out.emplace_back();
+        out.back().push_back(copy);
+        reached = std::max(reached, copy->labelPt[axis + 2]);
+    }
+    return out;
+}
+
+/** Marks at both ends of the cuts between shelves and between their columns, where there is room for them. */
+void markCuts(const GangOptions& o, GangPlan* plan) {
+    const double offset = std::max(o.cropMarks.offsetPt, o.bleedPt), length = o.cropMarks.lengthPt, line = o.cropMarks.linePt;
+    const double shortest = 72 / 25.4;
+    bool missing = false;
+    std::vector<const GangCopy*> all;
+    double block[4] = {plan->pageWidthPt, plan->pageHeightPt, 0, 0};
+    for (const auto& copy : plan->copies) {
+        all.push_back(&copy);
+        for (int i = 0; i < 2; ++i) {
+            block[i] = std::min(block[i], copy.labelPt[i]);
+            block[i + 2] = std::max(block[i + 2], copy.labelPt[i + 2]);
+        }
+    }
+    const auto touches = [line](const double a[4], const double b[4]) {
+        return a[0] < b[2] + line && b[0] < a[2] + line && a[1] < b[3] + line && b[1] < a[3] + line;
+    };
+    /** A mark on the cut at `at`, outwards from `edge`. `axis` 0: the mark runs across, 1: down. */
+    const auto add = [&](int axis, double at, double edge, int direction) {
+        const int other = 1 - axis;
+        const double start = edge + direction * offset;
+        double limit = direction < 0 ? 0 : (axis ? plan->pageHeightPt - o.gripperPt : plan->pageWidthPt);
+        for (const auto& copy : plan->copies) {
+            const double* r = copy.labelPt;
+            if (at <= r[other] - offset + kSamePt || at >= r[other + 2] + offset - kSamePt) continue;
+            if (direction < 0 && r[axis] < edge - kSamePt) limit = std::max(limit, r[axis + 2] + offset);
+            if (direction > 0 && r[axis + 2] > edge + kSamePt) limit = std::min(limit, r[axis] - offset);
+        }
+        const double room = std::min(length, direction * (limit - start));
+        if (room < shortest - kSamePt) {
+            missing = true;
+            return;
+        }
+        const double a = std::min(start, start + direction * room), b = std::max(start, start + direction * room);
+        const LayoutMark mark = axis ? cropMark(at, a, at, b, line) : cropMark(a, at, b, at, line);
+        for (const auto& old : plan->cutMarks) {
+            if (std::equal(old.rectPt, old.rectPt + 4, mark.rectPt, [](double x, double y) { return std::abs(x - y) < kSamePt; })) return;
+            if (touches(old.rectPt, mark.rectPt)) {
+                missing = true;
+                return;
+            }
+        }
+        for (const auto& old : plan->marks)
+            if (touches(old.rectPt, mark.rectPt)) {
+                missing = true;
+                return;
+            }
+        plan->cutMarks.push_back(mark);
+    };
+    for (const auto& shelf : cutApart(all, 1)) {
+        double top = plan->pageHeightPt, bottom = 0;
+        for (const GangCopy* copy : shelf) {
+            top = std::min(top, copy->labelPt[1]);
+            bottom = std::max(bottom, copy->labelPt[3]);
+        }
+        for (const double y : {top, bottom}) {
+            add(0, y, block[0], -1);
+            add(0, y, block[2], 1);
+        }
+        for (const auto& column : cutApart(shelf, 0)) {
+            double left = plan->pageWidthPt, right = 0;
+            for (const GangCopy* copy : column) {
+                left = std::min(left, copy->labelPt[0]);
+                right = std::max(right, copy->labelPt[2]);
+            }
+            for (const double x : {left, right}) {
+                add(1, x, top, -1);
+                add(1, x, bottom, 1);
+            }
+        }
+    }
+    if (missing) plan->notes.push_back("Some cuts have no crop mark: there is no room for it.");
+}
+
 bool finishPlan(const GangOptions& o, int mediaIndex, const Found& found, GangPlan* plan, std::string* error) {
     const GangMedia& media = o.media[static_cast<size_t>(mediaIndex)];
     GangPlan out;
@@ -498,8 +586,9 @@ bool finishPlan(const GangOptions& o, int mediaIndex, const Found& found, GangPl
     for (size_t i = 0; i < less.size(); ++i)
         if (less[i]) out.notes.push_back("Label " + std::to_string(i + 1) + " has less than " + mm(o.bleedPt) + " of bleed in places.");
     std::string reason;
-    if (!planLayoutMarks(o.marks, out.pageWidthPt, out.pageHeightPt, o.sideMarginPt, o.bleedPt, &out.marks, &out.notes, &reason) ||
-        !validateGangPlan(o, out, &reason)) {
+    bool ok = planLayoutMarks(o.marks, out.pageWidthPt, out.pageHeightPt, o.sideMarginPt, o.bleedPt, &out.marks, &out.notes, &reason);
+    if (ok && o.cutting == GangCutting::Guillotine && o.cropMarks.on) markCuts(o, &out);
+    if (!ok || !validateGangPlan(o, out, &reason)) {
         if (error) *error = reason;
         return false;
     }
@@ -519,6 +608,12 @@ std::string checkOptions(const GangOptions& o) {
     if (o.heightFactor != 1) {
         if (!(o.heightFactor >= kMinHeightFactor && o.heightFactor < 1)) return "Type the distortion. It must be more than 0% and at most 15%.";
         if (!o.onRoll()) return "Distortion is for rolls only.";
+    }
+    const CropMarkOptions& crop = o.cropMarks;
+    if (o.cutting == GangCutting::Guillotine && crop.on) {
+        if (!std::isfinite(crop.offsetPt) || !std::isfinite(crop.lengthPt) || !std::isfinite(crop.linePt) || crop.offsetPt < 0 ||
+            crop.lengthPt < 72 / 25.4 - kSamePt || !(crop.linePt > 0) || crop.linePt > 72 / 25.4 + kSamePt)
+            return "Crop marks must be at least 1 mm long, with a line of at most 1 mm.";
     }
     for (size_t i = 0; i < o.labels.size(); ++i) {
         const GangLabel& label = o.labels[i];
