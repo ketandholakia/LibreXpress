@@ -68,7 +68,9 @@ void MainWindow::imposition() {
         },
         [this](const pdffix::ImpositionOptions& options) {
             const QFileInfo file(currentPath_);
-            const QString name = QStringLiteral("%1_imposed_%2x%3").arg(file.completeBaseName()).arg(options.columns).arg(options.rows);
+            const bool booklet = options.order == pdffix::ImpositionOptions::Order::Booklet;
+            const QString name = booklet ? file.completeBaseName() + QStringLiteral("_booklet")
+                                         : QStringLiteral("%1_imposed_%2x%3").arg(file.completeBaseName()).arg(options.columns).arg(options.rows);
             QString suggested = file.dir().filePath(name + QStringLiteral(".pdf"));
             for (int i = 2; QFileInfo::exists(suggested); ++i) suggested = file.dir().filePath(QStringLiteral("%1-%2.pdf").arg(name).arg(i));
             QString output = QFileDialog::getSaveFileName(QApplication::activeModalWidget(), tr("Create the Sheets as a New PDF"), suggested,

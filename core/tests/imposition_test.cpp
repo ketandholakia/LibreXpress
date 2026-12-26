@@ -218,6 +218,155 @@ void planning() {
     CHECK(contains(wrong([](auto& b) { b.cellWidthPt = b.cellHeightPt = 15; b.scaling = ImpositionOptions::Scaling::Fit; }), "too small"));
 }
 
+using Sides = ImpositionOptions::Sides;
+using Placement = ImpositionPlan::Placement;
+ImpositionOptions twoSided(std::vector<int> list, Sides sides, int columns = 2, int rows = 2) {
+    auto o = sheet(std::move(list), columns, rows);
+    o.sides = sides;
+    o.sheetWidthPt = 600;
+    o.sheetHeightPt = 500;
+    o.gripperPt = 20;
+    return o;
+}
+std::vector<int> firstPages(int count) {
+    std::vector<int> out;
+    for (int i = 0; i < count; ++i) out.push_back(i);
+    return out;
+}
+/** A corner of the page itself, on the sheet: 0 = its top-left, 1 = its top-right, 2 = its bottom-right. */
+std::pair<double, double> cornerOnSheet(const Placement& p, int corner) {
+    corner = (corner + p.rotation / 90) % 4;
+    return {p.trimPt[corner == 1 || corner == 2 ? 2 : 0], p.trimPt[corner >= 2 ? 3 : 1]};
+}
+/**
+ * Turns the paper as a person would, and returns what is behind a placement. The page behind must have its top-right corner
+ * behind the top-left one of the front: then a leaf can be turned like in a book, and its back is upright.
+ */
+const Placement* behind(const ImpositionOptions& o, const ImpositionPlan& p, const Placement& front) {
+    const bool twoPages = o.sides == Sides::Turn || o.sides == Sides::Tumble, over = o.sides == Sides::Tumble || o.sides == Sides::WorkAndTumble;
+    const auto seen = [&](std::pair<double, double> at) {
+        return over ? std::pair{at.first, o.sheetHeightPt - at.second} : std::pair{o.sheetWidthPt - at.first, at.second};
+    };
+    const auto same = [](std::pair<double, double> a, std::pair<double, double> b) { return close(a.first, b.first) && close(a.second, b.second); };
+    for (const auto& back : p.placements)
+        if (back.sheet == (twoPages ? front.sheet ^ 1 : front.sheet) && same(seen(cornerOnSheet(front, 0)), cornerOnSheet(back, 1)) &&
+            same(seen(cornerOnSheet(front, 1)), cornerOnSheet(back, 0)) && same(seen(cornerOnSheet(front, 2)), cornerOnSheet(back, 3)))
+            return &back;
+    return nullptr;
+}
+
+void sides() {
+    const auto document = sizes(40);
+    test = "IM-30";  // every back is behind its front
+    for (const auto way : {Sides::Turn, Sides::Tumble, Sides::WorkAndTurn, Sides::WorkAndTumble})
+        for (const int rotation : {0, 90, 180, 270})
+            for (const auto alternate : {ImpositionOptions::Alternate::None, ImpositionOptions::Alternate::Rows, ImpositionOptions::Alternate::Columns}) {
+                auto o = twoSided(firstPages(20), way, 4, 2);
+                o.rotation = rotation;
+                o.alternate = alternate;
+                const auto p = planned(o, document, __LINE__);
+                const bool two = way == Sides::Turn || way == Sides::Tumble;
+                CHECK(p.placements.size() == 20 && p.sheets == (two ? 4 : 3));  // 10 leaves: 8 or 4 on a sheet of paper
+                CHECK(hasBackPages(way) == two);
+                for (const auto& front : p.placements) {
+                    const auto* back = behind(o, p, front);
+                    CHECK(back && back->page == (front.page ^ 1));
+                    if (two) CHECK(front.sheet % 2 == front.page % 2);
+                }
+            }
+    {
+        // Pages of different sizes are still behind each other, and a missing last back is blank.
+        auto mixed = sizes(3);
+        mixed[0] = mixed[1] = sizes(1, 60, 50)[0];
+        auto o = twoSided({0, 1, 2}, Sides::Turn, 2, 1);
+        auto p = planned(o, mixed, __LINE__);
+        CHECK(p.placements.size() == 3 && p.sheets == 2 && noted(p, "1 blank page"));
+        CHECK(behind(o, p, p.placements[0]) && !behind(o, p, p.placements[1]));
+        // Order on the paper: the front reads from left to right, its back from right to left.
+        CHECK(p.placements[0].page == 0 && p.placements[1].page == 2 && p.placements[2].page == 1 && p.placements[2].column == 1);
+        o.columns = 1;
+        CHECK(planned(o, mixed, __LINE__).sheets == 4);  // the last page of the PDF is blank, so that front and back alternate
+        // The gripper stays at the bottom when the paper is turned, and changes to the other edge when it is tumbled.
+        o = twoSided({0, 1}, Sides::Turn, 2, 1);
+        CHECK(close(planned(o, document, __LINE__).placements[0].trimPt[1], (480 - 60) / 2.));
+        o.sides = Sides::Tumble;
+        CHECK(close(planned(o, document, __LINE__).placements[0].trimPt[1], (500 - 60) / 2.));
+        o.gripperPt = 201;  // 2 * 201 + 60 + 40 for the marks > 500
+        CHECK(contains(planRefused(o, document), "do not fit"));
+        CHECK(contains(planRefused(twoSided({0, 1}, Sides::WorkAndTurn, 3, 2), document), "even number of columns"));
+        CHECK(contains(planRefused(twoSided({0, 1}, Sides::WorkAndTumble, 2, 3), document), "even number of rows"));
+    }
+
+    test = "IM-31";  // fold, nest and read every booklet
+    for (const auto way : {Sides::Turn, Sides::Tumble, Sides::WorkAndTurn, Sides::WorkAndTumble})
+        for (int count = 1; count <= 33; ++count)
+            for (const bool upsideDown : {false, true}) {
+                auto o = twoSided(firstPages(count), way, 4, 4);
+                o.order = ImpositionOptions::Order::Booklet;
+                if (upsideDown) o.alternate = ImpositionOptions::Alternate::Rows;
+                const auto p = planned(o, document, __LINE__);
+                const int total = (count + 3) / 4 * 4;
+                CHECK(int(p.placements.size()) == count && noted(p, "blank page") == (total != count));
+                // From each page to the one behind it, and to the one on the other side of the fold.
+                std::vector<int> back(total, -1), beside(total, -1);
+                for (const auto& a : p.placements) {
+                    if (const auto* b = behind(o, p, a)) back[a.page] = b->page;
+                    for (const auto& b : p.placements)
+                        if (&a != &b && a.sheet == b.sheet && a.row == b.row && a.column / 2 == b.column / 2) {
+                            CHECK(a.rotation == b.rotation && close(std::min(a.trimPt[2], b.trimPt[2]), std::max(a.trimPt[0], b.trimPt[0])));
+                            // Seen upright, the right page has the lower number on a front and the higher one on a back.
+                            const bool aRight = (a.column > b.column) != (a.rotation == 180);
+                            CHECK(aRight == ((a.page < b.page) == (std::min(a.page, b.page) % 2 == 0)));
+                            beside[a.page] = b.page;
+                        }
+                }
+                for (int page = 0; page < count; ++page) {
+                    CHECK(back[page] == ((page ^ 1) < count ? page ^ 1 : -1));
+                    CHECK(beside[page] == (total - 1 - page < count ? total - 1 - page : -1));
+                }
+            }
+    {
+        // The table of the specification.
+        auto o = twoSided(firstPages(8), Sides::Turn, 2, 1);
+        o.order = ImpositionOptions::Order::Booklet;
+        const auto p = planned(o, document, __LINE__);
+        std::vector<int> found;
+        for (const auto& placed : p.placements) found.push_back(placed.page + 1);
+        CHECK(p.sheets == 4 && found == (std::vector<int>{8, 1, 2, 7, 6, 3, 4, 5}));
+    }
+
+    test = "IM-32";  // the fold
+    {
+        auto o = twoSided(firstPages(8), Sides::Turn, 4, 1);
+        o.order = ImpositionOptions::Order::Booklet;
+        auto p = planned(o, document, __LINE__);
+        CHECK(p.foldsPt.size() == 2 && close(p.foldsPt[0], (600 - 412) / 2. + 100) && close(p.foldsPt[1] - p.foldsPt[0], 212));
+        const auto &left = p.placements[0], &right = p.placements[1], &next = p.placements[2];
+        CHECK(close(left.trimPt[2], right.trimPt[0]) && close(left.clipPt[2], left.trimPt[2]) && close(right.clipPt[0], right.trimPt[0]));
+        CHECK(close(right.clipPt[2] - right.trimPt[2], 5) && close(next.trimPt[0] - right.trimPt[2], 12) && !noted(p, "bleed"));
+        for (const auto& mark : p.marks)
+            for (const double fold : p.foldsPt) CHECK(mark.rectPt[0] > fold + 1 || mark.rectPt[2] < fold - 1);  // it is not cut
+        CHECK(p.marks.size() == 2 * 4 + 2 * 2);
+        auto mixed = sizes(4);
+        mixed[2] = mixed[3] = sizes(1, 70, 60)[0];
+        o = twoSided(firstPages(4), Sides::Turn, 2, 1);
+        o.order = ImpositionOptions::Order::Booklet;
+        p = planned(o, mixed, __LINE__);
+        CHECK(close(p.placements[0].trimPt[2], p.foldsPt[0]) && close(p.placements[1].trimPt[0], p.foldsPt[0]) && noted(p, "at the fold"));
+        CHECK(!noted(p, "columns"));  // there is no gutter
+        const auto wrong = [&](const std::function<void(ImpositionOptions&)>& change) {
+            auto bad = o;
+            change(bad);
+            return planRefused(bad, document);
+        };
+        CHECK(contains(wrong([](auto& b) { b.sides = Sides::One; }), "both sides"));
+        CHECK(contains(wrong([](auto& b) { b.columns = 3; }), "even number of columns"));
+        CHECK(contains(wrong([](auto& b) { b.sides = Sides::WorkAndTurn; }), "4, 8 or 12"));
+        CHECK(contains(wrong([](auto& b) { b.rotation = 90; }), "cannot be rotated"));
+        CHECK(contains(wrong([](auto& b) { b.alternate = ImpositionOptions::Alternate::Columns; }), "cannot be rotated"));
+    }
+}
+
 /** The page's red corner (top-left), blue corner (bottom-right) and own tint are where the plan says. */
 void checkPlaces(const std::string& output, const ImpositionPlan& p, const std::vector<int>& levels, int line) {
     for (const auto& placed : p.placements) {
@@ -281,6 +430,48 @@ void artwork() {
         const auto once = impose(input, sheet({0}), __LINE__);
         CHECK(fs::file_size(fs::u8path(output)) < fs::file_size(fs::u8path(once)) + 8000);
     }
+}
+
+/** Fronts, backs and booklets in the new PDF. */
+void backs() {
+    const auto input = pages(7);
+    std::vector<int> levels;
+    for (int i = 0; i < 7; ++i) levels.push_back(ownLevel(i));
+    test = "IM-33";
+    for (const auto way : {Sides::Turn, Sides::Tumble, Sides::WorkAndTurn, Sides::WorkAndTumble}) {
+        auto o = twoSided(firstPages(7), way, 2, 2);
+        o.rotation = way == Sides::Tumble ? 90 : 0;
+        if (const auto output = impose(input, o, __LINE__); !output.empty()) checkPlaces(output, planOf(input, o), levels, __LINE__);
+        o = twoSided(firstPages(7), way, 4, 2);
+        o.order = ImpositionOptions::Order::Booklet;
+        o.alternate = way == Sides::Turn ? ImpositionOptions::Alternate::Rows : ImpositionOptions::Alternate::None;
+        if (const auto output = impose(input, o, __LINE__); !output.empty()) checkPlaces(output, planOf(input, o), levels, __LINE__);
+    }
+    test = "IM-34";  // a blank back is an empty page without marks
+    auto o = twoSided({0}, Sides::Turn, 2, 1);
+    if (const auto output = impose(input, o, __LINE__); !output.empty()) {
+        Page back(output, 1);
+        for (const char* ink : {"Black", "Brand Red", "Brand Blue"}) CHECK(back.isEmpty(ink));
+    }
+    test = "IM-35";  // the check names the side
+    o = twoSided({0, 1, 2, 3}, Sides::Turn, 2, 1);
+    const auto good = impose(input, o, __LINE__);
+    REQUIRE(!good.empty());
+    const auto swapped = edited(good, [](fz_context* ctx, pdf_document* doc, pdf_obj*) {
+        pdf_obj* back = pdf_keep_obj(ctx, pdf_lookup_page_obj(ctx, doc, 1));
+        pdf_delete_page(ctx, doc, 1);
+        pdf_insert_page(ctx, doc, 0, back);
+        pdf_drop_obj(ctx, back);
+    });
+    std::string error;
+    CHECK(checkImposition(input, good, o, {}, {}, &error));
+    CHECK(!checkImposition(input, swapped, o, {}, {}, &error) && !error.empty());
+    const auto onBack = edited(good, [](fz_context* ctx, pdf_document* doc, pdf_obj*) {
+        rewrite(ctx, doc, pdf_dict_get(ctx, pdf_lookup_page_obj(ctx, doc, 1), PDF_NAME(Contents)), [](std::string& t) {
+            t.replace(t.find("/P4 Do"), 6, "/P2 Do");
+        });
+    });
+    CHECK(!checkImposition(input, onBack, o, {}, {}, &error) && contains(error, "Page 4 on sheet 1, back, row 1, column 1"));
 }
 
 void kinds() {
@@ -447,12 +638,55 @@ void damaged() {
     CHECK(contains(inForm("P1", [&](std::string& t) { t += "0 0 0 1 k 90 150 3 3 re f\n"; }), "Page 1 on sheet"));
     CHECK(contains(inForm("P3", [&](std::string& t) { t += "0 1 0 0 k 90 150 3 3 re f\n"; }), "Magenta"));
     CHECK(contains(inForm("P4", [&](std::string& t) { t += "0 0 0 1 k 15 108 3 60 re f\n"; }), "Page 4"));  // only in the bleed
+    CHECK(contains(inForm("P1", [&](std::string& t) { t += "0 0 0 .2 K .15 w 60 145.3 m 100 145.3 l S\n"; }), "Page 1 on sheet"));  // a faint thin line
     CHECK(contains(problem(edited(good, [&](fz_context* ctx, pdf_document* doc, pdf_obj*) { pdf_delete_page(ctx, doc, 1); })), "number of sheets"));
     // Another spot ink in the marks of one sheet.
     CHECK(!problem(edited(good, [&](fz_context* ctx, pdf_document*, pdf_obj* page) {
         pdf_obj* spaces = pdf_dict_getp(ctx, page, "Resources/ColorSpace");
         pdf_dict_put(ctx, spaces, pdf_dict_get_key(ctx, spaces, 0), pdf_dict_get_val(ctx, spaces, 1));
     })).empty());
+}
+
+/** The default: marks begin where the bleed ends. Wherever the pixels fall, that is not a mistake. */
+void touching() {
+    test = "IM-23";
+    tt::MiniPdf file;
+    file.page(".3 .9 .2 .1 k -20 -20 400 400 re f", "", "/MediaBox [0 0 200 200] /TrimBox [20 110 120 170]");
+    const auto input = write(file.build());
+    ImpositionOptions o;
+    o.pages = {0, 0};
+    o.bleedPt = o.cropMarks.offsetPt;
+    for (int i = 0; i < 16; ++i) {
+        o.sheetWidthPt = 300 + .37 * i;
+        o.sheetHeightPt = 200 + .53 * i;
+        impose(input, o, __LINE__);
+    }
+}
+
+/** Pages full of small letters and thin lines: rounding to parts of a pixel is not a mistake. */
+void busy() {
+    test = "IM-24";
+    tt::MiniPdf file;
+    unsigned seed = 12345;
+    const auto random = [&](double from, double to) {
+        seed = seed * 1103515245u + 12345u;
+        return from + (to - from) * ((seed >> 8) & 0xffff) / 65535.0;
+    };
+    const auto point = [&](double x, double y) { return std::to_string(x) + " " + std::to_string(y) + " "; };
+    for (int page = 0; page < 4; ++page) {
+        std::string text = "0 0 0 1 k 0 0 0 1 K\n";
+        for (int i = 0; i < 9000; ++i) {  // like small letters and drawings that were converted to paths
+            const double x = random(10, 400), y = random(10, 580);
+            text += std::to_string(random(.03, .4)) + " w " + point(x, y) + "m " + point(x + random(-3, 3), y + random(-3, 3)) +
+                    point(x + random(-3, 3), y + random(-3, 3)) + point(x + random(-3, 3), y + random(-3, 3)) + (i % 2 ? "c S\n" : "c f\n");
+        }
+        file.page(text, "", "/MediaBox [0 0 419.53 595.28]");
+    }
+    ImpositionOptions o;
+    o.pages = {0, 1, 2, 3};
+    o.sheetWidthPt = 907.09;
+    o.sheetHeightPt = 680.3;
+    impose(write(file.build()), o, __LINE__);
 }
 
 /** A usual job: 32 pages of A5 with text, 4 on a sheet. Measured, and still correct. */
@@ -474,8 +708,8 @@ void speed() {
     std::printf("32 pages of A5 on 8 sheets of SRA3: %.1f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
 }
 
-const std::map<std::string, void (*)()> kParts = {{"lists", lists},   {"planning", planning}, {"artwork", artwork}, {"kinds", kinds},
-                                                  {"safety", safety}, {"damaged", damaged},   {"speed", speed}};
+const std::map<std::string, void (*)()> kParts = {{"lists", lists},   {"planning", planning}, {"sides", sides}, {"artwork", artwork}, {"backs", backs}, {"kinds", kinds},
+                                                  {"safety", safety}, {"damaged", damaged},   {"speed", speed}, {"touching", touching}, {"busy", busy}};
 }  // namespace
 
 int main(int argc, char** argv) {

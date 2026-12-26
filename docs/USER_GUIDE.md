@@ -238,9 +238,33 @@ changed. To place one label many times, use **Step and repeat** instead.
 - The sheet, grid and marks are remembered. The pages, rotation, scaling and cell size are not.
 - **Artwork outside a page's TrimBox is hidden, not removed.** Keep that in mind before you send the file to someone else.
 
+### Printing on both sides
+
+Choose under **Print** how the paper is turned. Pages 1 and 2 are then the front and back of the first leaf, 3 and 4 of the
+second. Every back is exactly behind its front and stands the same way up.
+
+| Print | How to use it |
+|---|---|
+| **Both sides, turned left to right** | The new PDF has a front and a back for each sheet. The gripper stays at the same edge. |
+| **Both sides, turned top to bottom** | The same, but the gripper changes to the other edge, so it is kept free at both. |
+| **Work-and-turn** | One plate set for both sides. Print, turn the paper from left to right, print the same sheet again, and cut it down the middle. |
+| **Work-and-tumble** | The same, turned from top to bottom and cut across the middle. |
+
+For a duplex printer the window says which edge to flip on. Try one sheet first.
+
+### Booklets
+
+Choose **Order → Booklet, folded and stapled**. Use an even number of columns; two pages stand at each fold. For a small
+booklet set 2 columns and 1 row. If the number of pages is not a multiple of 4, blank pages are added at the end, and the
+window says how many. Print, fold every sheet, and put them into each other: sheet 1 is on the outside.
+
+- The dashed line in the preview is the fold. It is not printed, and no crop mark stands there.
+- Creep is not compensated. With many sheets the inner pages stick out after folding, so keep text away from the outer edge.
+- The binding edge is on the left.
+
 ### Limits of imposition
 
-One PDF, one side of the sheet, and at most 2,000 pages. There is no page order for booklets and no front and back yet.
+One PDF, and at most 2,000 pages.
 A page is refused if it contains a repeating (tiling) pattern, or if an annotation or form field that prints touches it.
 Links, bookmarks and form fields are not copied. Pages that blend in RGB cannot have crop marks, and cannot be on one
 sheet with pages that blend in CMYK.

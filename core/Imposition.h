@@ -44,7 +44,15 @@ struct ImpositionOptions {
     /** Kept free on all four sides, and the gripper at the bottom edge on top of that. */
     double marginPt = 0, gripperPt = 0;
     double bleedPt = 0;
-    /** 0, 90, 180 or 270 degrees clockwise, for every page. */
+    /** Row by row, or two pages next to each other at a fold, for sheets that are folded, nested and stapled there. */
+    enum class Order { Rows, Booklet } order = Order::Rows;
+    /**
+     * Turn: the paper is turned from left to right for its back. Tumble: from top to bottom, so that the gripper changes to
+     * the other edge. With work-and-turn and work-and-tumble the same sheet prints on both sides: one half of it holds the
+     * fronts, the other half their backs.
+     */
+    enum class Sides { One, Turn, Tumble, WorkAndTurn, WorkAndTumble } sides = Sides::One;
+    /** 0, 90, 180 or 270 degrees clockwise, for every page. Backs are turned so that they stand like their fronts. */
     int rotation = 0;
     /** Every second row or column is turned by another 180 degrees. */
     enum class Alternate { None, Rows, Columns } alternate = Alternate::None;
@@ -56,14 +64,17 @@ struct ImpositionOptions {
 struct ImpositionPlan {
     /** As placed on the sheet, after rotation. */
     double cellWidthPt = 0, cellHeightPt = 0;
+    /** Pages of the new PDF. With Turn and Tumble: front, back, front, back ... */
     int sheets = 0;
+    /** Where booklets are folded: distances from the left edge. */
+    std::vector<double> foldsPt;
     struct Placement {
         int sheet = 0, row = 0, column = 0;
         int page = 0;
         int rotation = 0;
         double scale = 1;
         double cellPt[4] = {0, 0, 0, 0};
-        /** The page at its cut size, in the middle of the cell. */
+        /** The page at its cut size, in the middle of the cell or, in a booklet, at the fold. */
         double trimPt[4] = {0, 0, 0, 0};
         /** Nothing of this page prints outside: the page and as much bleed as there is room for. */
         double clipPt[4] = {0, 0, 0, 0};
@@ -74,6 +85,9 @@ struct ImpositionPlan {
     std::vector<LayoutMark> marks;
     std::vector<std::string> notes;
 };
+
+/** With Turn and Tumble the new PDF has two pages for each sheet of paper. */
+bool hasBackPages(ImpositionOptions::Sides sides);
 
 /** "1,3-5" gives 0, 2, 3, 4. "5-1" counts down. Empty gives all pages. */
 bool parsePageList(const std::string& text, int pageCount, std::vector<int>* pages, std::string* error);

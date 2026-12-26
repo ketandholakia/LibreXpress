@@ -28,7 +28,7 @@ class QSpinBox;
 
 namespace librexpress::ui {
 
-/** One sheet as it will be written: pages with their numbers, bleed, crop marks and the gripper. */
+/** One sheet as it will be written: pages with their numbers, bleed, crop marks, folds and the gripper. */
 class ImpositionPreview : public QWidget {
     Q_OBJECT
 public:
@@ -78,6 +78,8 @@ private:
     QDoubleSpinBox* length(QFormLayout* form, const QString& label, const char* name, double value, double largest, double step = 1);
     void replan();
     void showSheet(int sheet);
+    /** How to print this file on both sides. Empty for one side. */
+    QString printingHint(const pdffix::ImpositionOptions& options) const;
     void nextThumbnail();
     void create();
     void writeFinished();
@@ -99,13 +101,14 @@ private:
     QDoubleSpinBox *gutterAcross_ = nullptr, *gutterDown_ = nullptr, *bleed_ = nullptr;
     QCheckBox* ownCell_ = nullptr;
     QDoubleSpinBox *cellWidth_ = nullptr, *cellHeight_ = nullptr;
+    QComboBox *order_ = nullptr, *sides_ = nullptr;
     QComboBox *scaling_ = nullptr, *rotation_ = nullptr, *alternate_ = nullptr;
     QGroupBox* marks_ = nullptr;
     QDoubleSpinBox *markLength_ = nullptr, *markOffset_ = nullptr, *markLine_ = nullptr;
 
     ImpositionPreview* preview_ = nullptr;
     QPushButton *previous_ = nullptr, *next_ = nullptr, *create_ = nullptr, *cancelButton_ = nullptr;
-    QLabel *sheetLabel_ = nullptr, *summary_ = nullptr, *notes_ = nullptr, *failure_ = nullptr;
+    QLabel *sheetLabel_ = nullptr, *summary_ = nullptr, *printing_ = nullptr, *notes_ = nullptr, *failure_ = nullptr;
     QProgressBar* progress_ = nullptr;
 
     struct Written {
