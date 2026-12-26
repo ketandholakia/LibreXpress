@@ -1,7 +1,8 @@
 # Step and repeat: specification
 
 Date: 2026-12-24
-Status: **stage 1 is approved and implemented. Stage 2 is proposed in section 13 and not approved.** Section 12 lists the
+Status: **stage 1 is approved and implemented. Part 2a of stage 2 (section 13) is approved and not
+implemented yet; parts 2b and 2c are not approved.** Section 12 lists the
 decisions of stage 1.
 Stage 3 is replaced by `MARKS_DISTORTION_SPEC.md`, whose stage 1 is implemented.
 
@@ -300,7 +301,9 @@ On 2026-12-24 the owner approved stage 1 with the recommended choices.
 6. **Is the cut line repeated with the label?** Recommended: yes, as it is in the open PDF. It then also shows whether the
    layout fits the die.
 
-## 13. Stage 2 (proposed 2026-12-26, not approved)
+## 13. Stage 2 (proposed 2026-12-26)
+
+On 2026-12-26 the owner approved part 2a with the suggestions in 13.7. Parts 2b and 2c are not approved.
 
 Stage 2 is three independent parts. Each can be approved, built and checked on its own, in the order below.
 
