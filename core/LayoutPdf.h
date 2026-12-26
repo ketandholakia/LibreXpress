@@ -1,6 +1,6 @@
 #pragma once
 
-// What StepRepeat.cpp and Imposition.cpp share to put pages into a new PDF and to check it. Internal: needs MuPDF.
+// What StepRepeat.cpp, Imposition.cpp and GangLayoutPdf.cpp share to put pages into a new PDF and to check it. Internal: needs MuPDF.
 // Specification: docs/prepress/STEP_REPEAT_SPEC.md 5.4 to 5.6.
 
 #include "Cancellation.h"
@@ -13,16 +13,21 @@
 #include <mupdf/pdf.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
+#include <future>
+#include <initializer_list>
 #include <map>
 #include <new>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -524,6 +529,248 @@ inline void checkLayoutMarks(PdfSeparationEngine& layout, int page, const std::v
             throw Failure(what + " would not print as planned" + (list.empty() ? "" : list + ")") + ".");
         }
     }
+}
+
+inline void stopIfCancelled(const CancellationToken& cancel) {
+    if (cancel.isCancellationRequested()) throw Failure("Operation cancelled.");
+}
+
+/**
+ * From a page's own coordinates to a new page's (y up). The rectangle `from` of the source view is put on `to`, turned
+ * clockwise by `rotation` and scaled.
+ */
+inline Matrix placeMatrix(const Matrix& toView, const double from[4], const double to[4], int rotation, double s, double pageHeightPt) {
+    Matrix turn = {s, 0, 0, s, 0, 0};  // clockwise with y down
+    if (rotation == 90) turn = {0, s, -s, 0, 0, 0};
+    if (rotation == 180) turn = {-s, 0, 0, -s, 0, 0};
+    if (rotation == 270) turn = {0, -s, s, 0, 0, 0};
+    return toView.then({1, 0, 0, 1, -(from[0] + from[2]) / 2, -(from[1] + from[3]) / 2})
+        .then(turn)
+        .then({1, 0, 0, 1, (to[0] + to[2]) / 2, (to[1] + to[3]) / 2})
+        .then({1, 0, 0, -1, 0, pageHeightPt});
+}
+
+/** Calls `f(worker, i)` for every i. The first exception stops all. `done` is called on this thread. */
+template <class F, class D>
+void inParallel(size_t count, size_t workers, F f, D done) {
+    std::atomic<size_t> next{0}, finished{0};
+    const auto work = [&](size_t worker) {
+        for (size_t i = next++; i < count; i = next++) {
+            try {
+                f(worker, i);
+            } catch (...) {
+                next = count;
+                throw;
+            }
+            ++finished;
+            if (worker == 0) done(static_cast<double>(finished) / static_cast<double>(count));
+        }
+    };
+    std::vector<std::future<void>> others;
+    for (size_t i = 1; i < workers && i < count; ++i) others.push_back(std::async(std::launch::async, work, i));
+    work(0);
+    for (auto& other : others) other.get();
+}
+
+inline size_t workersFor(size_t count) {
+    return count < 4 ? 1 : std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 1, 4);
+}
+
+/** Drops a MuPDF object at the end of the block. */
+template <class T, void (*drop)(fz_context*, T*)>
+struct Owned {
+    fz_context* ctx;
+    T* value = nullptr;
+    explicit Owned(fz_context* context) : ctx(context) {}
+    ~Owned() { drop(ctx, value); }
+    Owned(const Owned&) = delete;
+    Owned& operator=(const Owned&) = delete;
+};
+using OwnedObj = Owned<pdf_obj, pdf_drop_obj>;
+using OwnedBuffer = Owned<fz_buffer, fz_drop_buffer>;
+using OwnedMap = Owned<pdf_graft_map, pdf_drop_graft_map>;
+inline void dropPdf(fz_context* ctx, pdf_document* doc) { if (doc) fz_drop_document(ctx, &doc->super); }
+
+/** One copy on a new PDF, and what of its original it shows. Rectangles are in points from the page's top-left, y down. */
+struct PlacedCopy {
+    /** Page of the new PDF. */
+    int page = 0;
+    /** The cut size on the new page, and what the copy is cut off at. */
+    const double* placedPt = nullptr;
+    const double* clipPt = nullptr;
+    /** The cut size on the original, and the area of it that the original engine shows. */
+    const double* sourcePt = nullptr;
+    const double* shownPt = nullptr;
+    int sourcePage = 0;
+    int rotation = 0;
+    double scale = 1;
+};
+
+/**
+ * Compares one copy with its original at 300 ppi, ink by ink. `original` shows only `shownPt` of its page, turned by
+ * `rotation`. Returns the inks that differ, or nothing. `heightFactor` is that of a distorted new page.
+ */
+inline std::string differingInks(PdfSeparationEngine& made, PdfSeparationEngine& original, const PlacedCopy& p, double heightFactor,
+                                 std::initializer_list<double> otherGrids, const CancellationToken& cancel,
+                                 const std::string& sourceName, const std::string& copyName) {
+    std::string error;
+    // How far the area reaches beyond the label on each side of the placed copy: left, top, right, bottom.
+    const double beyond[4] = {p.sourcePt[0] - p.shownPt[0], p.sourcePt[1] - p.shownPt[1], p.shownPt[2] - p.sourcePt[2],
+                              p.shownPt[3] - p.sourcePt[3]};
+    double around[4];
+    for (int side = 0; side < 4; ++side) around[(side + p.rotation / 90) % 4] = beyond[side] * p.scale;
+    const double left = p.placedPt[0] - around[0], top = p.placedPt[1] - around[1];
+    const double widthPt = p.placedPt[2] + around[2] - left, heightPt = p.placedPt[3] + around[3] - top;
+
+    double scale = std::max(kCheckPpi / 72, (kMinRasterPx + 6) / std::min(p.placedPt[2] - p.placedPt[0], p.placedPt[3] - p.placedPt[1]));
+    // Half a pixel could be rounded one way here and the other way in extractRegion.
+    const auto halfway = [&](double lengthPt) {
+        const double pixels = lengthPt * scale;
+        return std::abs(pixels - std::floor(pixels) - 0.5) < 0.05;
+    };
+    for (int i = 0; i < 2000 && (halfway(widthPt) || halfway(heightPt)); ++i) scale *= 1.0001;
+    const int width = static_cast<int>(std::lround(widthPt * scale)), height = static_cast<int>(std::lround(heightPt * scale));
+    const double sx = width / widthPt, sy = height / heightPt;
+
+    const auto draw = [&](PdfSeparationEngine& engine, int index, double x, double y, double w, double h, double factor, double stretch,
+                          int wPx, int hPx, PageSeparation* out) {
+        stopIfCancelled(cancel);
+        int contentErrors = 0;
+        if (!engine.extractRegionKeepingPage(index, static_cast<float>(x), static_cast<float>(y * stretch), static_cast<float>(x + w),
+                                             static_cast<float>((y + h) * stretch), static_cast<float>(factor), out, &error,
+                                             RenderUsage::Print, &contentErrors, 1 / stretch))
+            throw Failure(error);
+        if (contentErrors > 0) throw Failure(sourceName + " is damaged and could not be drawn completely.");
+        if (out->widthPx != wPx || out->heightPx != hPx) throw Failure(copyName + " could not be drawn at the requested resolution.");
+    };
+    /** On a pixel grid that starts `shift` pixels further. */
+    const auto compare = [&](double shift) {
+        // The part of the area that can print, in whole pixels.
+        const int x0 = std::max(0, static_cast<int>(std::ceil((p.clipPt[0] - left) * sx - shift - 1e-3)));
+        const int y0 = std::max(0, static_cast<int>(std::ceil((p.clipPt[1] - top) * sy - shift - 1e-3)));
+        const int x1 = std::min(width - (shift > 0), static_cast<int>(std::floor((p.clipPt[2] - left) * sx - shift + 1e-3)));
+        const int y1 = std::min(height - (shift > 0), static_cast<int>(std::floor((p.clipPt[3] - top) * sy - shift + 1e-3)));
+        const int w = x1 - x0, h = y1 - y0;
+        const int across = (w - 1) / (kTilePx - 2) + 1, down = (h - 1) / (kTilePx - 2) + 1;
+        PlateComparer comparer(width, height, kAllowedLevels);
+        PageSeparation found, expected;
+        for (int row = 0; row < down; ++row)
+            for (int column = 0; column < across; ++column) {
+                const auto edge = [](int from, int length, int index, int count) {
+                    return from + static_cast<int>(static_cast<long long>(length) * index / count);
+                };
+                PlateComparer::Rect core{edge(x0, w, column, across), edge(y0, h, row, down), edge(x0, w, column + 1, across),
+                                         edge(y0, h, row + 1, down)};
+                const int fromX = std::max(x0, core.x0 - 1), fromY = std::max(y0, core.y0 - 1);  // the pixel rule looks one pixel further
+                const int wPx = std::min(x1, core.x1 + 1) - fromX, hPx = std::min(y1, core.y1 + 1) - fromY;
+                core = {std::max(core.x0, x0 + kEdgePx), std::max(core.y0, y0 + kEdgePx), std::min(core.x1, x1 - kEdgePx),
+                        std::min(core.y1, y1 - kEdgePx)};
+                const double x = (fromX + shift) / sx, y = (fromY + shift) / sy;
+                draw(original, p.sourcePage, x / p.scale, y / p.scale, wPx / sx / p.scale, hPx / sy / p.scale, scale * p.scale, 1, wPx,
+                     hPx, &expected);
+                draw(made, p.page, left + x, top + y, wPx / sx, hPx / sy, scale, heightFactor, wPx, hPx, &found);
+                if (!comparer.addTile(found, expected, fromX, fromY, core, &error)) throw Failure(error);
+            }
+        PageCompareResult result;
+        comparer.finish(static_cast<float>(width / sx), static_cast<float>(height / sy), &result);
+        return result;
+    };
+    const auto a = compare(0);
+    if (a.state == PageCompareResult::State::NoDifferenceFound) return {};
+    // Small letters and thin lines are rounded to parts of a pixel, in one PDF sometimes to the other side. Such specks are
+    // somewhere else on every grid. A real difference is at the same place on all of them (STEP_REPEAT_SPEC.md 5.6.4).
+    bool real = !a.addedInks.empty() || !a.removedInks.empty() || a.moreAreas;
+    if (!real) {
+        const double close = 3 / scale;
+        auto remaining = a.areas;
+        for (const double shift : otherGrids) {
+            const auto b = compare(shift);
+            if (!b.moreAreas)
+                remaining.erase(std::remove_if(remaining.begin(), remaining.end(), [&](const auto& one) {
+                    return std::none_of(b.areas.begin(), b.areas.end(), [&](const auto& other) {
+                        return one.x0Pt < other.x1Pt + close && other.x0Pt < one.x1Pt + close && one.y0Pt < other.y1Pt + close &&
+                               other.y0Pt < one.y1Pt + close;
+                    });
+                }), remaining.end());
+            if (remaining.empty()) break;
+        }
+        real = !remaining.empty();
+    }
+    if (!real) return {};
+    std::string list;
+    const auto add = [&](const std::string& ink) { list += (list.empty() ? "" : ", ") + ink; };
+    for (const auto& ink : a.addedInks) add(ink);
+    for (const auto& ink : a.removedInks) add(ink);
+    for (const auto& ink : a.changedInks) add(ink.ink);
+    return list.empty() ? std::string("unknown ink") : list;
+}
+
+/** Does something print on a page of the new PDF outside all `allowed` rectangles? Looked at with 150 ppi. */
+inline bool printsElsewhere(PdfSeparationEngine& made, int index, double widthPt, double heightPt,
+                            const std::vector<const double*>& allowed, double heightFactor, const CancellationToken& cancel) {
+    constexpr double kScale = 150.0 / 72, kStep = 1500 / kScale, kInset = kEdgePx / kScale;
+    const auto pieces = [](double length) { return std::max(1, static_cast<int>(std::ceil(length / kStep))); };
+    const int across = pieces(widthPt), down = pieces(heightPt);
+    const double w = widthPt / across, h = heightPt / down, f = heightFactor;
+    PageSeparation found;
+    std::string error;
+    std::vector<bool> planned;
+    for (int row = 0; row < down; ++row)
+        for (int column = 0; column < across; ++column) {
+            stopIfCancelled(cancel);
+            const double x0 = column * w, y0 = row * h;
+            int contentErrors = 0;
+            if (!made.extractRegionKeepingPage(index, static_cast<float>(x0), static_cast<float>(y0 * f), static_cast<float>(x0 + w),
+                                               static_cast<float>((y0 + h) * f), static_cast<float>(kScale), &found, &error,
+                                               RenderUsage::Print, &contentErrors, 1 / f))
+                throw Failure(error);
+            const double sx = found.widthPx / w, sy = found.heightPx / h;
+            planned.assign(static_cast<size_t>(found.widthPx) * found.heightPx, false);
+            for (const double* rect : allowed) {
+                const int left = std::max(0, static_cast<int>(std::floor((rect[0] - kInset - x0) * sx)));
+                const int right = std::min(found.widthPx, static_cast<int>(std::ceil((rect[2] + kInset - x0) * sx)));
+                const int top = std::max(0, static_cast<int>(std::floor((rect[1] - kInset - y0) * sy)));
+                const int bottom = std::min(found.heightPx, static_cast<int>(std::ceil((rect[3] + kInset - y0) * sy)));
+                for (int y = top; y < bottom; ++y)
+                    for (int x = left; x < right; ++x) planned[static_cast<size_t>(y) * found.widthPx + x] = true;
+            }
+            for (const auto& plane : found.planes)
+                for (size_t i = 0; i < plane.pixels.size(); ++i)
+                    if (plane.pixels[i] > kAllowedLevels && !planned[i]) return true;
+        }
+    return false;
+}
+
+/** Marks a page as a step and repeat layout, and records its distortion: PieceInfo, ISO 32000-2, 14.5. */
+inline void recordStepRepeatMark(fz_context* ctx, pdf_obj* page, double factor) {
+    char now[32] = {};
+    const std::time_t seconds = std::time(nullptr);
+    if (const std::tm* utc = std::gmtime(&seconds)) std::strftime(now, sizeof(now), "D:%Y%m%d%H%M%SZ", utc);
+    pdf_dict_puts_drop(ctx, page, "LastModified", pdf_new_text_string(ctx, now));
+    pdf_obj* pieces = pdf_dict_get(ctx, page, PDF_NAME(PieceInfo));
+    if (!pdf_is_dict(ctx, pieces)) pieces = pdf_dict_put_dict(ctx, page, PDF_NAME(PieceInfo), 1);
+    pdf_obj* own = pdf_dict_gets(ctx, pieces, "LibreXpress");
+    if (!pdf_is_dict(ctx, own)) own = pdf_dict_puts_dict(ctx, pieces, "LibreXpress", 2);
+    pdf_dict_puts_drop(ctx, own, "LastModified", pdf_new_text_string(ctx, now));
+    pdf_obj* priv = pdf_dict_get(ctx, own, PDF_NAME(Private));
+    if (!pdf_is_dict(ctx, priv)) priv = pdf_dict_put_dict(ctx, own, PDF_NAME(Private), 2);
+    pdf_dict_puts_drop(ctx, priv, "StepRepeat", PDF_TRUE);
+    if (factor < 1) pdf_dict_puts_drop(ctx, priv, "HeightFactor", pdf_new_real(ctx, static_cast<float>(factor)));
+}
+
+inline bool docHasOcProperties(fz_context* ctx, pdf_document* doc) {
+    bool yes = false;
+    guarded(ctx, [&] {
+        pdf_obj* root = pdf_dict_get(ctx, pdf_trailer(ctx, doc), PDF_NAME(Root));
+        yes = pdf_dict_get(ctx, root, PDF_NAME(OCProperties)) != nullptr;
+    });
+    return yes;
+}
+
+inline std::string heightChange(double factor) {
+    std::string out = "q\n1 0 0 ";
+    appendPdfNumber(&out, factor);
+    return out + "0 0 cm\n";
 }
 
 /** Runs `f`; false with its message when it throws. */

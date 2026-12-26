@@ -3,15 +3,12 @@
 #include "StepRepeat.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstdio>
-#include <future>
 #include <locale>
 #include <map>
 #include <set>
 #include <sstream>
-#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -389,10 +386,6 @@ using Placement = ImpositionPlan::Placement;
 
 std::string pageName(int page) { return "Page " + std::to_string(page + 1); }
 
-void stopIfCancelled(const CancellationToken& cancel) {
-    if (cancel.isCancellationRequested()) throw Failure("Operation cancelled.");
-}
-
 void toRect(const fz_rect& from, double to[4]) {
     to[0] = from.x0;
     to[1] = from.y0;
@@ -443,45 +436,6 @@ std::map<int, double> bleedOfPages(const ImpositionOptions& o, const ImpositionP
         bleed = std::max(bleed, o.bleedPt / p.scale);
     }
     return out;
-}
-
-/** From the source page's own coordinates to the sheet's (y up). */
-Matrix matrixOf(const Matrix& toView, const ImpositionPage& page, const Placement& p, double sheetHeightPt) {
-    const double s = p.scale;
-    Matrix turn = {s, 0, 0, s, 0, 0};  // clockwise with y down
-    if (p.rotation == 90) turn = {0, s, -s, 0, 0, 0};
-    if (p.rotation == 180) turn = {-s, 0, 0, -s, 0, 0};
-    if (p.rotation == 270) turn = {0, -s, s, 0, 0, 0};
-    return toView.then({1, 0, 0, 1, -(page.trimPt[0] + page.trimPt[2]) / 2, -(page.trimPt[1] + page.trimPt[3]) / 2})
-        .then(turn)
-        .then({1, 0, 0, 1, (p.trimPt[0] + p.trimPt[2]) / 2, (p.trimPt[1] + p.trimPt[3]) / 2})
-        .then({1, 0, 0, -1, 0, sheetHeightPt});
-}
-
-/** Calls `f(worker, i)` for every i. The first exception stops all. `done` is called on this thread. */
-template <class F, class D>
-void inParallel(size_t count, size_t workers, F f, D done) {
-    std::atomic<size_t> next{0}, finished{0};
-    const auto work = [&](size_t worker) {
-        for (size_t i = next++; i < count; i = next++) {
-            try {
-                f(worker, i);
-            } catch (...) {
-                next = count;
-                throw;
-            }
-            ++finished;
-            if (worker == 0) done(static_cast<double>(finished) / static_cast<double>(count));
-        }
-    };
-    std::vector<std::future<void>> others;
-    for (size_t i = 1; i < workers && i < count; ++i) others.push_back(std::async(std::launch::async, work, i));
-    work(0);
-    for (auto& other : others) other.get();
-}
-
-size_t workersFor(size_t count) {
-    return count < 4 ? 1 : std::clamp<size_t>(std::thread::hardware_concurrency() / 2, 1, 4);
 }
 
 using PageInks = std::map<int, std::vector<LayoutInk>>;
@@ -536,21 +490,6 @@ std::vector<Sheet> sheetsOf(const ImpositionPlan& plan, const PageInks& inks) {
 std::string formName(int page) { return "P" + std::to_string(page + 1); }
 
 // ---- writing (specification 5.4) --------------------------------------------------------------------------
-
-/** Drops a MuPDF object at the end of the block. */
-template <class T, void (*drop)(fz_context*, T*)>
-struct Owned {
-    fz_context* ctx;
-    T* value = nullptr;
-    explicit Owned(fz_context* context) : ctx(context) {}
-    ~Owned() { drop(ctx, value); }
-    Owned(const Owned&) = delete;
-    Owned& operator=(const Owned&) = delete;
-};
-using OwnedObj = Owned<pdf_obj, pdf_drop_obj>;
-using OwnedBuffer = Owned<fz_buffer, fz_drop_buffer>;
-using OwnedMap = Owned<pdf_graft_map, pdf_drop_graft_map>;
-void dropPdf(fz_context* ctx, pdf_document* doc) { if (doc) fz_drop_document(ctx, &doc->super); }
 
 /** A source page as it is in the new PDF. */
 struct PlacedPage {
@@ -667,7 +606,7 @@ void buildSheets(const std::string& input, const std::string& staged, const Impo
 
         std::string drawing;
         for (const Placement* p : sheet.placements) {
-            const Matrix m = matrixOf(placed.at(p->page)->toView, document[static_cast<size_t>(p->page)], *p, o.sheetHeightPt);
+            const Matrix m = placeMatrix(placed.at(p->page)->toView, document[static_cast<size_t>(p->page)].trimPt, p->trimPt, p->rotation, p->scale, o.sheetHeightPt);
             drawing += "q\n";
             for (const double v : {p->clipPt[0], o.sheetHeightPt - p->clipPt[3], p->clipPt[2] - p->clipPt[0], p->clipPt[3] - p->clipPt[1]})
                 appendPdfNumber(&drawing, v);
@@ -819,131 +758,19 @@ void checkPlacement(PdfSeparationEngine& made, const std::string& input, const I
     areaOf(page, o.bleedPt, p.scale, area);
     const float shown[4] = {static_cast<float>(area[0]), static_cast<float>(area[1]), static_cast<float>(area[2]), static_cast<float>(area[3])};
     if (!original.showOnlyArea(p.page, shown, p.rotation, &error)) throw Failure(error);
-
-    // How far the area reaches beyond the page on each side of the placed page: left, top, right, bottom.
-    const double beyond[4] = {page.trimPt[0] - area[0], page.trimPt[1] - area[1], area[2] - page.trimPt[2], area[3] - page.trimPt[3]};
-    double around[4];
-    for (int side = 0; side < 4; ++side) around[(side + p.rotation / 90) % 4] = beyond[side] * p.scale;
-    const double left = p.trimPt[0] - around[0], top = p.trimPt[1] - around[1];
-    const double widthPt = p.trimPt[2] + around[2] - left, heightPt = p.trimPt[3] + around[3] - top;
-
-    double scale = std::max(kCheckPpi / 72, (kMinRasterPx + 6) / std::min(p.trimPt[2] - p.trimPt[0], p.trimPt[3] - p.trimPt[1]));
-    // Half a pixel could be rounded one way here and the other way in extractRegion.
-    const auto halfway = [&](double lengthPt) {
-        const double pixels = lengthPt * scale;
-        return std::abs(pixels - std::floor(pixels) - 0.5) < 0.05;
-    };
-    for (int i = 0; i < 2000 && (halfway(widthPt) || halfway(heightPt)); ++i) scale *= 1.0001;
-    const int width = static_cast<int>(std::lround(widthPt * scale)), height = static_cast<int>(std::lround(heightPt * scale));
-    const double sx = width / widthPt, sy = height / heightPt;
-
-    const auto draw = [&](PdfSeparationEngine& engine, int index, double x, double y, double w, double h, double factor, int wPx, int hPx,
-                          PageSeparation* out) {
-        stopIfCancelled(cancel);
-        int contentErrors = 0;
-        if (!engine.extractRegionKeepingPage(index, static_cast<float>(x), static_cast<float>(y), static_cast<float>(x + w),
-                                             static_cast<float>(y + h), static_cast<float>(factor), out, &error, RenderUsage::Print,
-                                             &contentErrors))
-            throw Failure(error);
-        if (contentErrors > 0) throw Failure(pageName(p.page) + " is damaged and could not be drawn completely.");
-        if (out->widthPx != wPx || out->heightPx != hPx) throw Failure(where(o, p) + " could not be drawn at the requested resolution.");
-    };
-    /** On a pixel grid that starts `shift` pixels further. */
-    const auto compare = [&](double shift) {
-        // The part of the area that can print, in whole pixels.
-        const int x0 = std::max(0, static_cast<int>(std::ceil((p.clipPt[0] - left) * sx - shift - 1e-3)));
-        const int y0 = std::max(0, static_cast<int>(std::ceil((p.clipPt[1] - top) * sy - shift - 1e-3)));
-        const int x1 = std::min(width - (shift > 0), static_cast<int>(std::floor((p.clipPt[2] - left) * sx - shift + 1e-3)));
-        const int y1 = std::min(height - (shift > 0), static_cast<int>(std::floor((p.clipPt[3] - top) * sy - shift + 1e-3)));
-        const int w = x1 - x0, h = y1 - y0;
-        const int across = (w - 1) / (kTilePx - 2) + 1, down = (h - 1) / (kTilePx - 2) + 1;
-        PlateComparer comparer(width, height, kAllowedLevels);
-        PageSeparation found, expected;
-        for (int row = 0; row < down; ++row)
-            for (int column = 0; column < across; ++column) {
-                const auto edge = [](int from, int length, int index, int count) {
-                    return from + static_cast<int>(static_cast<long long>(length) * index / count);
-                };
-                PlateComparer::Rect core{edge(x0, w, column, across), edge(y0, h, row, down), edge(x0, w, column + 1, across),
-                                         edge(y0, h, row + 1, down)};
-                const int fromX = std::max(x0, core.x0 - 1), fromY = std::max(y0, core.y0 - 1);  // the pixel rule looks one pixel further
-                const int wPx = std::min(x1, core.x1 + 1) - fromX, hPx = std::min(y1, core.y1 + 1) - fromY;
-                core = {std::max(core.x0, x0 + kEdgePx), std::max(core.y0, y0 + kEdgePx), std::min(core.x1, x1 - kEdgePx),
-                        std::min(core.y1, y1 - kEdgePx)};
-                const double x = (fromX + shift) / sx, y = (fromY + shift) / sy;
-                draw(original, p.page, x / p.scale, y / p.scale, wPx / sx / p.scale, hPx / sy / p.scale, scale * p.scale, wPx, hPx, &expected);
-                draw(made, p.sheet, left + x, top + y, wPx / sx, hPx / sy, scale, wPx, hPx, &found);
-                if (!comparer.addTile(found, expected, fromX, fromY, core, &error)) throw Failure(error);
-            }
-        PageCompareResult result;
-        comparer.finish(static_cast<float>(width / sx), static_cast<float>(height / sy), &result);
-        return result;
-    };
-    const auto a = compare(0);
-    if (a.state == PageCompareResult::State::NoDifferenceFound) return;
-    // Small letters and thin lines are rounded to parts of a pixel, in one PDF sometimes to the other side. Such specks are
-    // somewhere else on every grid. A real difference is at the same place on all of them (STEP_REPEAT_SPEC.md 5.6.4).
-    bool real = !a.addedInks.empty() || !a.removedInks.empty() || a.moreAreas;
-    if (!real) {
-        const double close = 3 / scale;
-        auto remaining = a.areas;
-        for (const double shift : {0.4, 0.7, 0.2, 0.55, 0.85, 0.1}) {
-            const auto b = compare(shift);
-            if (!b.moreAreas)
-                remaining.erase(std::remove_if(remaining.begin(), remaining.end(), [&](const auto& one) {
-                    return std::none_of(b.areas.begin(), b.areas.end(), [&](const auto& other) {
-                        return one.x0Pt < other.x1Pt + close && other.x0Pt < one.x1Pt + close && one.y0Pt < other.y1Pt + close &&
-                               other.y0Pt < one.y1Pt + close;
-                    });
-                }), remaining.end());
-            if (remaining.empty()) break;
-        }
-        real = !remaining.empty();
-    }
-    if (!real) return;
-    std::string list;
-    const auto add = [&](const std::string& ink) { list += (list.empty() ? "" : ", ") + ink; };
-    for (const auto& ink : a.addedInks) add(ink);
-    for (const auto& ink : a.removedInks) add(ink);
-    for (const auto& ink : a.changedInks) add(ink.ink);
-    throw Failure(where(o, p) + " would not print like the original (" + list + ").");
+    const PlacedCopy copy{p.sheet, p.trimPt, p.clipPt, page.trimPt, area, p.page, p.rotation, p.scale};
+    const std::string difference = differingInks(made, original, copy, 1, {0.4, 0.7, 0.2, 0.55, 0.85, 0.1}, cancel,
+                                                 pageName(p.page), where(o, p));
+    if (!difference.empty()) throw Failure(where(o, p) + " would not print like the original (" + difference + ").");
 }
 
 /** Nothing prints beside the pages and the marks. */
 void checkRest(PdfSeparationEngine& made, int index, const ImpositionOptions& o, const Sheet& sheet, const CancellationToken& cancel) {
-    constexpr double kScale = 150.0 / 72, kStep = 1500 / kScale, kInset = kEdgePx / kScale;
-    const auto pieces = [](double length) { return std::max(1, static_cast<int>(std::ceil(length / kStep))); };
-    const int across = pieces(o.sheetWidthPt), down = pieces(o.sheetHeightPt);
-    const double w = o.sheetWidthPt / across, h = o.sheetHeightPt / down;
-    PageSeparation found;
-    std::string error;
-    std::vector<bool> planned;
-    for (int row = 0; row < down; ++row)
-        for (int column = 0; column < across; ++column) {
-            stopIfCancelled(cancel);
-            const double x0 = column * w, y0 = row * h;
-            int contentErrors = 0;
-            if (!made.extractRegionKeepingPage(index, static_cast<float>(x0), static_cast<float>(y0), static_cast<float>(x0 + w),
-                                               static_cast<float>(y0 + h), static_cast<float>(kScale), &found, &error, RenderUsage::Print,
-                                               &contentErrors))
-                throw Failure(error);
-            const double sx = found.widthPx / w, sy = found.heightPx / h;
-            planned.assign(static_cast<size_t>(found.widthPx) * found.heightPx, false);
-            const auto allow = [&](const double rect[4]) {
-                const int left = std::max(0, static_cast<int>(std::floor((rect[0] - kInset - x0) * sx)));
-                const int right = std::min(found.widthPx, static_cast<int>(std::ceil((rect[2] + kInset - x0) * sx)));
-                const int top = std::max(0, static_cast<int>(std::floor((rect[1] - kInset - y0) * sy)));
-                const int bottom = std::min(found.heightPx, static_cast<int>(std::ceil((rect[3] + kInset - y0) * sy)));
-                for (int y = top; y < bottom; ++y)
-                    for (int x = left; x < right; ++x) planned[static_cast<size_t>(y) * found.widthPx + x] = true;
-            };
-            for (const Placement* p : sheet.placements) allow(p->clipPt);
-            for (const auto& mark : sheet.marks) allow(mark.rectPt);
-            for (const auto& plane : found.planes)
-                for (size_t i = 0; i < plane.pixels.size(); ++i)
-                    if (plane.pixels[i] > kAllowedLevels && !planned[i])
-                        throw Failure("Artwork would print beside the pages on " + sheetName(o, index) + ".");
-        }
+    std::vector<const double*> allowed;
+    for (const Placement* p : sheet.placements) allowed.push_back(p->clipPt);
+    for (const auto& mark : sheet.marks) allowed.push_back(mark.rectPt);
+    if (printsElsewhere(made, index, o.sheetWidthPt, o.sheetHeightPt, allowed, 1, cancel))
+        throw Failure("Artwork would print beside the pages on " + sheetName(o, index) + ".");
 }
 
 void checkSheets(const std::string& input, const std::string& output, const ImpositionOptions& o,
