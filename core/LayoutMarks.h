@@ -50,7 +50,7 @@ struct LayoutPath {
 };
 
 struct LayoutMark {
-    enum class Kind { Register, InkName, Patch, Text } kind = Kind::Register;
+    enum class Kind { Register, InkName, Patch, Text, Crop } kind = Kind::Register;
     /** Everything it paints. */
     double rectPt[4] = {0, 0, 0, 0};
     /** Positions in LayoutMarkOptions::inks. */

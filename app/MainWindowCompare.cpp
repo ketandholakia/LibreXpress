@@ -39,6 +39,7 @@ bool sameFile(const QString& a, const QString& b) { return !a.isEmpty() && !b.is
 constexpr const char* kOwnPdfActions[] = {
     acts::kFileSave,          acts::kFileExportForPrint, acts::kSelectSameFill,    acts::kSelectSameStroke,
     acts::kFileStepRepeat,
+    acts::kFileImposition,
     acts::kFileWhitePlate,
     acts::kFileTrapping,
     acts::kSelectClear,       acts::kEditReplaceColor,   acts::kEditConvertSpots,  acts::kEditAllowSpotToCmyk,

@@ -31,6 +31,9 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
   combined. The merge waits with the other pending changes, for After and Save. Nothing is written if a merge would
   change the print (for example a tint overprinting the other ink) or if the ink is used in a gradient, image,
   pattern, Type 3 font, soft mask or annotation; the window names the page and the reason.
+- **File > Imposition...** places the pages of a PDF in rows and columns on sheets, as a new PDF: any order of pages,
+  gutters, margin, gripper, bleed, rotation, head-to-head rows, scaling to a cell, and crop marks in the inks of the
+  pages. Every placed page is compared with the original, ink by ink, before the file is written.
 - **Help > About LibreXpress** shows the version number.
 
 ## 0.1.1 (pre-release) - 2026-12-24

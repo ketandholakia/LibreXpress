@@ -428,6 +428,8 @@ private:
     void mergeInk(const QString& ink);
     /** File > Step and repeat (MainWindowStepRepeat.cpp). */
     void stepAndRepeat();
+    /** File > Imposition (MainWindowImposition.cpp). */
+    void imposition();
     /** File > White plate (MainWindowWhitePlate.cpp). */
     void whitePlate();
     /** File > Trapping (MainWindowTrapping.cpp). */

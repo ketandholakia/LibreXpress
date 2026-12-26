@@ -129,6 +129,7 @@ add_library(pdffix_core STATIC
     core/LayoutMarks.cpp
     core/LayoutMarks.cpp
     core/StepRepeat.cpp
+    core/Imposition.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -283,6 +284,59 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(step_repeat_2a_test PRIVATE pdffix_core)
         target_compile_definitions(step_repeat_2a_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
         add_test(NAME step_repeat_2a_test COMMAND step_repeat_2a_test)
+        add_executable(imposition_test core/tests/imposition_test.cpp)
+        target_link_libraries(imposition_test PRIVATE pdffix_core)
+        target_compile_definitions(imposition_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        foreach(part IN ITEMS lists planning artwork kinds safety damaged speed)  # can run at the same time
+            add_test(NAME imposition_${part}_test COMMAND imposition_test ${part})
+        endforeach()
+        # Mistakes put into Imposition.cpp on purpose. The named test must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/Imposition.cpp)
+        file(READ core/Imposition.cpp PDFFIX_IMPOSITION_SOURCE)
+        foreach(mutant IN ITEMS turned_wrong overlapping_bleed borrowed_wrong group_ignored plates_ignored marks_on_bleed)
+            if(mutant STREQUAL "turned_wrong")
+                set(part artwork)
+                set(noticed_by "IM-10")
+                set(right "if (p.rotation == 270) turn = {0, -s, s, 0, 0, 0}")
+                set(wrong "if (p.rotation == 270) turn = {0, s, -s, 0, 0, 0}")
+            elseif(mutant STREQUAL "overlapping_bleed")
+                set(part planning)
+                set(noticed_by "IM-03")
+                set(right "across = std::min(o.bleedPt, o.gutterAcrossPt / 2)")
+                set(wrong "across = o.bleedPt")
+            elseif(mutant STREQUAL "borrowed_wrong")
+                set(part kinds)
+                set(noticed_by "IM-17")
+                set(right "if (!ResourceWalk(shared, &lent).run()) alone")
+                set(wrong "if (!ResourceWalk(shared).run()) alone")
+            elseif(mutant STREQUAL "group_ignored")
+                set(part kinds)
+                set(noticed_by "IM-15")
+                set(right "if (page.groupText == first.groupText) continue")
+                set(wrong "if (page.groupText != first.groupText) continue")
+            elseif(mutant STREQUAL "plates_ignored")
+                set(part damaged)
+                set(noticed_by "mutations")
+                set(right "if (!real) return")
+                set(wrong "if (real || !real) return")
+            else()
+                set(part planning)
+                set(noticed_by "IM-06")
+                set(right "if (marks.offsetPt < o.bleedPt - kSamePt)")
+                set(wrong "if (marks.offsetPt < 0)")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_IMPOSITION_SOURCE}")
+            if(mutated STREQUAL PDFFIX_IMPOSITION_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/Imposition.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/imposition_${mutant}/Imposition.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(imposition_mutation_${mutant}_test core/tests/imposition_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/imposition_${mutant}/Imposition.cpp)
+            target_link_libraries(imposition_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(imposition_mutation_${mutant}_test PRIVATE IMPOSITION_MUTANT="${noticed_by}"
+                IMPOSITION_PART=${part} PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME imposition_mutation_${mutant}_test COMMAND imposition_mutation_${mutant}_test)
+        endforeach()
         add_executable(white_plate_test core/tests/white_plate_test.cpp)
         target_link_libraries(white_plate_test PRIVATE pdffix_core)
         target_compile_definitions(white_plate_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
@@ -740,6 +794,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowSave.cpp
         app/MainWindowInkMerge.cpp
         app/MainWindowStepRepeat.cpp
+        app/MainWindowImposition.cpp
         app/MainWindowWhitePlate.cpp
         app/MainWindowTrapping.cpp
         app/MainWindowCompare.cpp
@@ -779,6 +834,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/MergeInkDialog.cpp
         app/ui/dialogs/LabelArea.h
         app/ui/dialogs/LabelArea.cpp
+        app/ui/dialogs/ImpositionDialog.h
+        app/ui/dialogs/ImpositionDialog.cpp
         app/ui/dialogs/StepRepeatDialog.h
         app/ui/dialogs/StepRepeatDialog.cpp
         app/ui/dialogs/WhitePlateDialog.h
@@ -953,6 +1010,10 @@ if(PDFFIX_BUILD_APP)
             add_test(NAME barcode_mutation_silent_test COMMAND barcode_mutation_silent_test)
             set_tests_properties(barcode_mutation_silent_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                 PASS_REGULAR_EXPRESSION "summary\\(\\) == .No barcode was found on page 2")
+            qt_add_executable(imposition_ui_test app/tests/imposition_ui_test.cpp)
+            target_link_libraries(imposition_ui_test PRIVATE librexpress_app)
+            add_test(NAME imposition_ui_test COMMAND imposition_ui_test)
+            set_tests_properties(imposition_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(step_repeat_ui_test app/tests/step_repeat_ui_test.cpp)
             target_include_directories(step_repeat_ui_test PRIVATE core/tests)
             target_link_libraries(step_repeat_ui_test PRIVATE librexpress_app)
