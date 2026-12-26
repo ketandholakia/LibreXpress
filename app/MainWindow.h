@@ -430,6 +430,8 @@ private:
     void stepAndRepeat();
     /** File > White plate (MainWindowWhitePlate.cpp). */
     void whitePlate();
+    /** File > Trapping (MainWindowTrapping.cpp). */
+    void trapping();
     static bool applyPendingMerges(const pdffix::InkMergeRequest& merges, const std::string& input,
                                    const std::string& output, const pdffix::pexport::FileStat* stamp,
                                    const pdffix::CancellationToken& cancel, QStringList* notes, std::string* error);
