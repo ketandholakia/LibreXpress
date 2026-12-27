@@ -33,6 +33,9 @@ struct ColorTableRow {
 class ObjectsPanel : public QWidget {
     Q_OBJECT
 public:
+    QToolButton* sameFillButton() const { return sameFillButton_; }
+    QToolButton* sameStrokeButton() const { return sameStrokeButton_; }
+    QToolButton* clearSelectionButton() const { return clearSelectionButton_; }
     explicit ObjectsPanel(QWidget* parent = nullptr);
 
     void setHasDocument(bool hasDoc);

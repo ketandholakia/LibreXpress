@@ -517,6 +517,9 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(trapping_test PRIVATE pdffix_core)
         target_compile_definitions(trapping_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
         add_test(NAME trapping_test COMMAND trapping_test)
+        add_executable(crop_pages_test core/tests/crop_pages_test.cpp)
+        target_link_libraries(crop_pages_test PRIVATE pdffix_core)
+        add_test(NAME crop_pages_test COMMAND crop_pages_test)
         add_executable(barcode_check_test core/tests/barcode_check_test.cpp)
         target_link_libraries(barcode_check_test PRIVATE pdffix_core)
         foreach(part IN ITEMS rules kinds colours sizes inks readings places)  # can run at the same time
@@ -920,6 +923,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowGangLayout.cpp
         app/MainWindowWhitePlate.cpp
         app/MainWindowTrapping.cpp
+        app/MainWindowCropPages.cpp
         app/MainWindowCompare.cpp
         app/MainWindowBarcodes.cpp
         app/CompareReferenceView.h
@@ -947,6 +951,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/icons/IconProvider.cpp
         app/ui/actions/ActionRegistry.h
         app/ui/actions/ActionRegistry.cpp
+        app/ui/actions/ShortcutManager.h
+        app/ui/actions/ShortcutManager.cpp
         app/ui/widgets/SegmentedControl.h
         app/ui/widgets/SegmentedControl.cpp
         app/ui/widgets/InkComponentInspector.h
@@ -967,6 +973,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/WhitePlateDialog.cpp
         app/ui/dialogs/TrappingDialog.h
         app/ui/dialogs/TrappingDialog.cpp
+        app/ui/dialogs/CropPagesDialog.h
+        app/ui/dialogs/CropPagesDialog.cpp
         app/ui/widgets/ToolbarGroup.h
         app/ui/widgets/ToolbarGroup.cpp
         app/ui/widgets/SectionHeader.h
@@ -1159,6 +1167,10 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(trapping_ui_test PRIVATE librexpress_app)
             add_test(NAME trapping_ui_test COMMAND trapping_ui_test)
             set_tests_properties(trapping_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(crop_pages_ui_test app/tests/crop_pages_ui_test.cpp)
+            target_link_libraries(crop_pages_ui_test PRIVATE librexpress_app)
+            add_test(NAME crop_pages_ui_test COMMAND crop_pages_ui_test)
+            set_tests_properties(crop_pages_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
             target_include_directories(ink_merge_ui_test PRIVATE core/tests)
             target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)
@@ -1378,6 +1390,16 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:screen_geometry_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:screen_geometry_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:screen_geometry_test>/platforms/qoffscreen.dll")
+        endif()
+
+        qt_add_executable(shortcut_manager_test app/tests/shortcut_manager_test.cpp)
+        target_link_libraries(shortcut_manager_test PRIVATE librexpress_app)
+        add_test(NAME shortcut_manager_test COMMAND shortcut_manager_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET shortcut_manager_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:shortcut_manager_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:shortcut_manager_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:shortcut_manager_test>/platforms/qoffscreen.dll")
         endif()
 
         qt_add_executable(accessibility_test app/tests/accessibility_test.cpp)

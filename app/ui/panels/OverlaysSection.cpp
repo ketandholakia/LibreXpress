@@ -118,6 +118,14 @@ OverlaysSection::OverlaysSection(QWidget* parent) : QWidget(parent) {
     rootLayout->addWidget(editBoxesButton_);
     connect(editBoxesButton_, &QPushButton::clicked, this,
             &OverlaysSection::editPageBoxesRequested);
+
+    cropPagesButton_ = new QPushButton(tr("Crop Pages..."), this);
+    cropPagesButton_->setObjectName(QStringLiteral("cropPagesButton"));
+    cropPagesButton_->setToolTip(
+        tr("Crop CropBox margins across a page range with even/odd filtering"));
+    rootLayout->addWidget(cropPagesButton_);
+    connect(cropPagesButton_, &QPushButton::clicked, this,
+            &OverlaysSection::cropPagesRequested);
 }
 
 bool OverlaysSection::isBoxChecked(int index) const {

@@ -22,6 +22,7 @@ inline constexpr const char* kFileImposition = "file.imposition";
 inline constexpr const char* kFileGangLabels = "file.gangLabels";
 inline constexpr const char* kFileWhitePlate = "file.whitePlate";
 inline constexpr const char* kFileTrapping = "file.trapping";
+inline constexpr const char* kFileCropPages = "file.cropPages";
 inline constexpr const char* kFileClose = "file.close";
 inline constexpr const char* kFileQuit = "file.quit";
 
@@ -148,6 +149,9 @@ public:
 
     /** Applies the action's registered accessible name/description to a widget (e.g. QToolButton). */
     static void applyAccessibility(QWidget* target, const QAction* action);
+
+    /** Gives `widget` the tooltip "`text` (key)" and keeps the key up to date with `action`. */
+    static void followShortcut(QWidget* widget, QAction* action, const QString& text);
 
 private:
     QStringList order_;

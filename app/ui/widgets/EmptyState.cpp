@@ -1,5 +1,7 @@
 #include "ui/widgets/EmptyState.h"
 
+#include "ui/actions/ActionRegistry.h"
+
 #include "ui/icons/IconProvider.h"
 
 #include <QAction>
@@ -132,13 +134,15 @@ EmptyState::EmptyState(QWidget* parent) : QWidget(parent) {
 
 void EmptyState::setOpenAction(QAction* action) {
     openAction_ = action;
-    if (openAction_) {
+    if (!openAction_) return;
+    ActionRegistry::followShortcut(openButton_, openAction_, tr("Open a PDF document"));
+    const auto showKey = [this] {
         const QString shortcut = openAction_->shortcut().toString(QKeySequence::NativeText);
-        if (!shortcut.isEmpty()) {
-            shortcutLabel_->setText(tr("Shortcut: %1").arg(shortcut));
-            openButton_->setToolTip(tr("Open a PDF document (%1)").arg(shortcut));
-        }
-    }
+        shortcutLabel_->setText(tr("Shortcut: %1").arg(shortcut));
+        shortcutLabel_->setVisible(!shortcut.isEmpty());
+    };
+    connect(openAction_, &QAction::changed, this, showKey);
+    showKey();
 }
 
 void EmptyState::setRecentFiles(const QStringList& paths) {

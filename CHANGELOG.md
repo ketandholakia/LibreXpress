@@ -5,6 +5,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- You can change keyboard shortcuts in **Help > Keyboard shortcuts** (F1). Changes apply to every window,
+  are remembered, and can all be reset to the defaults.
 - **PDF thumbnails in File Explorer**: the first page as the file's picture, as a second installer
   option that is off by default.
 - **PDF preview in File Explorer**: a preview pane (Alt+P) handler shows the first page. The installer

@@ -442,8 +442,12 @@ indicator.
 
 ## Keyboard shortcuts
 
-Press `F1` (Help → Keyboard shortcuts) for the complete, always-current list generated from the
-action registry: `Ctrl+O` open, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
+Press `F1` (Help → Keyboard shortcuts) for the complete, always-current list of commands. To
+change a shortcut, click it and press the new key combination; the clear button removes it. If
+the keys are already in use, LibreXpress asks before moving them. Changes apply to every window
+at once and are remembered. **Reset All to Defaults** restores the original keys.
+
+The default keys are: `Ctrl+O` open, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
 `Ctrl+-` zoom, `Ctrl+R` replace color, `Ctrl+Shift+A` save with replacements, `Ctrl+B` toggle
 Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke, `Ctrl+Shift+C` compare, `F3` next difference, `Ctrl+Shift+8` barcodes.
 
