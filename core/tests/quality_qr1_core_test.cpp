@@ -8,14 +8,14 @@
 #include <limits>
 #include <system_error>
 #include <thread>
-#include <windows.h>
+#include "export/ExportFileOps.h"  // currentProcessId(): portable process id
 
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
 using namespace pdffix;
 namespace fs = std::filesystem;
 
 int main() {
-    const auto dir = fs::temp_directory_path() / ("qr1-core-" + std::to_string(GetCurrentProcessId()));
+    const auto dir = fs::temp_directory_path() / ("qr1-core-" + std::to_string(pdffix::pexport::currentProcessId()));
     fs::create_directories(dir);
     const auto path = (dir / "source.pdf").u8string();
     tt::MiniPdf pdf;

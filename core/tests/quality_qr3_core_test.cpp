@@ -14,7 +14,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <windows.h>
+#include "export/ExportFileOps.h"  // currentProcessId(): portable process id
 
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
 
@@ -102,7 +102,7 @@ std::string buildPdfFromObjects(const std::vector<std::string>& objs) {
 
 int main() {
     const auto ops = pexport::makeWinFileOps();
-    const fs::path root = fs::temp_directory_path() / ("qr3-core-" + std::to_string(GetCurrentProcessId()));
+    const fs::path root = fs::temp_directory_path() / ("qr3-core-" + std::to_string(pdffix::pexport::currentProcessId()));
     std::error_code ec;
     fs::remove_all(root, ec);
     fs::create_directories(root, ec);

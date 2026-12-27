@@ -298,7 +298,72 @@ std::string foldCaseKey(const std::string& utf8) {
     WideCharToMultiByte(CP_UTF8, 0, u.c_str(), m, o.data(), b, nullptr, nullptr);
     return o;
 #else
-    return asciiLower(utf8);
+    // Non-Windows: uppercase each code point with a table covering Latin-1, Latin Extended-A, Greek and Cyrillic.
+    // Windows uses the system's full uppercase mapping; this is the same idea for the scripts that file names use.
+    auto upperCp = [](std::uint32_t c) -> std::uint32_t {
+        if (c >= 'a' && c <= 'z') return c - 32;
+        if (c < 0x80) return c;
+        if (c >= 0xE0 && c <= 0xFE && c != 0xF7) return c - 32;
+        if (c == 0xFF) return 0x178;
+        if (c == 0xB5) return 0x39C;  // micro sign
+        if (c >= 0x100 && c <= 0x137) return (c & 1) ? c - 1 : c;   // pairs: even upper, odd lower
+        if (c == 0x131) return 'I';
+        if (c >= 0x139 && c <= 0x148) return (c & 1) ? c : c - 1;   // pairs: odd upper, even lower
+        if (c >= 0x14A && c <= 0x177) return (c & 1) ? c - 1 : c;
+        if (c == 0x17F) return 'S';
+        if (c >= 0x179 && c <= 0x17E) return (c & 1) ? c : c - 1;
+        if (c >= 0x3B1 && c <= 0x3C1) return c - 32;                // Greek alpha..rho
+        if (c == 0x3C2) return 0x3A3;                               // final sigma
+        if (c >= 0x3C3 && c <= 0x3CB) return c - 32;                // sigma..upsilon
+        if (c == 0x3AC) return 0x386;
+        if (c >= 0x3AD && c <= 0x3AF) return c - 37;
+        if (c == 0x3CC) return 0x38C;
+        if (c == 0x3CD || c == 0x3CE) return c - 63;
+        if (c >= 0x430 && c <= 0x44F) return c - 32;                // Cyrillic
+        if (c >= 0x450 && c <= 0x45F) return c - 80;
+        return c;
+    };
+    std::string out;
+    out.reserve(utf8.size());
+    for (std::size_t i = 0; i < utf8.size();) {
+        const unsigned char b = static_cast<unsigned char>(utf8[i]);
+        std::uint32_t cp = b;
+        std::size_t len = 1;
+        if (b >= 0xC0 && b < 0xE0 && i + 1 < utf8.size()) {
+            cp = ((b & 0x1Fu) << 6) | (static_cast<unsigned char>(utf8[i + 1]) & 0x3Fu);
+            len = 2;
+        } else if (b >= 0xE0 && b < 0xF0 && i + 2 < utf8.size()) {
+            cp = ((b & 0x0Fu) << 12) | ((static_cast<unsigned char>(utf8[i + 1]) & 0x3Fu) << 6) | (static_cast<unsigned char>(utf8[i + 2]) & 0x3Fu);
+            len = 3;
+        } else if (b >= 0xF0 && i + 3 < utf8.size()) {
+            cp = ((b & 0x07u) << 18) | ((static_cast<unsigned char>(utf8[i + 1]) & 0x3Fu) << 12) |
+                 ((static_cast<unsigned char>(utf8[i + 2]) & 0x3Fu) << 6) | (static_cast<unsigned char>(utf8[i + 3]) & 0x3Fu);
+            len = 4;
+        }
+        if (len == 1 && b >= 0x80) {  // stray or truncated byte: keep it as is
+            out.push_back(static_cast<char>(b));
+            ++i;
+            continue;
+        }
+        const std::uint32_t u = upperCp(cp);
+        if (u < 0x80) {
+            out.push_back(static_cast<char>(u));
+        } else if (u < 0x800) {
+            out.push_back(static_cast<char>(0xC0 | (u >> 6)));
+            out.push_back(static_cast<char>(0x80 | (u & 0x3F)));
+        } else if (u < 0x10000) {
+            out.push_back(static_cast<char>(0xE0 | (u >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((u >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (u & 0x3F)));
+        } else {
+            out.push_back(static_cast<char>(0xF0 | (u >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((u >> 12) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | ((u >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (u & 0x3F)));
+        }
+        i += len;
+    }
+    return out;
 #endif
 }
 

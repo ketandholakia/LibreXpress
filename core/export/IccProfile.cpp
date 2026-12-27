@@ -6,10 +6,14 @@
 #include "export/ExportFileOps.h"
 #include "export/Sha256.h"
 
+#if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#else
+#include <fstream>
+#endif
 
 namespace pdffix::pexport {
 namespace {
@@ -210,6 +214,23 @@ IccValidation validateIccProfile(const std::vector<std::uint8_t>& b, IccSpace re
 
 bool readIccFile(const std::string& path, std::vector<std::uint8_t>* bytes, std::vector<ExportIssue>* issues) {
     bytes->clear();
+#if !defined(_WIN32)
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f) {
+        issues->push_back({IssueSeverity::Error, "icc.read", "Cannot open the ICC profile."});
+        return false;
+    }
+    const std::streamoff size = f.tellg();
+    if (size < 0 || static_cast<std::uint64_t>(size) > kMaxIccProfileBytes) {
+        issues->push_back({IssueSeverity::Error, "icc.too_large", "The ICC profile file exceeds the size limit."});
+        return false;
+    }
+    bytes->resize(static_cast<std::size_t>(size));
+    f.seekg(0);
+    const bool ok = size == 0 || static_cast<bool>(f.read(reinterpret_cast<char*>(bytes->data()), size));
+    if (!ok) issues->push_back({IssueSeverity::Error, "icc.read", "The ICC profile file could not be read completely."});
+    return ok;
+#else
     HANDLE h = CreateFileW(winLongPath(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         issues->push_back({IssueSeverity::Error, "icc.read", "Cannot open the ICC profile (Win32 error " + std::to_string(GetLastError()) + ")."});
@@ -235,6 +256,7 @@ bool readIccFile(const std::string& path, std::vector<std::uint8_t>* bytes, std:
     CloseHandle(h);
     if (!ok) issues->push_back({IssueSeverity::Error, "icc.read", "The ICC profile file could not be read completely."});
     return ok;
+#endif
 }
 
 }  // namespace pdffix::pexport

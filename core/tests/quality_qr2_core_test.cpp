@@ -14,7 +14,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <windows.h>
+#include "export/ExportFileOps.h"  // currentProcessId(): portable process id
 
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
 
@@ -181,7 +181,7 @@ struct FaultOps final : HookFileOps {
 int main() {
     const auto ops = pexport::makeWinFileOps();
     const std::string testdata = PDFFIX_TESTDATA_DIR;
-    const fs::path root = fs::temp_directory_path() / ("qr2-core-" + std::to_string(GetCurrentProcessId()));
+    const fs::path root = fs::temp_directory_path() / ("qr2-core-" + std::to_string(pdffix::pexport::currentProcessId()));
     std::error_code ec;
     fs::remove_all(root, ec);
     fs::create_directories(root, ec);
@@ -432,7 +432,7 @@ int main() {
         const std::string src = pathOf("text_src.pdf");
         const std::string uniDir = pathOf("üñîçødê_日本語");
         CHECK(ops->createDirectoryExclusive(uniDir).ok);
-        const std::string uniOut = uniDir + "\\tëst_outlined.pdf";
+        const std::string uniOut = pdffix::pexport::joinPath(uniDir, "tëst_outlined.pdf");
         TextOutlineStats stats;
         PdfPublishResult pub;
         std::string err;
@@ -442,12 +442,12 @@ int main() {
         CHECK(ops->removeDirectory(uniDir).ok);
 
         const std::string seg1 = pathOf(std::string(120, 'a'));
-        const std::string seg2 = seg1 + "\\" + std::string(120, 'b');
-        const std::string longDir = seg2 + "\\üñîçødê_日本語";
+        const std::string seg2 = pdffix::pexport::joinPath(seg1, std::string(120, 'b'));
+        const std::string longDir = pdffix::pexport::joinPath(seg2, "üñîçødê_日本語");
         CHECK(ops->createDirectoryExclusive(seg1).ok);
         CHECK(ops->createDirectoryExclusive(seg2).ok);
         CHECK(ops->createDirectoryExclusive(longDir).ok);
-        const std::string longOut = longDir + "\\tëst_outlined.pdf";
+        const std::string longOut = pdffix::pexport::joinPath(longDir, "tëst_outlined.pdf");
         CHECK(longOut.size() > 260);
         const bool longOk = outlineTextInFile(src, longOut, TextOutlineOptions(), {}, ops, nullptr, &stats, &pub, &err);
         if (longOk) {

@@ -165,6 +165,7 @@ add_library(pdffix_core STATIC
     core/export/ExportPlanner.cpp
     core/export/Sha256.cpp
     core/export/ExportFileOps.cpp
+    core/export/ExportFileOps_posix.cpp
     core/export/ExportOutputTransaction.cpp
     core/export/ExportSource.cpp
     core/export/ExportJob.cpp
@@ -718,11 +719,13 @@ if(PDFFIX_BUILD_TESTS)
         add_executable(oe3a_restricted_test core/tests/oe3a_restricted_test.cpp)
         target_link_libraries(oe3a_restricted_test PRIVATE pdffix_core)
         add_test(NAME oe3a_restricted_test COMMAND oe3a_restricted_test)
-        # QR-1A (review C1): blend-mode metadata runs hostile cases in child processes.
-        add_executable(quality_c1_blend_test core/tests/quality_c1_blend_test.cpp)
-        target_link_libraries(quality_c1_blend_test PRIVATE pdffix_core)
-        add_test(NAME quality_c1_blend_test COMMAND quality_c1_blend_test)
-        set_tests_properties(quality_c1_blend_test PROPERTIES TIMEOUT 400)
+        # QR-1A (review C1): blend-mode metadata runs hostile cases in child processes (CreateProcess: Windows only).
+        if(WIN32)
+            add_executable(quality_c1_blend_test core/tests/quality_c1_blend_test.cpp)
+            target_link_libraries(quality_c1_blend_test PRIVATE pdffix_core)
+            add_test(NAME quality_c1_blend_test COMMAND quality_c1_blend_test)
+            set_tests_properties(quality_c1_blend_test PROPERTIES TIMEOUT 400)
+        endif()
         add_executable(quality_qr1_core_test core/tests/quality_qr1_core_test.cpp)
         target_link_libraries(quality_qr1_core_test PRIVATE pdffix_core)
         add_test(NAME quality_qr1_core_test COMMAND quality_qr1_core_test)
@@ -741,10 +744,14 @@ if(PDFFIX_BUILD_TESTS)
         add_test(NAME quality_qr4_core_test COMMAND quality_qr4_core_test)
         set_tests_properties(quality_qr4_core_test PROPERTIES TIMEOUT 180)
 
-        add_executable(quality_qr5_core_test core/tests/quality_qr5_core_test.cpp)
-        target_link_libraries(quality_qr5_core_test PRIVATE pdffix_core)
-        add_test(NAME quality_qr5_core_test COMMAND quality_qr5_core_test)
-        set_tests_properties(quality_qr5_core_test PROPERTIES TIMEOUT 180)
+        if(PDFFIX_HAVE_LIBTIFF)  # writes TIFF output: needs the provisioned libtiff
+            add_executable(quality_qr5_core_test core/tests/quality_qr5_core_test.cpp)
+            target_link_libraries(quality_qr5_core_test PRIVATE pdffix_core)
+            add_test(NAME quality_qr5_core_test COMMAND quality_qr5_core_test)
+            set_tests_properties(quality_qr5_core_test PROPERTIES TIMEOUT 180)
+        else()
+            message(STATUS "pdffix: quality_qr5_core_test NOT registered (needs libtiff; run scripts/provision_libtiff.bat)")
+        endif()
 
         add_executable(quality_qr6_core_test core/tests/quality_qr6_core_test.cpp)
         target_link_libraries(quality_qr6_core_test PRIVATE pdffix_core)
@@ -758,21 +765,31 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(oe5a_stage_a_feasibility_test PRIVATE pdffix_core)
         add_test(NAME oe5a_stage_a_feasibility_test COMMAND oe5a_stage_a_feasibility_test)
         set_tests_properties(oe5a_stage_a_feasibility_test PROPERTIES TIMEOUT 180)
-        add_executable(oe5a_print_overprint_test core/tests/oe5a_print_overprint_test.cpp)
-        target_link_libraries(oe5a_print_overprint_test PRIVATE pdffix_core)
-        add_test(NAME oe5a_print_overprint_test COMMAND oe5a_print_overprint_test)
-        set_tests_properties(oe5a_print_overprint_test PROPERTIES TIMEOUT 180)
+        if(PDFFIX_HAVE_LIBTIFF)  # writes TIFF output: needs the provisioned libtiff
+            add_executable(oe5a_print_overprint_test core/tests/oe5a_print_overprint_test.cpp)
+            target_link_libraries(oe5a_print_overprint_test PRIVATE pdffix_core)
+            add_test(NAME oe5a_print_overprint_test COMMAND oe5a_print_overprint_test)
+            set_tests_properties(oe5a_print_overprint_test PROPERTIES TIMEOUT 180)
+        else()
+            message(STATUS "pdffix: oe5a_print_overprint_test NOT registered (needs libtiff; run scripts/provision_libtiff.bat)")
+        endif()
         add_executable(oe5b_eligibility_test core/tests/oe5b_eligibility_test.cpp)
         target_link_libraries(oe5b_eligibility_test PRIVATE pdffix_core)
         add_test(NAME oe5b_eligibility_test COMMAND oe5b_eligibility_test)
     endif()
 
     # Phase 8.1 export foundation (Qt-free, no MuPDF document access, no Ghostscript needed).
-    foreach(_t export_geometry_test export_planner_test export_job_test)
+    foreach(_t export_geometry_test export_planner_test)
         add_executable(${_t} core/tests/${_t}.cpp)
         target_link_libraries(${_t} PRIVATE pdffix_core)
         add_test(NAME ${_t} COMMAND ${_t})
     endforeach()
+    # export_job_test spawns cmd.exe and race-test children with CreateProcess: Windows only.
+    if(WIN32)
+        add_executable(export_job_test core/tests/export_job_test.cpp)
+        target_link_libraries(export_job_test PRIVATE pdffix_core)
+        add_test(NAME export_job_test COMMAND export_job_test)
+    endif()
 
     # Phase 8.2 composite TIFF export (needs MuPDF and the provisioned libtiff; skipped - and said so - otherwise).
     if(PDFFIX_HAVE_LIBTIFF AND PDFFIX_HAVE_MUPDF)
@@ -829,15 +846,17 @@ if(PDFFIX_BUILD_TESTS)
     add_test(NAME image_preflight_test COMMAND image_preflight_test)
     if(PDFFIX_HAVE_MUPDF)
         # Development probe. The production Form rejection test reuses the exact Stage A/A1 generators.
-        add_executable(oe3a_spot_tint_probe EXCLUDE_FROM_ALL
-            spikes/oe3a/oe3a_spot_tint_probe.cpp
-            spikes/oe3a/oe3a_stage_a1_form_isolation.cpp
-            spikes/oe3a/oe3b_font_feasibility.cpp)
-        target_include_directories(oe3a_spot_tint_probe PRIVATE core/tests)
-        target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
-        add_dependencies(oe3a_restricted_test oe3a_spot_tint_probe)
-        add_test(NAME oe3a_form_rejection_test COMMAND oe3a_spot_tint_probe --production-form-gate)
-        add_test(NAME oe3b_spot_eligibility_test COMMAND oe3a_spot_tint_probe --oe3b-production)
+        if(WIN32)  # Windows-only probe (Win32 headers); its two CTest entries are Windows-only too.
+            add_executable(oe3a_spot_tint_probe EXCLUDE_FROM_ALL
+                spikes/oe3a/oe3a_spot_tint_probe.cpp
+                spikes/oe3a/oe3a_stage_a1_form_isolation.cpp
+                spikes/oe3a/oe3b_font_feasibility.cpp)
+            target_include_directories(oe3a_spot_tint_probe PRIVATE core/tests)
+            target_link_libraries(oe3a_spot_tint_probe PRIVATE pdffix_core)
+            add_dependencies(oe3a_restricted_test oe3a_spot_tint_probe)
+            add_test(NAME oe3a_form_rejection_test COMMAND oe3a_spot_tint_probe --production-form-gate)
+            add_test(NAME oe3b_spot_eligibility_test COMMAND oe3a_spot_tint_probe --oe3b-production)
+        endif()
         add_executable(phase5_barcode_spike spikes/phase5_barcode_spike.cpp)
         target_include_directories(phase5_barcode_spike PRIVATE "${PDFFIX_ZXING_INCLUDE}")
         target_compile_definitions(phase5_barcode_spike PRIVATE ${PDFFIX_ZXING_DEFINES})
@@ -853,26 +872,36 @@ if(PDFFIX_BUILD_TESTS)
         add_executable(phase4_regression_dump spikes/phase4_regression_dump.cpp)
         target_link_libraries(phase4_regression_dump PRIVATE pdffix_core)
         # Phase 7.0 feasibility spikes (standalone development executables; not CTest targets, never packaged).
-        add_executable(phase7_identity_spike spikes/phase7_identity_spike.cpp spikes/phase7_scanner_exp.cpp)
-        target_include_directories(phase7_identity_spike PRIVATE spikes)
-        target_link_libraries(phase7_identity_spike PRIVATE pdffix_core)
+        if(WIN32)  # Win32-only spikes (windows.h / psapi)
+            add_executable(phase7_identity_spike spikes/phase7_identity_spike.cpp spikes/phase7_scanner_exp.cpp)
+            target_include_directories(phase7_identity_spike PRIVATE spikes)
+            target_link_libraries(phase7_identity_spike PRIVATE pdffix_core)
+        endif()
         add_executable(phase7_ppi_spike spikes/phase7_ppi_spike.cpp)
         # Phase 7.2 performance measurement of the scan modes (not a CTest target).
-        add_executable(phase7_2_perf spikes/phase7_2_perf.cpp)
-        target_link_libraries(phase7_2_perf PRIVATE pdffix_core psapi)
+        if(WIN32)
+            add_executable(phase7_2_perf spikes/phase7_2_perf.cpp)
+            target_link_libraries(phase7_2_perf PRIVATE pdffix_core psapi)
+        endif()
         # Phase 7.3 MuPDF allocation-failure probe for the form-resource-push hang (run by spikes/phase7_3_oom_sweep.py).
-        add_executable(phase7_3_perf spikes/phase7_3_perf.cpp)
-        target_link_libraries(phase7_3_perf PRIVATE pdffix_core psapi)
+        if(WIN32)
+            add_executable(phase7_3_perf spikes/phase7_3_perf.cpp)
+            target_link_libraries(phase7_3_perf PRIVATE pdffix_core psapi)
+        endif()
         add_executable(phase7_3_oom_probe spikes/phase7_3_oom_probe.cpp)
         target_link_libraries(phase7_3_oom_probe PRIVATE pdffix_core)
         # Phase 7.4 JPX concurrency-crash reproduction harness (driven by spikes/phase7_4_jpx_repro.py;
         # every scenario runs in its own child process with a timeout).
-        add_executable(phase7_4_jpx_repro spikes/phase7_4_jpx_repro.cpp)
-        target_link_libraries(phase7_4_jpx_repro PRIVATE pdffix_core)
-        target_link_options(phase7_4_jpx_repro PRIVATE "/MAP")
+        if(MSVC)  # uses the MSVC linker option /MAP
+            add_executable(phase7_4_jpx_repro spikes/phase7_4_jpx_repro.cpp)
+            target_link_libraries(phase7_4_jpx_repro PRIVATE pdffix_core)
+            target_link_options(phase7_4_jpx_repro PRIVATE "/MAP")
+        endif()
         # Phase 7.4 inventory job performance (not a CTest target).
-        add_executable(phase7_4_perf spikes/phase7_4_perf.cpp)
-        target_link_libraries(phase7_4_perf PRIVATE pdffix_core psapi)
+        if(WIN32)
+            add_executable(phase7_4_perf spikes/phase7_4_perf.cpp)
+            target_link_libraries(phase7_4_perf PRIVATE pdffix_core psapi)
+        endif()
         # Phase 7.5 preflight finding baseline capture/comparison (not a CTest target).
         add_executable(phase7_5_preflight_baseline spikes/phase7_5_preflight_baseline.cpp)
         target_link_libraries(phase7_5_preflight_baseline PRIVATE pdffix_core)

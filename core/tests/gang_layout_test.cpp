@@ -188,7 +188,7 @@ void bleed() {
     for (const auto& c : p.copies) CHECK(c.clipPt[3] <= 300 - 30 + 1e-6 && c.clipPt[1] >= -1e-6);
 }
 
-void random() {
+void randomLayouts() {
     test = "GL-09";
     unsigned seed = 11;
     const auto next = [&](unsigned below) {
@@ -288,7 +288,7 @@ int main(int argc, char** argv) {
     if (wanted("media")) media();
     if (wanted("refusals")) refusals();
     if (wanted("bleed")) bleed();
-    if (wanted("random")) random();
+    if (wanted("random")) randomLayouts();
     if (wanted("same")) same();
     if (wanted("damaged")) damaged();
     if (wanted("speed")) speed();

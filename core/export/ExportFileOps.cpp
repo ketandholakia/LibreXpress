@@ -5,6 +5,9 @@
 #include "export/ExportInk.h"  // foldCaseKey
 #include "export/Sha256.h"
 
+// The Win32 implementation. The POSIX implementation lives in ExportFileOps_posix.cpp; exactly one of the two is compiled.
+#if defined(_WIN32)
+
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -233,3 +236,5 @@ bool samePathCaseInsensitive(const std::string& a, const std::string& b) {
 }
 
 }  // namespace pdffix::pexport
+
+#endif  // _WIN32
