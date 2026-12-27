@@ -378,6 +378,13 @@ void MainWindow::buildUi() {
     });
     connect(trappingAction, &QAction::triggered, this, &MainWindow::trapping);
 
+    QAction* cropPagesAction = reg({
+        acts::kFileCropPages, tr("Crop &Pages..."), tr("Crop Pages"), QStringLiteral("crop"),
+        QKeySequence(), tr("Crop page margins (CropBox) across a page range"), tr("Crop Pages"),
+        tr("Set CropBox margins with page range and even/odd filtering"),
+    });
+    connect(cropPagesAction, &QAction::triggered, this, &MainWindow::cropPages);
+
     QAction* quitAction = reg({
         acts::kFileQuit, tr("&Quit"), tr("Quit"), QStringLiteral("log-out"),
         QKeySequence::Quit, tr("Quit LibreXpress"), tr("Quit"),
@@ -650,6 +657,7 @@ void MainWindow::buildUi() {
     fileMenu->addAction(stepRepeatAction);
     fileMenu->addAction(whitePlateAction);
     fileMenu->addAction(trappingAction);
+    fileMenu->addAction(cropPagesAction);
     fileMenu->addSeparator();
     fileMenu->addAction(closeAction);
     fileMenu->addAction(quitAction);
@@ -1080,6 +1088,8 @@ void MainWindow::buildUi() {
             &MainWindow::refreshOverlays);
     connect(overlays_, &librexpress::ui::OverlaysSection::editPageBoxesRequested, this,
             &MainWindow::editPageBoxesRequested);
+    connect(overlays_, &librexpress::ui::OverlaysSection::cropPagesRequested, this,
+            &MainWindow::cropPagesRequested);
     separationsPanel_->setEmptyStateVisible(true);
     separationsPanel_->setActionsEnabled(false);
 
@@ -3763,6 +3773,11 @@ void MainWindow::onFixupTaskFinished() {
     fixupBusy_ = false;
     unsetCursor();
     clearStatusMessage();
+    if (cropProgress_) {
+        cropProgress_->hide();
+        cropProgress_->deleteLater();
+        cropProgress_ = nullptr;
+    }
     const FixupTaskResult res = fixupWatcher_.future().takeResult();
     if (res.kind == FixupTaskResult::Kind::PreviewFixups) {
         if (!res.ok) {

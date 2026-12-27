@@ -423,6 +423,9 @@ private:
     void refreshOverlays();
     void editPageBoxes();
     void editPageBoxesRequested();
+    /** File > Crop Pages... (MainWindowCropPages.cpp). */
+    void cropPages();
+    void cropPagesRequested();
     void refreshRuleList();
     /** Asks which ink receives the artwork of `ink` and adds the merge to the pending changes. */
     void mergeInk(const QString& ink);
@@ -667,6 +670,9 @@ private:
     std::optional<pdffix::pexport::FileStat> replacementSource_;
     pdffix::CancellationSource replaceCancel_;
     QPointer<QDialog> replaceProgress_;
+    // File > Crop Pages... writing a new file (fixupWatcher_ path); cancelled from its progress dialog.
+    pdffix::CancellationSource cropCancel_;
+    QPointer<QDialog> cropProgress_;
 
     PageView* view_ = nullptr;
     librexpress::ui::SeparationsPanel* separationsPanel_ = nullptr;

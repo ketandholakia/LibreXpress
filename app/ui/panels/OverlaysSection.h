@@ -31,6 +31,7 @@ public:
 signals:
     void overlayToggled();
     void editPageBoxesRequested();
+    void cropPagesRequested();
 
 private:
     QCheckBox* boxChecks_[5] = {};
@@ -38,6 +39,7 @@ private:
     QCheckBox* dielineCheck_ = nullptr;
     QCheckBox* wireframeCheck_ = nullptr;
     QPushButton* editBoxesButton_ = nullptr;
+    QPushButton* cropPagesButton_ = nullptr;
 };
 
 }  // namespace librexpress::ui

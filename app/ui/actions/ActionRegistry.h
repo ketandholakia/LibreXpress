@@ -20,6 +20,7 @@ inline constexpr const char* kFileExportForPrint = "file.exportForPrint";
 inline constexpr const char* kFileStepRepeat = "file.stepRepeat";
 inline constexpr const char* kFileWhitePlate = "file.whitePlate";
 inline constexpr const char* kFileTrapping = "file.trapping";
+inline constexpr const char* kFileCropPages = "file.cropPages";
 inline constexpr const char* kFileClose = "file.close";
 inline constexpr const char* kFileQuit = "file.quit";
 

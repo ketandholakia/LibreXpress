@@ -79,14 +79,28 @@ bool rewrite(const char* input, const char* temp, const BoxChange* changes, size
             if (!std::isfinite(crop.x0) || !std::isfinite(crop.y0) ||
                 !std::isfinite(crop.x1) || !std::isfinite(crop.y1))
                 fz_throw(ctx, FZ_ERROR_ARGUMENT, "Page has non-finite CropBox.");
-            const float* values[3] = {change->trim, change->bleed, change->art};
-            pdf_obj* keys[3] = {PDF_NAME(TrimBox), PDF_NAME(BleedBox), PDF_NAME(ArtBox)};
-            const bool flags[3] = {change->setTrim, change->setBleed, change->setArt};
-            for (int k = 0; k < 3; ++k) {
+            const fz_rect viewMedia = fz_bound_page_box(ctx, &page->super, FZ_MEDIA_BOX);
+            const float* values[4] = {change->crop, change->trim, change->bleed, change->art};
+            pdf_obj* keys[4] = {PDF_NAME(CropBox), PDF_NAME(TrimBox), PDF_NAME(BleedBox), PDF_NAME(ArtBox)};
+            const bool flags[4] = {change->setCrop, change->setTrim, change->setBleed, change->setArt};
+            for (int k = 0; k < 4; ++k) {
                 if (!flags[k]) continue;
                 const float* v = values[k];
                 const fz_rect view = {crop.x0 + v[0], crop.y0 + v[1],
                                       crop.x0 + v[2], crop.y0 + v[3]};
+                if (k == 0) {
+                    constexpr float kEps = 0.025f;
+                    const float mx0 = viewMedia.x0 < viewMedia.x1 ? viewMedia.x0 : viewMedia.x1;
+                    const float mx1 = viewMedia.x0 < viewMedia.x1 ? viewMedia.x1 : viewMedia.x0;
+                    const float my0 = viewMedia.y0 < viewMedia.y1 ? viewMedia.y0 : viewMedia.y1;
+                    const float my1 = viewMedia.y0 < viewMedia.y1 ? viewMedia.y1 : viewMedia.y0;
+                    if (view.x0 < mx0 - kEps || view.y0 < my0 - kEps ||
+                        view.x1 > mx1 + kEps || view.y1 > my1 + kEps) {
+                        fz_throw(ctx, FZ_ERROR_ARGUMENT,
+                                 "CropBox falls outside the page's MediaBox (page %d).",
+                                 change->pageIndex + 1);
+                    }
+                }
                 const fz_rect pdfRect = fz_transform_rect(view, inverse);
                 rectangle = pdf_new_rect(ctx, doc, pdfRect);
                 pdf_dict_put(ctx, page->obj, keys[k], rectangle);
@@ -121,6 +135,84 @@ bool sameBox(const float* expected, const float* actual) {
 }  // namespace
 #endif
 
+bool verifyPageBoxes(const std::string& input, const std::string& stagedPath,
+                     const std::vector<BoxChange>& changes, std::string* verifyError) {
+#if !PDFFIX_HAVE_MUPDF
+    (void)input; (void)stagedPath; (void)changes;
+    if (verifyError) *verifyError = "Page-box editing requires MuPDF.";
+    return false;
+#else
+    PdfSeparationEngine before, verify;
+    std::string issue;
+    if (!before.loadDocument(input, &issue)) {
+        if (verifyError) *verifyError = issue.empty() ? "Could not reopen original PDF." : issue;
+        return false;
+    }
+    if (!verify.loadDocument(stagedPath, &issue)) {
+        if (verifyError) *verifyError = issue.empty() ? "Could not reopen staged PDF." : issue;
+        return false;
+    }
+    if (before.pageCount() != verify.pageCount()) {
+        if (verifyError) *verifyError = "Staged PDF page count does not match original.";
+        return false;
+    }
+    for (const auto& change : changes) {
+        PageGeometry beforeGeom, geometry;
+        if (!before.pageGeometry(change.pageIndex, &beforeGeom, &issue) ||
+            !verify.pageGeometry(change.pageIndex, &geometry, &issue)) {
+            if (verifyError) *verifyError = issue.empty() ? "Could not inspect edited page geometry." : issue;
+            return false;
+        }
+        bool ok = true;
+        if (change.setCrop) {
+            const float dx = change.crop[0];
+            const float dy = change.crop[1];
+            const float expectedCrop[4] = {0.f, 0.f, change.crop[2] - dx, change.crop[3] - dy};
+            const float expectedMedia[4] = {
+                beforeGeom.media[0] - dx, beforeGeom.media[1] - dy,
+                beforeGeom.media[2] - dx, beforeGeom.media[3] - dy
+            };
+            ok = ok && sameBox(expectedCrop, geometry.crop) && sameBox(expectedMedia, geometry.media);
+        }
+        const float shiftX = change.setCrop ? change.crop[0] : 0.f;
+        const float shiftY = change.setCrop ? change.crop[1] : 0.f;
+        auto shiftedMatches = [&](const float expected[4], const float actual[4]) {
+            const float shifted[4] = {
+                expected[0] - shiftX, expected[1] - shiftY,
+                expected[2] - shiftX, expected[3] - shiftY
+            };
+            return sameBox(shifted, actual);
+        };
+        ok = ok &&
+             (!change.setTrim || (geometry.hasTrim && shiftedMatches(change.trim, geometry.trim))) &&
+             (!change.setBleed || (geometry.hasBleed && shiftedMatches(change.bleed, geometry.bleed))) &&
+             (!change.setArt || (geometry.hasArt && shiftedMatches(change.art, geometry.art)));
+        if (!ok) {
+            if (verifyError) *verifyError = "Saved page boxes did not re-read identically.";
+            return false;
+        }
+    }
+    // Verify untargeted pages preserve their geometry.
+    for (int i = 0; i < before.pageCount(); ++i) {
+        bool targeted = false;
+        for (const auto& c : changes) {
+            if (c.pageIndex == i) { targeted = true; break; }
+        }
+        if (targeted) continue;
+        PageGeometry gb, ga;
+        if (!before.pageGeometry(i, &gb, &issue) || !verify.pageGeometry(i, &ga, &issue) ||
+            !sameBox(gb.crop, ga.crop) || !sameBox(gb.media, ga.media) ||
+            gb.hasTrim != ga.hasTrim || (gb.hasTrim && !sameBox(gb.trim, ga.trim)) ||
+            gb.hasBleed != ga.hasBleed || (gb.hasBleed && !sameBox(gb.bleed, ga.bleed)) ||
+            gb.hasArt != ga.hasArt || (gb.hasArt && !sameBox(gb.art, ga.art))) {
+            if (verifyError) *verifyError = "Untargeted page geometry changed unexpectedly.";
+            return false;
+        }
+    }
+    return true;
+#endif
+}
+
 bool writePageBoxes(const std::string& input, const std::string& output,
                     const std::vector<BoxChange>& changes, std::string* error) {
     return writePageBoxes(input, output, changes, {}, nullptr, nullptr, nullptr, error);
@@ -151,7 +243,8 @@ bool writePageBoxes(const std::string& input, const std::string& output,
         return fail(PdfPublishStatus::InvalidInput, "Input, output and edits are required.");
     }
     for (const auto& change : changes) {
-        if (!(change.setTrim || change.setBleed || change.setArt) ||
+        if (!(change.setCrop || change.setTrim || change.setBleed || change.setArt) ||
+            (change.setCrop && !validPageBox(change.crop)) ||
             (change.setTrim && !validPageBox(change.trim)) ||
             (change.setBleed && !validPageBox(change.bleed)) ||
             (change.setArt && !validPageBox(change.art)))
@@ -170,52 +263,7 @@ bool writePageBoxes(const std::string& input, const std::string& output,
     };
 
     auto verifyFn = [&](const std::string& stagedPath, std::string* verifyError) -> bool {
-        PdfSeparationEngine before, verify;
-        std::string issue;
-        if (!before.loadDocument(input, &issue)) {
-            if (verifyError) *verifyError = issue.empty() ? "Could not reopen original PDF." : issue;
-            return false;
-        }
-        if (!verify.loadDocument(stagedPath, &issue)) {
-            if (verifyError) *verifyError = issue.empty() ? "Could not reopen staged PDF." : issue;
-            return false;
-        }
-        if (before.pageCount() != verify.pageCount()) {
-            if (verifyError) *verifyError = "Staged PDF page count does not match original.";
-            return false;
-        }
-        for (const auto& change : changes) {
-            PageGeometry geometry;
-            if (!verify.pageGeometry(change.pageIndex, &geometry, &issue)) {
-                if (verifyError) *verifyError = issue.empty() ? "Could not inspect edited page geometry." : issue;
-                return false;
-            }
-            const bool ok = (!change.setTrim || (geometry.hasTrim && sameBox(change.trim, geometry.trim))) &&
-                            (!change.setBleed || (geometry.hasBleed && sameBox(change.bleed, geometry.bleed))) &&
-                            (!change.setArt || (geometry.hasArt && sameBox(change.art, geometry.art)));
-            if (!ok) {
-                if (verifyError) *verifyError = "Saved page boxes did not re-read identically.";
-                return false;
-            }
-        }
-        // Verify untargeted pages preserve their geometry.
-        for (int i = 0; i < before.pageCount(); ++i) {
-            bool targeted = false;
-            for (const auto& c : changes) {
-                if (c.pageIndex == i) { targeted = true; break; }
-            }
-            if (targeted) continue;
-            PageGeometry gb, ga;
-            if (!before.pageGeometry(i, &gb, &issue) || !verify.pageGeometry(i, &ga, &issue) ||
-                !sameBox(gb.crop, ga.crop) || !sameBox(gb.media, ga.media) ||
-                gb.hasTrim != ga.hasTrim || (gb.hasTrim && !sameBox(gb.trim, ga.trim)) ||
-                gb.hasBleed != ga.hasBleed || (gb.hasBleed && !sameBox(gb.bleed, ga.bleed)) ||
-                gb.hasArt != ga.hasArt || (gb.hasArt && !sameBox(gb.art, ga.art))) {
-                if (verifyError) *verifyError = "Untargeted page geometry changed unexpectedly.";
-                return false;
-            }
-        }
-        return true;
+        return verifyPageBoxes(input, stagedPath, changes, verifyError);
     };
 
     return publishVerifiedPdf(input, output, "page-boxes", expectedSource, cancel, ops,
