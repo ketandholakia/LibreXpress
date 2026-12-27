@@ -773,6 +773,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/icons/IconProvider.cpp
         app/ui/actions/ActionRegistry.h
         app/ui/actions/ActionRegistry.cpp
+        app/ui/actions/ShortcutManager.h
+        app/ui/actions/ShortcutManager.cpp
         app/ui/widgets/SegmentedControl.h
         app/ui/widgets/SegmentedControl.cpp
         app/ui/widgets/InkComponentInspector.h
@@ -1197,6 +1199,16 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:screen_geometry_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:screen_geometry_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:screen_geometry_test>/platforms/qoffscreen.dll")
+        endif()
+
+        qt_add_executable(shortcut_manager_test app/tests/shortcut_manager_test.cpp)
+        target_link_libraries(shortcut_manager_test PRIVATE librexpress_app)
+        add_test(NAME shortcut_manager_test COMMAND shortcut_manager_test)
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET shortcut_manager_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:shortcut_manager_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:shortcut_manager_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:shortcut_manager_test>/platforms/qoffscreen.dll")
         endif()
 
         qt_add_executable(accessibility_test app/tests/accessibility_test.cpp)

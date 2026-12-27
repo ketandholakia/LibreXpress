@@ -251,6 +251,9 @@ private:
         pdffix::PdfCompareReport report;
     };
     void createCompareActions(QMenu* viewMenu);
+    void bindShortcuts();
+    void followShortcutsInWidgets();
+    QString previewBannerText() const;
     void connectComparePanel();
     void showComparePanel();
     /** Asks for the reference and compares. */

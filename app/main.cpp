@@ -16,6 +16,7 @@
 #include "MainWindow.h"
 #include "SettingsMigration.h"
 #include "SplashScreen.h"
+#include "ui/actions/ShortcutManager.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace {
@@ -38,6 +39,10 @@ int main(int argc, char* argv[]) {
     }
 
     librexpress::ui::ThemeManager::instance().initialize(&app);
+    {
+        QSettings settings;
+        librexpress::ui::ShortcutManager::instance().loadSettings(settings);
+    }
 
     QCommandLineParser parser;
     parser.setApplicationDescription("LibreXpress - PDF separation inspector and prepress fix-up tool");
