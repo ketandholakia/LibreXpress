@@ -129,6 +129,9 @@ add_library(pdffix_core STATIC
     core/LayoutMarks.cpp
     core/LayoutMarks.cpp
     core/StepRepeat.cpp
+    core/Imposition.cpp
+    core/GangLayout.cpp
+    core/GangLayoutPdf.cpp
     core/SpotTintReplacement.cpp
     core/ColourReplacementEditorModel.cpp
     core/PageGeometry.cpp
@@ -220,6 +223,27 @@ if(MSVC)
     target_compile_definitions(pdffix_core PUBLIC _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 
+# --- Explorer preview handler (no Qt) --------------------------------------
+# docs/prepress/PREVIEW_HANDLER_SPEC.md. It compiles the two core sources it needs
+# instead of linking pdffix_core, so the DLL stays small.
+if(WIN32 AND MSVC AND PDFFIX_HAVE_MUPDF)
+    set(PDFFIX_HAVE_PREVIEW 1)
+    add_library(librexpress_preview SHARED
+        shell/dllmain.cpp
+        shell/PreviewHandler.cpp
+        shell/PreviewRender.cpp
+        shell/ThumbnailProvider.cpp
+        shell/preview.def
+        core/MupdfContext.cpp)
+    target_include_directories(librexpress_preview PRIVATE shell core "${PDFFIX_MUPDF_ROOT}/include")
+    target_link_libraries(librexpress_preview PRIVATE ${PDFFIX_MUPDF_LINK_LIBS} user32 gdi32 ole32)
+    get_target_property(_pdffix_core_options pdffix_core COMPILE_OPTIONS)
+    get_target_property(_pdffix_core_definitions pdffix_core COMPILE_DEFINITIONS)
+    target_compile_options(librexpress_preview PRIVATE ${_pdffix_core_options})
+    target_compile_definitions(librexpress_preview PRIVATE ${_pdffix_core_definitions} UNICODE _UNICODE)
+    target_link_options(librexpress_preview PRIVATE "/PDBALTPATH:%_PDB%")
+endif()
+
 # --- tests ---------------------------------------------------------------
 if(PDFFIX_BUILD_TESTS)
     enable_testing()
@@ -227,6 +251,21 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+    if(PDFFIX_HAVE_PREVIEW)
+        add_executable(preview_render_test core/tests/preview_render_test.cpp shell/PreviewRender.cpp)
+        target_include_directories(preview_render_test PRIVATE shell)
+        target_link_libraries(preview_render_test PRIVATE pdffix_core)
+        target_compile_definitions(preview_render_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME preview_render_test COMMAND preview_render_test)
+
+        add_executable(preview_handler_test core/tests/preview_handler_test.cpp)
+        target_include_directories(preview_handler_test PRIVATE shell)
+        target_link_libraries(preview_handler_test PRIVATE user32 gdi32 ole32)
+        target_compile_definitions(preview_handler_test PRIVATE UNICODE _UNICODE NOMINMAX
+            PDFFIX_PREVIEW_DLL=L"$<TARGET_FILE:librexpress_preview>")
+        add_dependencies(preview_handler_test librexpress_preview)
+        add_test(NAME preview_handler_test COMMAND preview_handler_test)
+    endif()
     if(WIN32)
         add_executable(in_place_save_test core/tests/in_place_save_test.cpp)
         target_link_libraries(in_place_save_test PRIVATE pdffix_core)
@@ -283,6 +322,143 @@ if(PDFFIX_BUILD_TESTS)
         target_link_libraries(step_repeat_2a_test PRIVATE pdffix_core)
         target_compile_definitions(step_repeat_2a_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
         add_test(NAME step_repeat_2a_test COMMAND step_repeat_2a_test)
+        add_executable(gang_layout_test core/tests/gang_layout_test.cpp)
+        target_link_libraries(gang_layout_test PRIVATE pdffix_core)
+        foreach(part IN ITEMS lanes against_all media refusals bleed random same damaged speed)
+            add_test(NAME gang_layout_${part}_test COMMAND gang_layout_test ${part})
+        endforeach()
+        add_executable(gang_layout_pdf_test core/tests/gang_layout_pdf_test.cpp)
+        target_link_libraries(gang_layout_pdf_test PRIVATE pdffix_core)
+        target_compile_definitions(gang_layout_pdf_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        foreach(part IN ITEMS artwork distortion safety damaged)
+            add_test(NAME gang_layout_pdf_${part}_test COMMAND gang_layout_pdf_test ${part})
+        endforeach()
+        # The same for GangLayoutPdf.cpp: the check must compare the plates.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/GangLayoutPdf.cpp)
+        file(READ core/GangLayoutPdf.cpp PDFFIX_GANG_PDF_SOURCE)
+        set(right "if (!difference.empty()) throw")
+        string(REPLACE "${right}" "if (difference.empty() && !difference.empty()) throw" mutated "${PDFFIX_GANG_PDF_SOURCE}")
+        if(mutated STREQUAL PDFFIX_GANG_PDF_SOURCE)
+            message(FATAL_ERROR "The code to change was not found in core/GangLayoutPdf.cpp")
+        endif()
+        file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_plates_ignored/GangLayoutPdf.cpp CONTENT "${mutated}" @ONLY)
+        add_executable(gang_layout_mutation_plates_ignored_test core/tests/gang_layout_pdf_test.cpp
+            ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_plates_ignored/GangLayoutPdf.cpp)
+        target_link_libraries(gang_layout_mutation_plates_ignored_test PRIVATE pdffix_core)
+        target_compile_definitions(gang_layout_mutation_plates_ignored_test PRIVATE GANG_LAYOUT_MUTANT
+            PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        add_test(NAME gang_layout_mutation_plates_ignored_test COMMAND gang_layout_mutation_plates_ignored_test damaged)
+        # Mistakes put into GangLayout.cpp on purpose. The named part must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/GangLayout.cpp)
+        file(READ core/GangLayout.cpp PDFFIX_GANG_LAYOUT_SOURCE)
+        foreach(mutant IN ITEMS rounded_down gap_ignored wrong_size overlapping_bleed)
+            if(mutant STREQUAL "rounded_down")
+                set(part lanes)
+                set(right "return (a + b - 1) / b")
+                set(wrong "return a / b > 0 ? a / b : 1")
+            elseif(mutant STREQUAL "gap_ignored")
+                set(part lanes)
+                set(right "(size.h + o.gapAroundPt))")
+                set(wrong "size.h)")
+            elseif(mutant STREQUAL "wrong_size")
+                set(part lanes)
+                set(right "return rotation % 180 ? Size{h, w}")
+                set(wrong "return rotation % 360 == 90 ? Size{h, w}")
+            else()
+                set(part bleed)
+                set(right "const double half = std::max(0.0, axis ? around : across) / 2")
+                set(wrong "const double half = o.bleedPt")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_GANG_LAYOUT_SOURCE}")
+            if(mutated STREQUAL PDFFIX_GANG_LAYOUT_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/GangLayout.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_${mutant}/GangLayout.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(gang_layout_mutation_${mutant}_test core/tests/gang_layout_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/gang_layout_${mutant}/GangLayout.cpp)
+            target_link_libraries(gang_layout_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(gang_layout_mutation_${mutant}_test PRIVATE GANG_LAYOUT_MUTANT)
+            add_test(NAME gang_layout_mutation_${mutant}_test COMMAND gang_layout_mutation_${mutant}_test ${part})
+        endforeach()
+        add_executable(imposition_test core/tests/imposition_test.cpp)
+        target_link_libraries(imposition_test PRIVATE pdffix_core)
+        target_compile_definitions(imposition_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+        foreach(part IN ITEMS lists planning sides artwork backs kinds safety damaged speed touching busy)  # can run at the same time
+            add_test(NAME imposition_${part}_test COMMAND imposition_test ${part})
+        endforeach()
+        # Mistakes put into Imposition.cpp on purpose. The named test must notice each one.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS core/Imposition.cpp)
+        file(READ core/Imposition.cpp PDFFIX_IMPOSITION_SOURCE)
+        foreach(mutant IN ITEMS turned_wrong overlapping_bleed borrowed_wrong group_ignored plates_ignored marks_on_bleed
+                backs_not_mirrored backs_upside_down booklet_wrong_page fold_cut two_grids)
+            if(mutant STREQUAL "turned_wrong")
+                set(part artwork)
+                set(noticed_by "IM-10")
+                set(right "p->rotation, p->scale, o.sheetHeightPt")
+                set(wrong "p->rotation == 270 ? 90 : p->rotation, p->scale, o.sheetHeightPt")
+            elseif(mutant STREQUAL "overlapping_bleed")
+                set(part planning)
+                set(noticed_by "IM-03")
+                set(right "bleedAcross = std::min(o.bleedPt, o.gutterAcrossPt / 2)")
+                set(wrong "bleedAcross = o.bleedPt")
+            elseif(mutant STREQUAL "borrowed_wrong")
+                set(part kinds)
+                set(noticed_by "IM-17")
+                set(right "if (!ResourceWalk(shared, &lent).run()) alone")
+                set(wrong "if (!ResourceWalk(shared).run()) alone")
+            elseif(mutant STREQUAL "group_ignored")
+                set(part kinds)
+                set(noticed_by "IM-15")
+                set(right "if (page.groupText == first->groupText) continue")
+                set(wrong "if (page.groupText != first->groupText) continue")
+            elseif(mutant STREQUAL "backs_not_mirrored")
+                set(part sides)
+                set(noticed_by "IM-30")
+                set(right "else back.column = o.columns - 1 - front.column")
+                set(wrong "else back.column = front.column")
+            elseif(mutant STREQUAL "backs_upside_down")
+                set(part sides)
+                set(noticed_by "IM-30")
+                set(right "(tumbled ? 540 : 360)")
+                set(wrong "(tumbled ? 360 : 360)")
+            elseif(mutant STREQUAL "booklet_wrong_page")
+                set(part sides)
+                set(noticed_by "IM-31")
+                set(right "page(total - 2 * k - 1), page(total - 2 * k - 2)")
+                set(wrong "page(total - 2 * k - 2), page(total - 2 * k - 1)")
+            elseif(mutant STREQUAL "two_grids")
+                set(part busy)
+                set(noticed_by "IM-24")
+                set(right "{0.4, 0.7, 0.2, 0.55, 0.85, 0.1}")
+                set(wrong "{0.4}")
+            elseif(mutant STREQUAL "fold_cut")
+                set(part sides)
+                set(noticed_by "IM-32")
+                set(right "if (!cells.foldAfter(i)) out.at")
+                set(wrong "out.at")
+            elseif(mutant STREQUAL "plates_ignored")
+                set(part damaged)
+                set(noticed_by "mutations")
+                set(right "if (!difference.empty()) throw")
+                set(wrong "if (difference.empty() && !difference.empty()) throw")
+            else()
+                set(part planning)
+                set(noticed_by "IM-06")
+                set(right "if (marks.offsetPt < o.bleedPt - kSamePt)")
+                set(wrong "if (marks.offsetPt < 0)")
+            endif()
+            string(REPLACE "${right}" "${wrong}" mutated "${PDFFIX_IMPOSITION_SOURCE}")
+            if(mutated STREQUAL PDFFIX_IMPOSITION_SOURCE)
+                message(FATAL_ERROR "The code to change for ${mutant} was not found in core/Imposition.cpp")
+            endif()
+            file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/imposition_${mutant}/Imposition.cpp CONTENT "${mutated}" @ONLY)
+            add_executable(imposition_mutation_${mutant}_test core/tests/imposition_test.cpp
+                ${CMAKE_CURRENT_BINARY_DIR}/imposition_${mutant}/Imposition.cpp)
+            target_link_libraries(imposition_mutation_${mutant}_test PRIVATE pdffix_core)
+            target_compile_definitions(imposition_mutation_${mutant}_test PRIVATE IMPOSITION_MUTANT="${noticed_by}"
+                IMPOSITION_PART=${part} PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
+            add_test(NAME imposition_mutation_${mutant}_test COMMAND imposition_mutation_${mutant}_test)
+        endforeach()
         add_executable(white_plate_test core/tests/white_plate_test.cpp)
         target_link_libraries(white_plate_test PRIVATE pdffix_core)
         target_compile_definitions(white_plate_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
@@ -743,6 +919,8 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowSave.cpp
         app/MainWindowInkMerge.cpp
         app/MainWindowStepRepeat.cpp
+        app/MainWindowImposition.cpp
+        app/MainWindowGangLayout.cpp
         app/MainWindowWhitePlate.cpp
         app/MainWindowTrapping.cpp
         app/MainWindowCropPages.cpp
@@ -785,6 +963,10 @@ if(PDFFIX_BUILD_APP)
         app/ui/dialogs/MergeInkDialog.cpp
         app/ui/dialogs/LabelArea.h
         app/ui/dialogs/LabelArea.cpp
+        app/ui/dialogs/ImpositionDialog.h
+        app/ui/dialogs/ImpositionDialog.cpp
+        app/ui/dialogs/GangLayoutDialog.h
+        app/ui/dialogs/GangLayoutDialog.cpp
         app/ui/dialogs/StepRepeatDialog.h
         app/ui/dialogs/StepRepeatDialog.cpp
         app/ui/dialogs/WhitePlateDialog.h
@@ -961,6 +1143,15 @@ if(PDFFIX_BUILD_APP)
             add_test(NAME barcode_mutation_silent_test COMMAND barcode_mutation_silent_test)
             set_tests_properties(barcode_mutation_silent_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                 PASS_REGULAR_EXPRESSION "summary\\(\\) == .No barcode was found on page 2")
+            qt_add_executable(imposition_ui_test app/tests/imposition_ui_test.cpp)
+            target_link_libraries(imposition_ui_test PRIVATE librexpress_app)
+            add_test(NAME imposition_ui_test COMMAND imposition_ui_test)
+            set_tests_properties(imposition_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(gang_layout_ui_test app/tests/gang_layout_ui_test.cpp)
+            target_include_directories(gang_layout_ui_test PRIVATE core/tests)
+            target_link_libraries(gang_layout_ui_test PRIVATE librexpress_app)
+            add_test(NAME gang_layout_ui_test COMMAND gang_layout_ui_test)
+            set_tests_properties(gang_layout_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(step_repeat_ui_test app/tests/step_repeat_ui_test.cpp)
             target_include_directories(step_repeat_ui_test PRIVATE core/tests)
             target_link_libraries(step_repeat_ui_test PRIVATE librexpress_app)

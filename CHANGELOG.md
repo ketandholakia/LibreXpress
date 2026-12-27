@@ -7,6 +7,10 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 - You can change keyboard shortcuts in **Help > Keyboard shortcuts** (F1). Changes apply to every window,
   are remembered, and can all be reset to the defaults.
+- **PDF thumbnails in File Explorer**: the first page as the file's picture, as a second installer
+  option that is off by default.
+- **PDF preview in File Explorer**: a preview pane (Alt+P) handler shows the first page. The installer
+  offers it as an option that is off by default, because it replaces the current PDF previewer.
 - Several PDFs can be open at once, each in its own window. Opening a file no longer replaces the one
   you are looking at; the first file uses the empty window. You can choose or drop several files together.
 - The new **Window** menu lists the open PDFs. **File > Close window** (Ctrl+W) closes one of them, and
@@ -33,7 +37,17 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
   combined. The merge waits with the other pending changes, for After and Save. Nothing is written if a merge would
   change the print (for example a tint overprinting the other ink) or if the ink is used in a gradient, image,
   pattern, Type 3 font, soft mask or annotation; the window names the page and the reason.
+- **File > Imposition...** places the pages of a PDF in rows and columns on sheets, as a new PDF: any order of pages,
+  gutters, margin, gripper, bleed, rotation, head-to-head rows, scaling to a cell, and crop marks in the inks of the
+  pages. Every placed page is compared with the original, ink by ink, before the file is written.
+- Imposition also makes **booklets** that are folded and stapled, and sheets for printing **on both sides**: turned, tumbled,
+  work-and-turn and work-and-tumble. Every back is exactly behind its front.
+- Fixed: imposition refused pages with bleed if the crop marks began exactly where the bleed ended, as they do by default.
+- Fixed: imposition refused some pages with many small letters or thin lines, although they would print correctly. If a file
+  is refused, a message now says so.
 - **Help > About LibreXpress** shows the version number.
+- **File > Gang labels...** places labels of different sizes and quantities on one roll repeat or sheet, for slit lanes,
+  a guillotine or free cutting, says how many impressions to run, and writes a checked PDF.
 
 ## 0.1.1 (pre-release) - 2026-12-24
 

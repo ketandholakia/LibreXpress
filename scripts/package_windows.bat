@@ -37,6 +37,9 @@ if errorlevel 1 exit /b 1
 rem --- Application executable -------------------------------------------------
 copy /y "%BUILD%\LibreXpress.exe" "%DEST%\" >nul || exit /b 1
 
+rem --- Explorer preview handler (registered only by the installer) -------------
+copy /y "%BUILD%\librexpress_preview.dll" "%DEST%\" >nul || exit /b 1
+
 rem --- Qt runtime DLLs deployed by windeployqt --------------------------------
 for %%F in ("%BUILD%\*.dll") do copy /y "%%F" "%DEST%\" >nul
 

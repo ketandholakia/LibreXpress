@@ -214,6 +214,97 @@ One label from one page. A label is refused if it contains a repeating (tiling) 
 or form field that prints touches it. A layout can have 2,000 labels and be 5,080 mm long. There are no eye
 marks, staggered rows or different labels in one layout yet.
 
+## Imposition
+
+**File → Imposition…** places the pages of the open PDF in rows and columns on sheets, as a new PDF. The open PDF is not
+changed. To place one label many times, use **Step and repeat** instead.
+
+1. Save or remove any pending changes. The sheets are made from the saved file.
+2. Choose **File → Imposition…**. Leave **Pages** empty for all pages, or type them, for example `1,3-5`. They are placed
+   in the order in which you type them, from left to right and from top to bottom. A page can be there more than once.
+3. Choose the sheet, and type the margin and the gripper. LibreXpress does not suggest a gripper: ask your printer.
+4. Set the columns, rows, gutters and bleed, and look at every sheet in the preview.
+5. Click **Create PDF…** and choose a name. The sheets open in a new window when they are written and checked.
+
+- **Every placed page is compared with the original, ink by ink, at 300 ppi.** If one would print differently, no file is
+  written and the message names the page and its place.
+- A page is placed at its TrimBox. If it has none, the whole visible page is used.
+- A cell is as large as the largest page, or as large as you set it. Pages stand in the middle of their cell. A page that
+  is larger than its cell is refused unless you choose **Make larger pages smaller** or **Fit every page to its cell**.
+- **Upside down** turns every second row or column by 180 degrees, for example to put pages head to head.
+- Bleed ends in the middle of the gutter, so pages never overlap. Imposition does not add bleed to a page that has none.
+- Crop marks print in the inks of the pages on that sheet, so they never add a plate. They stand outside the pages, and
+  between them if the gutter has room.
+- The sheet, grid and marks are remembered. The pages, rotation, scaling and cell size are not.
+- **Artwork outside a page's TrimBox is hidden, not removed.** Keep that in mind before you send the file to someone else.
+
+### Printing on both sides
+
+Choose under **Print** how the paper is turned. Pages 1 and 2 are then the front and back of the first leaf, 3 and 4 of the
+second. Every back is exactly behind its front and stands the same way up.
+
+| Print | How to use it |
+|---|---|
+| **Both sides, turned left to right** | The new PDF has a front and a back for each sheet. The gripper stays at the same edge. |
+| **Both sides, turned top to bottom** | The same, but the gripper changes to the other edge, so it is kept free at both. |
+| **Work-and-turn** | One plate set for both sides. Print, turn the paper from left to right, print the same sheet again, and cut it down the middle. |
+| **Work-and-tumble** | The same, turned from top to bottom and cut across the middle. |
+
+For a duplex printer the window says which edge to flip on. Try one sheet first.
+
+### Booklets
+
+Choose **Order → Booklet, folded and stapled**. Use an even number of columns; two pages stand at each fold. For a small
+booklet set 2 columns and 1 row. If the number of pages is not a multiple of 4, blank pages are added at the end, and the
+window says how many. Print, fold every sheet, and put them into each other: sheet 1 is on the outside.
+
+- The dashed line in the preview is the fold. It is not printed, and no crop mark stands there.
+- Creep is not compensated. With many sheets the inner pages stick out after folding, so keep text away from the outer edge.
+- The binding edge is on the left.
+
+### Limits of imposition
+
+One PDF, and at most 2,000 pages.
+A page is refused if it contains a repeating (tiling) pattern, or if an annotation or form field that prints touches it.
+Links, bookmarks and form fields are not copied. Pages that blend in RGB cannot have crop marks, and cannot be on one
+sheet with pages that blend in CMYK.
+
+## Gang labels
+
+**File → Gang labels…** places labels of **different sizes**, each with an ordered quantity, on one roll repeat or sheet,
+says how often to print it, and writes the layout as a new PDF. The labels are not changed. For one label, or several of
+the same size in a fixed grid, use **Step and repeat**.
+
+1. Open the first label and save or remove any pending changes. To use a cut line, select it before you open the window.
+2. Choose **File → Gang labels…**. Click **Add labels…** for the other files, or **Add next page** for the next page of a
+   file. Up to 24 labels.
+3. For each label type the **quantity**, and choose its area (whole page, TrimBox, the selected object, or typed values).
+   **Rotation** turns it; **May turn** lets LibreXpress turn it by another 90 degrees if that saves material.
+4. Choose the **cutting**:
+
+   | Cutting | For | Result |
+   |---|---|---|
+   | **Slit lanes** | A roll that is slit along the web | Each lane holds one label. This is the best layout there is for this way of cutting. |
+   | **Guillotine** | Sheets | Every cut runs from edge to edge. A good layout, not a proven best one. |
+   | **Free positions** | Laser or plotter, roll or sheets | Uses the material best. A good layout, not a proven best one, and never worse than the other two. |
+
+5. Type the **sizes** you can use, one on each line, width x height in mm. On a roll the height is the repeat. The size
+   that needs the least material is used.
+6. Set the gaps, margins and bleed, and if wanted the marks. Look at the preview and the table: how often each label is
+   on the layout, how many are made, and how many of those are extra.
+7. Click **Create PDF…**. **Note the number of impressions**: the file does not hold it. **Copy and close** puts it, with
+   the list of labels, on the clipboard.
+
+- Every label is on the layout at least once. If they do not all fit on one layout, LibreXpress says so and writes
+  nothing: make two jobs.
+- Labels are never scaled.
+- Every copy is compared with its own label, ink by ink, at 300 ppi, before the file gets its name.
+- Guillotine layouts have crop marks where there is room. A note says when some cuts have none.
+- **Print height** below 100 % shortens the layout for a flexo plate (rolls only).
+- Refused, with the reason: tiling patterns, annotations that print, labels that are already distorted, pages that blend
+  in RGB, and layers in any file but the first.
+- Artwork outside a label area is hidden in the new PDF, not removed.
+
 ## White plate
 
 **File → White plate…** adds one new spot ink (named `White` by default) behind a label for clear or metallic material,
@@ -381,3 +472,25 @@ In **File > Step and repeat…**, use **Additional labels** to combine up to 24 
 - Only the first file may contain layers; labels that blend in a colour space other than CMYK cannot be mixed.
 - Combined inks from all labels are used for marks, with warnings for spot names that differ only in spaces or capital letters, differing alternate colour definitions, or differing output intents.
 - Each copy is checked against its own original label before the new PDF is saved. Multi-label layouts are marked in `PieceInfo/LibreXpress/Private/StepRepeat` so White plate refuses them.
+
+## Preview and thumbnails in File Explorer
+
+LibreXpress can show the first page of a PDF in File Explorer's preview pane (**Alt+P**), without
+opening the application.
+
+To turn it on, tick **Use LibreXpress for the PDF preview pane in File Explorer** in the installer. It
+is off by default because it replaces whatever previews PDFs now. Uninstalling, or running the
+installer again with the option cleared, puts the earlier previewer back. The portable ZIP does not
+turn it on.
+
+**Thumbnails** (the first page as the file's picture) are a second installer option, **Show the first
+page of PDFs as their thumbnail in File Explorer**, also off by default. A file that cannot be shown
+keeps its ordinary icon. Explorer remembers old pictures; to refresh them, clear **Thumbnails** with
+Windows Disk Clean-up.
+
+Files marked as downloaded from the internet are not previewed by Windows until you tick **Unblock**
+in the file's properties.
+
+The preview is MuPDF's ordinary screen rendering, not a proof: overprint and spot colours can look
+different from the application. Files over 100 MB and files that need a password are not previewed. If
+another PDF program is your default, Windows may keep using its previewer.

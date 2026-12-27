@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LabelArea.h"
 #include "StepRepeat.h"
 
 #include <QDialog>
@@ -90,12 +91,7 @@ public:
         /** Optional file picker for adding another label PDF. */
         std::function<QString()> chooseLabelFile;
         /** Optional inspector for an added label PDF/page (size, TrimBox, page count, thumbnail). */
-        struct LabelFileInfo {
-            int pageCount = 1;
-            QSizeF pagePt;
-            std::optional<QRectF> trimPt;
-            QImage thumbnail;
-        };
+        using LabelFileInfo = librexpress::ui::LabelFileInfo;
         std::function<bool(const std::string& path, int pageIndex, LabelFileInfo* out, std::string* error)> inspectLabel;
         /** Optional stat of the open input file (label 1) to detect edits on disk. */
         std::optional<pdffix::pexport::FileStat> expectedStat;
