@@ -468,3 +468,25 @@ In **File > Step and repeat…**, use **Additional labels** to combine up to 24 
 - Only the first file may contain layers; labels that blend in a colour space other than CMYK cannot be mixed.
 - Combined inks from all labels are used for marks, with warnings for spot names that differ only in spaces or capital letters, differing alternate colour definitions, or differing output intents.
 - Each copy is checked against its own original label before the new PDF is saved. Multi-label layouts are marked in `PieceInfo/LibreXpress/Private/StepRepeat` so White plate refuses them.
+
+## Preview and thumbnails in File Explorer
+
+LibreXpress can show the first page of a PDF in File Explorer's preview pane (**Alt+P**), without
+opening the application.
+
+To turn it on, tick **Use LibreXpress for the PDF preview pane in File Explorer** in the installer. It
+is off by default because it replaces whatever previews PDFs now. Uninstalling, or running the
+installer again with the option cleared, puts the earlier previewer back. The portable ZIP does not
+turn it on.
+
+**Thumbnails** (the first page as the file's picture) are a second installer option, **Show the first
+page of PDFs as their thumbnail in File Explorer**, also off by default. A file that cannot be shown
+keeps its ordinary icon. Explorer remembers old pictures; to refresh them, clear **Thumbnails** with
+Windows Disk Clean-up.
+
+Files marked as downloaded from the internet are not previewed by Windows until you tick **Unblock**
+in the file's properties.
+
+The preview is MuPDF's ordinary screen rendering, not a proof: overprint and spot colours can look
+different from the application. Files over 100 MB and files that need a password are not previewed. If
+another PDF program is your default, Windows may keep using its previewer.
