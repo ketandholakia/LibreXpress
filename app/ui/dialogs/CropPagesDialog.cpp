@@ -266,7 +266,6 @@ CropPagesDialog::CropPagesDialog(int pageCount,
     errorLabel_ = new QLabel(this);
     errorLabel_->setObjectName(QStringLiteral("cropErrorLabel"));
     errorLabel_->setWordWrap(true);
-    errorLabel_->setStyleSheet(QStringLiteral("color: #c62828; font-weight: 500;"));
     errorLabel_->hide();
     root->addWidget(errorLabel_);
 

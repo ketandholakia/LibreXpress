@@ -483,6 +483,11 @@ QLabel[lxSectionBadge="true"] {
     padding: 1px 6px;
 }
 
+QLabel#cropErrorLabel {
+    color: @error@;
+    font-weight: 500;
+}
+
 QLabel[lxPanelMuted="true"] {
     color: @textMuted@;
 }

@@ -22,6 +22,7 @@ via Qt Resource System (`app/resources/librexpress.qrc`) with zero runtime netwo
 | `circle-x.svg` | 293 | `bcd8788901e6f29e1b231a81ba5e707d083d06cb4848a28f29407fab4f8e0b64` |
 | `columns-2.svg` | 285 | `bddf3348a9c82d111a060d118299c90755b1ae8411bd16ea1d5ddb83c5f98a27` |
 | `copy.svg` | 339 | `ea80e566c7a12628a447cb53179b19aea4f60b9143e2becd0d0f20bf260e5718` |
+| `crop.svg` | 288 | `9229f7832445ee0caa15eecd6323397a3ebb5c9a124f923212605ad3529d64b8` |
 | `download.svg` | 348 | `21ee20839a201a74e612aafe7eaaf56f6ddc095c74aa5fcbb252c51f74a7535c` |
 | `eye.svg` | 360 | `5bf90197dd7629cad64a2e48d1186a71559deb6121207d10e3dc5b19ebaffdcf` |
 | `eye-off.svg` | 504 | `774bcd975c5de781a4ee778c76e5591bcdeb409955f7054847e7e6003da0a520` |
