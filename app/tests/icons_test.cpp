@@ -103,6 +103,7 @@ int main(int argc, char** argv) {
         QStringLiteral("trash-2"),            QStringLiteral("file-text"),
         QStringLiteral("zoom-in"),            QStringLiteral("zoom-out"),
         QStringLiteral("move-horizontal"),
+        QStringLiteral("crop"),
     };
     const QStringList discovered = IconProvider::availableIcons();
     CHECK(discovered.size() >= requiredIcons.size());
