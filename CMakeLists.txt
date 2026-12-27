@@ -223,6 +223,27 @@ if(MSVC)
     target_compile_definitions(pdffix_core PUBLIC _CRT_SECURE_NO_WARNINGS NOMINMAX)
 endif()
 
+# --- Explorer preview handler (no Qt) --------------------------------------
+# docs/prepress/PREVIEW_HANDLER_SPEC.md. It compiles the two core sources it needs
+# instead of linking pdffix_core, so the DLL stays small.
+if(WIN32 AND MSVC AND PDFFIX_HAVE_MUPDF)
+    set(PDFFIX_HAVE_PREVIEW 1)
+    add_library(librexpress_preview SHARED
+        shell/dllmain.cpp
+        shell/PreviewHandler.cpp
+        shell/PreviewRender.cpp
+        shell/ThumbnailProvider.cpp
+        shell/preview.def
+        core/MupdfContext.cpp)
+    target_include_directories(librexpress_preview PRIVATE shell core "${PDFFIX_MUPDF_ROOT}/include")
+    target_link_libraries(librexpress_preview PRIVATE ${PDFFIX_MUPDF_LINK_LIBS} user32 gdi32 ole32)
+    get_target_property(_pdffix_core_options pdffix_core COMPILE_OPTIONS)
+    get_target_property(_pdffix_core_definitions pdffix_core COMPILE_DEFINITIONS)
+    target_compile_options(librexpress_preview PRIVATE ${_pdffix_core_options})
+    target_compile_definitions(librexpress_preview PRIVATE ${_pdffix_core_definitions} UNICODE _UNICODE)
+    target_link_options(librexpress_preview PRIVATE "/PDBALTPATH:%_PDB%")
+endif()
+
 # --- tests ---------------------------------------------------------------
 if(PDFFIX_BUILD_TESTS)
     enable_testing()
@@ -230,6 +251,21 @@ if(PDFFIX_BUILD_TESTS)
     target_link_libraries(core_test PRIVATE pdffix_core)
     target_compile_definitions(core_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
     add_test(NAME core_test COMMAND core_test)
+    if(PDFFIX_HAVE_PREVIEW)
+        add_executable(preview_render_test core/tests/preview_render_test.cpp shell/PreviewRender.cpp)
+        target_include_directories(preview_render_test PRIVATE shell)
+        target_link_libraries(preview_render_test PRIVATE pdffix_core)
+        target_compile_definitions(preview_render_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+        add_test(NAME preview_render_test COMMAND preview_render_test)
+
+        add_executable(preview_handler_test core/tests/preview_handler_test.cpp)
+        target_include_directories(preview_handler_test PRIVATE shell)
+        target_link_libraries(preview_handler_test PRIVATE user32 gdi32 ole32)
+        target_compile_definitions(preview_handler_test PRIVATE UNICODE _UNICODE NOMINMAX
+            PDFFIX_PREVIEW_DLL=L"$<TARGET_FILE:librexpress_preview>")
+        add_dependencies(preview_handler_test librexpress_preview)
+        add_test(NAME preview_handler_test COMMAND preview_handler_test)
+    endif()
     if(WIN32)
         add_executable(in_place_save_test core/tests/in_place_save_test.cpp)
         target_link_libraries(in_place_save_test PRIVATE pdffix_core)

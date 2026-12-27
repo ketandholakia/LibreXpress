@@ -5,6 +5,10 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- **PDF thumbnails in File Explorer**: the first page as the file's picture, as a second installer
+  option that is off by default.
+- **PDF preview in File Explorer**: a preview pane (Alt+P) handler shows the first page. The installer
+  offers it as an option that is off by default, because it replaces the current PDF previewer.
 - Several PDFs can be open at once, each in its own window. Opening a file no longer replaces the one
   you are looking at; the first file uses the empty window. You can choose or drop several files together.
 - The new **Window** menu lists the open PDFs. **File > Close window** (Ctrl+W) closes one of them, and
