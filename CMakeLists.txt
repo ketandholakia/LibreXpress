@@ -929,7 +929,7 @@ if(PDFFIX_BUILD_APP)
     set(CMAKE_AUTORCC ON)
 
     # Only this file is recompiled when the version changes.
-    set_source_files_properties(app/AboutDialog.cpp PROPERTIES
+    set_source_files_properties(app/AboutDialog.cpp app/main.cpp PROPERTIES
         COMPILE_DEFINITIONS LIBREXPRESS_VERSION="${PROJECT_VERSION}")
 
     # All UI code lives in an object library so the executable and the UI tests share it.
@@ -1069,7 +1069,6 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:settings_migration_test>")
         endif()
 
-        # The splash image is built with QImage/QPainter only, so the test needs no display.
         # About dialog data (credits list, HTML, embedded AGPL text); needs no display.
         qt_add_executable(about_info_test app/tests/about_info_test.cpp
             app/AboutInfo.h app/AboutInfo.cpp app/resources/librexpress.qrc)
@@ -1080,13 +1079,17 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:about_info_test>")
         endif()
 
+        # The splash draws text, so its test needs a (offscreen) QGuiApplication.
         qt_add_executable(splash_test app/tests/splash_test.cpp
             app/SplashScreen.h app/SplashScreen.cpp app/resources/librexpress.qrc)
         target_link_libraries(splash_test PRIVATE Qt6::Gui)
         add_test(NAME splash_test COMMAND splash_test)
+        set_tests_properties(splash_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
         if(WIN32 AND PDFFIX_WINDEPLOYQT)
             add_custom_command(TARGET splash_test POST_BUILD
-                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:splash_test>")
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:splash_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:splash_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:splash_test>/platforms/qoffscreen.dll")
         endif()
 
         # Builds the whole window offscreen, opens a PDF and exercises every control.

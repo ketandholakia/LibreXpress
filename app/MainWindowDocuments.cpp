@@ -50,8 +50,8 @@ QList<MainWindow*> MainWindow::openWindows() {
 void MainWindow::registerWindow() { windowRegistry().append(this); }
 void MainWindow::unregisterWindow() { windowRegistry().removeOne(this); }
 
-MainWindow* MainWindow::createWindow(const MainWindow* from) {
-    auto* window = new MainWindow(from);
+MainWindow* MainWindow::createWindow(const MainWindow* from, const StartupProgress& progress) {
+    auto* window = new MainWindow(from, progress);
     window->managed_ = true;
     if (from) window->inheritFrom(*from);
     return window;
