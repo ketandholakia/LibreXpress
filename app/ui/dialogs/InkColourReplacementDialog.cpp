@@ -30,6 +30,30 @@ QLabel* information(const QString& text, QWidget* parent) {
     return label;
 }
 
+// Refuses keystrokes and pastes that would put a percentage outside 0-100.
+// QDoubleValidator only marks 200 as unfinished input, so it stays in the field.
+class PercentValidator final : public QValidator {
+public:
+    explicit PercentValidator(QWidget* field) : QValidator(field), field_(field) {}
+
+    State validate(QString& input, int&) const override {
+        QLocale numbers = field_->locale();
+        numbers.setNumberOptions(QLocale::RejectGroupSeparator);
+        const QString text = input.trimmed();
+        bool parsed = false;
+        const double percent = numbers.toDouble(text, &parsed);
+        if (parsed) return percent >= 0 && percent <= 100 ? Acceptable : Invalid;
+        // Unfinished input such as an empty field or a lone decimal separator.
+        const QString allowed = numbers.decimalPoint() + numbers.exponential() + QStringLiteral("+-");
+        const bool unfinished = !text.startsWith(u'-') &&
+            std::all_of(text.begin(), text.end(), [&](QChar c) { return c.isDigit() || allowed.contains(c, Qt::CaseInsensitive); });
+        return unfinished ? Intermediate : Invalid;
+    }
+
+private:
+    QWidget* field_;
+};
+
 QColor proofColor(const pdffix::CmykDisplayTransform& transform, const pdffix::CmykComponents& v) {
     float rgb[3]{};
     transform.toRgb(v[0], v[1], v[2], v[3], rgb);
@@ -108,6 +132,7 @@ InkColourReplacementDialog::InkColourReplacementDialog(
         targetValues_[i]->setAccessibleName(tr("Replacement %1 percentage").arg(names[i]));
         targetValues_[i]->setAlignment(Qt::AlignRight);
         targetValues_[i]->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
+        targetValues_[i]->setValidator(new PercentValidator(targetValues_[i]));
         targetValues_[i]->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         targetValues_[i]->setMinimumWidth(fontMetrics().horizontalAdvance(QLatin1String("100.0000")) + 18);
         name->setBuddy(targetValues_[i]);
@@ -135,6 +160,7 @@ InkColourReplacementDialog::InkColourReplacementDialog(
     spotTarget_->setObjectName(QStringLiteral("replacementSpotTint"));
     spotTarget_->setAccessibleName(tr("Replacement spot tint percentage"));
     spotTarget_->setInputMethodHints(Qt::ImhFormattedNumbersOnly);
+    spotTarget_->setValidator(new PercentValidator(spotTarget_));
     spotTintLabel_ = new QLabel(tr("Replacement &tint (%)"), spotPanel_);
     spotTintLabel_->setBuddy(spotTarget_);
     spotAction_ = new QComboBox(spotPanel_);
