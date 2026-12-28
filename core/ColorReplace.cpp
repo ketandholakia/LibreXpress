@@ -323,7 +323,15 @@ void checkReplacementResources(fz_context* ctx, pdf_obj* res, bool changesColour
     if (!changesColour) return;
     pdf_obj* spaces = pdf_dict_get(ctx, res, PDF_NAME(ColorSpace));
     pdf_obj* defaultCmyk = pdf_resolve_indirect(ctx, pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK)));
-    if (defaultCmyk && !pdf_name_eq(ctx, defaultCmyk, PDF_NAME(DeviceCMYK)))
+    // An ICC CMYK DefaultCMYK is admitted: operands are rewritten, and stay in that profile.
+    bool iccDefault = false;
+    if (pdf_name_eq(ctx, pdf_array_get(ctx, defaultCmyk, 0), PDF_NAME(ICCBased))) {
+        fz_colorspace* loaded = pdf_load_colorspace(ctx, defaultCmyk);
+        iccDefault = !fz_colorspace_is_device(ctx, loaded) &&
+                     fz_colorspace_type(ctx, loaded) == FZ_COLORSPACE_CMYK;
+        fz_drop_colorspace(ctx, loaded);
+    }
+    if (defaultCmyk && !iccDefault && !pdf_name_eq(ctx, defaultCmyk, PDF_NAME(DeviceCMYK)))
         fz_throw(ctx, FZ_ERROR_ARGUMENT, "The page DefaultCMYK resource substitutes DeviceCMYK; colour replacement is restricted.");
     for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
         pdf_obj* space = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, spaces, i));

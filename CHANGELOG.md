@@ -5,6 +5,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- CMYK colours can now be replaced on pages whose DefaultCMYK is an ICC profile, common in prepress
+  exports. The new values stay in the same profile.
 - New startup splash screen with a progress bar that shows the startup step being run.
 - You can change keyboard shortcuts in **Help > Keyboard shortcuts** (F1). Changes apply to every window,
   are remembered, and can all be reset to the defaults.

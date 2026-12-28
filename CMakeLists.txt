@@ -775,6 +775,8 @@ if(PDFFIX_BUILD_TESTS)
         endif()
         add_executable(oe5b_eligibility_test core/tests/oe5b_eligibility_test.cpp)
         target_link_libraries(oe5b_eligibility_test PRIVATE pdffix_core)
+        target_compile_definitions(oe5b_eligibility_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME oe5b_eligibility_test COMMAND oe5b_eligibility_test)
     endif()
 
