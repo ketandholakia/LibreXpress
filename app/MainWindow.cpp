@@ -1411,6 +1411,7 @@ void MainWindow::buildUi() {
     }
     setReadout(tr("No document"));
     followShortcutsInWidgets();
+    setDocumentActionsEnabled(false);  // no PDF yet; loadPath() enables them
 
     connect(view_, &PageView::emptyDoubleClicked, this, &MainWindow::chooseFile);
     if (auto* empty = view_->emptyState()) {
@@ -1579,6 +1580,7 @@ void MainWindow::loadPath(const QString& path, int keepPage) {
     if (view_) view_->clearImageHighlights();
     pageImages_ = pdffix::PageImageScan{};
     observationDetail_ = pdffix::ImageDetail::None;
+    const bool firstDocument = currentPath_.isEmpty();
     const bool sameDocument = !currentPath_.isEmpty() && QFileInfo(path) == QFileInfo(currentPath_);
     currentPath_ = QFileInfo(path).absoluteFilePath();
     if (sameDocument) markComparisonStale();
@@ -1635,6 +1637,8 @@ void MainWindow::loadPath(const QString& path, int keepPage) {
         imagesPanel_->setHasDocument(true);
         syncImagesThresholds();
     }
+    // Only once: a window keeps a document from here on, and Compare manages these afterwards.
+    if (firstDocument) setDocumentActionsEnabled(true);
     updateViewTitle();
     pendingResetView_ = keepPage < 0;
     renderCurrentPage();
@@ -2583,6 +2587,23 @@ void MainWindow::applyImageLocator(const pdffix::PlacementLocator& locator, bool
         if (zoomToImage) view_->zoomToImageRect(targetRect);
         else view_->ensureImageRectVisible(targetRect);
     }
+}
+
+void MainWindow::setDocumentActionsEnabled(bool enabled) {
+    namespace acts = librexpress::ui::actions;
+    // After, Show reference and the difference commands have their own conditions.
+    static constexpr const char* kDocumentActions[] = {
+        acts::kFileSave, acts::kFileExportForPrint, acts::kFileStepRepeat, acts::kFileImposition,
+        acts::kFileGangLabels, acts::kFileWhitePlate, acts::kFileTrapping, acts::kFileCropPages,
+        acts::kViewFit, acts::kViewFitWidth, acts::kViewActual, acts::kViewZoomIn, acts::kViewZoomOut,
+        acts::kViewBefore, acts::kViewToggleBeforeAfter, acts::kViewCompare,
+        acts::kSelectSameFill, acts::kSelectSameStroke, acts::kSelectClear,
+        acts::kEditReplaceColor, acts::kEditConvertSpots, acts::kEditTextToOutlines,
+        acts::kEditSaveReplacements,
+    };
+    for (const char* id : kDocumentActions)
+        if (QAction* action = actionRegistry_->action(QLatin1String(id))) action->setEnabled(enabled);
+    if (statusInfoBar_ && statusInfoBar_->zoomControl()) statusInfoBar_->zoomControl()->setEnabled(enabled);
 }
 
 bool MainWindow::haveDocument() const {

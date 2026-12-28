@@ -117,8 +117,7 @@ int main(int argc, char** argv) {
     window.show();
     auto* action = window.actionRegistry()->action(librexpress::ui::actions::kFileStepRepeat);
     CHECK(action && action->text().remove('&') == "Step and repeat...");
-    action->trigger();  // without a document nothing opens
-    CHECK(window.findChild<librexpress::ui::StatusInfoBar*>()->currentDisplayMessage().contains("Open a PDF first") && !QApplication::activeModalWidget());
+    CHECK(!action->isEnabled());  // nothing to repeat until a PDF is open
 
     const auto open = [&](const QString& path) {
         window.openPath(path);
