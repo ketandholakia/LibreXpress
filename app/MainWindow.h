@@ -409,6 +409,8 @@ private:
                                           const pdffix::PageObject* fallbackObj,
                                           bool* approximateOut) const;
     bool haveDocument() const;
+    /** Enables or disables the commands and controls that act on the open PDF. */
+    void setDocumentActionsEnabled(bool enabled);
     pdffix::PreflightLimits currentLimits() const;
     void onFindingActivatedIndex(int findingIndex);
     void copyReport();

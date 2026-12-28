@@ -204,7 +204,9 @@ int main(int argc, char** argv) {
               convertSpots && exportForPrint && summary && findings && pageSpin && raster))
             return 1;
         CHECK(window.actionRegistry()->action(QStringLiteral("file.exportForPrint")) == exportForPrint);
-        CHECK(exportForPrint->isEnabled());
+        CHECK(!exportForPrint->isEnabled());
+        CHECK(!convertSpots->isEnabled());
+        CHECK(window.actionRegistry()->action(QStringLiteral("file.open"))->isEnabled());
 
         // Empty window: nothing to show, controls that need a page are inert.
         CHECK(!view->hasImage());
@@ -217,6 +219,7 @@ int main(int argc, char** argv) {
         openAndRender(window, kData + QStringLiteral("/cmyk_spot_test.pdf"));
         CHECK(waitFor([&] { return inks->topLevelItemCount() == 6 && view->hasImage(); }, 30000));
         settle();
+        CHECK(exportForPrint->isEnabled() && convertSpots->isEnabled() && before->isEnabled());
         const QStringList expectedNames = {"Cyan", "Magenta", "Yellow", "Black", "PANTONE 300 C", "PANTONE 485 C"};
         const double expectedCoverage[6] = {6.4, 5.7, 4.3, 4.7, 1.4, 3.1};  // % of the page, from the engine
         for (int i = 0; i < 6 && i < inks->topLevelItemCount(); ++i) {
