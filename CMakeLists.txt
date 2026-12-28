@@ -775,6 +775,8 @@ if(PDFFIX_BUILD_TESTS)
         endif()
         add_executable(oe5b_eligibility_test core/tests/oe5b_eligibility_test.cpp)
         target_link_libraries(oe5b_eligibility_test PRIVATE pdffix_core)
+        target_compile_definitions(oe5b_eligibility_test PRIVATE
+            PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
         add_test(NAME oe5b_eligibility_test COMMAND oe5b_eligibility_test)
     endif()
 
@@ -1025,6 +1027,8 @@ if(PDFFIX_BUILD_APP)
         app/ui/workspace/ScreenGeometryUtils.cpp
         app/ui/dialogs/KeyboardShortcutsDialog.h
         app/ui/dialogs/KeyboardShortcutsDialog.cpp
+        app/ui/dialogs/SettingsDialog.h
+        app/ui/dialogs/SettingsDialog.cpp
         app/ui/dialogs/ExportForPrintDialog.h
         app/ui/dialogs/ExportForPrintDialog.cpp
         app/ui/dialogs/ExportQaPresets.cpp
@@ -1278,6 +1282,18 @@ if(PDFFIX_BUILD_APP)
                 COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:theme_test>"
                 COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:theme_test>/platforms"
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:theme_test>/platforms/qoffscreen.dll")
+        endif()
+
+        # Settings window: Cancel changes nothing, OK applies only what was changed.
+        qt_add_executable(settings_dialog_test app/tests/settings_dialog_test.cpp)
+        target_link_libraries(settings_dialog_test PRIVATE librexpress_app)
+        add_test(NAME settings_dialog_test COMMAND settings_dialog_test)
+        set_tests_properties(settings_dialog_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET settings_dialog_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:settings_dialog_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:settings_dialog_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:settings_dialog_test>/platforms/qoffscreen.dll")
         endif()
 
         # Phase 2 SVG icon provider, theme recoloring, HiDPI rendering and cache tests.

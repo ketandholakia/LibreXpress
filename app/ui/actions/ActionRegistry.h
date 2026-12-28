@@ -89,6 +89,7 @@ inline constexpr const char* kEditConvertSpots = "edit.convertSpots";
 inline constexpr const char* kEditAllowSpotToCmyk = "edit.allowSpotToCmyk";
 inline constexpr const char* kEditTextToOutlines = "edit.textToOutlines";
 inline constexpr const char* kEditSaveReplacements = "edit.saveReplacements";
+inline constexpr const char* kEditSettings = "edit.settings";
 
 inline constexpr const char* kPreflightEditProfile = "preflight.editProfile";
 

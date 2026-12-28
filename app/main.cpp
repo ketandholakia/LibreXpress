@@ -17,6 +17,7 @@
 #include "SettingsMigration.h"
 #include "SplashScreen.h"
 #include "ui/actions/ShortcutManager.h"
+#include "ui/dialogs/SettingsDialog.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace {
@@ -51,7 +52,8 @@ int main(int argc, char* argv[]) {
     QElapsedTimer splashClock;
     std::unique_ptr<QSplashScreen> splash;
     QImage splashBackground;
-    if (!parser.isSet(noSplash)) {
+    if (!parser.isSet(noSplash) &&
+        QSettings().value(librexpress::ui::SettingsDialog::kShowSplashKey, true).toBool()) {
         const QScreen* screen = app.primaryScreen();
         splashBackground = librexpress::buildSplashBackground(
             QStringLiteral(LIBREXPRESS_VERSION), screen ? screen->devicePixelRatio() : 1.0,

@@ -122,6 +122,8 @@ struct CmykReplacementAdmission {
     std::string colourRestriction = "Page colour-replacement admission was not evaluated.";
     /** Empty when overprint-only editing is admitted for this page. */
     std::string overprintRestriction = "Page overprint admission was not evaluated.";
+    /** The page's DefaultCMYK is an ICC profile, so observed ICC CMYK paint is its DeviceCMYK operands. */
+    bool cmykFromIccDefault = false;
 };
 
 struct PageObjects {

@@ -89,6 +89,45 @@ std::string ambiguityPdf(bool defaultCmyk, bool brokenIcc) {
     return pdf.build();
 }
 
+#if PDFFIX_HAVE_MUPDF
+// The real CMYK profile embedded in testdata/oe2_inks/icc.pdf (object 10).
+std::string cmykProfile() {
+    fz_context* ctx = fz_new_context(nullptr, nullptr, FZ_STORE_DEFAULT);
+    CHECK(ctx);
+    pdf_document* doc = nullptr;
+    fz_buffer* buffer = nullptr;
+    std::string bytes;
+    fz_var(doc);
+    fz_var(buffer);
+    fz_try(ctx) {
+        fz_register_document_handlers(ctx);
+        doc = pdf_open_document(ctx, PDFFIX_TESTDATA_DIR "/oe2_inks/icc.pdf");
+        buffer = pdf_load_stream_number(ctx, doc, 10);
+        unsigned char* data = nullptr;
+        const size_t size = fz_buffer_storage(ctx, buffer, &data);
+        bytes.assign(reinterpret_cast<const char*>(data), size);
+    }
+    fz_always(ctx) {
+        fz_drop_buffer(ctx, buffer);
+        pdf_drop_document(ctx, doc);
+    }
+    fz_catch(ctx) { bytes.clear(); }
+    fz_drop_context(ctx);
+    CHECK(bytes.size() > 128);
+    return bytes;
+}
+
+// DeviceCMYK artwork on a page whose DefaultCMYK is an ICC profile, optionally with an ICC colour too.
+std::string iccDefaultPdf(bool alsoNamedIcc) {
+    tt::MiniPdf pdf;
+    const auto space = "[/ICCBased " + ref(pdf.stream("/N 4", cmykProfile())) + "]";
+    std::string resources = "/ColorSpace << /DefaultCMYK " + space;
+    if (alsoNamedIcc) resources += " /CS1 " + space;
+    pdf.page("0.5 0 0 0 k 10 10 50 50 re f\n", resources + " >>");
+    return pdf.build();
+}
+#endif
+
 std::string type3Pdf() {
     tt::MiniPdf pdf;
     const auto glyph = ref(pdf.stream("", "500 0 0 0 500 500 d1\n0 0 400 400 re f\n"));
@@ -198,6 +237,39 @@ int main() {
     PageObjects iccRestricted = scan(brokenIcc);
     CHECK(iccRestricted.cmykAdmission.colourRestriction.find("ICCBased CMYK") != std::string::npos);
     CHECK(iccRestricted.cmykAdmission.overprintRestriction.empty());
+
+#if PDFFIX_HAVE_MUPDF
+    // An ICC DefaultCMYK only names the profile of the DeviceCMYK operands: they can be edited,
+    // and stay DeviceCMYK under the same profile.
+    {
+        const auto iccDefault = file("defaultcmyk-icc.pdf");
+        write(iccDefault, iccDefaultPdf(false));
+        const PageObjects page = scan(iccDefault);
+        CHECK(page.cmykAdmission.colourRestriction.empty());
+        CHECK(page.cmykReplacementSampleSafe);
+        InkSelectionInspection found;
+        PropertyContext iccContext{1, 0, 1, 0, 0};
+        CHECK(inspectInkComponents(page, iccContext, {iccContext, {0}}, {}, false, &found));
+        const auto sample = replacementSample(found.fill);
+        CHECK(sample.has_value() && near((*sample)[0], .5f));
+        const auto edit = makeCmykReplacement(*sample, {0.f, .75f, .25f, .1f}, .005f);
+        CHECK(edit.has_value());
+        const auto iccOut = file("defaultcmyk-icc-out.pdf");
+        ReplaceStats iccStats;
+        std::string iccError;
+        CHECK(replaceColorsInFile(iccDefault, iccOut, {*edit}, -1, &iccStats, &iccError));
+        CHECK(iccStats.colorsReplaced == 1);
+        CHECK(resourceAt(iccOut, "ColorSpace/DefaultCMYK") == "<array>");
+        const PageObjects edited = scan(iccOut);
+        CHECK(!edited.objects.empty() && near(edited.objects[0].fill.comps[1], .75f));
+
+        const auto mixedIcc = file("defaultcmyk-icc-named.pdf");
+        write(mixedIcc, iccDefaultPdf(true));
+        const PageObjects ambiguous = scan(mixedIcc);
+        CHECK(ambiguous.cmykAdmission.colourRestriction.find("cannot be told apart") != std::string::npos);
+        CHECK(ambiguous.cmykAdmission.overprintRestriction.empty());
+    }
+#endif
 
     // 3. Type 3 glyphs remain unavailable as colour/overprint samples.
     const auto t3 = file("type3.pdf");

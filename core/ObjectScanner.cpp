@@ -1007,6 +1007,36 @@ bool iccBasedCmykFallback(fz_context* ctx, pdf_obj* space) {
     return fallback;
 }
 
+// A 4-component ICCBased space whose profile really loads. As DefaultCMYK it only says which
+// profile DeviceCMYK operands are in: rewritten operands keep that meaning.
+bool isIccCmyk(fz_context* ctx, pdf_obj* space) {
+    space = pdf_resolve_indirect(ctx, space);
+    if (!pdf_is_array(ctx, space) ||
+        !pdf_name_eq(ctx, pdf_array_get(ctx, space, 0), PDF_NAME(ICCBased))) return false;
+    pdf_obj* profile = pdf_resolve_indirect(ctx, pdf_array_get(ctx, space, 1));
+    return pdf_is_dict(ctx, profile) && pdf_dict_get_int(ctx, profile, PDF_NAME(N)) == 4 &&
+           !iccBasedCmykFallback(ctx, space);
+}
+
+// True when the resources (or a form's) also paint with an ICCBased CMYK space of their own.
+bool hasNamedIccCmyk(fz_context* ctx, pdf_obj* resources, int depth, int* budget) {
+    if (!pdf_is_dict(ctx, resources)) return false;
+    if (depth > 16 || --*budget < 0) return true;
+    pdf_obj* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
+    for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
+        if (!pdf_name_eq(ctx, pdf_dict_get_key(ctx, spaces, i), PDF_NAME(DefaultCMYK)) &&
+            isIccCmyk(ctx, pdf_dict_get_val(ctx, spaces, i))) return true;
+    }
+    pdf_obj* objects = pdf_dict_get(ctx, resources, PDF_NAME(XObject));
+    for (int i = 0; i < pdf_dict_len(ctx, objects); ++i) {
+        pdf_obj* form = pdf_resolve_indirect(ctx, pdf_dict_get_val(ctx, objects, i));
+        if (!pdf_name_eq(ctx, pdf_dict_get(ctx, form, PDF_NAME(Subtype)), PDF_NAME(Form))) continue;
+        if (hasNamedIccCmyk(ctx, pdf_dict_get(ctx, form, PDF_NAME(Resources)), depth + 1, budget))
+            return true;
+    }
+    return false;
+}
+
 // Only contexts that can substitute a different interpretation for an
 // observed DeviceCMYK callback restrict colour replacement. Unrelated
 // resources (extra colour spaces, Type 3 fonts, soft-mask states, forms,
@@ -1019,7 +1049,7 @@ const char* checkCmykResourceAmbiguity(fz_context* ctx, pdf_obj* resources, int 
     }
     pdf_obj* spaces = pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace));
     pdf_obj* defaultCmyk = pdf_dict_get(ctx, spaces, PDF_NAME(DefaultCMYK));
-    if (defaultCmyk && !resolvesToDeviceCmyk(ctx, defaultCmyk)) {
+    if (defaultCmyk && !resolvesToDeviceCmyk(ctx, defaultCmyk) && !isIccCmyk(ctx, defaultCmyk)) {
         return "The page DefaultCMYK resource substitutes DeviceCMYK; colour replacement is restricted.";
     }
     for (int i = 0; i < pdf_dict_len(ctx, spaces); ++i) {
@@ -1054,6 +1084,26 @@ CmykReplacementAdmission checkCmykAdmission(fz_context* ctx, fz_page* page) {
     fz_catch(ctx) {
         fz_report_error(ctx);
         colourReason = "Page resources could not be qualified for colour replacement.";
+    }
+    if (!colourReason) {
+        fz_try(ctx) {
+            auto* pdf = pdf_page_from_fz_page(ctx, page);
+            pdf_obj* resources = pdf ? pdf_page_resources(ctx, pdf) : nullptr;
+            pdf_obj* defaultCmyk = pdf_dict_get(ctx, pdf_dict_get(ctx, resources, PDF_NAME(ColorSpace)),
+                                                PDF_NAME(DefaultCMYK));
+            if (isIccCmyk(ctx, defaultCmyk)) {
+                int budget = 4096;
+                if (hasNamedIccCmyk(ctx, resources, 0, &budget))
+                    colourReason = "This page has a DefaultCMYK profile and also its own ICC CMYK colours, "
+                                   "which cannot be told apart; colour replacement is restricted.";
+                else
+                    admission.cmykFromIccDefault = true;
+            }
+        }
+        fz_catch(ctx) {
+            fz_report_error(ctx);
+            colourReason = "Page resources could not be qualified for colour replacement.";
+        }
     }
     if (colourReason) admission.colourRestriction = colourReason;
     // Overprint-only editing does not interpret colour values, so resource
@@ -1268,6 +1318,18 @@ bool PdfSeparationEngine::scanObjects(int pageIndex, const ScanOptions& options,
     }
 
     result.pageIndex = pageIndex;
+    if (result.cmykAdmission.cmykFromIccDefault) {
+        // Offer these paints as the DeviceCMYK operands they are. The description keeps the profile name.
+        for (auto& object : result.objects)
+            for (ObjColor* colour : {&object.fill, &object.stroke}) {
+                const auto& space = colour->observedSpace;
+                if (!space || space->classification != ObservedSpaceClass::ICCBased ||
+                    space->componentCount != 4) continue;
+                auto device = std::make_shared<ObservedColorSpace>(*space);
+                device->classification = ObservedSpaceClass::DeviceCMYK;
+                colour->observedSpace = std::move(device);
+            }
+    }
     result.pageWidthPt = widthPt;
     result.pageHeightPt = heightPt;
     if (detail == ImageDetail::Metadata) {

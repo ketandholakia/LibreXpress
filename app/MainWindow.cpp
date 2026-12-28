@@ -4,6 +4,7 @@
 #include "ui/actions/ActionRegistry.h"
 #include "ui/dialogs/InkColourReplacementDialog.h"
 #include "ui/dialogs/KeyboardShortcutsDialog.h"
+#include "ui/dialogs/SettingsDialog.h"
 #include "ui/actions/ShortcutManager.h"
 #include <QToolButton>
 #include "ui/icons/IconProvider.h"
@@ -700,6 +701,29 @@ void MainWindow::buildUi() {
     editMenu->addAction(outlineAction);
     editMenu->addSeparator();
     editMenu->addAction(saveAction);
+    editMenu->addSeparator();
+    QAction* settingsAction = reg({
+        acts::kEditSettings, tr("Se&ttings..."), tr("Settings"),
+        QString(), QKeySequence(Qt::CTRL | Qt::Key_Comma),
+        tr("Change how the application looks and behaves"),
+        tr("Settings"), tr("Open the application settings window"),
+    });
+    editMenu->addAction(settingsAction);
+    // The window drives the menus' own actions, looked up when it opens (several are made below).
+    connect(settingsAction, &QAction::triggered, this, [this] {
+        const auto action = [this](const char* id) { return actionRegistry_->action(QLatin1String(id)); };
+        librexpress::ui::SettingsDialog::Actions actions;
+        actions.theme = {themeLightAction_, themeDarkAction_, themeSystemAction_};
+        actions.canvas = {canvasNeutralAction_, canvasDarkAction_, canvasLightAction_,
+                          canvasWhiteAction_, canvasCustomAction_, canvasThemeAction_};
+        actions.toolbar = {toolbarIconsOnlyAction_, toolbarIconsAndTextAction_, toolbarCompactAction_};
+        actions.hoverInspector = hoverInspectorAction_;
+        actions.chooseCmykProfile = action(acts::kViewCmykProfile);
+        actions.simpleCmyk = simpleCmykAction_;
+        actions.spotToCmyk = action(acts::kEditAllowSpotToCmyk);
+        actions.livePreview = liveAction_;
+        librexpress::ui::SettingsDialog(actions, this).exec();
+    });
 
     QMenu* viewMenu = menuBar()->addMenu(tr("&View"));
     viewMenu->addAction(zoomInAction);
