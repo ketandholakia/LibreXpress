@@ -121,6 +121,16 @@ void standalone() {
         if (label->accessibleName().contains("Replacement colour proof")) firstProof = label->pixmap();
     CHECK(!firstProof.isNull());
     saveCapture(dialog, "offscreen_light_zero_absent");
+    // insert() goes through the validator, like typing and pasting.
+    for (const char* rejected : {"200", "100.5", "-1", "abc"}) {
+        yellow->selectAll();
+        yellow->insert(QString::fromLatin1(rejected));
+        CHECK(yellow->text() == "0");
+    }
+    yellow->selectAll();
+    yellow->insert(QStringLiteral("100"));
+    CHECK(yellow->text() == "100");
+    yellow->setText(QStringLiteral("0"));
     cyan->setFocus();
     key(*cyan, Qt::Key_Tab);
     CHECK(magenta->hasFocus());
