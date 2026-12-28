@@ -82,14 +82,17 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     /** `from`: take over that window's panel layout instead of the saved one; see createWindow(). */
-    explicit MainWindow(const MainWindow* from = nullptr);
+    /** Told each startup step just before it runs, with how far along startup is (percent). */
+    using StartupProgress = std::function<void(const QString& step, int percent)>;
+    explicit MainWindow(const MainWindow* from = nullptr, const StartupProgress& progress = {});
     ~MainWindow() override;
 
     /**
      * Makes a window that deletes itself once closed. It starts with the settings of `from`
      * (preflight profile, display profile, panel layout and so on) when that is given.
      */
-    static MainWindow* createWindow(const MainWindow* from = nullptr);
+    static MainWindow* createWindow(const MainWindow* from = nullptr,
+                                    const StartupProgress& progress = {});
     /** Every window that has not been closed, oldest first. */
     static QList<MainWindow*> openWindows();
     /** Ends what closed windows still have running and deletes every window; for main(). */

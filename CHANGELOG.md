@@ -5,6 +5,7 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- New startup splash screen with a progress bar that shows the startup step being run.
 - You can change keyboard shortcuts in **Help > Keyboard shortcuts** (F1). Changes apply to every window,
   are remembered, and can all be reset to the defaults.
 - **PDF thumbnails in File Explorer**: the first page as the file's picture, as a second installer

@@ -152,11 +152,16 @@ QString outlineDetails(const pdffix::TextOutlineStats& stats) {
 
 }  // namespace
 
-MainWindow::MainWindow(const MainWindow* from) {
+MainWindow::MainWindow(const MainWindow* from, const StartupProgress& progress) {
+    const auto report = [&progress](const QString& step, int percent) {
+        if (progress) progress(step, percent);
+    };
     registerWindow();
     setWindowTitle("LibreXpress");
     setAcceptDrops(true);
+    report(tr("Building tools and panels…"), 25);
     buildUi();
+    report(tr("Restoring workspace layout…"), 55);
     QSettings settings;
     const QByteArray savedGeometry = settings.value("window/geometry").toByteArray();
     if (!savedGeometry.isEmpty()) restoreGeometry(savedGeometry);
@@ -188,6 +193,7 @@ MainWindow::MainWindow(const MainWindow* from) {
     if (workspaceManager_) workspaceManager_->ensureDocksAccessible();
     syncPanelActions();
     syncWorkspaceMenuChecks();
+    report(tr("Loading preflight profile…"), 65);
     const QString profilePath = settings.value("preflight/profilePath").toString();
     if (!profilePath.isEmpty() && QFileInfo::exists(profilePath)) {
         std::string error;
@@ -205,6 +211,7 @@ MainWindow::MainWindow(const MainWindow* from) {
         if (index >= 0) profileCombo_->setCurrentIndex(index);
     }
 
+    report(tr("Loading colour profile…"), 75);
     // CMYK display profile: the saved choice, else the first ISO Coated v2 300 % profile found.
     {
         const bool simple = settings.value("display/cmykSimple", false).toBool();
