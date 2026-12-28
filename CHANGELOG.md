@@ -5,6 +5,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- New **Edit > Settings** window (Ctrl+,) gathers appearance, colour and preview options in one place, and
+  can turn off the startup splash screen.
 - CMYK colours can now be replaced on pages whose DefaultCMYK is an ICC profile, common in prepress
   exports. The new values stay in the same profile.
 - New startup splash screen with a progress bar that shows the startup step being run.

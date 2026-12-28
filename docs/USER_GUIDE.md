@@ -12,6 +12,13 @@ reachable from the in-app Help → Keyboard shortcuts reference (`F1`).
 - The page renders with the separations composited; hover shows ink percentages and TAC in the
   status bar.
 
+## Settings
+
+**Edit → Settings...** (`Ctrl+,`) collects the options that also sit in the menus (theme, canvas
+background, toolbar, hover inspector, CMYK display, replacing spot colours with CMYK, live preview)
+and adds one of its own: whether to show the splash screen at startup. Changes apply on **OK**;
+**Cancel** changes nothing, except a CMYK display profile chosen from the window, which applies at once.
+
 ## Themes and canvas
 
 - **View → Theme**: Light, Dark, or System (follows Windows). The choice persists.
