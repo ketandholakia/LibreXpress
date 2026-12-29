@@ -141,6 +141,7 @@ add_library(pdffix_core STATIC
     core/Preflight.cpp
     core/PreflightProfile.cpp
     core/PreflightReport.cpp
+    core/PdfxCheck.cpp
     core/TextOutline.cpp
     core/SpotPlateCompare.cpp
     core/PlateRegionCompare.cpp
@@ -290,6 +291,9 @@ if(PDFFIX_BUILD_TESTS)
         add_executable(spot_to_cmyk_test core/tests/spot_to_cmyk_test.cpp)
         target_link_libraries(spot_to_cmyk_test PRIVATE pdffix_core)
         add_test(NAME spot_to_cmyk_test COMMAND spot_to_cmyk_test)
+        add_executable(pdfx_check_test core/tests/pdfx_check_test.cpp)
+        target_link_libraries(pdfx_check_test PRIVATE pdffix_core)
+        add_test(NAME pdfx_check_test COMMAND pdfx_check_test)
         add_executable(ink_merge_test core/tests/ink_merge_test.cpp)
         target_link_libraries(ink_merge_test PRIVATE pdffix_core)
         target_compile_definitions(ink_merge_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
@@ -957,6 +961,7 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowCropPages.cpp
         app/MainWindowCompare.cpp
         app/MainWindowBarcodes.cpp
+        app/MainWindowPdfx.cpp
         app/CompareReferenceView.h
         app/CompareReferenceView.cpp
         app/DetailNeed.h
@@ -1198,6 +1203,11 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(white_plate_ui_test PRIVATE librexpress_app)
             add_test(NAME white_plate_ui_test COMMAND white_plate_ui_test)
             set_tests_properties(white_plate_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(pdfx_ui_test app/tests/pdfx_ui_test.cpp)
+            target_link_libraries(pdfx_ui_test PRIVATE librexpress_app)
+            target_compile_definitions(pdfx_ui_test PRIVATE PDFFIX_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/testdata")
+            add_test(NAME pdfx_ui_test COMMAND pdfx_ui_test)
+            set_tests_properties(pdfx_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(trapping_ui_test app/tests/trapping_ui_test.cpp)
             target_include_directories(trapping_ui_test PRIVATE core/tests)
             target_link_libraries(trapping_ui_test PRIVATE librexpress_app)

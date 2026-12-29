@@ -62,6 +62,17 @@ visible labels in every mode.
   `Info` chips filter the list. Double-click a finding to select its objects.
 - `Copy report`, `Export...` and `Check all pages...` behave as before.
 
+### Check PDF/X-4 (experimental)
+
+**Check PDF/X-4...** at the bottom of the Preflight panel lists, rule by rule, what in the PDF breaks PDF/X-4. It reads
+the saved file and never changes it; pending changes are not included.
+
+Each rule shows as **Failed**, **Warning**, **Not checked** or **Passed**. Double-click a page under a rule to go to that
+page. **Copy report** and **Export report...** (HTML or CSV) keep the list.
+
+The rules are not yet verified against ISO 15930-7, and some parts of the standard are not checked at all. A list without
+failures is not a certification: ask your printer which checker they accept.
+
 ## Fix-ups panel
 
 Four collapsible sections: **Fix-ups** (hairlines, 100% K text, die-line overprint, spot name

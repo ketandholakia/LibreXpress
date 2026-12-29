@@ -78,6 +78,10 @@ class StatusInfoBar;
 class ObjectPropertiesPanel;
 }  // namespace librexpress::ui
 
+namespace pdffix {
+struct PdfxResult;
+}
+
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
@@ -418,6 +422,8 @@ private:
     void onFindingActivatedIndex(int findingIndex);
     void copyReport();
     void startDocumentCheck();
+    void startPdfxCheck();
+    void showPdfxResult(const pdffix::PdfxResult& result);
     void onDocumentCheckFinished();
     void showDocumentReport();
     void onDocFindingActivated(QTreeWidgetItem* item);

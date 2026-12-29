@@ -1155,6 +1155,8 @@ void MainWindow::buildUi() {
             [this]() { copyReport(); });
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::checkAllPagesRequested, this,
             [this]() { startDocumentCheck(); });
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::pdfxCheckRequested, this,
+            &MainWindow::startPdfxCheck);
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::exportReportRequested, this,
             &MainWindow::exportReport);
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::findingActivated, this,
