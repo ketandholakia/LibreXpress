@@ -83,9 +83,9 @@ int main(int argc, char* argv[]) {
 
     // Small screens shrink the splash; large ones do not enlarge it.
     CHECK(splashScaleFor(QSize(1920, 1040)) == 1.0);
-    const double small = splashScaleFor(QSize(960, 520));
-    CHECK(small < 1.0 && logical.width() * small <= 960 && logical.height() * small <= 520);
-    CHECK(buildSplashBackground(QStringLiteral("1"), 1.0, small).height() <= 520);
+    const double small = splashScaleFor(QSize(480, 260));
+    CHECK(small < 1.0 && logical.width() * small <= 480 && logical.height() * small <= 260);
+    CHECK(buildSplashBackground(QStringLiteral("1"), 1.0, small).height() <= 260);
 
     if (const char* dump = std::getenv("SPLASH_DUMP")) part.save(QString::fromLocal8Bit(dump));
     if (g_failures == 0) std::puts("splash_test: all passed");

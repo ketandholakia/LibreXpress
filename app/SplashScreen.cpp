@@ -13,10 +13,11 @@
 namespace librexpress {
 
 namespace {
-constexpr int kWidth = 1024;  // logical size at scale 1
-constexpr int kHeight = 576;
+constexpr int kWidth = 640;  // logical size at scale 1
+constexpr int kHeight = 360;
 constexpr qreal kDesignWidth = 1344.0;
 constexpr qreal kDesignHeight = 756.0;
+constexpr int kFooterFont = 21;  // design units; about 10 px on screen at scale 1
 
 const QColor kCyan(0, 163, 224);
 const QColor kMagenta(236, 0, 114);
@@ -248,9 +249,9 @@ QImage buildSplashBackground(const QString& version, qreal devicePixelRatio, qre
 
     painter.setPen(QPen(QColor(255, 255, 255, 50), 1));
     painter.drawLine(QPointF(54, 703.5), QPointF(1290, 703.5));
-    drawText(painter, {74, 685}, QStringLiteral("Version %1").arg(version), splashFont(15), kMuted);
+    drawText(painter, {74, 685}, QStringLiteral("Version %1").arg(version), splashFont(kFooterFont), kMuted);
     drawText(painter, {74, 736},
-             QStringLiteral("© LibreXpress Contributors • Open Source Project"), splashFont(15), kMuted);
+             QStringLiteral("© LibreXpress Contributors • Open Source Project"), splashFont(kFooterFont), kMuted);
     return image;
 }
 
@@ -282,7 +283,7 @@ QImage drawSplashProgress(const QImage& background, const QString& detail, int p
 
     const QString status = done < 100 ? QStringLiteral("Readying workspace… %1%")
                                       : QStringLiteral("Ready %1%");
-    drawText(painter, {1268, 736}, status.arg(done), splashFont(15), kMuted, Qt::AlignRight);
+    drawText(painter, {1268, 736}, status.arg(done), splashFont(kFooterFont), kMuted, Qt::AlignRight);
     return image;
 }
 
