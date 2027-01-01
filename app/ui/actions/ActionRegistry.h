@@ -16,6 +16,7 @@ namespace actions {
 
 inline constexpr const char* kFileOpen = "file.open";
 inline constexpr const char* kFileSave = "file.save";
+inline constexpr const char* kFilePrint = "file.print";
 inline constexpr const char* kFileExportForPrint = "file.exportForPrint";
 inline constexpr const char* kFileStepRepeat = "file.stepRepeat";
 inline constexpr const char* kFileImposition = "file.imposition";

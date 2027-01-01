@@ -36,6 +36,7 @@ app/                          Qt Widgets application
   Ctrl+W closes one window. A new window starts with the current preflight profile and settings.
 - Separations panel: every process ink and every spot/Pantone plate, each with a
   visible checkbox, a Solo checkbox, and mean coverage.
+- Print pages at their real size with File > Print (Ctrl+P); pages larger than the paper can be shrunk to fit.
 - Save into the open PDF with File > Save (Ctrl+S): pending colour replacements and ticked fix-ups are written
   together, as the After view shows them. The first save keeps the original next to the file as
   `<name>_original.pdf`. The new PDF is checked before it takes the original's place, and the save stops

@@ -222,9 +222,10 @@ void MainWindow::rebuildWindowMenu() {
 void MainWindow::quitApplication() {
     const auto windows = openWindows();
     for (MainWindow* window : windows) {
-        if (!window->inPlaceSaving_) continue;
+        if (!window->inPlaceSaving_ && !window->printJob_) continue;
         window->bringToFront();
-        window->showStatusMessage(tr("Wait until this PDF is saved, then quit."), 6000);
+        window->showStatusMessage(window->printJob_ ? tr("Wait until this PDF is printed, or cancel printing, then quit.")
+                                                    : tr("Wait until this PDF is saved, then quit."), 6000);
         return;
     }
     QStringList unsaved;
@@ -243,7 +244,7 @@ void MainWindow::quitApplication() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (inPlaceSaving_) {  // closing now would quietly drop the save
+    if (inPlaceSaving_ || printJob_) {  // closing now would quietly drop the save or the rest of the pages
         event->ignore();
         return;
     }

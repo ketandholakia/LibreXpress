@@ -5,6 +5,8 @@ Notable changes to LibreXpress. Versions follow the project version in `CMakeLis
 
 ## Unreleased
 
+- New **File > Print...** (Ctrl+P) prints the shown version of the PDF (Before or After) at its real size, and asks
+  before it shrinks pages that are larger than the paper.
 - **Preflight > Check PDF/X-4...** (experimental) lists what in the saved PDF breaks PDF/X-4 rules, and can copy or
   export the list. The rules are not yet verified against the standard, and the result is not a certification.
 - New **Edit > Settings** window (Ctrl+,) gathers appearance, colour and preview options in one place, and

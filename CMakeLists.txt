@@ -959,6 +959,9 @@ if(PDFFIX_BUILD_APP)
         app/MainWindowWhitePlate.cpp
         app/MainWindowTrapping.cpp
         app/MainWindowCropPages.cpp
+        app/MainWindowPrint.cpp
+        app/PrintJob.h
+        app/PrintJob.cpp
         app/MainWindowCompare.cpp
         app/MainWindowBarcodes.cpp
         app/MainWindowPdfx.cpp
@@ -1217,6 +1220,10 @@ if(PDFFIX_BUILD_APP)
             target_link_libraries(crop_pages_ui_test PRIVATE librexpress_app)
             add_test(NAME crop_pages_ui_test COMMAND crop_pages_ui_test)
             set_tests_properties(crop_pages_ui_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+            qt_add_executable(print_test app/tests/print_test.cpp)
+            target_link_libraries(print_test PRIVATE librexpress_app)
+            add_test(NAME print_test COMMAND print_test)
+            set_tests_properties(print_test PROPERTIES TIMEOUT 180 ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
             qt_add_executable(ink_merge_ui_test app/tests/ink_merge_ui_test.cpp)
             target_include_directories(ink_merge_ui_test PRIVATE core/tests)
             target_link_libraries(ink_merge_ui_test PRIVATE librexpress_app)

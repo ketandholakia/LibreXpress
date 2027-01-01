@@ -59,7 +59,7 @@ function Get-PeResourceTypes([string]$Path) {
 $requiredRootFiles = @(
     'LibreXpress.exe', 'librexpress_preview.dll', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md',
     'TIFF_EXPORT_USER_GUIDE.md', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Network.dll',
-    'Qt6Svg.dll', 'Qt6Widgets.dll', 'opengl32sw.dll', 'd3dcompiler_47.dll',
+    'Qt6PrintSupport.dll', 'Qt6Svg.dll', 'Qt6Widgets.dll', 'opengl32sw.dll', 'd3dcompiler_47.dll',
     'dxcompiler.dll', 'dxil.dll'
 )
 foreach ($name in $requiredRootFiles) {
@@ -96,7 +96,8 @@ foreach ($dir in $pluginDirs) {
 }
 
 $allowedDlls = @(
-    'librexpress_preview.dll', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Network.dll', 'Qt6Svg.dll', 'Qt6Widgets.dll',
+    'librexpress_preview.dll', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Network.dll', 'Qt6PrintSupport.dll',
+    'Qt6Svg.dll', 'Qt6Widgets.dll',
     'opengl32sw.dll', 'd3dcompiler_47.dll', 'dxcompiler.dll', 'dxil.dll',
     'generic/qtuiotouchplugin.dll', 'iconengines/qsvgicon.dll',
     'imageformats/qgif.dll', 'imageformats/qico.dll', 'imageformats/qjpeg.dll', 'imageformats/qsvg.dll',

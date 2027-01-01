@@ -44,7 +44,7 @@ configuration and runtime codec query, not on a clean-PC execution. See `CLEAN_P
 
 - **Included in `dist/LibreXpress-win64/`**:
   - `LibreXpress.exe` (44,555,264 bytes)
-  - Qt 6.8.3 runtime DLLs (`Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Network.dll`, `Qt6Svg.dll`, `Qt6Widgets.dll`)
+  - Qt 6.8.3 runtime DLLs (`Qt6Core.dll`, `Qt6Gui.dll`, `Qt6Network.dll`, `Qt6PrintSupport.dll`, `Qt6Svg.dll`, `Qt6Widgets.dll`)
   - ANGLE / software OpenGL / shader DLLs (`opengl32sw.dll`, `d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`)
   - Qt plugin directories (`platforms/`, `styles/`, `imageformats/`, `iconengines/`, `tls/`, `networkinformation/`, `generic/`)
   - Documentation and legal notices (`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `README.md`, `USER_GUIDE.md`, `RELEASE_QA_CHECKLIST.md`)
