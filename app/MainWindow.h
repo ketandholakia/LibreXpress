@@ -47,6 +47,8 @@
 
 class CompareReferenceView;
 class ImageInventoryController;
+class PrintJob;
+class QPrinter;
 namespace librexpress::ui {
 class ImagesPanel;
 class ExportForPrintDialog;
@@ -77,6 +79,10 @@ class SeparationsPanel;
 class StatusInfoBar;
 class ObjectPropertiesPanel;
 }  // namespace librexpress::ui
+
+namespace pdffix {
+struct PdfxResult;
+}
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -135,6 +141,10 @@ public:
     pdffix::RenderUsage renderUsageForTest() const { return viewerUsage_; }
     librexpress::ui::SegmentedControl* usageSegmentForTest() const { return usageSegment_; }
 
+    bool printingForTest() const { return printJob_ != nullptr; }
+    /** File > Print... after its dialog: prints the pages chosen in `printer`. */
+    void startPrinting(std::unique_ptr<QPrinter> printer);
+
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
@@ -145,6 +155,7 @@ protected:
 private slots:
     void chooseFile();
     void exportForPrint();
+    void printDocument();
     void onHoverPoint(const QPointF& imagePos);
     void onRenderFinished();
     void recomposite(bool resetView = false);
@@ -242,6 +253,12 @@ private:
     QFutureWatcher<InPlaceResult> inPlaceWatcher_;
     std::unique_ptr<QTemporaryDir> inPlaceFolder_;
     bool inPlaceSaving_ = false;
+
+    // --- printing (MainWindowPrint.cpp) ----------------------------------------------
+    /** False, with a message, while the shown version cannot be printed. */
+    bool readyToPrint();
+    PrintJob* printJob_ = nullptr;  // child of this window; set while a job runs
+
     bool fixupsSaved_ = false;  // the ticked fix-ups are already in the open file
 
     /** The backup that holds the open file as it was before it was first saved in place; "" without one. */
@@ -418,6 +435,8 @@ private:
     void onFindingActivatedIndex(int findingIndex);
     void copyReport();
     void startDocumentCheck();
+    void startPdfxCheck();
+    void showPdfxResult(const pdffix::PdfxResult& result);
     void onDocumentCheckFinished();
     void showDocumentReport();
     void onDocFindingActivated(QTreeWidgetItem* item);

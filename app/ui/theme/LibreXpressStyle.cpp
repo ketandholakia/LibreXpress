@@ -3,6 +3,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
+#include <QPushButton>
 #include <QStyleFactory>
 #include <QStyleOption>
 #include <QStyleOptionComboBox>
@@ -250,6 +251,9 @@ void LibreXpressStyle::drawPrimitive(PrimitiveElement element, const QStyleOptio
     }
     switch (element) {
         case PE_FrameFocusRect: {
+            // Push buttons show focus through their stylesheet border; an extra ring inside the
+            // button cut through the label text.
+            if (qobject_cast<const QPushButton*>(widget)) return;
             painter->save();
             painter->setRenderHint(QPainter::Antialiasing, true);
             const bool isTabBar = qobject_cast<const QTabBar*>(widget) != nullptr;

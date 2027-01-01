@@ -106,6 +106,7 @@ signals:
     void copyReportRequested();
     void checkAllPagesRequested();
     void exportReportRequested();
+    void pdfxCheckRequested();
 
 private:
     void applyFilter();
@@ -145,6 +146,7 @@ private:
 
     QPushButton* copyButton_ = nullptr;
     QPushButton* allPagesButton_ = nullptr;
+    QPushButton* pdfxButton_ = nullptr;
     QPushButton* exportButton_ = nullptr;
 };
 

@@ -357,6 +357,13 @@ void MainWindow::buildUi() {
     });
     connect(saveInPlaceAction, &QAction::triggered, this, &MainWindow::saveInPlace);
 
+    QAction* printAction = reg({
+        acts::kFilePrint, tr("Pr&int..."), tr("Print"), QString(), QKeySequence(Qt::CTRL | Qt::Key_P),
+        tr("Print pages of the shown version on a printer"), tr("Print"),
+        tr("Print the pages at their real size, with all inks, in the colours of the screen"),
+    });
+    connect(printAction, &QAction::triggered, this, &MainWindow::printDocument);
+
     QAction* exportForPrintAction = reg({
         acts::kFileExportForPrint, tr("Export for &Print…"), tr("Export for Print"),
         QStringLiteral("download"), QKeySequence(),
@@ -678,6 +685,7 @@ void MainWindow::buildUi() {
     fileMenu->addAction(saveInPlaceAction);
     QMenu* exportMenu = fileMenu->addMenu(tr("&Export"));
     exportMenu->addAction(exportForPrintAction);
+    fileMenu->addAction(printAction);
     fileMenu->addAction(stepRepeatAction);
     fileMenu->addAction(impositionAction);
     fileMenu->addAction(gangLabelsAction);
@@ -1155,6 +1163,8 @@ void MainWindow::buildUi() {
             [this]() { copyReport(); });
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::checkAllPagesRequested, this,
             [this]() { startDocumentCheck(); });
+    connect(preflightPanel_, &librexpress::ui::PreflightPanel::pdfxCheckRequested, this,
+            &MainWindow::startPdfxCheck);
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::exportReportRequested, this,
             &MainWindow::exportReport);
     connect(preflightPanel_, &librexpress::ui::PreflightPanel::findingActivated, this,
@@ -2624,7 +2634,7 @@ void MainWindow::setDocumentActionsEnabled(bool enabled) {
     namespace acts = librexpress::ui::actions;
     // After, Show reference and the difference commands have their own conditions.
     static constexpr const char* kDocumentActions[] = {
-        acts::kFileSave, acts::kFileExportForPrint, acts::kFileStepRepeat, acts::kFileImposition,
+        acts::kFileSave, acts::kFilePrint, acts::kFileExportForPrint, acts::kFileStepRepeat, acts::kFileImposition,
         acts::kFileGangLabels, acts::kFileWhitePlate, acts::kFileTrapping, acts::kFileCropPages,
         acts::kViewFit, acts::kViewFitWidth, acts::kViewActual, acts::kViewZoomIn, acts::kViewZoomOut,
         acts::kViewBefore, acts::kViewToggleBeforeAfter, acts::kViewCompare,

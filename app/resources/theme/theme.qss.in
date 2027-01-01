@@ -194,7 +194,8 @@ QPushButton {
     color: @text@;
     border: 1px solid @borderStrong@;
     border-radius: @radiusSm@px;
-    padding: 3px 10px;
+    min-height: @controlHeight@px;
+    padding: 0px 10px;
 }
 
 QPushButton:hover {
@@ -215,7 +216,6 @@ QPushButton:default {
     background-color: @accent@;
     color: @accentText@;
     border-color: @accent@;
-    font-weight: 600;
 }
 
 QPushButton:default:hover {
@@ -226,6 +226,13 @@ QPushButton:default:hover {
 QPushButton:default:pressed {
     background-color: @accentPressed@;
     border-color: @accentPressed@;
+}
+
+/* Qt marks a focused push button as default, so focus shows as an outline, not a blue fill. */
+QPushButton:default:focus {
+    background-color: @surface@;
+    color: @text@;
+    border-color: @focusRing@;
 }
 
 QPushButton:checked {

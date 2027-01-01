@@ -62,6 +62,17 @@ visible labels in every mode.
   `Info` chips filter the list. Double-click a finding to select its objects.
 - `Copy report`, `Export...` and `Check all pages...` behave as before.
 
+### Check PDF/X-4 (experimental)
+
+**Check PDF/X-4...** at the bottom of the Preflight panel lists, rule by rule, what in the PDF breaks PDF/X-4. It reads
+the saved file and never changes it; pending changes are not included.
+
+Each rule shows as **Failed**, **Warning**, **Not checked** or **Passed**. Double-click a page under a rule to go to that
+page. **Copy report** and **Export report...** (HTML or CSV) keep the list.
+
+The rules are not yet verified against ISO 15930-7, and some parts of the standard are not checked at all. A list without
+failures is not a certification: ask your printer which checker they accept.
+
 ## Fix-ups panel
 
 Four collapsible sections: **Fix-ups** (hairlines, 100% K text, die-line overprint, spot name
@@ -396,6 +407,20 @@ could stop a scanner. It never changes the PDF.
 metallic labels it depends on the white ink. Codes that are turned by about 45 degrees are often not found; mark them.
 **The panel checks the artwork. It does not replace a scan of the printed label**, and it cannot give an ISO grade.
 
+## Printing
+
+**File → Print...** (`Ctrl+P`) prints on any installed printer. Choose the printer, pages, copies and paper in the
+print dialog.
+
+- It prints the version on the canvas: the original in **Before**, the pending changes in **After**.
+- Pages print at their real size, centred on the paper, and are turned if they only fit that way. If pages are larger
+  than the paper, you can shrink them to fit or print them at actual size with the edges cut off.
+- Most printers cannot reach the edge of the paper. A page as large as the paper loses that strip at actual size.
+- All inks print, also those hidden in **Separations**. Layers and annotations follow the PDF's print settings. If
+  these cannot be determined, nothing is printed and a message gives the reason.
+- Colours are the ones on screen, sent as RGB images of up to about 600 ppi. **A print is not a colour proof**, and it
+  has no separate plates; use Export for Print for those.
+
 ## Export for Print (TIFF)
 
 Choose **File → Export → Export for Print…** to create verified TIFF output. The dialog inspects
@@ -454,7 +479,7 @@ change a shortcut, click it and press the new key combination; the clear button 
 the keys are already in use, LibreXpress asks before moving them. Changes apply to every window
 at once and are remembered. **Reset All to Defaults** restores the original keys.
 
-The default keys are: `Ctrl+O` open, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
+The default keys are: `Ctrl+O` open, `Ctrl+P` print, `Ctrl+Q` quit, `Ctrl+0` fit, `Ctrl+1` actual pixels, `Ctrl+=` /
 `Ctrl+-` zoom, `Ctrl+R` replace color, `Ctrl+Shift+A` save with replacements, `Ctrl+B` toggle
 Before/After, `Esc` clear selection, `Ctrl+Shift+F/S` same fill/stroke, `Ctrl+Shift+C` compare, `F3` next difference, `Ctrl+Shift+8` barcodes.
 

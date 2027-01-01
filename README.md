@@ -36,6 +36,7 @@ app/                          Qt Widgets application
   Ctrl+W closes one window. A new window starts with the current preflight profile and settings.
 - Separations panel: every process ink and every spot/Pantone plate, each with a
   visible checkbox, a Solo checkbox, and mean coverage.
+- Print pages at their real size with File > Print (Ctrl+P); pages larger than the paper can be shrunk to fit.
 - Save into the open PDF with File > Save (Ctrl+S): pending colour replacements and ticked fix-ups are written
   together, as the After view shows them. The first save keeps the original next to the file as
   `<name>_original.pdf`. The new PDF is checked before it takes the original's place, and the save stops
@@ -203,6 +204,10 @@ shapes (MuPDF's vectoriser), so no fonts are needed. Per page, text MuPDF cannot
 was and reported: invisible text (Tr 3), stroked or clipping text modes (Tr 1, 2, 4-7), vertical writing, and fonts
 that are not embedded (unless you tick the option). After conversion every ink plate of each converted page (first
 40 pages) is compared with the original; a page that differs is flagged. Not processed: annotations. Content streams of converted pages are deflated to keep files small.
+
+PDF/X-4 check (experimental): **Check PDF/X-4...** in the Preflight panel lists, rule by rule, what in the saved PDF
+breaks PDF/X-4. It only reads. The rules are not yet verified against ISO 15930-7, so it is not a certification; see
+`docs/prepress/PDFX4_CHECK_SPEC.md`.
 
 Preflight profiles and reports (version 0.9): choose **Label flexo**, **Offset**, or **Digital** in the Preflight
 panel, edit thresholds and rule severities, and load/save custom JSON profiles. Text size/reverse text, black text

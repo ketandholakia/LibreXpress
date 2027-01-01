@@ -209,6 +209,11 @@ PreflightPanel::PreflightPanel(QWidget* parent) : QWidget(parent) {
     allPagesButton_->setToolTip(tr("Run preflight checks across every page in the document"));
     rootLayout->addWidget(allPagesButton_);
 
+    pdfxButton_ = new QPushButton(tr("Check PDF/X-4..."), this);
+    pdfxButton_->setObjectName(QStringLiteral("pdfxCheckButton"));
+    pdfxButton_->setToolTip(tr("List what in the saved PDF breaks PDF/X-4 rules (experimental)"));
+    rootLayout->addWidget(pdfxButton_);
+
     // --- Signal wiring ------------------------------------------------------
     // Each control reports exactly which limit the user edited (Phase 7.1 fix: a change to one
     // setting must never rewrite another, in particular the three independent image-resolution limits).
@@ -239,6 +244,7 @@ PreflightPanel::PreflightPanel(QWidget* parent) : QWidget(parent) {
     connect(copyButton_, &QPushButton::clicked, this, &PreflightPanel::copyReportRequested);
     connect(allPagesButton_, &QPushButton::clicked, this, &PreflightPanel::checkAllPagesRequested);
     connect(exportButton_, &QPushButton::clicked, this, &PreflightPanel::exportReportRequested);
+    connect(pdfxButton_, &QPushButton::clicked, this, &PreflightPanel::pdfxCheckRequested);
 
     connect(&ThemeManager::instance(), &ThemeManager::themeChanged, this,
             [this](ResolvedTheme, ThemeMode) { recolorItems(); });
@@ -470,6 +476,7 @@ void PreflightPanel::updateStateDisplay() {
 
     copyButton_->setEnabled(hasDoc && !checking);
     allPagesButton_->setEnabled(hasDoc && !checking);
+    pdfxButton_->setEnabled(hasDoc && !checking);
     exportButton_->setEnabled(hasDoc && !checking);
 }
 
