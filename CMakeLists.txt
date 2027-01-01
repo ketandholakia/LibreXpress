@@ -1313,6 +1313,18 @@ if(PDFFIX_BUILD_APP)
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:settings_dialog_test>/platforms/qoffscreen.dll")
         endif()
 
+        # Renders the Settings window to PNG (not an assertion test) for visual checks of dialog buttons.
+        qt_add_executable(settings_render_test app/tests/settings_render_test.cpp)
+        target_link_libraries(settings_render_test PRIVATE librexpress_app)
+        add_test(NAME settings_render_test COMMAND settings_render_test)
+        set_tests_properties(settings_render_test PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+        if(WIN32 AND PDFFIX_WINDEPLOYQT)
+            add_custom_command(TARGET settings_render_test POST_BUILD
+                COMMAND "${PDFFIX_WINDEPLOYQT}" --no-translations "$<TARGET_FILE:settings_render_test>"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:settings_render_test>/platforms"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${Qt6_DIR}/../../../plugins/platforms/qoffscreen.dll" "$<TARGET_FILE_DIR:settings_render_test>/platforms/qoffscreen.dll")
+        endif()
+
         # Phase 2 SVG icon provider, theme recoloring, HiDPI rendering and cache tests.
         qt_add_executable(icons_test app/tests/icons_test.cpp)
         target_link_libraries(icons_test PRIVATE librexpress_app)
