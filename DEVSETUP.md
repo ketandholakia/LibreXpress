@@ -11,9 +11,9 @@ This is the exact environment and sequence used to produce a working
 | MSVC toolset | v143, 14.44.35207 (compiler 19.44.35230.0) | `...\VC\Tools\MSVC\14.44.35207` |
 | Windows SDK | 10.0.28000.0 (26100 also installed) | `C:\Program Files (x86)\Windows Kits\10` |
 | Git | 2.56.1.windows.1 | `C:\Program Files\Git` |
-| Python | 3.13.16 | `C:\Users\Ketan\AppData\Local\MacroVix\tools\python-3.13.16-x64` |
-| CMake | 4.5.1 (pip wheel) | `C:\Users\Ketan\AppData\Local\MacroVix\tools\python-3.13.16-x64\Scripts\cmake.exe` |
-| Ninja | 1.13.2 | `C:\Users\Ketan\AppData\Local\MacroVix\tools\python-3.13.16-x64\Scripts\ninja.exe` |
+| Python | 3.13.17 | `%LOCALAPPDATA%\Programs\Python\Python313` |
+| CMake | 4.5.2 (pip wheel) | `%LOCALAPPDATA%\Programs\Python\Python313\Scripts\cmake.exe` |
+| Ninja | 1.13.2 | `%LOCALAPPDATA%\Programs\Python\Python313\Scripts\ninja.exe` |
 | aqtinstall | 3.3.0 | installed in the same Python environment |
 | Qt | 6.8.3, `msvc2022_64` | `C:\Qt\6.8.3\msvc2022_64` |
 | MuPDF | tag `1.28.7` | `C:\src\mupdf` |
@@ -78,8 +78,10 @@ build.bat
 
 It locates vcvars with `vswhere`, resets `PATH` to the system minimum, calls
 `vcvars64.bat`, runs the configure command below, builds, and runs `ctest`.
-Override `PDFFIX_QT_PREFIX`, `PDFFIX_MUPDF_ROOT`, `PDFFIX_MUPDF_LIB_DIR`, or
-`PDFFIX_PY_SCRIPTS` in the environment if your paths differ.
+Override `PDFFIX_QT_PREFIX`, `PDFFIX_MUPDF_ROOT`, `PDFFIX_MUPDF_LIB_DIR`,
+`PDFFIX_PY_DIR`, or `PDFFIX_PY_SCRIPTS` in the environment if your paths differ.
+`export_app_integration_test` runs `python` from `PATH`, so `build.bat` appends
+`PDFFIX_PY_DIR` to `PATH` before `ctest`.
 
 The raw configure command is:
 
@@ -130,7 +132,7 @@ Verified on this machine:
   before calling vcvars. If you call vcvars manually from a long environment, do the
   same.
 - **`LNK1327: failure during running rc.exe` at the ninja link step** happens when the
-  pip-cmake Python `Scripts` directory (`...\MacroVix\tools\python-3.13.16-x64\Scripts`)
+  pip-cmake Python `Scripts` directory (`...\Programs\Python\Python313\Scripts`)
   is prepended to `PATH` *after* vcvars — something there shadows a DLL that `rc.exe`
   loads during the manifest embed (reproduced 3/3 with, 0/3 without). `build.bat` does
   it right: minimal `PATH` first, vcvars, and the tool paths are already absolute in the
