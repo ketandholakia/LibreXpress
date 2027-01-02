@@ -14,10 +14,13 @@ if not defined PDFFIX_DEPS set "PDFFIX_DEPS=D:\ketan\github\pdffix_export_deps"
 if not defined PDFFIX_LIBTIFF_ROOT if exist "%PDFFIX_DEPS%\libtiff_prod\install\PROVENANCE.txt" set "PDFFIX_LIBTIFF_ROOT=%PDFFIX_DEPS%\libtiff_prod\install"
 set "LIBTIFF_ARG="
 if defined PDFFIX_LIBTIFF_ROOT set "LIBTIFF_ARG=-DPDFFIX_LIBTIFF_ROOT=%PDFFIX_LIBTIFF_ROOT%"
+set "LIBTIFF_SRC_ARG="
+if defined PDFFIX_LIBTIFF_SOURCE_ROOT set "LIBTIFF_SRC_ARG=-DPDFFIX_LIBTIFF_SOURCE_ROOT=%PDFFIX_LIBTIFF_SOURCE_ROOT%"
 if not defined PDFFIX_LIBTIFF_ROOT echo NOTE: libtiff not provisioned - TIFF export will be DISABLED in this build ^(see scripts\provision_libtiff.bat^).
 
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+if not defined PDFFIX_BUILD_DIR set "PDFFIX_BUILD_DIR=%ROOT%\build"
 
 rem vcvars64 appends to PATH. The inherited PATH on this machine is already
 rem near cmd.exe's 8191-character limit, so start from the system minimum.
@@ -61,22 +64,22 @@ if not exist "%PDFFIX_MUPDF_LIB_DIR%\libmupdf.lib" (
 rem MuPDF 1.28 splits its dependencies into separate static libraries.
 set "MUPDF_LIBS=libmupdf;libharfbuzz;libtesseract;libmubarcode;libextract;libpkcs7;libthirdparty;libresources;libleptonica;libzxing"
 
-"%CMAKE%" -S "%ROOT%" -B "%ROOT%\build" -G Ninja ^
+"%CMAKE%" -S "%ROOT%" -B "%PDFFIX_BUILD_DIR%" -G Ninja %PDFFIX_CMAKE_ARGS% ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_MAKE_PROGRAM="%NINJA%" ^
   -DCMAKE_PREFIX_PATH="%PDFFIX_QT_PREFIX%" ^
   -DPDFFIX_MUPDF_ROOT="%PDFFIX_MUPDF_ROOT%" ^
   -DPDFFIX_MUPDF_LIB_DIR="%PDFFIX_MUPDF_LIB_DIR%" ^
   "-DPDFFIX_MUPDF_LIB_NAMES=%MUPDF_LIBS%" ^
-  %LIBTIFF_ARG%
+  %LIBTIFF_ARG% %LIBTIFF_SRC_ARG%
 if errorlevel 1 exit /b 1
 
-"%CMAKE%" --build "%ROOT%\build"
+"%CMAKE%" --build "%PDFFIX_BUILD_DIR%"
 if errorlevel 1 exit /b 1
 
 rem export_app_integration_test runs "python" from PATH. Appended only now, after the build.
 if exist "%PDFFIX_PY_DIR%\python.exe" set "PATH=%PATH%;%PDFFIX_PY_DIR%"
 if not exist "%PDFFIX_PY_DIR%\python.exe" echo NOTE: python.exe not found in "%PDFFIX_PY_DIR%" - set PDFFIX_PY_DIR, or export_app_integration_test may fail.
 
-"%CTEST%" --test-dir "%ROOT%\build" --output-on-failure
+"%CTEST%" --test-dir "%PDFFIX_BUILD_DIR%" --output-on-failure
 exit /b %errorlevel%

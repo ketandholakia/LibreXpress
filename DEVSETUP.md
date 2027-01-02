@@ -103,6 +103,19 @@ The configure output must contain:
 
 and must **not** contain `Building the stub engine`. `PDFFIX_USE_LCMS2` stays `OFF`.
 
+## Release build
+
+`build.bat` links the developer libraries, whose embedded paths fail the package audit.
+Make release candidates with:
+
+```powershell
+pwsh -File scripts\build_release.ps1
+```
+
+It checks the path-remapped libraries against `scripts\release_libs.sha256`, builds and tests in
+`build-release` with a fresh CMake cache, stages `dist\LibreXpress-win64-<commit>` and runs the
+package audit. `-CheckOnly` verifies the libraries without building. A pass is not a clean-PC test.
+
 ## Run and test
 
 ```bat
