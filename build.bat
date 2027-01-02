@@ -6,7 +6,8 @@ rem Override these variables before running, or edit the defaults.
 if not defined PDFFIX_QT_PREFIX set "PDFFIX_QT_PREFIX=C:\Qt\6.8.3\msvc2022_64"
 if not defined PDFFIX_MUPDF_ROOT set "PDFFIX_MUPDF_ROOT=C:\src\mupdf"
 if not defined PDFFIX_MUPDF_LIB_DIR set "PDFFIX_MUPDF_LIB_DIR=%PDFFIX_MUPDF_ROOT%\platform\win32\x64\Release"
-if not defined PDFFIX_PY_SCRIPTS set "PDFFIX_PY_SCRIPTS=C:\Users\Ketan\AppData\Local\MacroVix\tools\python-3.13.16-x64\Scripts"
+if not defined PDFFIX_PY_DIR set "PDFFIX_PY_DIR=%LOCALAPPDATA%\Programs\Python\Python313"
+if not defined PDFFIX_PY_SCRIPTS set "PDFFIX_PY_SCRIPTS=%PDFFIX_PY_DIR%\Scripts"
 
 rem Optional libtiff for print export (Phase 8.2). NEVER downloaded here: run scripts\provision_libtiff.bat once.
 if not defined PDFFIX_DEPS set "PDFFIX_DEPS=D:\ketan\github\pdffix_export_deps"
@@ -35,7 +36,8 @@ if not defined VSINSTALL (
 call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" >nul
 if errorlevel 1 exit /b 1
 
-if exist "%PDFFIX_PY_SCRIPTS%\cmake.exe" set "PATH=%PDFFIX_PY_SCRIPTS%;%PATH%"
+rem Do not add PDFFIX_PY_SCRIPTS to PATH: it breaks rc.exe at link time (see DEVSETUP.md).
+rem The tools below are called by full path instead.
 set "CMAKE=cmake"
 set "CTEST=ctest"
 set "NINJA=ninja"
@@ -71,6 +73,10 @@ if errorlevel 1 exit /b 1
 
 "%CMAKE%" --build "%ROOT%\build"
 if errorlevel 1 exit /b 1
+
+rem export_app_integration_test runs "python" from PATH. Appended only now, after the build.
+if exist "%PDFFIX_PY_DIR%\python.exe" set "PATH=%PATH%;%PDFFIX_PY_DIR%"
+if not exist "%PDFFIX_PY_DIR%\python.exe" echo NOTE: python.exe not found in "%PDFFIX_PY_DIR%" - set PDFFIX_PY_DIR, or export_app_integration_test may fail.
 
 "%CTEST%" --test-dir "%ROOT%\build" --output-on-failure
 exit /b %errorlevel%
